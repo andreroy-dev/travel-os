@@ -12,6 +12,13 @@ const ROUTES: Record<string, string> = {
   booking_pending: '/(tabs)',
   booking_import: '/(tabs)/trips',
   import_needs_review: '/(tabs)',
+  slot_new: '/(tabs)/trips',
+  slot_option: '/(tabs)/trips',
+  slot_decided: '/(tabs)/trips',
+  slot_vote_changed: '/(tabs)/trips',
+  slot_tie: '/(tabs)/trips',
+  slot_not_booked: '/(tabs)/trips',
+  member_joined: '/(tabs)/trips',
 };
 
 export default function NotificationsScreen() {

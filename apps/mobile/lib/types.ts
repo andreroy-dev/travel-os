@@ -213,3 +213,68 @@ export type PendingBooking = Booking & {
   suggested_space_id: string | null;
   suggested_space_title: string | null;
 };
+
+export type MemberRole = 'owner' | 'editor' | 'contributor' | 'viewer';
+
+export type Member = {
+  user_id: string;
+  display_name: string | null;
+  email: string | null;
+  role: MemberRole;
+  is_you: boolean;
+};
+
+export type Invite = {
+  id: string;
+  token: string;
+  role: MemberRole;
+  expires_at: string;
+  revoked: boolean;
+};
+
+export type InvitePreview = {
+  trip_title: string;
+  invited_by: string | null;
+  role: MemberRole;
+  already_member: boolean;
+};
+
+export type SlotOption = {
+  id: string;
+  title: string;
+  notes: string | null;
+  estimated_cost: number | null;
+  currency: string | null;
+  suggested_by: string | null;
+  votes: number;
+  leading: boolean;
+  chosen: boolean;
+};
+
+export type Slot = {
+  id: string;
+  travel_space_id: string;
+  title: string;
+  kind: string;
+  day: string | null;
+  deadline: string | null;
+  status: 'open' | 'decided' | 'booked';
+  label: string;
+  options: SlotOption[];
+  my_vote: string | null;
+  voters: number;
+  voted: number;
+  tie: boolean;
+  decided_option_id: string | null;
+  booking_id: string | null;
+};
+
+export type ActivityEntry = {
+  id: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  entity_type: string;
+  action: string;
+  summary: string;
+  created_at: string;
+};

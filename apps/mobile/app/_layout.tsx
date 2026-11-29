@@ -121,6 +121,11 @@ function RootNavigator() {
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="trip-bookings" options={{ title: 'Bookings' }} />
         <Stack.Screen name="wallet" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="people/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="decisions/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="activity/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="invite/[token]" options={{ title: '', presentation: 'modal' }} />
+        <Stack.Screen name="join" options={{ title: '', presentation: 'modal' }} />
         <Stack.Screen name="tools" options={{ title: '', headerBackTitle: 'Back' }} />
       </Stack>
   );

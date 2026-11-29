@@ -104,6 +104,9 @@ export function SpaceHub({
       tint: '#0f6e56',
       onPress: () => go(`/expenses?space=${id}`),
     },
+    { key: 'people', label: 'People', value: 'Members and invite links', icon: 'person.2.fill', tint: '#a8497a', onPress: () => go(`/people/${id}`) },
+    { key: 'decisions', label: 'Decisions', value: 'Suggest, vote, book', icon: 'checkmark.seal.fill', tint: '#7a6a1f', onPress: () => go(`/decisions/${id}`) },
+    { key: 'activity', label: 'Activity', value: 'Who changed what', icon: 'clock.arrow.circlepath', tint: '#4a6a7a', onPress: () => go(`/activity/${id}`) },
     { key: 'map', label: 'Map', value: 'Bookings and places', icon: 'map.fill', tint: '#3d6f9e', onPress: () => go(`/map?space=${id}`) },
     {
       key: 'packing',
@@ -239,6 +242,7 @@ export function SpaceHub({
         {(
           [
             ['Edit name, dates and destination', 'pencil', () => go(`/new-space?id=${id}`)],
+            ['Invite people', 'person.badge.plus', () => go(`/people/${id}`)],
             ['Merge another space into this one', 'arrow.triangle.merge', () => go(`/merge-space?id=${id}`)],
             ...(archived
               ? ([['Restore to active', 'arrow.uturn.backward', onRestore]] as const)

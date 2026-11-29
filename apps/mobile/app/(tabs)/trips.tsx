@@ -129,6 +129,7 @@ export default function TripsScreen() {
         ))}
       </View>
       {gmailConnected === false ? <Button label="Connect Gmail" tone="quiet" onPress={() => router.push('/gmail')} /> : null}
+      <Button label="Join a trip with an invite link" tone="quiet" onPress={() => router.push('/join' as never)} />
       {error ? <Muted>{error}</Muted> : null}
       {!loaded ? <SkeletonList /> : null}
       {loaded
