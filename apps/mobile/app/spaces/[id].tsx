@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/motion';
 import { Button, ErrorNote, Muted, Screen, theme } from '@/components/ui';
+import { TripSuggestions } from '@/components/TripSuggestions';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
 import { SpaceHub, type SpaceSummary } from '@/components/SpaceHub';
 import { SpacePlaces } from '@/components/SpacePlaces';
@@ -85,6 +86,7 @@ export default function SpaceDetailScreen() {
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [suggestKey, setSuggestKey] = useState(0);
 
   useEffect(() => {
     if (!notice) return;
@@ -136,6 +138,7 @@ export default function SpaceDetailScreen() {
       });
       const filed = results.filter((item) => item.status === 'imported' && item.booking_id).length;
       await load();
+      setSuggestKey((k) => k + 1);
       if (filed === 0) {
         setError('No bookings from the past year matched these dates.');
       } else {
@@ -264,6 +267,7 @@ export default function SpaceDetailScreen() {
       ) : (
         <SkeletonList count={2} />
       )}
+      <TripSuggestions token={token} reloadKey={suggestKey} />
       <View style={styles.segment}>
         {tabs.map((item) => (
           <PressableScale

@@ -175,3 +175,77 @@ def _grow_space(space: TravelSpace, booking: Booking) -> None:
         space.start_date = start
     if space.status == TravelSpaceStatus.upcoming and end > space.end_date:
         space.end_date = end
+
+
+# --- Trip suggestions: unfiled bookings that look like one trip -------------------
+
+
+def _place(booking: Booking) -> str | None:
+    """Best guess at where a booking goes: a flight's arrival airport, else its location."""
+    segments = (booking.details or {}).get("segments") or []
+    if segments:
+        last = segments[-1]
+        code = last.get("destination_code") or last.get("destination")
+        if code:
+            return str(code)
+    label = (booking.location_label or "").strip()
+    return label or None
+
+
+def suggest_trips(session: Session, user_id: uuid.UUID) -> list[dict]:
+    """Group unfiled, dated bookings that fit no existing trip into proposed trips."""
+    clusters: list[list[Booking]] = []
+    for booking in pending_bookings(session, user_id):
+        if booking.starts_at is None or suggest_space(session, user_id, booking) is not None:
+            continue
+        start = booking.starts_at.date()
+        for cluster in clusters:
+            end = max((b.ends_at or b.starts_at).date() for b in cluster)
+            if start <= end + _GROUP_GAP:
+                cluster.append(booking)
+                break
+        else:
+            clusters.append([booking])
+    out = []
+    for cluster in clusters:
+        places = [p for p in (_place(b) for b in cluster) if p]
+        # A round trip ends where it began, so the farthest stop is the middle of the list.
+        destination = places[0] if len(places) == 1 else (places[len(places) // 2 - 1] if places else None)
+        first = min(b.starts_at for b in cluster).date()
+        last = max((b.ends_at or b.starts_at) for b in cluster).date()
+        n = len(cluster)
+        where = destination or "your trip"
+        out.append(
+            {
+                "booking_ids": [b.id for b in cluster],
+                "destination": destination,
+                "start_date": first,
+                "end_date": last,
+                "booking_count": n,
+                "headline": f"{n} booking{'s' if n != 1 else ''} for {where}",
+                "suggested_title": f"Trip to {destination}" if destination else "New trip",
+            }
+        )
+    return out
+
+
+def accept_trip(
+    session: Session, user_id: uuid.UUID, booking_ids: list[uuid.UUID], title: str
+) -> tuple[TravelSpace, list[Booking]]:
+    """Create a trip with the traveller's name and file the chosen pending bookings on it."""
+    wanted = set(booking_ids)
+    chosen = [b for b in pending_bookings(session, user_id) if b.id in wanted]
+    if not chosen or len(chosen) != len(wanted):
+        raise LookupError("Some of those bookings are no longer waiting to be filed.")
+    space = TravelSpace(
+        user_id=user_id,
+        title=title.strip()[:200],
+        kind=TravelSpaceKind.holiday,
+        status=TravelSpaceStatus.upcoming,
+    )
+    session.add(space)
+    session.flush()
+    session.add(TripMember(travel_space_id=space.id, user_id=user_id, role=Role.owner))
+    for booking in chosen:
+        file_booking(session, user_id, booking, space)
+    return space, chosen

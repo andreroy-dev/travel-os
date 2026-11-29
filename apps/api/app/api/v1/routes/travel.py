@@ -64,6 +64,7 @@ def _space_out(space: TravelSpace) -> TravelSpaceOut:
         destination_name=space.destination.name if space.destination is not None else None,
         country_code=space.destination.country_code if space.destination is not None else None,
         summary=space.summary,
+        approx_month=space.approx_month,
     )
 
 
@@ -107,6 +108,7 @@ def create_space(payload: TravelSpaceIn, user: CurrentUser, session: DbSession) 
         end_date=payload.end_date,
         destination_id=destination.id if destination else None,
         summary=payload.summary,
+        approx_month=payload.approx_month if payload.start_date is None else None,
     )
     session.add(space)
     session.flush()
@@ -133,7 +135,7 @@ def update_space(
             raise AppError(422, f"{required.capitalize()} cannot be empty.")
     if "title" in sent:
         space.title = payload.title.strip()
-    for name in ("kind", "status", "start_date", "end_date", "summary"):
+    for name in ("kind", "status", "start_date", "end_date", "summary", "approx_month"):
         if name in sent:
             setattr(space, name, getattr(payload, name))
     ensure_date_order(space.start_date, space.end_date)

@@ -16,6 +16,8 @@ from app.schemas import (
     AddToItineraryIn,
     FiledBookingOut,
     PendingBookingOut,
+    TripSuggestionAcceptIn,
+    TripSuggestionOut,
     reject_large_details,
 )
 from app.services.audit import record_audit
@@ -26,8 +28,10 @@ from app.services.pending import (
     dismiss,
     file_all,
     file_booking,
+    accept_trip,
     pending_bookings,
     suggest_space,
+    suggest_trips,
 )
 from app.services.validation import ensure_currency, ensure_datetime_order, ensure_timezone
 
@@ -51,6 +55,37 @@ def list_pending(user: CurrentUser, session: DbSession) -> list[PendingBookingOu
             item.suggested_space_title = space.title
         out.append(item)
     return out
+
+
+@router.get("/trips/suggestions", response_model=list[TripSuggestionOut])
+def trip_suggestions(user: CurrentUser, session: DbSession) -> list[dict]:
+    """Trips the app would create from bookings that are not filed yet."""
+    return suggest_trips(session, user.id)
+
+
+@router.post("/trips/suggestions/accept", response_model=list[FiledBookingOut], status_code=201)
+def accept_trip_suggestion(
+    payload: TripSuggestionAcceptIn, user: CurrentUser, session: DbSession
+) -> list[FiledBookingOut]:
+    """"Yes, create it": make the trip with the traveller's name and file its bookings."""
+    try:
+        space, bookings = accept_trip(session, user.id, payload.booking_ids, payload.title)
+    except LookupError as exc:
+        raise AppError(409, str(exc)) from exc
+    for booking in bookings:
+        record_audit(
+            session, user.id, "booking", booking.id, "filed",
+            travel_space_id=space.id, summary=f"Added {booking.provider} to {space.title}",
+        )
+    clear_pending_notifications(session, user.id)
+    session.commit()
+    return [
+        FiledBookingOut(
+            booking_id=b.id, travel_space_id=space.id,
+            travel_space_title=space.title, created_space=True,
+        )
+        for b in bookings
+    ]
 
 
 @router.post("/bookings/pending/add-all", response_model=list[FiledBookingOut])

@@ -215,6 +215,7 @@ class TravelSpace(Base):
         Uuid, ForeignKey("destinations.id", ondelete="SET NULL")
     )
     summary: Mapped[str | None] = mapped_column(Text)
+    approx_month: Mapped[str | None] = mapped_column(String(7))  # "YYYY-MM" while dates are undecided
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

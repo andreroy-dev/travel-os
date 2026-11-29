@@ -1,8 +1,9 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { theme } from '@/components/ui';
+import { Sheet } from '@/components/Sheet';
+import { Button, theme } from '@/components/ui';
 
 export function isoDate(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -10,41 +11,89 @@ export function isoDate(date: Date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+export function dateFromIso(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function pretty(date: Date) {
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** A date row that opens its calendar in a modal sheet (iOS) or the system dialog (Android). */
 export function DateField({
   label,
   value,
   onChange,
   placeholder,
+  minimumDate,
+  clearable = true,
 }: {
   label: string;
   value: Date | null;
   onChange: (value: Date | null) => void;
   placeholder: string;
+  minimumDate?: Date | null;
+  clearable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Date>(value ?? minimumDate ?? new Date());
+
+  function show() {
+    setDraft(value ?? minimumDate ?? new Date());
+    setOpen(true);
+  }
+
   return (
-    <>
+    <View style={{ gap: 6 }}>
       <Text style={styles.label}>{label}</Text>
-      <Pressable style={styles.picker} onPress={() => setOpen((current) => !current)}>
-        <Text style={value ? styles.value : styles.placeholder}>{value ? isoDate(value) : placeholder}</Text>
-      </Pressable>
-      {open ? (
+      <View style={styles.row}>
+        <Pressable style={[styles.picker, { flex: 1 }]} onPress={show}>
+          <Text style={value ? styles.value : styles.placeholder}>{value ? pretty(value) : placeholder}</Text>
+        </Pressable>
+        {clearable && value ? (
+          <Pressable onPress={() => onChange(null)} hitSlop={10} accessibilityLabel={`Clear ${label}`}>
+            <Text style={styles.clear}>Clear</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {open && Platform.OS === 'android' ? (
         <DateTimePicker
-          value={value ?? new Date()}
+          value={draft}
           mode="date"
-          display={Platform.OS === 'ios' ? 'inline' : 'default'}
-          onChange={(_, date) => {
-            if (Platform.OS !== 'ios') setOpen(false);
-            if (date) onChange(date);
+          minimumDate={minimumDate ?? undefined}
+          onChange={(event, date) => {
+            setOpen(false);
+            if (event.type === 'set' && date) onChange(date);
           }}
         />
       ) : null}
-    </>
+      {Platform.OS === 'ios' ? (
+        <Sheet visible={open} title={label} onClose={() => setOpen(false)}>
+          <DateTimePicker
+            value={draft}
+            mode="date"
+            display="inline"
+            minimumDate={minimumDate ?? undefined}
+            onChange={(_, date) => date && setDraft(date)}
+          />
+          <Button
+            label="Done"
+            onPress={() => {
+              onChange(draft);
+              setOpen(false);
+            }}
+          />
+        </Sheet>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   label: { color: theme.muted, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   picker: {
     backgroundColor: '#fff',
     borderWidth: 1,
@@ -56,4 +105,5 @@ const styles = StyleSheet.create({
   },
   value: { color: theme.ink, fontSize: 16, fontWeight: '600' },
   placeholder: { color: '#8d8680', fontSize: 16 },
+  clear: { color: theme.moss, fontWeight: '700' },
 });

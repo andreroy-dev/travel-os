@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Appear, PressableScale, SharedTitle, SkeletonList } from '@/components/motion';
+import { TripSuggestions } from '@/components/TripSuggestions';
 import { Button, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
@@ -14,6 +15,11 @@ import type { Booking, TravelSpace } from '@/lib/types';
 
 const filters = ['all', 'active', 'planning', 'completed', 'archived'] as const;
 const filterLabels = { all: 'All', active: 'Active', planning: 'Planning', completed: 'Completed', archived: 'Archived' } as const;
+
+function monthName(value: string) {
+  const [y, m] = value.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+}
 
 type Stat = { bookings: number; items: number; spend: string | null };
 
@@ -121,6 +127,7 @@ export default function TripsScreen() {
           <Text style={styles.addLabel}>+</Text>
         </PressableScale>
       </View>
+      <TripSuggestions token={token} reloadKey={refreshing ? 1 : 0} withSync={spaces.length === 0} />
       <View style={styles.filters}>
         {filters.map((item) => (
           <PressableScale key={item} onPress={() => setFilter(item)} style={[styles.filter, filter === item && styles.filterOn]}>
@@ -140,7 +147,7 @@ export default function TripsScreen() {
                 <PressableScale onPress={() => router.push(`/spaces/${space.id}`)} style={[styles.card, featured && styles.featured]}>
                   <View style={styles.row}>
                     <Text style={[styles.badge, featured && styles.badgeOn]}>{space.status}</Text>
-                    <Text style={[styles.meta, featured && styles.onDark]}>{space.start_date ? prettyDate(space.start_date) : 'No dates yet'}</Text>
+                    <Text style={[styles.meta, featured && styles.onDark]}>{space.start_date ? prettyDate(space.start_date) : space.approx_month ? `Around ${monthName(space.approx_month)}` : 'No dates yet'}</Text>
                   </View>
                   <SharedTitle tag={`space-${space.id}`} style={[styles.cardTitle, featured && styles.onDark]}>
                     {space.title}

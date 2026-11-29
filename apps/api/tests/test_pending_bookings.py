@@ -121,3 +121,66 @@ def test_skipped_mail_is_read_again_when_rules_catch_it():
         assert result.status == "imported"
         with Session(get_engine()) as s:
             assert s.scalar(select(Booking).where(Booking.user_id == uid, Booking.category == BookingCategory.flight))
+
+
+def test_trip_suggestion_is_named_by_the_user_and_files_its_bookings():
+    with TestClient(create_app()) as client:
+        h = _login(client, "suggest-a@travelos.test")
+        uid = _user_id("suggest-a@travelos.test")
+        _ingest(uid, "gmail:s1", *FLIGHT)
+        back = FLIGHT[1].replace("ABC123", "XYZ789").replace("12 Mar 2099", "20 Mar 2099")
+        _ingest(uid, "gmail:s2", "Your flight home is booked", back)
+
+        suggestions = client.get("/api/v1/trips/suggestions", headers=h).json()
+        assert len(suggestions) == 1
+        trip = suggestions[0]
+        assert trip["booking_count"] == 2
+        assert trip["start_date"] == "2099-03-12" and trip["end_date"] == "2099-03-20"
+        assert trip["suggested_title"]
+
+        made = client.post(
+            "/api/v1/trips/suggestions/accept",
+            json={"booking_ids": trip["booking_ids"], "title": "Vienna with Sam"},
+            headers=h,
+        )
+        assert made.status_code == 201
+        assert {f["travel_space_title"] for f in made.json()} == {"Vienna with Sam"}
+        assert client.get("/api/v1/trips/suggestions", headers=h).json() == []
+        assert client.get("/api/v1/bookings/pending", headers=h).json() == []
+        spaces = client.get("/api/v1/travel-spaces", headers=h).json()
+        assert [s["title"] for s in spaces] == ["Vienna with Sam"]
+        assert spaces[0]["start_date"] == "2099-03-12"
+
+
+def test_accepting_someone_elses_or_filed_bookings_is_refused():
+    with TestClient(create_app()) as client:
+        h1 = _login(client, "suggest-b@travelos.test")
+        h2 = _login(client, "suggest-c@travelos.test")
+        _ingest(_user_id("suggest-b@travelos.test"), "gmail:s3", *FLIGHT)
+        ids = client.get("/api/v1/trips/suggestions", headers=h1).json()[0]["booking_ids"]
+        refused = client.post(
+            "/api/v1/trips/suggestions/accept", json={"booking_ids": ids, "title": "Mine"}, headers=h2
+        )
+        assert refused.status_code == 409
+        assert client.get("/api/v1/trips/suggestions", headers=h1).json() != []
+
+
+def test_space_can_be_created_with_only_a_name_or_an_approximate_month():
+    with TestClient(create_app()) as client:
+        h = _login(client, "suggest-d@travelos.test")
+        a = client.post("/api/v1/travel-spaces", json={"title": "Someday"}, headers=h)
+        assert a.status_code == 201 and a.json()["start_date"] is None
+        b = client.post(
+            "/api/v1/travel-spaces", json={"title": "Maybe June", "approx_month": "2099-06"}, headers=h
+        )
+        assert b.json()["approx_month"] == "2099-06"
+        bad = client.post(
+            "/api/v1/travel-spaces", json={"title": "x", "approx_month": "June"}, headers=h
+        )
+        assert bad.status_code == 422
+        dated = client.post(
+            "/api/v1/travel-spaces",
+            json={"title": "Dated", "start_date": "2099-07-01", "approx_month": "2099-06"},
+            headers=h,
+        )
+        assert dated.json()["approx_month"] is None

@@ -86,6 +86,7 @@ class TravelSpaceIn(BaseModel):
     destination_name: str | None = Field(default=None, max_length=160)
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
     summary: str | None = None
+    approx_month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
 class TravelSpacePatch(BaseModel):
@@ -97,6 +98,7 @@ class TravelSpacePatch(BaseModel):
     destination_name: str | None = Field(default=None, max_length=160)
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
     summary: str | None = None
+    approx_month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
 class MergeIn(BaseModel):
@@ -113,6 +115,7 @@ class TravelSpaceOut(BaseModel):
     destination_name: str | None
     country_code: str | None = None
     summary: str | None
+    approx_month: str | None = None
 
 
 class StayIn(BaseModel):
@@ -520,3 +523,18 @@ class FiledBookingOut(BaseModel):
     travel_space_id: UUID
     travel_space_title: str
     created_space: bool
+
+
+class TripSuggestionOut(BaseModel):
+    booking_ids: list[UUID]
+    destination: str | None
+    start_date: date | None
+    end_date: date | None
+    booking_count: int
+    headline: str
+    suggested_title: str
+
+
+class TripSuggestionAcceptIn(BaseModel):
+    booking_ids: list[UUID] = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=200)

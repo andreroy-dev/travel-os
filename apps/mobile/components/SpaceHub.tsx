@@ -65,6 +65,9 @@ export function SpaceHub({
     router.push(path as '/wallet');
   };
 
+  const approx = space.approx_month
+    ? new Date(Number(space.approx_month.slice(0, 4)), Number(space.approx_month.slice(5)) - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+    : null;
   const when =
     s.days_until != null
       ? `In ${s.days_until} ${s.days_until === 1 ? 'day' : 'days'}`
@@ -74,7 +77,7 @@ export function SpaceHub({
           : `Day ${s.day_number} of ${s.total_days}`
         : s.day_number != null
           ? `Day ${s.day_number}`
-          : 'No dates yet';
+          : approx ? `Around ${approx}` : 'No dates yet';
   const spentRow = s.money?.[0];
   const booked = s.booked_costs?.[0];
   const openNights = (nights?.gaps ?? []).reduce((sum, gap) => sum + gap.nights, 0);

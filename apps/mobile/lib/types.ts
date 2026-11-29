@@ -36,6 +36,7 @@ export type TravelSpace = {
   end_date: string | null;
   destination_name: string | null;
   country_code?: string | null;
+  approx_month?: string | null;
   summary: string | null;
 };
 
@@ -277,4 +278,14 @@ export type ActivityEntry = {
   action: string;
   summary: string;
   created_at: string;
+};
+
+export type TripSuggestion = {
+  booking_ids: string[];
+  destination: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  booking_count: number;
+  headline: string;
+  suggested_title: string;
 };
