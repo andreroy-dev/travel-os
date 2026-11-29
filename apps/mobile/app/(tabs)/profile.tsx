@@ -138,6 +138,7 @@ export default function ProfileScreen() {
           <Button label="Share forwarding address" tone="quiet" onPress={() => Share.share({ message: forwarding })} />
         </>
       ) : null}
+      <Button label="Edit travel profile (countries, pace, climate)" tone="quiet" onPress={() => router.push('/onboarding' as never)} />
       <Button label="Import a PDF or pasted confirmation" tone="quiet" onPress={() => router.push('/import-confirmation')} />
       <Text style={styles.section}>Travel preferences</Text>
       <Pressable
