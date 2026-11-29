@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     supabase_service_key: str | None = None
     storage_bucket: str = "documents"
     gmail_sync_limit: int = 100
+    # Send phone push notifications through Expo. Off in tests; on by default elsewhere.
+    push_enabled: bool = True
 
     def cors_list(self) -> list[str]:
         if self.cors_origins.strip() == "*":

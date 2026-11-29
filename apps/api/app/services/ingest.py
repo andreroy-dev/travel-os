@@ -16,6 +16,7 @@ from app.models.entities import (
     TravelSpace,
     TravelSpaceStatus,
 )
+from app.services.push import queue_push
 from app.services.association import match_travel_space
 from app.services.extraction import ExtractedBooking, classify_email, extract_booking, is_promotion
 from app.services.itinerary_sync import sync_booking_itinerary
@@ -483,3 +484,4 @@ def _record(
 
 def _notify(session: Session, user_id: uuid.UUID, kind: str, title: str, body: str) -> None:
     session.add(Notification(user_id=user_id, kind=kind, title=title, body=body))
+    queue_push(session, user_id, title, body, kind)

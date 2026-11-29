@@ -1,4 +1,5 @@
 import { useFonts } from 'expo-font';
+import * as Notifications from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
@@ -10,6 +11,7 @@ import SignInScreen from '@/app/sign-in';
 import { serif, theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { onboardingWasSkipped } from '@/lib/onboarding';
+import { registerForPush } from '@/lib/push';
 import { useSession, SessionProvider } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
 
@@ -67,6 +69,20 @@ function RootNavigator() {
     };
   }, [ready, token, router]);
 
+  // Register this phone for push once signed in, if reminders are on.
+  useEffect(() => {
+    if (!ready || !token) return;
+    api<Preferences>('/preferences', { token })
+      .then((prefs) => registerForPush(token, prefs.notifications_enabled !== false))
+      .catch(() => undefined);
+  }, [ready, token]);
+
+  // Tapping a push opens the inbox.
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener(() => router.push('/notifications' as never));
+    return () => sub.remove();
+  }, [router]);
+
   if (!ready) return <View style={{ flex: 1, backgroundColor: theme.paper }} />;
   if (!token) return <SignInScreen />;
 
@@ -102,6 +118,7 @@ function RootNavigator() {
         <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
         <Stack.Screen name="map" options={{ headerShown: false }} />
         <Stack.Screen name="document/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="trip-bookings" options={{ title: 'Bookings' }} />
         <Stack.Screen name="wallet" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="tools" options={{ title: '', headerBackTitle: 'Back' }} />

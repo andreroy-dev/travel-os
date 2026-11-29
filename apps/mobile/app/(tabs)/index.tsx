@@ -145,7 +145,7 @@ export default function HomeScreen() {
           <Text style={styles.kicker}>{greeting()}</Text>
           <Text style={styles.heading}>{heading}</Text>
         </View>
-        <PressableScale onPress={() => router.push('/(tabs)/profile')} style={styles.bell}>
+        <PressableScale onPress={() => router.push('/notifications' as never)} style={styles.bell}>
           <SymbolView name="bell" tintColor={theme.ink} size={18} />
         </PressableScale>
       </View>
