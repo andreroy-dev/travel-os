@@ -578,3 +578,24 @@ class AiUsage(Base):
     prompt_tokens: Mapped[int] = mapped_column(default=0)
     completion_tokens: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AuditLog(Base):
+    """Who changed what. Rows outlive the thing they describe, so entity_id has no foreign key."""
+
+    __tablename__ = "audit_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    travel_space_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    entity_type: Mapped[str] = mapped_column(String(32))
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    action: Mapped[str] = mapped_column(String(48))
+    summary: Mapped[str] = mapped_column(String(300), default="")
+    changes: Mapped[dict | None] = mapped_column(JSON)
+    # Set in Python: SQLite's now() has one-second resolution, which would scramble the order.
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now(), index=True
+    )

@@ -18,6 +18,7 @@ from app.schemas import (
     PendingBookingOut,
     reject_large_details,
 )
+from app.services.audit import record_audit
 from app.services.booking_details import field_catalog
 from app.services.itinerary_sync import sync_booking_itinerary
 from app.services.pending import (
@@ -55,6 +56,11 @@ def list_pending(user: CurrentUser, session: DbSession) -> list[PendingBookingOu
 @router.post("/bookings/pending/add-all", response_model=list[FiledBookingOut])
 def add_all_pending(user: CurrentUser, session: DbSession) -> list[FiledBookingOut]:
     filed = file_all(session, user.id)
+    for booking, space, _created in filed:
+        record_audit(
+            session, user.id, "booking", booking.id, "filed",
+            travel_space_id=space.id, summary=f"Added {booking.provider} to {space.title}",
+        )
     clear_pending_notifications(session, user.id)
     session.commit()
     return [
@@ -81,6 +87,10 @@ def add_to_itinerary(
     )
     space, created = file_booking(session, user.id, booking, chosen)
     session.flush()
+    record_audit(
+        session, user.id, "booking", booking.id, "filed",
+        travel_space_id=space.id, summary=f"Added {booking.provider} to {space.title}",
+    )
     clear_pending_notifications(session, user.id)
     session.commit()
     return FiledBookingOut(
@@ -97,8 +107,16 @@ def dismiss_pending(booking_id: UUID, user: CurrentUser, session: DbSession) -> 
     booking = owned(session, Booking, booking_id, user.id)
     dismiss(booking)
     session.flush()
+    record_audit(session, user.id, "booking", booking.id, "dismissed", summary=f"Dismissed {booking.provider}")
     clear_pending_notifications(session, user.id)
     session.commit()
+
+
+def _plain(value):
+    # Audit changes are stored as JSON, so dates, decimals and enums become strings.
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return getattr(value, "value", None) or str(value)
 
 
 def _apply(booking: Booking, payload: BookingIn) -> None:
@@ -148,6 +166,10 @@ def create_booking(payload: BookingIn, user: CurrentUser, session: DbSession) ->
     session.add(booking)
     session.flush()
     sync_booking_itinerary(session, booking)
+    record_audit(
+        session, user.id, "booking", booking.id, "created",
+        travel_space_id=booking.travel_space_id, summary=f"Added {booking.provider}",
+    )
     session.commit()
     session.refresh(booking)
     return booking
@@ -194,6 +216,7 @@ def update_booking(
             raise AppError(422, f"{required.replace('_', ' ').capitalize()} cannot be empty.")
     if "details" in sent:
         reject_large_details(payload.details)
+    changes: dict = {}
     for name in sent:
         value = getattr(payload, name)
         if name == "provider":
@@ -204,9 +227,21 @@ def update_booking(
             value = ensure_timezone(value)
         elif name == "price_currency":
             value = ensure_currency(value)
+        before = getattr(booking, name)
+        if before != value:
+            changes[name] = {"from": _plain(before), "to": _plain(value)}
         setattr(booking, name, value)
     ensure_datetime_order(booking.starts_at, booking.ends_at)
     sync_booking_itinerary(session, booking)
+    if changes:
+        record_audit(
+            session, user.id, "booking", booking.id, "updated",
+            travel_space_id=booking.travel_space_id,
+            summary=f"Changed {', '.join(sorted(changes))} on {booking.provider}",
+            changes={k: v for k, v in changes.items() if k != "details"} | (
+                {"details": "changed"} if "details" in changes else {}
+            ),
+        )
     session.commit()
     session.refresh(booking)
     return booking
@@ -215,5 +250,9 @@ def update_booking(
 @router.delete("/bookings/{booking_id}", status_code=204)
 def delete_booking(booking_id: UUID, user: CurrentUser, session: DbSession) -> None:
     booking = owned(session, Booking, booking_id, user.id)
+    record_audit(
+        session, user.id, "booking", booking.id, "deleted",
+        travel_space_id=booking.travel_space_id, summary=f"Deleted {booking.provider}",
+    )
     session.delete(booking)
     session.commit()

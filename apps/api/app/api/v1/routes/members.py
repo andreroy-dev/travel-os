@@ -5,6 +5,7 @@ remove, leave. When someone leaves or is removed they keep personal copies of
 the bookings they brought in; the originals stay on the trip.
 """
 
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Response
@@ -15,6 +16,8 @@ from app.api.deps import CurrentUser, DbSession
 from app.api.permissions import Role, require_space, role_in_space
 from app.core.errors import AppError
 from app.models import Booking, TravelSpace, TripMember, User
+from app.models.entities import AuditLog
+from app.services.audit import record_audit
 
 router = APIRouter()
 
@@ -103,9 +106,15 @@ def change_role(space_id: UUID, member_id: UUID, payload: RoleIn, user: CurrentU
     if payload.role not in ASSIGNABLE:
         raise AppError(422, "Choose editor, contributor or viewer.")
     member = _member(session, space, member_id)
+    before = member.role
     member.role = payload.role
-    session.commit()
     target = session.get(User, member_id)
+    record_audit(
+        session, user.id, "member", member_id, "role_changed", travel_space_id=space.id,
+        summary=f"{target.display_name} is now {payload.role.value}",
+        changes={"role": {"from": before.value, "to": payload.role.value}},
+    )
+    session.commit()
     return MemberOut(
         user_id=member_id, display_name=target.display_name, email=target.email,
         role=member.role, is_you=member_id == user.id,
@@ -117,6 +126,7 @@ def remove_member(space_id: UUID, member_id: UUID, user: CurrentUser, session: D
     space = require_space(session, space_id, user.id, Role.owner)
     member = _member(session, space, member_id)
     keep_personal_copies(session, space, member_id)
+    record_audit(session, user.id, "member", member_id, "removed", travel_space_id=space.id, summary="Removed from the trip")
     session.delete(member)
     session.commit()
     return Response(status_code=204)
@@ -129,6 +139,40 @@ def leave_trip(space_id: UUID, user: CurrentUser, session: DbSession) -> Respons
         raise AppError(400, "The owner cannot leave the trip. Delete or archive it instead.")
     member = _member(session, space, user.id)
     keep_personal_copies(session, space, user.id)
+    record_audit(session, user.id, "member", user.id, "left", travel_space_id=space.id, summary="Left the trip")
     session.delete(member)
     session.commit()
     return Response(status_code=204)
+
+
+class ActivityOut(BaseModel):
+    id: UUID
+    actor_id: UUID | None
+    actor_name: str | None
+    entity_type: str
+    action: str
+    summary: str
+    created_at: datetime
+
+
+@router.get("/travel-spaces/{space_id}/activity", response_model=list[ActivityOut])
+def trip_activity(space_id: UUID, user: CurrentUser, session: DbSession, limit: int = 50) -> list[ActivityOut]:
+    """Who changed what on this trip, newest first. Any member may read it."""
+    space = require_space(session, space_id, user.id, Role.viewer)
+    rows = session.scalars(
+        select(AuditLog)
+        .where(AuditLog.travel_space_id == space.id)
+        .order_by(AuditLog.created_at.desc(), AuditLog.id)
+        .limit(max(1, min(limit, 200)))
+    ).all()
+    names = {
+        u.id: u.display_name
+        for u in session.scalars(select(User).where(User.id.in_({r.actor_id for r in rows if r.actor_id})))
+    }
+    return [
+        ActivityOut(
+            id=r.id, actor_id=r.actor_id, actor_name=names.get(r.actor_id), entity_type=r.entity_type,
+            action=r.action, summary=r.summary, created_at=r.created_at,
+        )
+        for r in rows
+    ]
