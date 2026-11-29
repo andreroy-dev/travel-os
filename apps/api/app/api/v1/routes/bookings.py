@@ -13,10 +13,21 @@ from app.schemas import (
     BookingOut,
     BookingPatch,
     BookingSourceOut,
+    AddToItineraryIn,
+    FiledBookingOut,
+    PendingBookingOut,
     reject_large_details,
 )
 from app.services.booking_details import field_catalog
 from app.services.itinerary_sync import sync_booking_itinerary
+from app.services.pending import (
+    clear_pending_notifications,
+    dismiss,
+    file_all,
+    file_booking,
+    pending_bookings,
+    suggest_space,
+)
 from app.services.validation import ensure_currency, ensure_datetime_order, ensure_timezone
 
 router = APIRouter()
@@ -25,6 +36,69 @@ router = APIRouter()
 @router.get("/bookings/fields")
 def booking_fields() -> list[dict]:
     return field_catalog()
+
+
+@router.get("/bookings/pending", response_model=list[PendingBookingOut])
+def list_pending(user: CurrentUser, session: DbSession) -> list[PendingBookingOut]:
+    """Bookings that came in but are not on any trip's itinerary yet."""
+    out = []
+    for booking in pending_bookings(session, user.id):
+        item = PendingBookingOut.model_validate(booking, from_attributes=True)
+        space = suggest_space(session, user.id, booking)
+        if space is not None:
+            item.suggested_space_id = space.id
+            item.suggested_space_title = space.title
+        out.append(item)
+    return out
+
+
+@router.post("/bookings/pending/add-all", response_model=list[FiledBookingOut])
+def add_all_pending(user: CurrentUser, session: DbSession) -> list[FiledBookingOut]:
+    filed = file_all(session, user.id)
+    clear_pending_notifications(session, user.id)
+    session.commit()
+    return [
+        FiledBookingOut(
+            booking_id=booking.id,
+            travel_space_id=space.id,
+            travel_space_title=space.title,
+            created_space=created,
+        )
+        for booking, space, created in filed
+    ]
+
+
+@router.post("/bookings/{booking_id}/add-to-itinerary", response_model=FiledBookingOut)
+def add_to_itinerary(
+    booking_id: UUID, payload: AddToItineraryIn, user: CurrentUser, session: DbSession
+) -> FiledBookingOut:
+    """One tap: file the booking on the trip it fits, or the trip the traveller picked."""
+    booking = owned(session, Booking, booking_id, user.id)
+    chosen = (
+        owned(session, TravelSpace, payload.travel_space_id, user.id)
+        if payload.travel_space_id is not None
+        else None
+    )
+    space, created = file_booking(session, user.id, booking, chosen)
+    session.flush()
+    clear_pending_notifications(session, user.id)
+    session.commit()
+    return FiledBookingOut(
+        booking_id=booking.id,
+        travel_space_id=space.id,
+        travel_space_title=space.title,
+        created_space=created,
+    )
+
+
+@router.post("/bookings/{booking_id}/dismiss-pending", status_code=204)
+def dismiss_pending(booking_id: UUID, user: CurrentUser, session: DbSession) -> None:
+    """"I've sorted this": stop reminding about a booking that does not belong on a trip."""
+    booking = owned(session, Booking, booking_id, user.id)
+    dismiss(booking)
+    session.flush()
+    clear_pending_notifications(session, user.id)
+    session.commit()
 
 
 def _apply(booking: Booking, payload: BookingIn) -> None:

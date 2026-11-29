@@ -19,6 +19,7 @@ from app.models.entities import (
 from app.services.association import match_travel_space
 from app.services.extraction import ExtractedBooking, classify_email, extract_booking, is_promotion
 from app.services.itinerary_sync import sync_booking_itinerary
+from app.services.pending import PENDING_KIND
 
 
 _URL_RE = re.compile(r"https://[^\s<>\"')]+")
@@ -111,6 +112,7 @@ def record_for_review(session: Session, user_id: uuid.UUID, message: InboundMess
 
 
 def ingest_message(session: Session, user_id: uuid.UUID, message: InboundMessage) -> IngestResult:
+    reread: EmailClassification | None = None
     existing = session.scalar(
         select(EmailRecord).where(
             EmailRecord.user_id == user_id,
@@ -123,6 +125,15 @@ def ingest_message(session: Session, user_id: uuid.UUID, message: InboundMessage
             session.flush()
         elif message.date_window is not None:
             return _refresh_seen(session, user_id, message, existing)
+        elif existing.booking_id is None and existing.classification in (
+            EmailClassification.ignored,
+            EmailClassification.needs_review,
+        ):
+            # Mail we skipped earlier gets another look: the rules improve over time,
+            # so a booking the old rules missed is picked up on the next sync.
+            reread = existing.classification
+            session.delete(existing)
+            session.flush()
         else:
             return _already_seen(session, message, existing)
 
@@ -153,7 +164,7 @@ def ingest_message(session: Session, user_id: uuid.UUID, message: InboundMessage
     if not extracted.is_actionable:
         record_classification = EmailClassification.needs_review
         _record(session, user_id, message, record_classification, None)
-        if message.date_window is None:
+        if message.date_window is None and reread != EmailClassification.needs_review:
             _notify(
                 session,
                 user_id,
@@ -181,7 +192,17 @@ def ingest_message(session: Session, user_id: uuid.UUID, message: InboundMessage
         EmailClassification.cancellation: "Marked a booking cancelled",
     }[classification]
     if message.date_window is None:
-        _notify(session, user_id, "booking_import", verb, f"{booking.provider}: {booking.confirmation_reference or booking.category.value}")
+        label = f"{booking.provider}: {booking.confirmation_reference or booking.category.value}"
+        if booking.travel_space_id is None and classification != EmailClassification.cancellation:
+            _notify(
+                session,
+                user_id,
+                PENDING_KIND,
+                "A booking isn't on your itinerary yet",
+                f"{label}. Open it and add it to a trip.",
+            )
+        else:
+            _notify(session, user_id, "booking_import", verb, label)
     return IngestResult(
         status="imported",
         classification=classification,

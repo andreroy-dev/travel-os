@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     # Private Supabase Storage bucket for wallet files. Set both to store files off-server.
     supabase_service_key: str | None = None
     storage_bucket: str = "documents"
-    gmail_sync_limit: int = 60
+    gmail_sync_limit: int = 100
 
     def cors_list(self) -> list[str]:
         if self.cors_origins.strip() == "*":

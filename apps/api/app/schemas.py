@@ -504,3 +504,19 @@ def reject_large_details(details: dict | None) -> None:
         from app.core.errors import AppError
 
         raise AppError(422, "Booking details are too large.")
+
+
+class PendingBookingOut(BookingOut):
+    suggested_space_id: UUID | None = None
+    suggested_space_title: str | None = None
+
+
+class AddToItineraryIn(BaseModel):
+    travel_space_id: UUID | None = None
+
+
+class FiledBookingOut(BaseModel):
+    booking_id: UUID
+    travel_space_id: UUID
+    travel_space_title: str
+    created_space: bool

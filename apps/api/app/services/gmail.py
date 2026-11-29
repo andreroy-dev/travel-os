@@ -26,9 +26,15 @@ _AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 _TOKEN_URL = "https://oauth2.googleapis.com/token"
 _LIST_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
 _PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
+# Subject words alone missed flights titled "Your trip to Vienna" or "Ticket receipt",
+# so the search also covers well-known airline and booking senders.
 _QUERY = (
-    "newer_than:120d (subject:confirmation OR subject:booking OR subject:reservation "
-    "OR subject:itinerary OR subject:e-ticket)"
+    "newer_than:120d (subject:(confirmation OR confirmed OR booking OR booked OR reservation "
+    'OR itinerary OR e-ticket OR eticket OR ticket OR flight OR "boarding pass" OR receipt '
+    'OR "your trip" OR "your stay") '
+    "OR from:(airlines OR airways OR airline OR booking.com OR agoda OR cleartrip OR makemytrip "
+    "OR smartbuy OR expedia OR trip.com OR emirates OR lufthansa OR ryanair OR easyjet "
+    "OR skyscanner OR airbnb OR getyourguide OR omio OR trainline))"
 )
 
 

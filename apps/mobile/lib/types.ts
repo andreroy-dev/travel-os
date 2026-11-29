@@ -208,3 +208,8 @@ export type StayCoverage = {
   total_nights: number;
   covered_nights: number;
 };
+
+export type PendingBooking = Booking & {
+  suggested_space_id: string | null;
+  suggested_space_title: string | null;
+};

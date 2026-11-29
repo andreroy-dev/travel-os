@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { HomeSituation } from '@/components/HomeSituation';
+import { PendingBookings } from '@/components/PendingBookings';
 import { Appear, PressableScale, SkeletonList } from '@/components/motion';
 import { Muted, Screen, serif, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -162,6 +163,8 @@ export default function HomeScreen() {
           <Muted>Your next trips and travel history are below.</Muted>
         </View>
       ) : null}
+
+      {loaded ? <PendingBookings token={token} onChanged={load} /> : null}
 
       {loaded && dashboard ? <HomeSituation dashboard={dashboard} /> : null}
 
