@@ -35,7 +35,7 @@ def upgrade() -> None:
         op.bulk_insert(
             members,
             [
-                {"id": uuid.uuid4(), "travel_space_id": space_id, "user_id": user_id, "role": "owner"}
+                {"id": uuid.uuid4(), "travel_space_id": uuid.UUID(str(space_id)), "user_id": uuid.UUID(str(user_id)), "role": "owner"}
                 for space_id, user_id in rows
             ],
         )
