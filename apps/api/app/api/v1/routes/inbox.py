@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse
 from pypdf import PdfReader
 from sqlalchemy import select
 
+from app.services.slots import slot_reminders
 from app.api.deps import CurrentUser, DbSession, Today
 from app.api.ownership import owned
 from app.core.config import get_settings
@@ -341,6 +342,7 @@ def list_reminders(user: CurrentUser, session: DbSession, today: Today) -> list[
     )
     documents = list(session.scalars(select(TravelDocument).where(TravelDocument.user_id == user.id)).all())
     notes.extend(document_reminders(documents, today))
+    notes.extend(slot_reminders(session, user.id, today))
     existing = {
         (note.kind, note.body)
         for note in session.scalars(

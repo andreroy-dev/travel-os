@@ -18,6 +18,7 @@ from app.core.errors import AppError
 from app.models import Booking, TravelSpace, TripMember, User
 from app.models.entities import AuditLog
 from app.services.audit import record_audit
+from app.services.slots import drop_votes
 
 router = APIRouter()
 
@@ -126,6 +127,7 @@ def remove_member(space_id: UUID, member_id: UUID, user: CurrentUser, session: D
     space = require_space(session, space_id, user.id, Role.owner)
     member = _member(session, space, member_id)
     keep_personal_copies(session, space, member_id)
+    drop_votes(session, space.id, member_id)
     record_audit(session, user.id, "member", member_id, "removed", travel_space_id=space.id, summary="Removed from the trip")
     session.delete(member)
     session.commit()
@@ -139,6 +141,7 @@ def leave_trip(space_id: UUID, user: CurrentUser, session: DbSession) -> Respons
         raise AppError(400, "The owner cannot leave the trip. Delete or archive it instead.")
     member = _member(session, space, user.id)
     keep_personal_copies(session, space, user.id)
+    drop_votes(session, space.id, user.id)
     record_audit(session, user.id, "member", user.id, "left", travel_space_id=space.id, summary="Left the trip")
     session.delete(member)
     session.commit()

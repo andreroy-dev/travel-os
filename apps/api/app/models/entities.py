@@ -599,3 +599,105 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now(), index=True
     )
+
+
+class SlotKind(str, enum.Enum):
+    stay = "stay"
+    transport = "transport"
+    activity = "activity"
+    restaurant = "restaurant"
+    other = "other"
+
+
+class SlotStatus(str, enum.Enum):
+    open = "open"  # shown as "Suggested"
+    decided = "decided"  # decided, not booked
+    booked = "booked"
+
+
+class TripInvite(Base):
+    """A shareable link that adds whoever opens it to the trip with a fixed role."""
+
+    __tablename__ = "trip_invites"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    travel_space_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("travel_spaces.id", ondelete="CASCADE"), index=True
+    )
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    role: Mapped[TripRole] = mapped_column(enum_column(TripRole), default=TripRole.contributor)
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+
+
+class Slot(Base):
+    """A decision the group has to make: where to stay, how to get there, what to do on a day."""
+
+    __tablename__ = "slots"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    travel_space_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("travel_spaces.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[SlotKind] = mapped_column(enum_column(SlotKind), default=SlotKind.other)
+    day: Mapped[date | None] = mapped_column(Date)
+    deadline: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[SlotStatus] = mapped_column(enum_column(SlotStatus), default=SlotStatus.open)
+    decided_option_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("bookings.id", ondelete="SET NULL")
+    )
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+
+
+class SlotOption(Base):
+    __tablename__ = "slot_options"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    slot_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("slots.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(160))
+    notes: Mapped[str | None] = mapped_column(Text)
+    estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    suggested_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+
+
+class SlotVote(Base):
+    """One vote per person per slot; changing it moves the vote to another option."""
+
+    __tablename__ = "slot_votes"
+    __table_args__ = (UniqueConstraint("slot_id", "user_id", name="uq_slot_vote"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    slot_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("slots.id", ondelete="CASCADE"), index=True
+    )
+    option_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("slot_options.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )

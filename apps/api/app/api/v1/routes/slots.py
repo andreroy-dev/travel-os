@@ -1,0 +1,404 @@
+"""Invites and shared decisions: slots, options and votes (PRD Phase 5, Parts F3 and T)."""
+
+import secrets
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from uuid import UUID
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from app.api.deps import CurrentUser, DbSession
+from app.api.permissions import Role, require_space, role_in_space
+from app.core.errors import AppError
+from app.models import (
+    Booking,
+    Slot,
+    SlotKind,
+    SlotOption,
+    SlotStatus,
+    SlotVote,
+    TravelSpace,
+    TripInvite,
+    TripMember,
+    User,
+)
+from app.services.audit import record_audit
+from app.services.slots import LABELS, decide, leaders, notify_members, voter_ids
+from app.services.notify import notify
+
+router = APIRouter()
+
+INVITE_DAYS = 14
+INVITABLE = {Role.editor, Role.contributor, Role.viewer}
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+# ---------------------------------------------------------------- invites
+
+
+class InviteIn(BaseModel):
+    role: Role = Role.contributor
+    days: int = Field(default=INVITE_DAYS, ge=1, le=60)
+
+
+class InviteOut(BaseModel):
+    id: UUID
+    token: str
+    role: Role
+    expires_at: datetime
+    revoked: bool
+
+
+class InvitePreview(BaseModel):
+    trip_title: str
+    invited_by: str | None
+    role: Role
+    already_member: bool
+
+
+class AcceptOut(BaseModel):
+    travel_space_id: UUID
+    role: Role
+
+
+def _invite_out(i: TripInvite) -> InviteOut:
+    return InviteOut(
+        id=i.id, token=i.token, role=i.role, expires_at=i.expires_at, revoked=i.revoked_at is not None
+    )
+
+
+def _live_invite(session, token: str) -> TripInvite:
+    invite = session.scalar(select(TripInvite).where(TripInvite.token == token))
+    if invite is None:
+        raise AppError(404, "This invite does not exist.")
+    if invite.revoked_at is not None or _aware(invite.expires_at) < datetime.now(UTC):
+        raise AppError(410, "This invite has expired or was withdrawn.")
+    return invite
+
+
+@router.post("/travel-spaces/{space_id}/invites", response_model=InviteOut, status_code=201)
+def create_invite(space_id: UUID, body: InviteIn, session: DbSession, user: CurrentUser):
+    space = require_space(session, space_id, user.id, Role.owner)
+    if body.role not in INVITABLE:
+        raise AppError(422, "Invite someone as editor, contributor or viewer.")
+    invite = TripInvite(
+        travel_space_id=space.id,
+        token=secrets.token_urlsafe(24),
+        role=body.role,
+        created_by_id=user.id,
+        expires_at=datetime.now(UTC) + timedelta(days=body.days),
+    )
+    session.add(invite)
+    session.flush()
+    record_audit(
+        session, user.id, "invite", invite.id, "created", travel_space_id=space.id,
+        summary=f"Created an invite link ({body.role.value})",
+    )
+    session.commit()
+    return _invite_out(invite)
+
+
+@router.get("/travel-spaces/{space_id}/invites", response_model=list[InviteOut])
+def list_invites(space_id: UUID, session: DbSession, user: CurrentUser):
+    require_space(session, space_id, user.id, Role.owner)
+    rows = session.scalars(
+        select(TripInvite)
+        .where(TripInvite.travel_space_id == space_id, TripInvite.revoked_at.is_(None))
+        .order_by(TripInvite.created_at.desc())
+    ).all()
+    return [_invite_out(i) for i in rows if _aware(i.expires_at) >= datetime.now(UTC)]
+
+
+@router.delete("/travel-spaces/{space_id}/invites/{invite_id}", status_code=204)
+def revoke_invite(space_id: UUID, invite_id: UUID, session: DbSession, user: CurrentUser):
+    require_space(session, space_id, user.id, Role.owner)
+    invite = session.get(TripInvite, invite_id)
+    if invite is None or invite.travel_space_id != space_id:
+        raise AppError(404, "Not found.")
+    if invite.revoked_at is None:
+        invite.revoked_at = datetime.now(UTC)
+        record_audit(
+            session, user.id, "invite", invite.id, "revoked", travel_space_id=space_id,
+            summary="Withdrew an invite link",
+        )
+        session.commit()
+
+
+@router.get("/invites/{token}", response_model=InvitePreview)
+def preview_invite(token: str, session: DbSession, user: CurrentUser):
+    invite = _live_invite(session, token)
+    space = session.get(TravelSpace, invite.travel_space_id)
+    inviter = session.get(User, invite.created_by_id) if invite.created_by_id else None
+    return InvitePreview(
+        trip_title=space.title,
+        invited_by=inviter.display_name if inviter else None,
+        role=invite.role,
+        already_member=role_in_space(session, space, user.id) is not None,
+    )
+
+
+@router.post("/invites/{token}/accept", response_model=AcceptOut)
+def accept_invite(token: str, session: DbSession, user: CurrentUser):
+    invite = _live_invite(session, token)
+    space = session.get(TravelSpace, invite.travel_space_id)
+    existing = role_in_space(session, space, user.id)
+    if existing is not None:  # opening your own or an already-used link changes nothing
+        return AcceptOut(travel_space_id=space.id, role=existing)
+    session.add(
+        TripMember(
+            travel_space_id=space.id, user_id=user.id, role=invite.role,
+            invited_by_id=invite.created_by_id,
+        )
+    )
+    record_audit(
+        session, user.id, "member", user.id, "joined", travel_space_id=space.id,
+        summary=f"{user.display_name} joined as {invite.role.value}",
+    )
+    notify_members(
+        session, space, user.id, "member_joined", "Someone joined your trip",
+        f"{user.display_name} joined {space.title}.", only={space.user_id},
+    )
+    session.commit()
+    return AcceptOut(travel_space_id=space.id, role=invite.role)
+
+
+# ------------------------------------------------------------------ slots
+
+
+class SlotIn(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    kind: SlotKind = SlotKind.other
+    day: date | None = None
+    deadline: date | None = None
+
+
+class OptionIn(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    notes: str | None = None
+    estimated_cost: Decimal | None = None
+    currency: str | None = Field(default=None, max_length=3)
+
+
+class VoteIn(BaseModel):
+    option_id: UUID
+
+
+class CloseIn(BaseModel):
+    option_id: UUID | None = None
+
+
+class BookIn(BaseModel):
+    booking_id: UUID
+
+
+class OptionOut(BaseModel):
+    id: UUID
+    title: str
+    notes: str | None
+    estimated_cost: Decimal | None
+    currency: str | None
+    suggested_by: str | None
+    votes: int
+    leading: bool
+    chosen: bool
+
+
+class SlotOut(BaseModel):
+    id: UUID
+    travel_space_id: UUID
+    title: str
+    kind: SlotKind
+    day: date | None
+    deadline: date | None
+    status: SlotStatus
+    label: str
+    options: list[OptionOut]
+    my_vote: UUID | None
+    voters: int
+    voted: int
+    tie: bool
+    decided_option_id: UUID | None
+    booking_id: UUID | None
+
+
+def _slot_out(session, space: TravelSpace, slot: Slot, user_id: UUID) -> SlotOut:
+    voters = voter_ids(session, space)
+    options = session.scalars(
+        select(SlotOption).where(SlotOption.slot_id == slot.id).order_by(SlotOption.created_at)
+    ).all()
+    votes = session.scalars(select(SlotVote).where(SlotVote.slot_id == slot.id)).all()
+    counted = [v for v in votes if v.user_id in voters]
+    top = set(leaders(session, slot, voters))
+    names = {
+        u.id: u.display_name
+        for u in session.scalars(
+            select(User).where(User.id.in_({o.suggested_by_id for o in options if o.suggested_by_id}))
+        )
+    }
+    mine = next((v.option_id for v in votes if v.user_id == user_id), None)
+    return SlotOut(
+        id=slot.id, travel_space_id=slot.travel_space_id, title=slot.title, kind=slot.kind,
+        day=slot.day, deadline=slot.deadline, status=slot.status, label=LABELS[slot.status],
+        options=[
+            OptionOut(
+                id=o.id, title=o.title, notes=o.notes, estimated_cost=o.estimated_cost,
+                currency=o.currency, suggested_by=names.get(o.suggested_by_id),
+                votes=sum(1 for v in counted if v.option_id == o.id),
+                leading=o.id in top, chosen=o.id == slot.decided_option_id,
+            )
+            for o in options
+        ],
+        my_vote=mine, voters=len(voters), voted=len(counted), tie=len(top) > 1,
+        decided_option_id=slot.decided_option_id, booking_id=slot.booking_id,
+    )
+
+
+def _slot(session, slot_id: UUID, user_id: UUID, need: Role) -> tuple[Slot, TravelSpace]:
+    slot = session.get(Slot, slot_id)
+    if slot is None:
+        raise AppError(404, "Not found.")
+    return slot, require_space(session, slot.travel_space_id, user_id, need)
+
+
+@router.post("/travel-spaces/{space_id}/slots", response_model=SlotOut, status_code=201)
+def create_slot(space_id: UUID, body: SlotIn, session: DbSession, user: CurrentUser):
+    space = require_space(session, space_id, user.id, Role.contributor)
+    slot = Slot(
+        travel_space_id=space.id, title=body.title.strip(), kind=body.kind, day=body.day,
+        deadline=body.deadline, created_by_id=user.id,
+    )
+    session.add(slot)
+    session.flush()
+    record_audit(
+        session, user.id, "slot", slot.id, "created", travel_space_id=space.id,
+        summary=f"Opened a decision: {slot.title}",
+    )
+    notify_members(
+        session, space, user.id, "slot_new", "New decision to weigh in on",
+        f"{user.display_name} opened \"{slot.title}\" on {space.title}.",
+    )
+    session.commit()
+    return _slot_out(session, space, slot, user.id)
+
+
+@router.get("/travel-spaces/{space_id}/slots", response_model=list[SlotOut])
+def list_slots(space_id: UUID, session: DbSession, user: CurrentUser):
+    space = require_space(session, space_id, user.id, Role.viewer)
+    rows = session.scalars(
+        select(Slot).where(Slot.travel_space_id == space.id).order_by(Slot.created_at)
+    ).all()
+    return [_slot_out(session, space, s, user.id) for s in rows]
+
+
+@router.post("/slots/{slot_id}/options", response_model=SlotOut, status_code=201)
+def add_option(slot_id: UUID, body: OptionIn, session: DbSession, user: CurrentUser):
+    slot, space = _slot(session, slot_id, user.id, Role.contributor)
+    if slot.status != SlotStatus.open:
+        raise AppError(409, "This decision is closed. Reopen it to add options.")
+    option = SlotOption(
+        slot_id=slot.id, title=body.title.strip(), notes=body.notes,
+        estimated_cost=body.estimated_cost, currency=(body.currency or "").upper() or None,
+        suggested_by_id=user.id,
+    )
+    session.add(option)
+    session.flush()
+    record_audit(
+        session, user.id, "slot", slot.id, "option_added", travel_space_id=space.id,
+        summary=f"Suggested {option.title} for {slot.title}",
+    )
+    notify_members(
+        session, space, user.id, "slot_option", "New suggestion",
+        f"{user.display_name} suggested {option.title} for {slot.title}.",
+    )
+    session.commit()
+    return _slot_out(session, space, slot, user.id)
+
+
+@router.post("/slots/{slot_id}/vote", response_model=SlotOut)
+def vote(slot_id: UUID, body: VoteIn, session: DbSession, user: CurrentUser):
+    slot, space = _slot(session, slot_id, user.id, Role.contributor)
+    if slot.status == SlotStatus.booked:
+        raise AppError(409, "This is already booked.")
+    option = session.get(SlotOption, body.option_id)
+    if option is None or option.slot_id != slot.id:
+        raise AppError(404, "That option is not on this decision.")
+    row = session.scalar(
+        select(SlotVote).where(SlotVote.slot_id == slot.id, SlotVote.user_id == user.id)
+    )
+    if row is None:
+        session.add(SlotVote(slot_id=slot.id, option_id=option.id, user_id=user.id))
+    elif row.option_id != option.id:
+        row.option_id = option.id
+        row.updated_at = datetime.now(UTC)
+    record_audit(
+        session, user.id, "slot", slot.id, "voted", travel_space_id=space.id,
+        summary=f"Voted for {option.title} on {slot.title}",
+    )
+    if (
+        slot.status == SlotStatus.decided
+        and option.id != slot.decided_option_id
+        and user.id != space.user_id
+    ):
+        notify(
+            session, space.user_id, "slot_vote_changed", "A vote changed after you decided",
+            f"{user.display_name} now prefers {option.title} for {slot.title}. Reopen the decision?",
+        )
+    session.commit()
+    return _slot_out(session, space, slot, user.id)
+
+
+@router.post("/slots/{slot_id}/close", response_model=SlotOut)
+def close_slot(slot_id: UUID, body: CloseIn, session: DbSession, user: CurrentUser):
+    slot, space = _slot(session, slot_id, user.id, Role.owner)
+    if slot.status != SlotStatus.open:
+        raise AppError(409, "This decision is already closed.")
+    option = decide(session, space, slot, body.option_id)
+    record_audit(
+        session, user.id, "slot", slot.id, "decided", travel_space_id=space.id,
+        summary=f"Decided {option.title} for {slot.title}",
+    )
+    notify_members(
+        session, space, user.id, "slot_decided", "Decision made",
+        f"{option.title} is chosen for {slot.title} on {space.title}. Not booked yet.",
+    )
+    session.commit()
+    return _slot_out(session, space, slot, user.id)
+
+
+@router.post("/slots/{slot_id}/reopen", response_model=SlotOut)
+def reopen_slot(slot_id: UUID, session: DbSession, user: CurrentUser):
+    slot, space = _slot(session, slot_id, user.id, Role.owner)
+    if slot.status != SlotStatus.decided:
+        raise AppError(409, "Only a decided, unbooked decision can be reopened.")
+    slot.status = SlotStatus.open
+    slot.decided_option_id = None
+    slot.decided_at = None
+    record_audit(
+        session, user.id, "slot", slot.id, "reopened", travel_space_id=space.id,
+        summary=f"Reopened {slot.title}",
+    )
+    session.commit()
+    return _slot_out(session, space, slot, user.id)
+
+
+@router.post("/slots/{slot_id}/book", response_model=SlotOut)
+def mark_booked(slot_id: UUID, body: BookIn, session: DbSession, user: CurrentUser):
+    slot, space = _slot(session, slot_id, user.id, Role.editor)
+    if slot.status != SlotStatus.decided:
+        raise AppError(409, "Decide an option before marking it booked.")
+    booking = session.get(Booking, body.booking_id)
+    if booking is None or booking.travel_space_id != space.id:
+        raise AppError(404, "That booking is not on this trip.")
+    slot.status = SlotStatus.booked
+    slot.booking_id = booking.id
+    record_audit(
+        session, user.id, "slot", slot.id, "booked", travel_space_id=space.id,
+        summary=f"Booked {slot.title}",
+    )
+    session.commit()
+    return _slot_out(session, space, slot, user.id)
