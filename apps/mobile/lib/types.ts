@@ -289,3 +289,49 @@ export type TripSuggestion = {
   headline: string;
   suggested_title: string;
 };
+
+export type LedgerBalance = {
+  user_id: string;
+  display_name: string;
+  is_you: boolean;
+  paid: string;
+  owed: string;
+  settled: string;
+  net: string;
+};
+export type LedgerTransfer = {
+  from_user_id: string;
+  from_name: string;
+  to_user_id: string;
+  to_name: string;
+  amount: string;
+};
+export type LedgerExpense = {
+  id: string;
+  name: string;
+  category: string;
+  spent_on: string;
+  amount: string;
+  currency: string;
+  ledger_amount: string;
+  fx_rate: string;
+  fx_date: string | null;
+  paid_by: string | null;
+  paid_by_name: string;
+  splits: { user_id: string | null; name: string; ledger_amount: string }[];
+};
+export type LedgerPayment = {
+  id: string;
+  from_name: string;
+  to_name: string;
+  amount: string;
+  paid_on: string;
+};
+export type Ledger = {
+  currency: string | null;
+  can_change_currency: boolean;
+  balances: LedgerBalance[];
+  transfers: LedgerTransfer[];
+  expenses: LedgerExpense[];
+  payments: LedgerPayment[];
+};

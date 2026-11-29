@@ -116,6 +116,7 @@ function RootNavigator() {
         <Stack.Screen name="living/[id]" options={{ title: 'Living' }} />
         <Stack.Screen name="memories/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
+        <Stack.Screen name="ledger/[id]" options={{ title: 'Shared costs', headerBackTitle: 'Back' }} />
         <Stack.Screen name="map" options={{ headerShown: false }} />
         <Stack.Screen name="document/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />

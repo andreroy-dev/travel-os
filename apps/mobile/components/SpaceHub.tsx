@@ -107,6 +107,7 @@ export function SpaceHub({
       tint: '#0f6e56',
       onPress: () => go(`/expenses?space=${id}`),
     },
+    { key: 'ledger', label: 'Split costs', value: 'Who owes whom', icon: 'person.2.circle.fill', tint: '#2f7a5a', onPress: () => go(`/ledger/${id}`) },
     { key: 'people', label: 'People', value: 'Members and invite links', icon: 'person.2.fill', tint: '#a8497a', onPress: () => go(`/people/${id}`) },
     { key: 'decisions', label: 'Decisions', value: 'Suggest, vote, book', icon: 'checkmark.seal.fill', tint: '#7a6a1f', onPress: () => go(`/decisions/${id}`) },
     { key: 'activity', label: 'Activity', value: 'Who changed what', icon: 'clock.arrow.circlepath', tint: '#4a6a7a', onPress: () => go(`/activity/${id}`) },

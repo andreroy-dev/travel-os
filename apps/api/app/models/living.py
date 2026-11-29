@@ -72,6 +72,11 @@ class Expense(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     currency: Mapped[str] = mapped_column(String(3))
     spent_on: Mapped[date] = mapped_column(Date)
+    # Shared-ledger fields. Rows entered before the ledger existed leave these empty and stay personal.
+    paid_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    ledger_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))  # amount in the trip's ledger currency
+    fx_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))  # ledger units per 1 unit of `currency`, fixed at entry
+    fx_date: Mapped[str | None] = mapped_column(String(10))  # date of the rate table, or "manual"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -83,6 +88,25 @@ class ExpenseSplit(Base):
     expense_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("expenses.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(120))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    member_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    ledger_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LedgerPayment(Base):
+    """Money one member handed to another to settle up, in the trip's ledger currency."""
+
+    __tablename__ = "ledger_payments"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)  # who recorded it
+    travel_space_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("travel_spaces.id", ondelete="CASCADE"), index=True
+    )
+    from_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"))
+    to_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    paid_on: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
