@@ -94,6 +94,7 @@ def create_invite(space_id: UUID, body: InviteIn, session: DbSession, user: Curr
         expires_at=datetime.now(UTC) + timedelta(days=body.days),
     )
     session.add(invite)
+    space.is_group = True
     session.flush()
     record_audit(
         session, user.id, "invite", invite.id, "created", travel_space_id=space.id,
@@ -149,6 +150,7 @@ def accept_invite(token: str, session: DbSession, user: CurrentUser):
     existing = role_in_space(session, space, user.id)
     if existing is not None:  # opening your own or an already-used link changes nothing
         return AcceptOut(travel_space_id=space.id, role=existing)
+    space.is_group = True
     session.add(
         TripMember(
             travel_space_id=space.id, user_id=user.id, role=invite.role,

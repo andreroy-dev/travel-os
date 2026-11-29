@@ -94,7 +94,7 @@ class ExpenseSplit(Base):
 
 
 class LedgerPayment(Base):
-    """Money one member handed to another to settle up, in the trip's ledger currency."""
+    """Money one member handed to another to settle up, in the currency of the debt it clears."""
 
     __tablename__ = "ledger_payments"
 
@@ -106,6 +106,7 @@ class LedgerPayment(Base):
     from_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"))
     to_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str | None] = mapped_column(String(3))
     paid_on: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

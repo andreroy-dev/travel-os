@@ -29,6 +29,7 @@ export default function NewSpaceScreen() {
   const [start, setStart] = useState<Date | null>(null);
   const [end, setEnd] = useState<Date | null>(null);
   const [month, setMonth] = useState<string | null>(null);
+  const [group, setGroup] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -40,6 +41,7 @@ export default function NewSpaceScreen() {
         setStart(dateFromIso(space.start_date));
         setEnd(dateFromIso(space.end_date));
         setMonth(space.approx_month ?? null);
+        setGroup(Boolean(space.is_group));
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load this space.'));
   }, [token, id]);
@@ -61,6 +63,7 @@ export default function NewSpaceScreen() {
           start_date: start ? isoDate(start) : null,
           end_date: end ? isoDate(end) : null,
           approx_month: start ? null : month,
+          ...(editing ? {} : { is_group: group }),
         },
       });
       router.back();
@@ -76,6 +79,24 @@ export default function NewSpaceScreen() {
       <Stack.Screen options={{ title: editing ? 'Edit trip' : 'New trip' }} />
       {!editing ? <TripSuggestions token={token} withSync /> : null}
       <Field label="Trip name" value={title} onChangeText={setTitle} placeholder="Lisbon with Sam" />
+      {!editing ? (
+        <View style={{ gap: 8 }}>
+          <Text style={styles.label}>Who is coming?</Text>
+          <View style={styles.pills}>
+            {[
+              { on: !group, label: 'Just me', set: false },
+              { on: group, label: 'With others', set: true },
+            ].map((o) => (
+              <Pressable key={o.label} onPress={() => setGroup(o.set)} style={[styles.pill, o.on && styles.pillOn]}>
+                <Text style={[styles.pillText, o.on && styles.pillTextOn]}>{o.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.hint}>
+            {group ? 'Unlocks trip expenses, decisions and shared planning.' : 'You can invite people later and turn those on.'}
+          </Text>
+        </View>
+      ) : null}
       <DateField label="Starts" value={start} onChange={setStart} placeholder="Not decided yet" />
       <DateField label="Ends" value={end} onChange={setEnd} placeholder="Not decided yet" minimumDate={start} />
       {!start ? (
@@ -101,6 +122,7 @@ export default function NewSpaceScreen() {
 
 const styles = StyleSheet.create({
   label: { color: theme.muted, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
+  hint: { color: theme.muted, fontSize: 13 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: {
     backgroundColor: '#fff',

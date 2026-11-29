@@ -94,7 +94,9 @@ export function SpaceHub({
     },
   ];
 
-  const tiles: { key: string; label: string; value: string; icon: SFSymbol; tint: string; onPress: () => void }[] = [
+  const isGroup = Boolean(space.is_group);
+  const groupOnly = ['ledger', 'people', 'decisions', 'activity'];
+  const allTiles: { key: string; label: string; value: string; icon: SFSymbol; tint: string; onPress: () => void }[] = [
     {
       key: 'money',
       label: 'Expenses',
@@ -107,7 +109,7 @@ export function SpaceHub({
       tint: '#0f6e56',
       onPress: () => go(`/expenses?space=${id}`),
     },
-    { key: 'ledger', label: 'Split costs', value: 'Who owes whom', icon: 'person.2.circle.fill', tint: '#2f7a5a', onPress: () => go(`/ledger/${id}`) },
+    { key: 'ledger', label: 'Trip expenses', value: 'Shared costs and who owes whom', icon: 'person.2.circle.fill', tint: '#2f7a5a', onPress: () => go(`/ledger/${id}`) },
     { key: 'people', label: 'People', value: 'Members and invite links', icon: 'person.2.fill', tint: '#a8497a', onPress: () => go(`/people/${id}`) },
     { key: 'decisions', label: 'Decisions', value: 'Suggest, vote, book', icon: 'checkmark.seal.fill', tint: '#7a6a1f', onPress: () => go(`/decisions/${id}`) },
     { key: 'activity', label: 'Activity', value: 'Who changed what', icon: 'clock.arrow.circlepath', tint: '#4a6a7a', onPress: () => go(`/activity/${id}`) },
@@ -145,6 +147,7 @@ export function SpaceHub({
       onPress: () => router.push({ pathname: '/living/[id]', params: { id } }),
     },
   ];
+  const tiles = allTiles.filter((t) => isGroup || !groupOnly.includes(t.key));
 
   return (
     <View style={{ gap: 16 }}>
@@ -246,7 +249,7 @@ export function SpaceHub({
         {(
           [
             ['Edit name, dates and destination', 'pencil', () => go(`/new-space?id=${id}`)],
-            ['Invite people', 'person.badge.plus', () => go(`/people/${id}`)],
+            [isGroup ? 'Invite people' : 'Make it a group trip and invite people', 'person.badge.plus', () => go(`/people/${id}`)],
             ['Merge another space into this one', 'arrow.triangle.merge', () => go(`/merge-space?id=${id}`)],
             ...(archived
               ? ([['Restore to active', 'arrow.uturn.backward', onRestore]] as const)

@@ -1,10 +1,13 @@
-"""Shared expense ledger for a trip.
+"""Trip expenses: the shared ledger for a group trip.
 
-One trip currency. Each expense stores the rate used on the day it was entered,
-so a balance never shifts later. Splits point at members, and balances follow
-real people. Amounts are split in cents so balances always add up to zero.
+Every expense stays in the currency it was paid in, and balances are kept per
+currency, so owing EUR 200 and ZAR 2,009 to the same person are two separate
+debts. Each person only sees their own position: what they owe, what they are
+owed, and the payments they were part of. Trip expenses they are not included
+in still show, flagged as not including them.
 """
 
+from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -19,13 +22,13 @@ from app.core.errors import AppError
 from app.models import TravelSpace, TripMember, User
 from app.models.living import CostCategory, Expense, ExpenseSplit, LedgerPayment
 from app.services.audit import record_audit
-from app.services.fx import latest_rates
 from app.services.money import even_split, money_text
 from app.services.validation import ensure_currency
 
 router = APIRouter()
 
 MAX_SHARES = 30
+ZERO = Decimal("0.00")
 
 
 class LedgerExpenseIn(BaseModel):
@@ -36,42 +39,20 @@ class LedgerExpenseIn(BaseModel):
     spent_on: date
     paid_by_user_id: UUID | None = None
     split_member_ids: list[UUID] | None = None
-    rate: Decimal | None = Field(default=None, gt=0)  # ledger units per 1 unit of `currency`
 
 
 class PaymentIn(BaseModel):
     from_user_id: UUID
     to_user_id: UUID
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    paid_on: date | None = None
-
-
-class CurrencyIn(BaseModel):
     currency: str
+    paid_on: date | None = None
 
 
 def _member_names(session, space: TravelSpace) -> dict[UUID, str]:
     ids = {space.user_id, *session.scalars(select(TripMember.user_id).where(TripMember.travel_space_id == space.id))}
     users = session.scalars(select(User).where(User.id.in_(ids))).all()
     return {u.id: (u.display_name or u.email) for u in users}
-
-
-def _rate(session, currency: str, ledger: str, manual: Decimal | None) -> tuple[Decimal, str]:
-    if currency == ledger:
-        return Decimal("1"), "same"
-    if manual is not None:
-        return manual.quantize(Decimal("0.00000001")), "manual"
-    payload = latest_rates(session)
-    table = (payload or {}).get("rates", {})
-    table = {"EUR": 1, **{k.upper(): v for k, v in table.items()}}
-    have, want = table.get(currency), table.get(ledger)
-    if not have or not want:
-        raise AppError(
-            422,
-            f"No exchange rate for {currency} to {ledger} is available. Enter the rate you used.",
-        )
-    rate = (Decimal(str(want)) / Decimal(str(have))).quantize(Decimal("0.00000001"))
-    return rate, str((payload or {}).get("date", ""))
 
 
 def _ledger_expenses(session, space_id: UUID) -> list[Expense]:
@@ -84,113 +65,129 @@ def _ledger_expenses(session, space_id: UUID) -> list[Expense]:
     )
 
 
-def suggest_transfers(net: dict[UUID, Decimal]) -> list[tuple[UUID, UUID, Decimal]]:
-    """Fewest-payments settle-up: the biggest debtor pays the biggest creditor."""
-    debtors = sorted(((u, -v) for u, v in net.items() if v < 0), key=lambda x: -x[1])
-    creditors = sorted(((u, v) for u, v in net.items() if v > 0), key=lambda x: -x[1])
-    out = []
-    i = j = 0
-    debtors = [list(d) for d in debtors]
-    creditors = [list(c) for c in creditors]
-    while i < len(debtors) and j < len(creditors):
-        pay = min(debtors[i][1], creditors[j][1])
-        if pay > 0:
-            out.append((debtors[i][0], creditors[j][0], pay))
-        debtors[i][1] -= pay
-        creditors[j][1] -= pay
-        if debtors[i][1] == 0:
-            i += 1
-        if creditors[j][1] == 0:
-            j += 1
-    return out
+def _pair_balances(expenses, splits, payments) -> dict[tuple[str, UUID, UUID], Decimal]:
+    """Net debt per (currency, debtor, creditor): positive means the debtor still owes."""
+    debt: dict[tuple[str, UUID, UUID], Decimal] = defaultdict(lambda: ZERO)
+    for e in expenses:
+        for s in splits.get(e.id, []):
+            if s.member_user_id and e.paid_by and s.member_user_id != e.paid_by:
+                debt[(e.currency, s.member_user_id, e.paid_by)] += s.amount
+    for p in payments:
+        if p.currency:
+            debt[(p.currency, p.from_user_id, p.to_user_id)] -= p.amount
+    net: dict[tuple[str, UUID, UUID], Decimal] = {}
+    for (cur, a, b), v in debt.items():
+        if (cur, b, a) in net:
+            continue
+        v = v - debt.get((cur, b, a), ZERO)
+        if v > 0:
+            net[(cur, a, b)] = v
+        elif v < 0:
+            net[(cur, b, a)] = -v
+    return net
 
 
 def _view(session, space: TravelSpace, me: UUID) -> dict:
     names = _member_names(session, space)
     expenses = _ledger_expenses(session, space.id)
-    splits = {}
+    splits: dict[UUID, list[ExpenseSplit]] = {}
     if expenses:
         for s in session.scalars(select(ExpenseSplit).where(ExpenseSplit.expense_id.in_([e.id for e in expenses]))):
             splits.setdefault(s.expense_id, []).append(s)
     payments = list(
         session.scalars(
-            select(LedgerPayment).where(LedgerPayment.travel_space_id == space.id).order_by(LedgerPayment.paid_on.desc(), LedgerPayment.created_at.desc())
+            select(LedgerPayment)
+            .where(LedgerPayment.travel_space_id == space.id)
+            .order_by(LedgerPayment.paid_on.desc(), LedgerPayment.created_at.desc())
         ).all()
     )
-    zero = Decimal("0.00")
-    paid = {u: zero for u in names}
-    owed = {u: zero for u in names}
-    sent = {u: zero for u in names}
-    received = {u: zero for u in names}
+    name_of = lambda u: names.get(u, "Former member")  # noqa: E731
+
+    # everyone's pairwise debts, but only the ones involving me leave this function
+    pairs = _pair_balances(expenses, splits, payments)
+    mine: dict[tuple[str, UUID], Decimal] = {}  # (currency, other person) -> positive: they owe me
+    for (cur, debtor, creditor), v in pairs.items():
+        if creditor == me:
+            mine[(cur, debtor)] = v
+        elif debtor == me:
+            mine[(cur, creditor)] = -v
+    by_currency: dict[str, dict] = {}
+    for (cur, other), v in sorted(mine.items(), key=lambda kv: (kv[0][0], name_of(kv[0][1]).lower())):
+        slot = by_currency.setdefault(cur, {"currency": cur, "owed_to_you": ZERO, "you_owe": ZERO, "people": []})
+        if v > 0:
+            slot["owed_to_you"] += v
+        else:
+            slot["you_owe"] += -v
+        slot["people"].append({"user_id": other, "name": name_of(other), "amount": money_text(v)})
+    balances = [
+        {
+            "currency": cur,
+            "owed_to_you": money_text(slot["owed_to_you"]),
+            "you_owe": money_text(slot["you_owe"]),
+            "net": money_text(slot["owed_to_you"] - slot["you_owe"]),
+            "people": slot["people"],
+        }
+        for cur, slot in sorted(by_currency.items())
+    ]
+
+    expense_rows = []
+    timeline = []
     for e in expenses:
-        if e.paid_by in paid:
-            paid[e.paid_by] += e.ledger_amount
-        for s in splits.get(e.id, []):
-            if s.member_user_id in owed:
-                owed[s.member_user_id] += s.ledger_amount or zero
+        rows = splits.get(e.id, [])
+        my_split = next((s for s in rows if s.member_user_id == me), None)
+        involved = my_split is not None or e.paid_by == me
+        row = {
+            "id": e.id, "name": e.name, "category": e.category.value, "spent_on": e.spent_on,
+            "amount": money_text(e.amount), "currency": e.currency,
+            "paid_by": e.paid_by, "paid_by_name": name_of(e.paid_by), "you_paid": e.paid_by == me,
+            "involved": involved,
+            "your_share": money_text(my_split.amount) if my_split else None,
+            # what this expense did to my balance: positive means I am owed, negative means I owe
+            "your_effect": money_text(
+                (e.amount if e.paid_by == me else ZERO) - (my_split.amount if my_split else ZERO)
+            ) if involved else None,
+            "can_delete": e.user_id == me or space.user_id == me,
+            "splits": [{"user_id": s.member_user_id, "name": s.name, "amount": money_text(s.amount)} for s in rows]
+            if involved else [],
+            "split_count": len(rows),
+        }
+        expense_rows.append(row)
+        timeline.append({
+            "id": f"e-{e.id}", "kind": "expense", "at": e.created_at,
+            "text": f"{name_of(e.paid_by)} paid for {e.name}",
+            "amount": money_text(e.amount), "currency": e.currency, "involved": involved,
+        })
+    payment_rows = []
     for p in payments:
-        if p.from_user_id in sent:
-            sent[p.from_user_id] += p.amount
-        if p.to_user_id in received:
-            received[p.to_user_id] += p.amount
-    net = {u: paid[u] - owed[u] + sent[u] - received[u] for u in names}
+        if me not in (p.from_user_id, p.to_user_id):
+            continue
+        payment_rows.append({
+            "id": p.id, "from_user_id": p.from_user_id, "from_name": name_of(p.from_user_id),
+            "to_user_id": p.to_user_id, "to_name": name_of(p.to_user_id),
+            "amount": money_text(p.amount), "currency": p.currency, "paid_on": p.paid_on,
+            "you_paid": p.from_user_id == me,
+            "can_delete": me in (p.from_user_id, p.to_user_id, p.user_id) or space.user_id == me,
+        })
+        who = "You" if p.from_user_id == me else name_of(p.from_user_id)
+        whom = "you" if p.to_user_id == me else name_of(p.to_user_id)
+        timeline.append({
+            "id": f"p-{p.id}", "kind": "payment", "at": p.created_at,
+            "text": f"{who} paid {whom}", "amount": money_text(p.amount), "currency": p.currency,
+            "involved": True,
+        })
+    timeline.sort(key=lambda t: t["at"], reverse=True)
     return {
-        "currency": space.ledger_currency,
-        "can_change_currency": not expenses,
-        "balances": [
-            {
-                "user_id": u, "display_name": names[u], "is_you": u == me,
-                "paid": money_text(paid[u]), "owed": money_text(owed[u]),
-                "settled": money_text(sent[u] - received[u]), "net": money_text(net[u]),
-            }
-            for u in sorted(names, key=lambda x: names[x].lower())
-        ],
-        "transfers": [
-            {"from_user_id": a, "from_name": names[a], "to_user_id": b, "to_name": names[b], "amount": money_text(v)}
-            for a, b, v in suggest_transfers(net)
-        ],
-        "expenses": [
-            {
-                "id": e.id, "name": e.name, "category": e.category.value, "spent_on": e.spent_on,
-                "amount": money_text(e.amount), "currency": e.currency,
-                "ledger_amount": money_text(e.ledger_amount), "fx_rate": str(e.fx_rate.normalize()), "fx_date": e.fx_date,
-                "paid_by": e.paid_by, "paid_by_name": names.get(e.paid_by, "Former member"),
-                "splits": [
-                    {"user_id": s.member_user_id, "name": s.name, "ledger_amount": money_text(s.ledger_amount or zero)}
-                    for s in splits.get(e.id, [])
-                ],
-            }
-            for e in expenses
-        ],
-        "payments": [
-            {
-                "id": p.id, "from_user_id": p.from_user_id, "from_name": names.get(p.from_user_id, "Former member"),
-                "to_user_id": p.to_user_id, "to_name": names.get(p.to_user_id, "Former member"),
-                "amount": money_text(p.amount), "paid_on": p.paid_on,
-            }
-            for p in payments
-        ],
+        "members": [{"user_id": u, "name": names[u], "is_you": u == me} for u in sorted(names, key=lambda x: (x != me, names[x].lower()))],
+        "balances": balances,
+        "expenses": expense_rows,
+        "payments": payment_rows,
+        "timeline": timeline[:100],
     }
 
 
 @router.get("/travel-spaces/{space_id}/ledger")
 def read_ledger(space_id: UUID, user: CurrentUser, session: DbSession) -> dict:
     space = require_space(session, space_id, user.id, Role.viewer)
-    return _view(session, space, user.id)
-
-
-@router.put("/travel-spaces/{space_id}/ledger/currency")
-def set_currency(space_id: UUID, payload: CurrencyIn, user: CurrentUser, session: DbSession) -> dict:
-    space = require_space(session, space_id, user.id, Role.owner)
-    code = ensure_currency(payload.currency)
-    if code is None:
-        raise AppError(422, "Currency must be a three-letter code.")
-    if _ledger_expenses(session, space.id):
-        raise AppError(409, "The trip currency cannot change once expenses are recorded.")
-    space.ledger_currency = code
-    record_audit(session, user.id, "ledger", space.id, "currency_set",
-                 travel_space_id=space.id, summary=f"Set trip currency to {code}")
-    session.commit()
     return _view(session, space, user.id)
 
 
@@ -207,23 +204,18 @@ def add_expense(space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, ses
     share_ids = list(dict.fromkeys(payload.split_member_ids)) if payload.split_member_ids else list(names)
     if not share_ids or len(share_ids) > MAX_SHARES or any(m not in names for m in share_ids):
         raise AppError(422, "Split the cost between people who are on this trip.")
-    ledger = space.ledger_currency or currency
-    rate, rate_date = _rate(session, currency, ledger, payload.rate)
-    ledger_amount = (payload.amount * rate).quantize(Decimal("0.01"))
-    space.ledger_currency = ledger
     row = Expense(
         user_id=user.id, travel_space_id=space.id, name=payload.name.strip(), category=payload.category,
         amount=payload.amount, currency=currency, spent_on=payload.spent_on,
-        paid_by=payer, ledger_amount=ledger_amount, fx_rate=rate, fx_date=rate_date,
+        # ledger_amount marks the row as a shared expense; it always equals the amount now
+        paid_by=payer, ledger_amount=payload.amount, fx_rate=Decimal("1"), fx_date="same",
     )
     session.add(row)
     session.flush()
-    for member, own, shared in zip(
-        share_ids, even_split(payload.amount, len(share_ids)), even_split(ledger_amount, len(share_ids)), strict=True
-    ):
+    for member, own in zip(share_ids, even_split(payload.amount, len(share_ids)), strict=True):
         session.add(ExpenseSplit(
             user_id=user.id, expense_id=row.id, name=names[member][:120], amount=own,
-            member_user_id=member, ledger_amount=shared,
+            member_user_id=member, ledger_amount=own,
         ))
     record_audit(session, user.id, "expense", row.id, "created", travel_space_id=space.id,
                  summary=f"Added {row.name} ({money_text(payload.amount)} {currency})")
@@ -233,10 +225,12 @@ def add_expense(space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, ses
 
 @router.delete("/travel-spaces/{space_id}/ledger/expenses/{expense_id}")
 def delete_expense(space_id: UUID, expense_id: UUID, user: CurrentUser, session: DbSession) -> dict:
-    space = require_space(session, space_id, user.id, Role.editor)
+    space = require_space(session, space_id, user.id, Role.viewer)
     row = session.get(Expense, expense_id)
     if row is None or row.travel_space_id != space.id or row.ledger_amount is None:
         raise AppError(404, "Not found.")
+    if row.user_id != user.id and space.user_id != user.id:
+        raise AppError(403, "Only the person who added an expense, or the trip owner, can delete it.")
     record_audit(session, user.id, "expense", row.id, "deleted", travel_space_id=space.id, summary=f"Deleted {row.name}")
     session.delete(row)
     session.commit()
@@ -245,32 +239,38 @@ def delete_expense(space_id: UUID, expense_id: UUID, user: CurrentUser, session:
 
 @router.post("/travel-spaces/{space_id}/ledger/payments", status_code=201)
 def add_payment(space_id: UUID, payload: PaymentIn, user: CurrentUser, session: DbSession) -> dict:
-    space = require_space(session, space_id, user.id, Role.editor)
+    space = require_space(session, space_id, user.id, Role.viewer)
     names = _member_names(session, space)
+    currency = ensure_currency(payload.currency)
+    if currency is None:
+        raise AppError(422, "A payment needs a currency.")
     if payload.from_user_id == payload.to_user_id:
         raise AppError(422, "A payment needs two different people.")
     if payload.from_user_id not in names or payload.to_user_id not in names:
         raise AppError(422, "Both people must be on this trip.")
-    if not space.ledger_currency:
-        raise AppError(409, "Record an expense before settling up.")
+    if user.id not in (payload.from_user_id, payload.to_user_id):
+        raise AppError(403, "You can only record payments you made or received.")
     row = LedgerPayment(
         user_id=user.id, travel_space_id=space.id, from_user_id=payload.from_user_id,
-        to_user_id=payload.to_user_id, amount=payload.amount, paid_on=payload.paid_on or date.today(),
+        to_user_id=payload.to_user_id, amount=payload.amount, currency=currency,
+        paid_on=payload.paid_on or date.today(),
     )
     session.add(row)
     session.flush()
     record_audit(session, user.id, "ledger_payment", row.id, "created", travel_space_id=space.id,
-                 summary=f"{names[row.from_user_id]} paid {names[row.to_user_id]} {money_text(row.amount)} {space.ledger_currency}")
+                 summary=f"{names[row.from_user_id]} paid {names[row.to_user_id]} {money_text(row.amount)} {currency}")
     session.commit()
     return _view(session, space, user.id)
 
 
 @router.delete("/travel-spaces/{space_id}/ledger/payments/{payment_id}")
 def delete_payment(space_id: UUID, payment_id: UUID, user: CurrentUser, session: DbSession) -> dict:
-    space = require_space(session, space_id, user.id, Role.editor)
+    space = require_space(session, space_id, user.id, Role.viewer)
     row = session.get(LedgerPayment, payment_id)
     if row is None or row.travel_space_id != space.id:
         raise AppError(404, "Not found.")
+    if user.id not in (row.from_user_id, row.to_user_id, row.user_id) and space.user_id != user.id:
+        raise AppError(403, "You can only remove payments you were part of.")
     record_audit(session, user.id, "ledger_payment", row.id, "deleted", travel_space_id=space.id, summary="Removed a payment")
     session.delete(row)
     session.commit()

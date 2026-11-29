@@ -12,91 +12,134 @@ def _expense(client, h, sid, **kw):
     return client.post(_url(sid, "/expenses"), json=body, headers=h)
 
 
-def _net(view):
-    return {b["display_name"].split("-")[0]: Decimal(b["net"]) for b in view["balances"]}
+def _bal(view, currency="EUR"):
+    for b in view["balances"]:
+        if b["currency"] == currency:
+            return b
+    return None
 
 
-def test_same_currency_even_split_balances_to_zero():
+def _owes(view, other_id, currency="EUR"):
+    """Positive: they owe me. Negative: I owe them."""
+    b = _bal(view, currency)
+    if b is None:
+        return Decimal("0")
+    for p in b["people"]:
+        if p["user_id"] == str(other_id):
+            return Decimal(p["amount"])
+    return Decimal("0")
+
+
+def test_each_person_sees_only_their_own_position():
     with TestClient(create_app()) as client:
         h, emails, sid = _setup(client, "led1")
-        r = _expense(client, h["owner"], sid, amount="100.00")
-        assert r.status_code == 201
-        view = r.json()
-        assert view["currency"] == "EUR"
-        assert view["expenses"][0]["fx_rate"] == "1"
-        net = _net(view)
-        assert sum(net.values()) == 0
-        assert net["owner"] == Decimal("100.00") - Decimal("25.00")  # 4 members, owner paid
-        assert all(v == Decimal("-25.00") for k, v in net.items() if k != "owner")
+        _expense(client, h["owner"], sid, amount="100.00")
+        owner_view = client.get(_url(sid), headers=h["owner"]).json()
+        editor_view = client.get(_url(sid), headers=h["editor"]).json()
+        # 4 members, owner paid 100: each other owes 25, owner is owed 75
+        assert _bal(owner_view)["owed_to_you"] == "75.00" and _bal(owner_view)["you_owe"] == "0.00"
+        assert _bal(editor_view)["you_owe"] == "25.00"
+        assert len(_bal(editor_view)["people"]) == 1  # the editor only sees their debt to the owner
+        assert _owes(editor_view, _uid(emails["owner"])) == Decimal("-25.00")
 
 
 def test_cents_never_leak_on_uneven_splits():
     with TestClient(create_app()) as client:
         h, emails, sid = _setup(client, "led2")
-        view = _expense(client, h["owner"], sid, amount="100.00").json()
-        assert sum(_net(view).values()) == 0
-        view = _expense(client, h["editor"], sid, amount="10.00", split_member_ids=[str(_uid(emails["owner"])), str(_uid(emails["editor"])), str(_uid(emails["viewer"]))]).json()
-        assert sum(_net(view).values()) == 0
+        _expense(client, h["owner"], sid, amount="100.00")
+        _expense(
+            client, h["editor"], sid, amount="10.00",
+            split_member_ids=[str(_uid(emails["owner"])), str(_uid(emails["editor"])), str(_uid(emails["viewer"]))],
+        )
+        total = Decimal("0")
+        for who in ("owner", "editor", "contrib", "viewer"):
+            b = _bal(client.get(_url(sid), headers=h[who]).json())
+            total += Decimal(b["net"]) if b else Decimal("0")
+        assert total == 0
 
 
-def test_rate_is_fixed_at_entry_and_missing_rate_needs_manual():
+def test_balances_are_kept_per_currency():
     with TestClient(create_app()) as client:
         h, emails, sid = _setup(client, "led3")
-        _expense(client, h["owner"], sid, amount="10.00", currency="EUR")
-        # manual rate converts into the trip currency and is stored on the row
-        r = _expense(client, h["owner"], sid, amount="100.00", currency="XYZ", rate="0.5", spent_on="2099-03-13")
+        eid = str(_uid(emails["editor"]))
+        oid = str(_uid(emails["owner"]))
+        _expense(client, h["owner"], sid, amount="200.00", currency="EUR", split_member_ids=[oid, eid])
+        _expense(client, h["owner"], sid, amount="2009.00", currency="ZAR", split_member_ids=[oid, eid], spent_on="2099-03-13")
+        v = client.get(_url(sid), headers=h["editor"]).json()
+        assert [b["currency"] for b in v["balances"]] == ["EUR", "ZAR"]
+        assert _owes(v, oid, "EUR") == Decimal("-100.00")
+        assert _owes(v, oid, "ZAR") == Decimal("-1004.50")
+        # paying in one currency does not clear the other
+        r = client.post(
+            _url(sid, "/payments"),
+            json={"from_user_id": eid, "to_user_id": oid, "amount": "100.00", "currency": "EUR"},
+            headers=h["editor"],
+        )
         assert r.status_code == 201
-        row = r.json()["expenses"][0]
-        assert row["ledger_amount"] == "50.00" and row["fx_date"] == "manual"
-        # a currency with no published rate and no manual rate is refused
-        refused = _expense(client, h["owner"], sid, amount="5.00", currency="QQQ")
-        assert refused.status_code == 422
+        v = r.json()
+        assert _bal(v, "EUR") is None and _bal(v, "ZAR")["you_owe"] == "1004.50"
 
 
-def test_payments_settle_balances_and_suggest_transfers():
+def test_expense_without_you_still_shows_but_is_flagged():
     with TestClient(create_app()) as client:
         h, emails, sid = _setup(client, "led4")
-        view = _expense(
-            client, h["owner"], sid, amount="60.00",
-            split_member_ids=[str(_uid(emails["owner"])), str(_uid(emails["editor"]))],
-        ).json()
-        assert len(view["transfers"]) == 1
-        t = view["transfers"][0]
-        assert t["amount"] == "30.00" and t["to_user_id"] == str(_uid(emails["owner"]))
-        view = client.post(
-            _url(sid, "/payments"),
-            json={"from_user_id": t["from_user_id"], "to_user_id": t["to_user_id"], "amount": "30.00"},
-            headers=h["editor"],
-        ).json()
-        assert view["transfers"] == []
-        assert all(Decimal(b["net"]) == 0 for b in view["balances"])
-        pid = view["payments"][0]["id"]
-        view = client.delete(_url(sid, f"/payments/{pid}"), headers=h["editor"]).json()
-        assert len(view["transfers"]) == 1
+        oid, eid = str(_uid(emails["owner"])), str(_uid(emails["editor"]))
+        _expense(client, h["owner"], sid, name="Owner and editor only", split_member_ids=[oid, eid])
+        v = client.get(_url(sid), headers=h["viewer"]).json()
+        row = v["expenses"][0]
+        assert row["involved"] is False and row["your_share"] is None and row["splits"] == []
+        assert v["balances"] == []
+        assert v["timeline"][0]["involved"] is False
+        mine = client.get(_url(sid), headers=h["editor"]).json()["expenses"][0]
+        assert mine["involved"] is True and mine["your_share"] == "45.00" and len(mine["splits"]) == 2
+
+
+def test_payments_clear_debt_and_are_private_to_the_two_people():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led5")
+        oid, eid = str(_uid(emails["owner"])), str(_uid(emails["editor"]))
+        _expense(client, h["owner"], sid, amount="60.00", split_member_ids=[oid, eid])
+        body = {"from_user_id": eid, "to_user_id": oid, "amount": "30.00", "currency": "EUR"}
+        # a third person cannot record someone else's payment
+        assert client.post(_url(sid, "/payments"), json=body, headers=h["viewer"]).status_code == 403
+        # the person who is owed can mark it paid too
+        r = client.post(_url(sid, "/payments"), json=body, headers=h["owner"])
+        assert r.status_code == 201 and r.json()["balances"] == []
+        assert client.get(_url(sid), headers=h["viewer"]).json()["payments"] == []
+        pid = r.json()["payments"][0]["id"]
+        assert client.delete(_url(sid, f"/payments/{pid}"), headers=h["viewer"]).status_code == 403
+        v = client.delete(_url(sid, f"/payments/{pid}"), headers=h["editor"]).json()
+        assert _bal(v)["owed_to_you"] == "0.00" and _bal(v)["you_owe"] == "30.00"
 
 
 def test_roles_and_strangers():
     with TestClient(create_app()) as client:
-        h, emails, sid = _setup(client, "led5")
+        h, emails, sid = _setup(client, "led6")
         assert _expense(client, h["owner"], sid).status_code == 201
         assert client.get(_url(sid), headers=h["viewer"]).status_code == 200
         assert _expense(client, h["viewer"], sid).status_code == 403
         assert _expense(client, h["contrib"], sid).status_code == 403
         assert client.get(_url(sid), headers=h["stranger"]).status_code == 404
         assert _expense(client, h["stranger"], sid).status_code == 404
-        # paying person and split people must be on the trip
         outsider = str(_uid(emails["stranger"]))
         assert _expense(client, h["owner"], sid, paid_by_user_id=outsider).status_code == 422
         assert _expense(client, h["owner"], sid, split_member_ids=[outsider]).status_code == 422
 
 
-def test_currency_is_owner_only_and_locks_after_first_expense():
+def test_only_the_adder_or_owner_deletes_an_expense():
     with TestClient(create_app()) as client:
-        h, emails, sid = _setup(client, "led6")
-        assert client.put(_url(sid, "/currency"), json={"currency": "USD"}, headers=h["editor"]).status_code == 403
-        assert client.put(_url(sid, "/currency"), json={"currency": "usd"}, headers=h["owner"]).json()["currency"] == "USD"
-        r = _expense(client, h["owner"], sid, amount="10.00", currency="USD")
-        eid = r.json()["expenses"][0]["id"]
-        assert client.put(_url(sid, "/currency"), json={"currency": "GBP"}, headers=h["owner"]).status_code == 409
-        view = client.delete(_url(sid, f"/expenses/{eid}"), headers=h["editor"]).json()
-        assert view["expenses"] == [] and view["can_change_currency"] is True
+        h, emails, sid = _setup(client, "led7")
+        eid = _expense(client, h["editor"], sid).json()["expenses"][0]["id"]
+        assert client.delete(_url(sid, f"/expenses/{eid}"), headers=h["viewer"]).status_code == 403
+        assert client.delete(_url(sid, f"/expenses/{eid}"), headers=h["owner"]).json()["expenses"] == []
+
+
+def test_inviting_marks_the_trip_as_group():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led8")
+        solo = client.post("/api/v1/travel-spaces", json={"title": "Solo"}, headers=h["owner"]).json()
+        assert solo["is_group"] is False
+        client.post(f"/api/v1/travel-spaces/{solo['id']}/invites", json={"role": "editor"}, headers=h["owner"])
+        assert client.get(f"/api/v1/travel-spaces/{solo['id']}", headers=h["owner"]).json()["is_group"] is True
+        made = client.post("/api/v1/travel-spaces", json={"title": "Group", "is_group": True}, headers=h["owner"]).json()
+        assert made["is_group"] is True

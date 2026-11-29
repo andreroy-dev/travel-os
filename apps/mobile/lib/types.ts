@@ -38,6 +38,8 @@ export type TravelSpace = {
   country_code?: string | null;
   approx_month?: string | null;
   summary: string | null;
+  /** True when several people are on the trip; solo trips hide split costs, people, decisions and activity. */
+  is_group?: boolean;
 };
 
 export type Stay = {
@@ -290,21 +292,14 @@ export type TripSuggestion = {
   suggested_title: string;
 };
 
+export type LedgerMember = { user_id: string; name: string; is_you: boolean };
+export type LedgerPerson = { user_id: string; name: string; amount: string }; // > 0 they owe you, < 0 you owe them
 export type LedgerBalance = {
-  user_id: string;
-  display_name: string;
-  is_you: boolean;
-  paid: string;
-  owed: string;
-  settled: string;
+  currency: string;
+  owed_to_you: string;
+  you_owe: string;
   net: string;
-};
-export type LedgerTransfer = {
-  from_user_id: string;
-  from_name: string;
-  to_user_id: string;
-  to_name: string;
-  amount: string;
+  people: LedgerPerson[];
 };
 export type LedgerExpense = {
   id: string;
@@ -313,25 +308,41 @@ export type LedgerExpense = {
   spent_on: string;
   amount: string;
   currency: string;
-  ledger_amount: string;
-  fx_rate: string;
-  fx_date: string | null;
   paid_by: string | null;
   paid_by_name: string;
-  splits: { user_id: string | null; name: string; ledger_amount: string }[];
+  you_paid: boolean;
+  involved: boolean;
+  your_share: string | null;
+  your_effect: string | null;
+  can_delete: boolean;
+  splits: { user_id: string | null; name: string; amount: string }[];
+  split_count: number;
 };
 export type LedgerPayment = {
   id: string;
+  from_user_id: string;
   from_name: string;
+  to_user_id: string;
   to_name: string;
   amount: string;
+  currency: string;
   paid_on: string;
+  you_paid: boolean;
+  can_delete: boolean;
+};
+export type LedgerEvent = {
+  id: string;
+  kind: 'expense' | 'payment';
+  at: string;
+  text: string;
+  amount: string;
+  currency: string;
+  involved: boolean;
 };
 export type Ledger = {
-  currency: string | null;
-  can_change_currency: boolean;
+  members: LedgerMember[];
   balances: LedgerBalance[];
-  transfers: LedgerTransfer[];
   expenses: LedgerExpense[];
   payments: LedgerPayment[];
+  timeline: LedgerEvent[];
 };

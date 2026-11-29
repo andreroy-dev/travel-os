@@ -4,6 +4,7 @@ import { Share, StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Button, Card, Chip, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
+import { inviteMessage } from '@/lib/invite';
 import { api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { prettyDay } from '@/lib/dates';
@@ -73,7 +74,7 @@ export default function PeopleScreen() {
         body: { role, days: 7 },
       });
       await load();
-      await Share.share({ message: `Join my trip on Travel OS: travelos://invite/${invite.token}` });
+      await Share.share({ message: inviteMessage(invite.token) });
     } catch {
       setError('Could not create the invite link.');
     } finally {
@@ -161,7 +162,7 @@ export default function PeopleScreen() {
                 <Text style={styles.pickText}>{inv.role} link</Text>
                 <Muted>{`Expires ${prettyDay(inv.expires_at)}`}</Muted>
               </View>
-              <PressableScale onPress={() => void Share.share({ message: `Join my trip on Travel OS: travelos://invite/${inv.token}` })}>
+              <PressableScale onPress={() => void Share.share({ message: inviteMessage(inv.token) })}>
                 <Text style={styles.link}>Share</Text>
               </PressableScale>
               <PressableScale

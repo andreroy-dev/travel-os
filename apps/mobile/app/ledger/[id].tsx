@@ -8,35 +8,48 @@ import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
-import type { Ledger, LedgerTransfer, Member } from '@/lib/types';
+import type { Ledger, LedgerBalance, LedgerPerson, Member } from '@/lib/types';
 
+const RED = '#b3402a';
 
 function today() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Shared trip ledger: one trip currency, rate fixed when each cost is entered, balances by person. */
+function fmt(amount: string | number, currency: string) {
+  const n = Math.abs(Number(amount));
+  return `${n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} ${currency}`;
+}
+
+type Tab = 'expenses' | 'activity';
+
+/**
+ * Trip expenses, Splitwise style. Everyone sees the whole trip's costs, but only their own shares and the
+ * debts they are part of. Each currency is settled on its own.
+ */
 export default function LedgerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
+  const [tab, setTab] = useState<Tab>('expenses');
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('EUR');
-  const [rate, setRate] = useState('');
-  const [needRate, setNeedRate] = useState(false);
   const [payer, setPayer] = useState<string | null>(null);
   const [shared, setShared] = useState<string[] | null>(null); // null = everyone
+  const [settling, setSettling] = useState<string | null>(null); // "currency:userId"
+  const [settleAmount, setSettleAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const base = `/travel-spaces/${id}`;
-  const me = members.find((m) => m.is_you);
-  const canWrite = me ? me.role === 'owner' || me.role === 'editor' : false;
-  const isOwner = me?.role === 'owner';
+  const me = ledger?.members.find((m) => m.is_you);
+  const myRole = members.find((m) => m.is_you)?.role;
+  const canAdd = myRole === 'owner' || myRole === 'editor';
+  const everyone = ledger?.members ?? [];
 
   useFocusEffect(
     useCallback(() => {
@@ -45,9 +58,8 @@ export default function LedgerScreen() {
         .then(([l, m]) => {
           setLedger(l);
           setMembers(m);
-          if (l.currency) setCurrency(l.currency);
         })
-        .catch(() => setError('Could not load the ledger.'));
+        .catch(() => setError('Could not load the trip expenses.'));
     }, [base, token]),
   );
 
@@ -59,7 +71,6 @@ export default function LedgerScreen() {
       setLedger(await api<Ledger>(`${base}${path}`, { method, token, body }));
       return true;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 422 && /rate/i.test(e.message)) setNeedRate(true);
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
       return false;
     } finally {
@@ -68,7 +79,7 @@ export default function LedgerScreen() {
   }
 
   async function addExpense() {
-    const value = Number(amount);
+    const value = Number(amount.replace(',', '.'));
     if (!name.trim() || !Number.isFinite(value) || value <= 0) {
       setError('Add what it was for and an amount.');
       return;
@@ -80,135 +91,197 @@ export default function LedgerScreen() {
       spent_on: today(),
       paid_by_user_id: payer ?? undefined,
       split_member_ids: shared ?? undefined,
-      rate: rate ? rate : undefined,
     });
     if (ok) {
       setName('');
       setAmount('');
-      setRate('');
-      setNeedRate(false);
       setShared(null);
+      setPayer(null);
       setAdding(false);
     }
   }
 
   function toggleShare(userId: string) {
-    const current = shared ?? members.map((m) => m.user_id);
+    const current = shared ?? everyone.map((m) => m.user_id);
     const next = current.includes(userId) ? current.filter((u) => u !== userId) : [...current, userId];
-    setShared(next.length === members.length ? null : next);
+    setShared(next.length === everyone.length ? null : next);
   }
 
-  async function settle(t: LedgerTransfer) {
-    const ok = await confirmAction('Record payment', `${t.from_name} paid ${t.to_name} ${t.amount} ${ledger?.currency}?`, 'Record');
-    if (ok) await call('POST', '/ledger/payments', { from_user_id: t.from_user_id, to_user_id: t.to_user_id, amount: t.amount });
+  function openSettle(b: LedgerBalance, p: LedgerPerson) {
+    const key = `${b.currency}:${p.user_id}`;
+    setSettling(settling === key ? null : key);
+    setSettleAmount(Math.abs(Number(p.amount)).toFixed(2));
   }
 
-  const code = ledger?.currency;
-  const sharedIds = shared ?? members.map((m) => m.user_id);
+  async function settle(b: LedgerBalance, p: LedgerPerson) {
+    if (!me) return;
+    const value = Number(settleAmount.replace(',', '.'));
+    if (!Number.isFinite(value) || value <= 0) {
+      setError('Enter how much was paid.');
+      return;
+    }
+    const iOwe = Number(p.amount) < 0;
+    const text = iOwe ? `You paid ${p.name} ${fmt(value, b.currency)}?` : `${p.name} paid you ${fmt(value, b.currency)}?`;
+    if (!(await confirmAction('Record payment', text, 'Paid'))) return;
+    const ok = await call('POST', '/ledger/payments', {
+      from_user_id: iOwe ? me.user_id : p.user_id,
+      to_user_id: iOwe ? p.user_id : me.user_id,
+      amount: value.toFixed(2),
+      currency: b.currency,
+      paid_on: today(),
+    });
+    if (ok) setSettling(null);
+  }
+
+  const settled = ledger && ledger.balances.length === 0;
+  const hasAnything = ledger && (ledger.expenses.length > 0 || ledger.payments.length > 0);
 
   return (
     <Screen>
       <ErrorNote message={error} />
-      {ledger && !code ? (
-        <Empty title="No shared costs yet" body="The first cost you add sets the trip currency. Everyone settles up in it." />
+
+      {ledger ? (
+        <Card>
+          <Text style={styles.kicker}>Your balance</Text>
+          {settled ? (
+            <Text style={styles.big}>{hasAnything ? 'You are all settled up' : 'Nothing to settle yet'}</Text>
+          ) : (
+            ledger.balances.map((b) => {
+              const net = Number(b.net);
+              return (
+                <Text key={b.currency} style={[styles.big, net > 0 ? styles.pos : net < 0 ? styles.neg : null]}>
+                  {net > 0 ? `You are owed ${fmt(net, b.currency)}` : net < 0 ? `You owe ${fmt(net, b.currency)}` : `Even in ${b.currency}`}
+                </Text>
+              );
+            })
+          )}
+          <Muted>Only the costs you are part of count towards this.</Muted>
+        </Card>
       ) : null}
 
-      {ledger && ledger.balances.length > 0 && code ? (
-        <Card>
-          <Text style={styles.heading}>Balances in {code}</Text>
-          {ledger.balances.map((b) => {
-            const net = Number(b.net);
+      {ledger?.balances.map((b) => (
+        <Card key={b.currency}>
+          <View style={styles.line}>
+            <Text style={styles.heading}>{b.currency}</Text>
+            <Muted>
+              {Number(b.you_owe) > 0 ? `you owe ${fmt(b.you_owe, b.currency)}` : ''}
+              {Number(b.you_owe) > 0 && Number(b.owed_to_you) > 0 ? ' · ' : ''}
+              {Number(b.owed_to_you) > 0 ? `owed ${fmt(b.owed_to_you, b.currency)}` : ''}
+            </Muted>
+          </View>
+          {b.people.map((p) => {
+            const owe = Number(p.amount) < 0;
+            const key = `${b.currency}:${p.user_id}`;
+            const open = settling === key;
             return (
-              <View key={b.user_id} style={styles.line}>
-                <Text style={styles.name}>{b.is_you ? 'You' : b.display_name}</Text>
-                <Text style={[styles.amount, net > 0 && styles.owedTo, net < 0 && styles.owes]}>
-                  {net > 0 ? `is owed ${b.net}` : net < 0 ? `owes ${(-net).toFixed(2)}` : 'settled'}
-                </Text>
+              <View key={p.user_id} style={styles.person}>
+                <View style={styles.line}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>{p.name.slice(0, 1).toUpperCase()}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.name}>{p.name}</Text>
+                    <Text style={[styles.sub, { color: owe ? RED : theme.moss }]}>
+                      {owe ? `you owe ${fmt(p.amount, b.currency)}` : `owes you ${fmt(p.amount, b.currency)}`}
+                    </Text>
+                  </View>
+                  <Pressable onPress={() => openSettle(b, p)} style={styles.settleBtn}>
+                    <Text style={styles.settleText}>{open ? 'Close' : 'Settle up'}</Text>
+                  </Pressable>
+                </View>
+                {open ? (
+                  <View style={styles.settleBox}>
+                    <Field
+                      label={`Amount in ${b.currency} (pay all or part)`}
+                      value={settleAmount}
+                      onChangeText={setSettleAmount}
+                      keyboardType="decimal-pad"
+                    />
+                    <Button label={owe ? 'Record: I paid' : 'Record: they paid me'} busy={busy} onPress={() => void settle(b, p)} />
+                  </View>
+                ) : null}
               </View>
             );
           })}
         </Card>
-      ) : null}
+      ))}
 
-      {ledger && ledger.transfers.length > 0 ? (
-        <Card>
-          <Text style={styles.heading}>To settle up</Text>
-          {ledger.transfers.map((t) => (
-            <View key={`${t.from_user_id}${t.to_user_id}`} style={styles.transfer}>
-              <Text style={styles.name}>
-                {t.from_name} pays {t.to_name} {t.amount} {code}
-              </Text>
-              {canWrite ? <Button label="Mark as paid" tone="quiet" busy={busy} onPress={() => void settle(t)} /> : null}
-            </View>
-          ))}
-        </Card>
-      ) : null}
-
-      {canWrite ? (
+      {canAdd ? (
         adding ? (
           <Card>
-            <Text style={styles.heading}>New shared cost</Text>
+            <Text style={styles.heading}>New trip expense</Text>
             <Field label="What for" value={name} onChangeText={setName} placeholder="Dinner" />
             <Field label="Amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
             <CurrencyPicker value={currency} onChange={setCurrency} />
-            {code && currency !== code ? (
-              <Field
-                label={`Rate to ${code} (optional)`}
-                value={rate}
-                onChangeText={setRate}
-                keyboardType="decimal-pad"
-                placeholder={needRate ? `Required: 1 ${currency} = ? ${code}` : 'Use today’s rate'}
-              />
-            ) : null}
             <Text style={styles.label}>Paid by</Text>
             <View style={styles.chips}>
-              {members.map((m) => {
+              {everyone.map((m) => {
                 const on = (payer ?? me?.user_id) === m.user_id;
                 return (
                   <Pressable key={m.user_id} onPress={() => setPayer(m.user_id)} style={[styles.chip, on && styles.chipOn]}>
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{m.is_you ? 'You' : (m.display_name ?? m.email ?? 'Member')}</Text>
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{m.is_you ? 'You' : m.name}</Text>
                   </Pressable>
                 );
               })}
             </View>
             <Text style={styles.label}>Split between</Text>
             <View style={styles.chips}>
-              {members.map((m) => {
-                const on = sharedIds.includes(m.user_id);
+              {everyone.map((m) => {
+                const on = (shared ?? everyone.map((x) => x.user_id)).includes(m.user_id);
                 return (
                   <Pressable key={m.user_id} onPress={() => toggleShare(m.user_id)} style={[styles.chip, on && styles.chipOn]}>
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{m.is_you ? 'You' : (m.display_name ?? m.email ?? 'Member')}</Text>
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{m.is_you ? 'You' : m.name}</Text>
                   </Pressable>
                 );
               })}
             </View>
-            <Button label="Add cost" busy={busy} onPress={() => void addExpense()} />
+            <Muted>Split evenly. {currency} stays {currency}; each currency is settled on its own.</Muted>
+            <Button label="Add expense" busy={busy} onPress={() => void addExpense()} />
             <Button label="Cancel" tone="quiet" onPress={() => setAdding(false)} />
           </Card>
         ) : (
-          <Button label="Add a shared cost" onPress={() => setAdding(true)} />
+          <Button label="Add a trip expense" onPress={() => setAdding(true)} />
         )
       ) : null}
 
-      {ledger && ledger.expenses.length > 0 ? (
+      {ledger && !hasAnything ? (
+        <Empty title="No trip expenses yet" body="Add one and pick who it is split between. Your own private spending stays in Expenses." />
+      ) : null}
+
+      {hasAnything ? (
+        <View style={styles.tabs}>
+          {(['expenses', 'activity'] as Tab[]).map((t) => (
+            <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabOn]}>
+              <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>{t === 'expenses' ? 'Trip expenses' : 'Activity'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {ledger && tab === 'expenses' && ledger.expenses.length > 0 ? (
         <Card>
-          <Text style={styles.heading}>Costs</Text>
           {ledger.expenses.map((e) => (
-            <View key={e.id} style={styles.expense}>
+            <View key={e.id} style={[styles.expense, !e.involved && styles.dim]}>
               <View style={styles.line}>
                 <Text style={styles.name}>{e.name}</Text>
-                <Text style={styles.amount}>
-                  {e.amount} {e.currency}
-                </Text>
+                <Text style={styles.amount}>{fmt(e.amount, e.currency)}</Text>
               </View>
               <Muted>
-                {e.paid_by_name} paid · {prettyDay(e.spent_on)} · split {e.splits.length} way{e.splits.length === 1 ? '' : 's'}
-                {e.currency !== code ? ` · ${e.ledger_amount} ${code} at ${e.fx_rate}` : ''}
+                {e.you_paid ? 'You' : e.paid_by_name} paid · {prettyDay(e.spent_on)} · split {e.split_count} way{e.split_count === 1 ? '' : 's'}
               </Muted>
-              {canWrite ? (
+              {e.involved ? (
+                <Text style={[styles.sub, { color: e.you_paid ? theme.moss : RED }]}>
+                  {e.you_paid
+                    ? `you lent ${fmt(e.your_effect ?? 0, e.currency)}`
+                    : `you borrowed ${fmt(e.your_share ?? 0, e.currency)}`}
+                </Text>
+              ) : (
+                <Text style={styles.notIn}>You have not been added to this expense. You don&apos;t need to split it, but it still shows for you.</Text>
+              )}
+              {e.can_delete ? (
                 <Pressable
                   onPress={async () => {
-                    if (await confirmAction('Delete cost', `Remove ${e.name}?`, 'Delete')) await call('DELETE', `/ledger/expenses/${e.id}`);
+                    if (await confirmAction('Delete expense', `Remove ${e.name}?`, 'Delete')) await call('DELETE', `/ledger/expenses/${e.id}`);
                   }}>
                   <Text style={styles.link}>Delete</Text>
                 </Pressable>
@@ -218,43 +291,80 @@ export default function LedgerScreen() {
         </Card>
       ) : null}
 
-      {ledger && ledger.payments.length > 0 ? (
-        <Card>
-          <Text style={styles.heading}>Payments</Text>
-          {ledger.payments.map((p) => (
-            <View key={p.id} style={styles.line}>
-              <Muted>
-                {p.from_name} → {p.to_name} · {prettyDay(p.paid_on)}
-              </Muted>
-              <Text style={styles.amount}>
-                {p.amount} {code}
-              </Text>
-            </View>
-          ))}
-        </Card>
-      ) : null}
-
-      {ledger?.can_change_currency && isOwner ? (
-        <Muted>Trip currency can still be changed until the first cost is added.</Muted>
+      {ledger && tab === 'activity' && hasAnything ? (
+        <>
+          {ledger.payments.length > 0 ? (
+            <Card>
+              <Text style={styles.heading}>Your payments</Text>
+              {ledger.payments.map((p) => (
+                <View key={p.id} style={styles.expense}>
+                  <View style={styles.line}>
+                    <Text style={styles.name}>
+                      {p.you_paid ? `You paid ${p.to_name}` : `${p.from_name} paid you`}
+                    </Text>
+                    <Text style={[styles.amount, { color: theme.moss }]}>{fmt(p.amount, p.currency)}</Text>
+                  </View>
+                  <Muted>{prettyDay(p.paid_on)}</Muted>
+                  {p.can_delete ? (
+                    <Pressable
+                      onPress={async () => {
+                        if (await confirmAction('Undo payment', 'Remove this payment? The balance comes back.', 'Remove'))
+                          await call('DELETE', `/ledger/payments/${p.id}`);
+                      }}>
+                      <Text style={styles.link}>Undo</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ))}
+            </Card>
+          ) : null}
+          <Card>
+            <Text style={styles.heading}>Everything that happened</Text>
+            {ledger.timeline.map((t) => (
+              <View key={t.id} style={[styles.expense, !t.involved && t.kind === 'expense' && styles.dim]}>
+                <View style={styles.line}>
+                  <Text style={[styles.name, { fontWeight: '500' }]}>{t.text}</Text>
+                  <Text style={styles.amount}>{fmt(t.amount, t.currency)}</Text>
+                </View>
+                <Muted>{prettyDay(t.at.slice(0, 10))}</Muted>
+              </View>
+            ))}
+          </Card>
+        </>
       ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  kicker: { color: theme.muted, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
+  big: { color: theme.ink, fontSize: 22, fontWeight: '700' },
+  pos: { color: theme.moss },
+  neg: { color: RED },
   heading: { color: theme.ink, fontSize: 17, fontWeight: '700' },
-  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  person: { gap: 8, paddingVertical: 4 },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#e8e1d4', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: theme.ink, fontWeight: '700' },
   name: { color: theme.ink, fontSize: 15, fontWeight: '600', flexShrink: 1 },
+  sub: { fontSize: 13, fontWeight: '600' },
   amount: { color: theme.ink, fontSize: 15, fontWeight: '700' },
-  owedTo: { color: theme.moss },
-  owes: { color: '#b3402a' },
-  transfer: { gap: 6 },
-  expense: { gap: 4, paddingVertical: 4 },
+  settleBtn: { backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  settleText: { color: '#fffdf8', fontWeight: '700', fontSize: 13 },
+  settleBox: { gap: 8, paddingLeft: 46 },
+  expense: { gap: 4, paddingVertical: 8 },
+  dim: { opacity: 0.6 },
+  notIn: { color: theme.muted, fontSize: 13, fontStyle: 'italic' },
   label: { color: theme.muted, fontSize: 13, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, borderWidth: 1, borderColor: '#d8cfc2', paddingHorizontal: 12, paddingVertical: 6 },
   chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   chipText: { color: theme.ink, fontWeight: '600' },
   chipTextOn: { color: '#fffdf8' },
-  link: { color: '#b3402a', fontWeight: '700' },
+  tabs: { flexDirection: 'row', backgroundColor: '#ece6da', borderRadius: 12, padding: 3 },
+  tab: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
+  tabOn: { backgroundColor: '#fff' },
+  tabText: { color: theme.muted, fontWeight: '600' },
+  tabTextOn: { color: theme.ink },
+  link: { color: RED, fontWeight: '700' },
 });

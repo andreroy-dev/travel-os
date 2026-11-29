@@ -87,6 +87,7 @@ class TravelSpaceIn(BaseModel):
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
     summary: str | None = None
     approx_month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    is_group: bool = False
 
 
 class TravelSpacePatch(BaseModel):
@@ -99,6 +100,7 @@ class TravelSpacePatch(BaseModel):
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
     summary: str | None = None
     approx_month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    is_group: bool | None = None
 
 
 class MergeIn(BaseModel):
@@ -116,6 +118,7 @@ class TravelSpaceOut(BaseModel):
     country_code: str | None = None
     summary: str | None
     approx_month: str | None = None
+    is_group: bool = False
 
 
 class StayIn(BaseModel):

@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     Date,
     DateTime,
     Enum,
@@ -17,6 +18,7 @@ from sqlalchemy import (
     Uuid,
     func,
 )
+from sqlalchemy.sql import expression
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -216,7 +218,8 @@ class TravelSpace(Base):
     )
     summary: Mapped[str | None] = mapped_column(Text)
     approx_month: Mapped[str | None] = mapped_column(String(7))  # "YYYY-MM" while dates are undecided
-    ledger_currency: Mapped[str | None] = mapped_column(String(3))  # the one currency shared costs are settled in
+    ledger_currency: Mapped[str | None] = mapped_column(String(3))  # legacy: shared costs are now settled per currency
+    is_group: Mapped[bool] = mapped_column(Boolean, default=False, server_default=expression.false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
