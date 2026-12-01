@@ -167,6 +167,7 @@ def _apply(booking: Booking, payload: BookingIn) -> None:
     booking.starts_at = payload.starts_at
     booking.ends_at = payload.ends_at
     booking.timezone = ensure_timezone(payload.timezone)
+    booking.end_timezone = ensure_timezone(payload.end_timezone) or booking.timezone
     booking.location_label = payload.location_label
     booking.latitude = payload.latitude
     booking.longitude = payload.longitude
@@ -258,7 +259,7 @@ def update_booking(
             value = value.strip()
         elif name == "confirmation_reference":
             value = value.strip().upper() if value else None
-        elif name == "timezone":
+        elif name in ("timezone", "end_timezone"):
             value = ensure_timezone(value)
         elif name == "price_currency":
             value = ensure_currency(value)

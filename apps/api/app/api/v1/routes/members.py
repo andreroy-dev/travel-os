@@ -39,7 +39,7 @@ class RoleIn(BaseModel):
 
 COPY_FIELDS = (
     "category", "provider", "confirmation_reference", "status", "source", "starts_at", "ends_at",
-    "timezone", "location_label", "latitude", "longitude", "price_amount", "price_currency",
+    "timezone", "end_timezone", "location_label", "latitude", "longitude", "price_amount", "price_currency",
     "cancellation_policy", "notes", "details", "source_channel", "sender_domain", "booking_url",
 )
 

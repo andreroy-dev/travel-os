@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { HomeSituation } from '@/components/HomeSituation';
+import { BookingReviews } from '@/components/BookingReviews';
 import { PendingBookings } from '@/components/PendingBookings';
 import { Appear, PressableScale, SkeletonList } from '@/components/motion';
 import { Muted, Screen, serif, theme } from '@/components/ui';
@@ -12,7 +13,7 @@ import { loadCached } from '@/lib/cache';
 import { scheduleReminderNotes } from '@/lib/notify';
 import { syncTripPhotos } from '@/lib/photoSync';
 import { categoryNames, currentBooking } from '@/lib/currentBooking';
-import { prettyDay } from '@/lib/dates';
+import { clock as clockOf, localDay, prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { Booking, Dashboard, ItineraryItem } from '@/lib/types';
 
@@ -71,8 +72,7 @@ function dayLabel(start: string | null, end: string | null) {
 }
 
 function clock(item: ItineraryItem) {
-  const time = item.starts_at?.slice(11, 16);
-  return time && time !== '00:00' ? time : '—';
+  return clockOf(item.starts_at, item.timezone) || '—';
 }
 
 function ticketTitle(booking: Booking) {
@@ -164,6 +164,7 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
+      {loaded ? <BookingReviews token={token} onChanged={load} /> : null}
       {loaded ? <PendingBookings token={token} onChanged={load} /> : null}
 
       {loaded && dashboard ? <HomeSituation dashboard={dashboard} /> : null}
@@ -219,7 +220,8 @@ export default function HomeScreen() {
           const featured = category === 'flight';
           const names = categoryNames[category] ?? categoryNames.other;
           const booking = current!;
-          const when = booking.starts_at ? `${prettyDay(booking.starts_at)}${booking.ends_at && booking.ends_at.slice(0, 10) !== booking.starts_at.slice(0, 10) ? ` → ${prettyDay(booking.ends_at)}` : ''}` : '';
+          const endZone = booking.end_timezone ?? booking.timezone;
+          const when = booking.starts_at ? `${prettyDay(booking.starts_at, booking.timezone)}${booking.ends_at && localDay(booking.ends_at, endZone) !== localDay(booking.starts_at, booking.timezone) ? ` → ${prettyDay(booking.ends_at, endZone)}` : ''}` : '';
           return (
             <PressableScale
               key={category}

@@ -46,6 +46,8 @@ class PreferenceIn(BaseModel):
     home_currency: str = "USD"
     locale: str = "en"
     timezone: str = "UTC"
+    # True: follow the phone's zone. Sending a different timezone switches this off.
+    timezone_auto: bool | None = None
     budget_level: str | None = None
     travel_style: str | None = None
     interests: list[str] = Field(default_factory=list)
@@ -226,6 +228,7 @@ class BookingIn(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     timezone: str | None = None
+    end_timezone: str | None = None
     location_label: str | None = Field(default=None, max_length=240)
     latitude: float | None = None
     longitude: float | None = None
@@ -247,6 +250,7 @@ class BookingPatch(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     timezone: str | None = None
+    end_timezone: str | None = None
     location_label: str | None = Field(default=None, max_length=240)
     latitude: float | None = None
     longitude: float | None = None
@@ -269,6 +273,7 @@ class BookingOut(BaseModel):
     starts_at: datetime | None
     ends_at: datetime | None
     timezone: str | None
+    end_timezone: str | None = None
     location_label: str | None
     latitude: float | None
     longitude: float | None
@@ -342,6 +347,7 @@ class ItineraryOut(BaseModel):
     starts_at: datetime | None
     ends_at: datetime | None
     timezone: str | None
+    end_timezone: str | None = None
     location_label: str | None
     latitude: float | None
     longitude: float | None
@@ -441,15 +447,51 @@ class ChatOut(BaseModel):
     proposal: ActionProposal | None = None
 
 
+class ForwardSenderOut(BaseModel):
+    id: UUID | None
+    email: str
+    status: str
+    source: str
+    held: int
+
+
 class ForwardingOut(BaseModel):
     address: str | None
     available: bool
+    senders: list[ForwardSenderOut] = Field(default_factory=list)
+
+
+class InboundAttachmentIn(BaseModel):
+    filename: str = Field(default="", max_length=300)
+    content_type: str = Field(default="", max_length=200)
+    content_base64: str = Field(default="", max_length=15_000_000)
 
 
 class InboundMailIn(BaseModel):
-    to: str = Field(min_length=3, max_length=320)
+    """A mail provider's webhook: either already-parsed fields, or the raw message in `raw`."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    to: str = Field(default="", max_length=2000)
+    from_: str = Field(default="", alias="from", max_length=500)
     subject: str = Field(default="", max_length=500)
     text: str = Field(default="", max_length=200_000)
+    html: str = Field(default="", max_length=500_000)
+    message_id: str = Field(default="", max_length=500)
+    headers: dict[str, str] = Field(default_factory=dict)
+    spf: str | None = Field(default=None, max_length=500)
+    dkim: str | None = Field(default=None, max_length=2000)
+    dmarc: str | None = Field(default=None, max_length=500)
+    raw: str | None = Field(default=None, max_length=20_000_000)
+    attachments: list[InboundAttachmentIn] = Field(default_factory=list, max_length=20)
+
+
+class InboundResultOut(BaseModel):
+    status: str
+    classification: str | None = None
+    booking_id: UUID | None = None
+    detail: str
+    parts: list[IngestOut] = Field(default_factory=list)
 
 
 class PromptDismissIn(BaseModel):

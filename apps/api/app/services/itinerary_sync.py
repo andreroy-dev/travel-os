@@ -1,5 +1,3 @@
-from datetime import date, datetime
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,6 +11,7 @@ from app.models.entities import (
     Journey,
     Stay,
 )
+from app.services.timezones import local_date
 
 _CATEGORY_KIND = {
     BookingCategory.flight: ItineraryKind.flight,
@@ -58,9 +57,10 @@ def sync_booking_itinerary(session: Session, booking: Booking) -> ItineraryItem 
     item.title = _booking_title(booking)
     item.starts_at = booking.starts_at
     item.ends_at = booking.ends_at
-    item.starts_on = _as_date(booking.starts_at)
-    item.ends_on = _as_date(booking.ends_at)
+    item.starts_on = local_date(booking.starts_at, booking.timezone)
+    item.ends_on = local_date(booking.ends_at, booking.end_timezone or booking.timezone)
     item.timezone = booking.timezone
+    item.end_timezone = booking.end_timezone
     item.location_label = booking.location_label
     item.latitude = booking.latitude
     item.longitude = booking.longitude
@@ -114,8 +114,3 @@ def _booking_title(booking: Booking) -> str:
     pretty = booking.category.value.replace("_", " ").title()
     return f"{pretty}: {label}"
 
-
-def _as_date(value: datetime | None) -> date | None:
-    if value is None:
-        return None
-    return value.date()

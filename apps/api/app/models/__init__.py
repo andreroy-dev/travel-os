@@ -4,6 +4,8 @@ from app.models.tools import PackingItem, TripBudget
 from app.models.entities import (
     AiUsage,
     Booking,
+    BookingReview,
+    ForwardSender,
     Conversation,
     ConversationMessage,
     Destination,
@@ -48,6 +50,8 @@ __all__ = [
     "AiUsage",
     "Base",
     "Booking",
+    "BookingReview",
+    "ForwardSender",
     "Conversation",
     "ConversationMessage",
     "Destination",

@@ -1,3 +1,4 @@
+import { localDay } from '@/lib/dates';
 import type { Booking } from '@/lib/types';
 
 function localToday() {
@@ -15,9 +16,11 @@ export function currentBooking(bookings: Booking[], category: string, today = lo
     .filter((b) => b.category === category && b.status !== 'cancelled' && b.starts_at)
     .sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''));
   if (rows.length === 0) return null;
-  const now = rows.find((b) => b.starts_at!.slice(0, 10) <= today && (b.ends_at ?? b.starts_at)!.slice(0, 10) > today);
+  const start = (b: Booking) => localDay(b.starts_at!, b.timezone);
+  const end = (b: Booking) => (b.ends_at ? localDay(b.ends_at, b.end_timezone ?? b.timezone) : start(b));
+  const now = rows.find((b) => start(b) <= today && end(b) > today);
   if (now) return now;
-  const next = rows.find((b) => b.starts_at!.slice(0, 10) >= today);
+  const next = rows.find((b) => start(b) >= today);
   return next ?? rows[rows.length - 1];
 }
 

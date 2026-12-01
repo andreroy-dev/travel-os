@@ -57,7 +57,7 @@ export function PendingBookings({ token, onChanged }: { token: string | null; on
             <Text style={styles.name}>{label}</Text>
             <Text style={styles.meta}>
               {row.provider}
-              {row.starts_at ? ` · ${prettyDay(row.starts_at)}` : ''}
+              {row.starts_at ? ` · ${prettyDay(row.starts_at, row.timezone)}` : ''}
             </Text>
             <Button
               label={row.suggested_space_title ? `Add to ${row.suggested_space_title}` : 'Add to a new trip'}

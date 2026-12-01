@@ -43,8 +43,8 @@ def test_forwarding_is_hidden_until_a_receiving_domain_is_set_up():
     with _client() as client:
         headers = _auth(client, "noforward@travelos.test")
         body = client.get("/api/v1/users/me/forwarding", headers=headers).json()
-        assert body == {"address": None, "available": False}
-        refused = client.post("/api/v1/emails/inbound", json={"to": "trips+x@in.example.test", "text": "x"})
+        assert body == {"address": None, "available": False, "senders": []}
+        refused = client.post("/api/v1/emails/inbound", json={"to": "x@in.example.test", "text": "x"})
         assert refused.status_code == 404
 
 
@@ -53,7 +53,8 @@ def test_forwarding_address_imports_a_confirmation(monkeypatch):
     with _client() as client:
         headers = _auth(client, "forward@travelos.test")
         address = client.get("/api/v1/users/me/forwarding", headers=headers).json()["address"]
-        assert address.startswith("trips+") and address.endswith("@in.example.test")
+        assert address.endswith("@in.example.test") and len(address.split("@")[0]) == 12
+        assert "forward" not in address  # nothing about the person in it
 
         no_secret = client.post(
             "/api/v1/emails/inbound",
@@ -63,7 +64,8 @@ def test_forwarding_address_imports_a_confirmation(monkeypatch):
 
         imported = client.post(
             "/api/v1/emails/inbound",
-            json={"to": address, "subject": "Booking confirmation", "text": CONFIRMATION},
+            json={"to": address, "from": "forward@travelos.test", "dmarc": "pass",
+                  "subject": "Booking confirmation", "text": CONFIRMATION},
             headers=SECRET,
         )
         assert imported.status_code == 200
@@ -73,7 +75,7 @@ def test_forwarding_address_imports_a_confirmation(monkeypatch):
 
         unknown = client.post(
             "/api/v1/emails/inbound",
-            json={"to": "trips+00000000000000000000000000000000@in.example.test", "subject": "x", "text": "x"},
+            json={"to": "zzzzzzzzzzzz@in.example.test", "from": "forward@travelos.test", "dmarc": "pass", "text": "x"},
             headers=SECRET,
         )
         assert unknown.status_code == 404
@@ -186,26 +188,35 @@ def test_saved_listing_is_not_a_booking_and_a_click_is_recorded():
         assert client.get("/api/v1/bookings", headers=headers).json() == []
 
 
-def test_cancellation_email_updates_the_existing_booking(monkeypatch):
+def test_cancellation_email_asks_before_cancelling_the_booking(monkeypatch):
     _inbound_on(monkeypatch)
     with _client() as client:
         headers = _auth(client, "cancel@travelos.test")
         address = client.get("/api/v1/users/me/forwarding", headers=headers).json()["address"]
         imported = client.post(
             "/api/v1/emails/inbound",
-            json={"to": address, "subject": "Booking confirmation", "text": CONFIRMATION},
+            json={"to": address, "from": "cancel@travelos.test", "dmarc": "pass",
+                  "subject": "Booking confirmation", "text": CONFIRMATION},
             headers=SECRET,
         ).json()
         cancelled = client.post(
             "/api/v1/emails/inbound",
             json={
                 "to": address,
+                "from": "cancel@travelos.test",
+                "dmarc": "pass",
                 "subject": "Your booking has been cancelled",
                 "text": "Confirmation number: 44119988\nYour reservation has been cancelled.",
             },
             headers=SECRET,
         )
         assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "needs_review"
+        # Nothing is removed until the traveller says so.
+        booking = client.get(f"/api/v1/bookings/{imported['booking_id']}", headers=headers).json()
+        assert booking["status"] == "confirmed"
+        review = client.get("/api/v1/reviews", headers=headers).json()[0]
+        client.post(f"/api/v1/reviews/{review['id']}/apply", json={}, headers=headers)
         booking = client.get(f"/api/v1/bookings/{imported['booking_id']}", headers=headers).json()
         assert booking["status"] == "cancelled"
 

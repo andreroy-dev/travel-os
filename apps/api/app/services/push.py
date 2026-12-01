@@ -18,10 +18,12 @@ from app.models.entities import PushToken
 log = logging.getLogger(__name__)
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 _QUEUE_KEY = "pending_push"
+HOLD_KEY = "hold_push"
 
 
 def queue_push(session: Session, user_id: uuid.UUID, title: str, body: str, kind: str) -> None:
-    if not get_settings().push_enabled:
+    """Queue a push for after commit. Skipped while the session holds pushes (nightly sync)."""
+    if not get_settings().push_enabled or session.info.get(HOLD_KEY):
         return
     tokens = session.scalars(select(PushToken.token).where(PushToken.user_id == user_id)).all()
     queue = session.info.setdefault(_QUEUE_KEY, [])

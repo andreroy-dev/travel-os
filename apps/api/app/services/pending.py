@@ -70,8 +70,8 @@ def suggest_space(session: Session, user_id: uuid.UUID, booking: Booking) -> Tra
             )
         )
     )
-    start = booking.starts_at.date() if booking.starts_at else None
-    end = booking.ends_at.date() if booking.ends_at else start
+    start = booking.start_day
+    end = booking.end_day or start
     space_id = match_travel_space(spaces, start, end)
     return next((space for space in spaces if space.id == space_id), None)
 
@@ -83,10 +83,8 @@ def create_space_for(session: Session, user_id: uuid.UUID, booking: Booking) -> 
         title=f"Trip: {label}"[:200],
         kind=TravelSpaceKind.holiday,
         status=TravelSpaceStatus.upcoming,
-        start_date=booking.starts_at.date() if booking.starts_at else None,
-        end_date=(booking.ends_at or booking.starts_at).date()
-        if (booking.ends_at or booking.starts_at)
-        else None,
+        start_date=booking.start_day,
+        end_date=booking.end_day or booking.start_day,
     )
     session.add(space)
     session.flush()
@@ -158,15 +156,15 @@ def clear_pending_notifications(session: Session, user_id: uuid.UUID) -> None:
 def _near(space: TravelSpace, booking: Booking) -> bool:
     if space.end_date is None or booking.starts_at is None:
         return False
-    return booking.starts_at.date() <= space.end_date + _GROUP_GAP
+    return booking.start_day <= space.end_date + _GROUP_GAP
 
 
 def _grow_space(space: TravelSpace, booking: Booking) -> None:
     """A trip made for one booking stretches to cover the next one filed into it."""
     if booking.starts_at is None:
         return
-    start = booking.starts_at.date()
-    end = (booking.ends_at or booking.starts_at).date()
+    start = booking.start_day
+    end = (booking.end_day or booking.start_day)
     if space.start_date is None:
         space.start_date = start
     if space.end_date is None:
@@ -198,9 +196,9 @@ def suggest_trips(session: Session, user_id: uuid.UUID) -> list[dict]:
     for booking in pending_bookings(session, user_id):
         if booking.starts_at is None or suggest_space(session, user_id, booking) is not None:
             continue
-        start = booking.starts_at.date()
+        start = booking.start_day
         for cluster in clusters:
-            end = max((b.ends_at or b.starts_at).date() for b in cluster)
+            end = max((b.end_day or b.start_day) for b in cluster)
             if start <= end + _GROUP_GAP:
                 cluster.append(booking)
                 break
@@ -211,8 +209,8 @@ def suggest_trips(session: Session, user_id: uuid.UUID) -> list[dict]:
         places = [p for p in (_place(b) for b in cluster) if p]
         # A round trip ends where it began, so the farthest stop is the middle of the list.
         destination = places[0] if len(places) == 1 else (places[len(places) // 2 - 1] if places else None)
-        first = min(b.starts_at for b in cluster).date()
-        last = max((b.ends_at or b.starts_at) for b in cluster).date()
+        first = min(b.start_day for b in cluster)
+        last = max((b.end_day or b.start_day) for b in cluster)
         n = len(cluster)
         where = destination or "your trip"
         out.append(

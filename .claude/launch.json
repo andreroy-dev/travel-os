@@ -4,13 +4,63 @@
     {
       "name": "api",
       "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "--directory", "apps/api", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002"],
+      "runtimeArgs": [
+        "run",
+        "--directory",
+        "apps/api",
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8002"
+      ],
+      "port": 8002
+    },
+    {
+      "name": "api-forwarding",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "INBOUND_EMAIL_DOMAIN=in.travelos.test",
+        "INBOUND_EMAIL_SECRET=preview-secret",
+        "DATABASE_URL=sqlite:///./preview.db",
+        "sh",
+        "-c",
+        "cd apps/api && uv run alembic upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --port 8002"
+      ],
       "port": 8002
     },
     {
       "name": "mobile-web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["--prefix", "apps/mobile", "expo", "start", "--web", "--port", "8081"],
+      "runtimeArgs": [
+        "--prefix",
+        "apps/mobile",
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8081"
+      ],
+      "cwd": "apps/mobile",
+      "port": 8081
+    },
+    {
+      "name": "mobile-web-local",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EXPO_PUBLIC_API_URL=http://localhost:8002",
+        "EXPO_NO_DOTENV=1",
+        "npx",
+        "--prefix",
+        "apps/mobile",
+        "expo",
+        "start",
+        "--web",
+        "--clear",
+        "--port",
+        "8081"
+      ],
       "cwd": "apps/mobile",
       "port": 8081
     }

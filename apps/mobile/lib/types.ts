@@ -63,6 +63,7 @@ export type Booking = {
   starts_at: string | null;
   ends_at: string | null;
   timezone: string | null;
+  end_timezone?: string | null;
   location_label: string | null;
   price_amount: string | null;
   price_currency: string | null;
@@ -100,6 +101,7 @@ export type ItineraryItem = {
   ends_on: string | null;
   starts_at: string | null;
   timezone: string | null;
+  end_timezone?: string | null;
   location_label: string | null;
   latitude: number | null;
   longitude: number | null;
@@ -346,3 +348,31 @@ export type Ledger = {
   payments: LedgerPayment[];
   timeline: LedgerEvent[];
 };
+
+export type BookingReview = {
+  id: string;
+  kind: 'cancellation' | 'modification';
+  match: 'strong' | 'weak' | 'none' | 'picked';
+  status: 'open' | 'applied' | 'kept';
+  booking_id: string | null;
+  booking_status: string | null;
+  travel_space_id: string | null;
+  label: string;
+  email_subject: string | null;
+  provider: string | null;
+  found_in: string;
+  changes: { field: string; old: string | null; new: string }[];
+  linked_expenses: number;
+  can_decide: boolean;
+  created_at: string;
+};
+
+export type ForwardSender = {
+  id: string | null;
+  email: string;
+  status: 'pending' | 'verified' | 'blocked';
+  source: string;
+  held: number;
+};
+
+export type Forwarding = { address: string | null; available: boolean; senders: ForwardSender[] };

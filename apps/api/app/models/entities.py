@@ -139,6 +139,8 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(120))
     home_base: Mapped[str | None] = mapped_column(String(160))
     supabase_user_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Private local part of the forwarding address. Random, so it can be replaced if it leaks.
+    forward_token: Mapped[str | None] = mapped_column(String(32), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -158,6 +160,8 @@ class UserPreference(Base):
     home_currency: Mapped[str] = mapped_column(String(3), default="USD")
     locale: Mapped[str] = mapped_column(String(16), default="en")
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    # Follow the phone's zone until the traveller picks one in Profile.
+    timezone_auto: Mapped[bool] = mapped_column(default=True, server_default=expression.true())
     budget_level: Mapped[str | None] = mapped_column(String(32))
     travel_style: Mapped[str | None] = mapped_column(String(64))
     interests: Mapped[list] = mapped_column(JSON, default=list)
@@ -363,7 +367,9 @@ class Booking(Base):
     )
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # IANA zone where the booking starts (departure airport, hotel) and ends (arrival).
     timezone: Mapped[str | None] = mapped_column(String(64))
+    end_timezone: Mapped[str | None] = mapped_column(String(64))
     location_label: Mapped[str | None] = mapped_column(String(240))
     latitude: Mapped[float | None]
     longitude: Mapped[float | None]
@@ -380,6 +386,20 @@ class Booking(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    @property
+    def start_day(self) -> date | None:
+        """Calendar day the booking starts, at the place it starts."""
+        from app.services.timezones import local_date
+
+        return local_date(self.starts_at, self.timezone)
+
+    @property
+    def end_day(self) -> date | None:
+        """Calendar day the booking ends, at the place it ends."""
+        from app.services.timezones import local_date
+
+        return local_date(self.ends_at, self.end_timezone or self.timezone)
 
 
 class EmailRecord(Base):
@@ -460,6 +480,7 @@ class ItineraryItem(Base):
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     timezone: Mapped[str | None] = mapped_column(String(64))
+    end_timezone: Mapped[str | None] = mapped_column(String(64))
     location_label: Mapped[str | None] = mapped_column(String(240))
     latitude: Mapped[float | None]
     longitude: Mapped[float | None]
@@ -542,6 +563,9 @@ class Notification(Base):
     title: Mapped[str] = mapped_column(String(200))
     body: Mapped[str] = mapped_column(Text)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When set, a push for this notification is still owed at that time (the nightly
+    # sync saves its summary for the morning). Cleared once the push is sent.
+    push_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
     )
@@ -704,5 +728,69 @@ class SlotVote(Base):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+
+
+class BookingReview(Base):
+    """A cancellation or change found in email, waiting for the traveller to accept or ignore it.
+
+    Gmail sync never removes or rewrites a booking by itself: it proposes, and the booking's
+    owner (or the trip owner) decides.
+    """
+
+    __tablename__ = "booking_reviews"
+    __table_args__ = (
+        UniqueConstraint("user_id", "email_external_id", name="uq_booking_review_email"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )  # whose inbox the email came from
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("bookings.id", ondelete="SET NULL"), index=True
+    )
+    travel_space_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("travel_spaces.id", ondelete="SET NULL"), index=True
+    )
+    email_external_id: Mapped[str] = mapped_column(String(255))
+    email_subject: Mapped[str] = mapped_column(String(500), default="")
+    provider: Mapped[str] = mapped_column(String(160), default="")
+    kind: Mapped[str] = mapped_column(String(16))  # cancellation | modification
+    match: Mapped[str] = mapped_column(String(16))  # strong | weak | none | picked
+    proposed: Mapped[dict | None] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open | applied | kept
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
+    )
+
+
+class ForwardSender(Base):
+    """An address allowed (or refused) to forward mail into someone's account.
+
+    The sign-in address and linked Gmail inboxes are trusted without a row. Mail from
+    any other address waits here, with its text held, until the owner says it is theirs.
+    Held text is cleared on that decision, or after a week.
+    """
+
+    __tablename__ = "forward_senders"
+    __table_args__ = (UniqueConstraint("user_id", "email", name="uq_forward_sender_email"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(320))
+    # pending | verified | blocked
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    held: Mapped[list | None] = mapped_column(JSON)
+    held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
     )

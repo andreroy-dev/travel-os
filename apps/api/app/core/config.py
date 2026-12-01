@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     booking_affiliate_id: str | None = None
     inbound_email_domain: str | None = None
     inbound_email_secret: str | None = None
+    # Optional: the authserv-id the receiving provider writes in Authentication-Results
+    # (e.g. "mx.cloudflare.net"). When set, only that header's verdicts are trusted.
+    inbound_authserv_id: str | None = None
 
     google_client_id: str | None = None
     google_client_secret: str | None = None

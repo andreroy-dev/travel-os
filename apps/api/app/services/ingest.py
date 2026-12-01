@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.entities import (
     Booking,
+    BookingReview,
     BookingSourceKind,
     BookingStatus,
     EmailClassification,
@@ -18,6 +19,7 @@ from app.models.entities import (
 )
 from app.services.push import queue_push
 from app.services.association import match_travel_space
+from app.services.timezones import local_date, localize
 from app.services.extraction import ExtractedBooking, classify_email, extract_booking, is_promotion
 from app.services.itinerary_sync import sync_booking_itinerary
 from app.services.pending import PENDING_KIND
@@ -179,6 +181,9 @@ def ingest_message(session: Session, user_id: uuid.UUID, message: InboundMessage
             detail="Missing confirmation number and dates.",
         )
 
+    if classification in (EmailClassification.cancellation, EmailClassification.modification):
+        return _propose_change(session, user_id, message, extracted, classification)
+
     booking = _apply_extracted(session, user_id, message, extracted, classification)
     _record(session, user_id, message, classification, booking.id if booking else None)
     if booking is None:
@@ -235,6 +240,14 @@ def _refresh_seen(
             status="outside_dates",
             classification=classification,
             detail="The booking dates are outside this Travel Space.",
+        )
+    if classification != EmailClassification.confirmation:
+        # Cancellations and changes wait for a person; reading them again changes nothing.
+        return IngestResult(
+            status="duplicate",
+            classification=existing.classification,
+            booking_id=existing.booking_id,
+            detail="This message was already read.",
         )
     booking = _apply_extracted(session, user_id, message, extracted, classification)
     if booking is None:
@@ -396,10 +409,14 @@ def _apply_extracted(
         existing.status = BookingStatus.confirmed
     elif classification == EmailClassification.modification:
         existing.status = BookingStatus.modified
+    # The extractor returns the email's wall-clock times; store them as UTC instants.
+    if extracted.start_timezone:
+        existing.timezone = extracted.start_timezone
+        existing.end_timezone = extracted.end_timezone or extracted.start_timezone
     if extracted.starts_at:
-        existing.starts_at = extracted.starts_at
+        existing.starts_at = localize(extracted.starts_at, extracted.start_timezone)
     if extracted.ends_at:
-        existing.ends_at = extracted.ends_at
+        existing.ends_at = localize(extracted.ends_at, extracted.end_timezone or extracted.start_timezone)
     if extracted.location_label:
         existing.location_label = extracted.location_label
     if message.source == BookingSourceKind.gmail:
@@ -424,6 +441,143 @@ def _apply_extracted(
         existing.travel_space_id = chosen_space
     sync_booking_itinerary(session, existing)
     return existing
+
+
+REVIEW_KIND = "booking_review"
+
+
+def _propose_change(
+    session: Session,
+    user_id: uuid.UUID,
+    message: InboundMessage,
+    extracted: ExtractedBooking,
+    classification: EmailClassification,
+) -> IngestResult:
+    """Save a cancellation or change for the traveller to confirm; never apply it here."""
+    kind = "cancellation" if classification == EmailClassification.cancellation else "modification"
+    booking, match = _match_booking(session, user_id, extracted)
+    if booking is not None and kind == "cancellation" and booking.status == BookingStatus.cancelled:
+        _record(session, user_id, message, classification, booking.id)
+        return IngestResult(
+            status="duplicate",
+            classification=classification,
+            booking_id=booking.id,
+            detail="This booking is already cancelled.",
+        )
+    already = session.scalar(
+        select(BookingReview).where(
+            BookingReview.user_id == user_id,
+            BookingReview.email_external_id == message.external_id,
+        )
+    )
+    if already is not None:
+        return IngestResult(
+            status="duplicate",
+            classification=classification,
+            booking_id=already.booking_id,
+            detail="This email is already waiting for you.",
+        )
+    session.add(
+        BookingReview(
+            user_id=user_id,
+            booking_id=booking.id if booking else None,
+            travel_space_id=booking.travel_space_id if booking else None,
+            email_external_id=message.external_id[:255],
+            email_subject=(message.subject or "")[:500],
+            provider=(extracted.provider or (booking.provider if booking else "") or "")[:160],
+            kind=kind,
+            match=match,
+            proposed=_proposed_fields(extracted) if kind == "modification" else None,
+        )
+    )
+    _record(session, user_id, message, classification, booking.id if booking else None)
+    name = booking.provider if booking else (extracted.provider or "A booking")
+    if kind == "cancellation":
+        title = f"{name} was cancelled"
+        body = (
+            "Remove it from your itinerary?"
+            if booking is not None
+            else "We could not tell which booking this is. Open it to choose."
+        )
+    else:
+        title = f"{name} changed"
+        body = (
+            "Update your itinerary with the new details?"
+            if booking is not None
+            else "We could not tell which booking this is. Open it to choose."
+        )
+    _notify(session, user_id, REVIEW_KIND, title, body)
+    return IngestResult(
+        status="needs_review",
+        classification=classification,
+        booking_id=booking.id if booking else None,
+        detail=f"{title}. Waiting for you to confirm.",
+    )
+
+
+def _match_booking(
+    session: Session, user_id: uuid.UUID, extracted: ExtractedBooking
+) -> tuple[Booking | None, str]:
+    """Strong: same confirmation number. Weak: one booking with the same provider and dates."""
+    start_day = extracted.starts_at.date() if extracted.starts_at else None
+    key = compute_dedup_key(
+        extracted.provider,
+        extracted.confirmation_reference,
+        (extracted.details or {}).get("surname"),
+        start_day,
+    )
+    found = _find_existing(session, user_id, extracted, key)
+    if found is not None:
+        return found, "strong"
+    provider = (extracted.provider or "").strip().lower()
+    days = {d.date() for d in extracted.mentioned_dates}
+    if extracted.starts_at:
+        days.add(extracted.starts_at.date())
+    if extracted.ends_at:
+        days.add(extracted.ends_at.date())
+    if not provider or not days:
+        return None, "none"
+    surname = ((extracted.details or {}).get("surname") or "").strip().lower()
+    place = (extracted.location_label or "").strip().lower()
+    hits = []
+    for booking in session.scalars(select(Booking).where(Booking.user_id == user_id)):
+        if (booking.provider or "").strip().lower() != provider or booking.starts_at is None:
+            continue
+        first = booking.start_day
+        last = booking.end_day or first
+        if not any(first <= day <= last for day in days):
+            continue
+        their_surname = str((booking.details or {}).get("surname") or "").strip().lower()
+        their_place = (booking.location_label or "").strip().lower()
+        if (surname and surname == their_surname) or (
+            place and their_place and (place in their_place or their_place in place)
+        ):
+            hits.append(booking)
+    if len(hits) == 1:
+        return hits[0], "weak"
+    return None, "none"
+
+
+def _proposed_fields(extracted: ExtractedBooking) -> dict:
+    """The new details a change email gives, stored as the instants the booking would hold."""
+    start_zone = extracted.start_timezone
+    end_zone = extracted.end_timezone or start_zone
+    out: dict = {}
+    if extracted.starts_at:
+        out["starts_at"] = localize(extracted.starts_at, start_zone).isoformat()
+    if extracted.ends_at:
+        out["ends_at"] = localize(extracted.ends_at, end_zone).isoformat()
+    if start_zone:
+        out["timezone"] = start_zone
+        out["end_timezone"] = end_zone
+    if extracted.location_label:
+        out["location_label"] = extracted.location_label
+    if extracted.price_amount is not None:
+        out["price_amount"] = str(extracted.price_amount)
+        out["price_currency"] = extracted.price_currency
+    if extracted.confirmation_reference:
+        out["confirmation_reference"] = extracted.confirmation_reference
+    return out
 
 
 def _find_existing(
@@ -456,7 +610,7 @@ def _near_match(
             Booking.provider == booking.provider,
         )
     ):
-        if other.starts_at and other.starts_at.date() == start_day:
+        if other.starts_at and local_date(other.starts_at, other.timezone) == start_day:
             return other
     return None
 

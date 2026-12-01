@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Muted, theme } from '@/components/ui';
+import { localDay } from '@/lib/dates';
 import type { Booking } from '@/lib/types';
 
 function line(label: string, value: string | null | undefined) {
@@ -20,7 +21,12 @@ export function StayCard({ booking }: { booking: Booking }) {
     booking.price_amount != null
       ? `${booking.price_currency ? `${booking.price_currency} ` : ''}${booking.price_amount}`
       : null;
-  const when = [booking.starts_at?.slice(0, 10), booking.ends_at?.slice(0, 10)].filter(Boolean).join(' → ');
+  const when = [
+    booking.starts_at ? localDay(booking.starts_at, booking.timezone) : null,
+    booking.ends_at ? localDay(booking.ends_at, booking.end_timezone ?? booking.timezone) : null,
+  ]
+    .filter(Boolean)
+    .join(' → ');
   return (
     <View style={styles.card}>
       <Text style={styles.name}>{String(details.property_name || booking.location_label || booking.provider)}</Text>

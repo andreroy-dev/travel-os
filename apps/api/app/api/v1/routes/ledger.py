@@ -19,7 +19,7 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DbSession
 from app.api.permissions import Role, require_space
 from app.core.errors import AppError
-from app.models import TravelSpace, TripMember, User
+from app.models import Booking, TravelSpace, TripMember, User
 from app.models.living import CostCategory, Expense, ExpenseSplit, LedgerPayment
 from app.services.audit import record_audit
 from app.services.money import even_split, money_text
@@ -39,6 +39,7 @@ class LedgerExpenseIn(BaseModel):
     spent_on: date
     paid_by_user_id: UUID | None = None
     split_member_ids: list[UUID] | None = None
+    booking_id: UUID | None = None  # the booking this cost paid for, if any
 
 
 class PaymentIn(BaseModel):
@@ -150,6 +151,8 @@ def _view(session, space: TravelSpace, me: UUID) -> dict:
             "splits": [{"user_id": s.member_user_id, "name": s.name, "amount": money_text(s.amount)} for s in rows]
             if involved else [],
             "split_count": len(rows),
+            "booking_id": e.booking_id,
+            "refund_pending": e.refund_pending,
         }
         expense_rows.append(row)
         timeline.append({
@@ -204,11 +207,16 @@ def add_expense(space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, ses
     share_ids = list(dict.fromkeys(payload.split_member_ids)) if payload.split_member_ids else list(names)
     if not share_ids or len(share_ids) > MAX_SHARES or any(m not in names for m in share_ids):
         raise AppError(422, "Split the cost between people who are on this trip.")
+    if payload.booking_id is not None:
+        booking = session.get(Booking, payload.booking_id)
+        if booking is None or booking.travel_space_id != space.id:
+            raise AppError(422, "That booking is not on this trip.")
     row = Expense(
         user_id=user.id, travel_space_id=space.id, name=payload.name.strip(), category=payload.category,
         amount=payload.amount, currency=currency, spent_on=payload.spent_on,
         # ledger_amount marks the row as a shared expense; it always equals the amount now
         paid_by=payer, ledger_amount=payload.amount, fx_rate=Decimal("1"), fx_date="same",
+        booking_id=payload.booking_id,
     )
     session.add(row)
     session.flush()
