@@ -127,7 +127,7 @@ Written 1 Dec 2026. This builds on `NEXT_PHASE_PLAN.md` and checks it against PR
    - Send it at sign-in and whenever it changes.
    - The user can override it in Profile (PRD C1).
 2. **Run a job every 15 minutes.**
-   - Use a Render **Cron Job** service: same Docker image, command `python -m app.jobs.daily_sync`, about $1 a month.
+   - A scheduled GitHub Actions workflow (`.github/workflows/daily-sync.yml`) calls `POST /api/v1/jobs/daily-sync`. It is free and also wakes a sleeping free-tier service. It proves where it comes from with a GitHub OIDC token, so no secret is stored. A Render Cron Job (`python -m app.jobs.daily_sync`, about $1 a month) is the paid alternative.
    - Each run picks every connected Gmail account whose owner's local time is between 00:00 and 00:15 and that hasn't synced today. Every zone, including half-hour and 45-minute zones, gets its midnight run.
 3. **Incremental, not a full rescan.**
    - Query Gmail with `after:<last_synced_at>` plus the existing booking-email filters.
@@ -140,12 +140,12 @@ Written 1 Dec 2026. This builds on `NEXT_PHASE_PLAN.md` and checks it against PR
 6. **Failures:**
    - An expired Google token creates "Reconnect Gmail" in the inbox. In Gmail's testing mode this happens every 7 days until Google verifies the app.
    - Other errors retry on the next run and appear in the error reports.
-7. **Background jobs on the server.** Render's free tier sleeps, but staging and production run the Starter plan. The cron job is a separate service, so it doesn't need the API awake. Redis/Celery from the PRD isn't needed yet. Cron plus a Postgres lock covers this volume.
+7. **Background jobs on the server.** Render's free tier sleeps, but staging and production run the Starter plan. The GitHub trigger retries for about two minutes, which covers a cold start. Redis/Celery from the PRD isn't needed yet. Cron plus a Postgres lock covers this volume.
 
 **Tests:** zone selection (UTC, Asia/Kolkata +5:30, America/Los_Angeles, a DST change day); incremental window; lock; token expiry turning into an inbox item.
 
 **Status (built, 2 Dec 2026):**
-- Job: `apps/api/app/jobs/daily_sync.py`, a `travel-os-daily-sync` cron in `render.yaml` running every 15 minutes. Tests: `apps/api/tests/test_daily_sync.py`.
+- Job: `apps/api/app/jobs/daily_sync.py`, triggered every 15 minutes by `.github/workflows/daily-sync.yml` through `app/api/v1/routes/jobs.py` (enabled by `DAILY_SYNC_REPOSITORY`). Tests: `apps/api/tests/test_daily_sync.py` and `apps/api/tests/test_jobs_trigger.py`.
 - An inbox is due once its owner's local date has moved past the date of its last sync, so a missed run catches up on the next one instead of skipping a day.
 - Per-booking pushes are held during the run. The summary and "Reconnect Gmail" notices are stored with `notifications.push_at`, set to the next 08:00 local time when the run happens between 22:00 and 08:00. Each run sends the pushes that are due, and skips any the user already read in the app.
 - Time zone: the API saves the phone's `X-Timezone` header while `user_preferences.timezone_auto` is on. Picking a different zone in Profile turns it off. Sending `timezone_auto: true` turns it back on, but the Profile screen has no switch for this yet.
@@ -263,12 +263,12 @@ That puts iOS launch in **early to mid January**. The 16 Dec date in `NEXT_PHASE
 | API | `travel-os-mh5v.onrender.com` | `api.<domain>` on a separate Render service, Starter plan or higher |
 | Database | Supabase `travel-os-staging-us` (free) | New Supabase project on Pro: daily backups, no pausing |
 | Secrets | Staging keys | New keys. Never copy staging keys. Only `TOKEN_ENCRYPTION_KEY` must stay fixed once real users connect Gmail |
-| Cron | (new) daily sync | Same, as its own service |
+| Daily sync | GitHub Actions trigger every 15 min | Same trigger, pointed at the production URL (or a Render Cron Job) |
 | Deploys | Every push to `main` | A manual "promote" step after staging is checked |
 | App | Expo Go / "Travel OS Staging" | "Travel OS" from the App Store, `production` channel |
 | Gmail | Testing mode, 100 users | Verified app after the CASA assessment. Until then, forwarding is the main path for public users |
 
-`render.yaml` gets a second set of services (`travel-os-api-staging`, `travel-os-api`, and the cron job for each), and `ENVIRONMENT` becomes `staging` on the staging service.
+`render.yaml` gets a second set of services (`travel-os-api-staging`, `travel-os-api`, each with `DAILY_SYNC_REPOSITORY` set), and `ENVIRONMENT` becomes `staging` on the staging service.
 
 ## 9. Decisions I need from you
 

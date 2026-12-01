@@ -1,6 +1,7 @@
 """Nightly Gmail sync: each inbox is read soon after its owner's local midnight.
 
-A Render cron runs this every 15 minutes. Each run:
+A GitHub Actions workflow calls POST /api/v1/jobs/daily-sync every 15 minutes
+(see app/api/v1/routes/jobs.py); it can also be run by hand. Each run:
   1. syncs every connected Gmail inbox whose owner has passed local midnight since
      its last sync (mail since that sync, so nothing is read twice);
   2. saves one summary per person, pushed in their morning rather than at midnight;
