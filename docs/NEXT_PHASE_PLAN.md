@@ -24,8 +24,8 @@ The features are mostly built. They still run on your Mac, use one SQLite file a
 
 ## 2. Decisions I need from you
 
-1. ✅ **Apple and Google seller: decided 26 Nov — individual for now.** Your name shows as the seller. We move the app to a Simplelyft AI company account later, once it has a D-U-N-S number (section 4 has the caveat).
-2. **Final bundle ID**, e.g. `com.simplelyft.travelos`. It can't change after the first store build, which is Step 4.
+1. ✅ **Apple and Google seller: individual.** This is a personal project, not a company one, so your name shows as the seller and no company account is planned.
+2. **Final bundle ID**, e.g. `com.andreroy.travel`. Keep the app name out of it so a rename costs nothing. It can't change after the first store build, which is Step 4.
 3. **App name and domain.** "Travel OS" may already be taken on the App Store, so check before buying the domain.
 4. **Sharing defaults** (section 6):
    - Does someone who joins by link get **edit** or **view-only** access?
@@ -66,19 +66,8 @@ App-only fixes (screens, wording) can go out as **over-the-air updates** through
   - Approved in about 1–2 days.
   - The App Store shows your personal legal name as the seller.
   - Needs an Apple Account with two-factor authentication. Enroll through the Apple Developer app on your iPhone; identity check by ID scan is fastest.
-- **Organisation (Simplelyft AI):**
-  - The App Store shows the company name.
-  - You'll need:
-    - a legal entity and its D-U-N-S number
-    - a company website
-    - an email on the company domain
-    - authority to sign for the company
-  - Apple says 2–4 weeks, and many developers in 2026 report 40+ days.
-- **Decided 26 Nov: individual for now**, for both Apple and Google Play.
-- **The reasoning:**
-  - **If the company already has a D-U-N-S number,** enroll as an organisation today.
-  - **If it doesn't,** request one now (free from Dun & Bradstreet; Apple has a lookup tool), but enroll as an **individual** today so builds aren't blocked.
-  - Apps can be transferred to a company account later. Caveat: Sign in with Apple accounts must be migrated during a transfer, which is extra work, so decide early if you can.
+- **Decided: individual**, for both Apple and Google Play. Travel OS is a personal project, so there is no organisation account.
+- If you ever form a company for it, the app can be transferred to an organisation account later. Sign in with Apple users then have to be migrated, which is extra work.
 - **After approval:**
   1. Create an **App Store Connect API key** (Users and Access → Integrations) so EAS can build and upload without your password.
   2. Create the app record with the final bundle ID.

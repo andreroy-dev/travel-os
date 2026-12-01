@@ -98,7 +98,7 @@ def _covers(bookings: list[Booking], stays: list[Stay]) -> list[_Cover]:
     for booking in bookings:
         if booking.status == BookingStatus.cancelled:
             continue
-        start, end = _day(booking.starts_at), _day(booking.ends_at)
+        start, end = booking.start_day, booking.end_day
         if start is None or end is None or end <= start:
             continue
         if booking.category == BookingCategory.accommodation:
@@ -157,7 +157,7 @@ def compute_coverage(
             gaps.append(Gap(start=night.date, end=night.date + timedelta(days=1), nights=1))
 
     travel_days = {
-        _day(booking.starts_at)
+        booking.start_day
         for booking in bookings
         if booking.category in _GETTING_THERE and booking.status != BookingStatus.cancelled
     } | {journey.depart_on for journey in journeys or [] if journey.depart_on is not None}

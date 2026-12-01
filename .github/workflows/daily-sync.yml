@@ -1,0 +1,37 @@
+# Nightly Gmail sync for the free Render web service, which has no scheduler.
+# Every 15 minutes this asks the API to sync the inboxes whose owner has just passed
+# local midnight and to send the morning summaries that are due. The call also wakes
+# the service if it was asleep. It proves it comes from this repository with a GitHub
+# OIDC token, so no secret is stored. Set the API's DAILY_SYNC_REPOSITORY to this
+# repository ("owner/name") and the repository variable API_URL to the API's base URL.
+name: Daily sync
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  id-token: write
+  contents: none
+
+concurrency:
+  group: daily-sync
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Ask the API to run the sync
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${API_URL}" ]; then echo "Set the API_URL repository variable."; exit 1; fi
+          token=$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=travel-os-daily-sync" | jq -r .value)
+          # A sleeping free service takes up to a minute to start, so retry a few times.
+          curl -fsS --retry 6 --retry-delay 20 --retry-all-errors --max-time 90 \
+            -X POST "${API_URL%/}/api/v1/jobs/daily-sync" -H "Authorization: Bearer ${token}"

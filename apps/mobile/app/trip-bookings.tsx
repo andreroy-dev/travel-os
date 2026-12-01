@@ -6,7 +6,7 @@ import { Appear, PressableScale } from '@/components/motion';
 import { ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { categoryNames, currentBooking } from '@/lib/currentBooking';
-import { clock, nightsBetween, prettyDay, weekday } from '@/lib/dates';
+import { clock, localDay, nightsBetween, prettyDay, weekday } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { Booking } from '@/lib/types';
 
@@ -51,7 +51,11 @@ export default function TripBookingsScreen() {
         const segments = booking.details?.segments ?? [];
         const first = segments[0];
         const last = segments[segments.length - 1];
-        const past = (booking.ends_at ?? booking.starts_at ?? '').slice(0, 10) < today;
+        const startZone = booking.timezone;
+        const endZone = booking.end_timezone ?? booking.timezone;
+        const startDay = booking.starts_at ? localDay(booking.starts_at, startZone) : '';
+        const endDay = booking.ends_at ? localDay(booking.ends_at, endZone) : startDay;
+        const past = endDay < today;
         const isCurrent = current?.id === booking.id;
         const cancelled = booking.status === 'cancelled';
         const title =
@@ -60,7 +64,7 @@ export default function TripBookingsScreen() {
             : String(booking.details?.property_name || booking.location_label || booking.provider);
         const nights =
           category === 'accommodation' && booking.starts_at && booking.ends_at
-            ? nightsBetween(booking.starts_at.slice(0, 10), booking.ends_at.slice(0, 10))
+            ? nightsBetween(startDay, endDay)
             : null;
         return (
           <Appear key={booking.id} index={index}>
@@ -69,9 +73,9 @@ export default function TripBookingsScreen() {
               style={[styles.card, isCurrent && styles.current, (past || cancelled) && styles.dim]}>
               <View style={styles.row}>
                 <Text style={styles.date}>
-                  {booking.starts_at ? `${weekday(booking.starts_at)} ${prettyDay(booking.starts_at)}` : 'No date'}
+                  {booking.starts_at ? `${weekday(booking.starts_at, startZone)} ${prettyDay(booking.starts_at, startZone)}` : 'No date'}
                 </Text>
-                {isCurrent ? <Text style={styles.badge}>{past ? 'Latest' : booking.starts_at && booking.starts_at.slice(0, 10) <= today ? 'Now' : 'Next'}</Text> : null}
+                {isCurrent ? <Text style={styles.badge}>{past ? 'Latest' : startDay && startDay <= today ? 'Now' : 'Next'}</Text> : null}
                 {cancelled ? <Text style={[styles.badge, styles.badgeOff]}>Cancelled</Text> : null}
               </View>
               <Text style={styles.title}>{title}</Text>
@@ -79,14 +83,14 @@ export default function TripBookingsScreen() {
                 {category === 'flight' && first
                   ? [
                       segments.map((s) => s.flight_number).filter(Boolean).join(' + '),
-                      clock(booking.starts_at) ? `departs ${clock(booking.starts_at)}` : null,
+                      clock(booking.starts_at, startZone) ? `departs ${clock(booking.starts_at, startZone)}` : null,
                       segments.length > 1 ? `${segments.length - 1} stop${segments.length > 2 ? 's' : ''}` : 'direct',
                     ]
                       .filter(Boolean)
                       .join(' · ')
                   : [
                       nights != null ? `${nights} ${nights === 1 ? 'night' : 'nights'}` : null,
-                      booking.ends_at ? `until ${prettyDay(booking.ends_at)}` : null,
+                      booking.ends_at ? `until ${prettyDay(booking.ends_at, endZone)}` : null,
                       booking.provider,
                     ]
                       .filter(Boolean)

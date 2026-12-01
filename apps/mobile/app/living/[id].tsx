@@ -6,6 +6,7 @@ import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
 import { MoneyRow } from '@/components/MoneyRow';
 import { Sheet } from '@/components/Sheet';
 import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { localDay } from '@/lib/dates';
 import { ApiError, api } from '@/lib/api';
 import { monthName, ratio } from '@/lib/display';
 import { currentBooking } from '@/lib/currentBooking';
@@ -140,7 +141,7 @@ export default function LivingScreen() {
           </Text>
           <Text style={styles.cardTitle}>{String(stay.details?.property_name || stay.location_label || stay.provider)}</Text>
           <Muted>
-            {[stay.provider, stay.starts_at?.slice(0, 10), stay.ends_at ? `until ${stay.ends_at.slice(0, 10)}` : null, stay.price_amount ? `${stay.price_currency ?? ''} ${stay.price_amount}` : null]
+            {[stay.provider, stay.starts_at ? localDay(stay.starts_at, stay.timezone) : null, stay.ends_at ? `until ${localDay(stay.ends_at, stay.end_timezone ?? stay.timezone)}` : null, stay.price_amount ? `${stay.price_currency ?? ''} ${stay.price_amount}` : null]
               .filter(Boolean)
               .join(' · ')}
           </Muted>
@@ -409,8 +410,8 @@ export default function LivingScreen() {
 function stayLabel(stay: Booking) {
   const d = new Date();
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const start = stay.starts_at?.slice(0, 10) ?? '';
-  const end = stay.ends_at?.slice(0, 10) ?? start;
+  const start = stay.starts_at ? localDay(stay.starts_at, stay.timezone) : '';
+  const end = stay.ends_at ? localDay(stay.ends_at, stay.end_timezone ?? stay.timezone) : start;
   if (start <= today && end > today) return 'Staying now';
   if (start > today) return 'Next stay';
   return 'Last stay';

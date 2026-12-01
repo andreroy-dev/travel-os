@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/motion';
 import { Button, ErrorNote, Muted, Screen, theme } from '@/components/ui';
+import { BookingReviews } from '@/components/BookingReviews';
 import { TripSuggestions } from '@/components/TripSuggestions';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
 import { SpaceHub, type SpaceSummary } from '@/components/SpaceHub';
@@ -13,7 +14,7 @@ import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { bookingSections } from '@/lib/bookingFields';
 import { confirmAction } from '@/lib/confirm';
-import { prettyDay, weekday } from '@/lib/dates';
+import { clock, localDay, prettyDay, weekday } from '@/lib/dates';
 import { success, tap } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import type {
@@ -33,22 +34,21 @@ type SpaceTab = (typeof tabs)[number];
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-function clockLabel(value: string | null) {
-  if (!value || value.length < 16) return '';
-  const time = value.slice(11, 16);
-  return time === '00:00' ? '' : time;
+function clockLabel(value: string | null, zone?: string | null) {
+  return value ? clock(value, zone) : '';
 }
 
-function prettyDate(value: string) {
-  const [year, month, day] = value.slice(0, 10).split('-');
+function prettyDate(value: string, zone?: string | null) {
+  const local = localDay(value, zone);
+  const [year, month, day] = local.split('-');
   const monthIndex = Number(month) - 1;
-  if (!year || !day || monthIndex < 0 || monthIndex > 11) return value.slice(0, 10);
+  if (!year || !day || monthIndex < 0 || monthIndex > 11) return local;
   return `${Number(day)} ${months[monthIndex]} ${year}`;
 }
 
 function bookingRange(booking: Booking) {
-  const start = booking.starts_at ? prettyDate(booking.starts_at) : '';
-  const end = booking.ends_at ? prettyDate(booking.ends_at) : '';
+  const start = booking.starts_at ? prettyDate(booking.starts_at, booking.timezone) : '';
+  const end = booking.ends_at ? prettyDate(booking.ends_at, booking.end_timezone ?? booking.timezone) : '';
   if (start && end && start !== end) return `${start} – ${end}`;
   return start || end;
 }
@@ -284,6 +284,7 @@ export default function SpaceDetailScreen() {
       <ErrorNote message={error} />
       <Toast message={notice} />
       {!loaded ? <SkeletonList count={4} /> : null}
+      {loaded && id ? <BookingReviews token={token} travelSpaceId={id} onChanged={load} /> : null}
 
       {loaded && tab === 'Itinerary' ? (
         <FadePanel panelKey={`itinerary-${day ?? 'all'}`}>
@@ -362,7 +363,7 @@ export default function SpaceDetailScreen() {
                       else void removePlan(item);
                     }}
                     style={styles.slot}>
-                    <Text style={styles.slotTime}>{clockLabel(item.starts_at) || '—'}</Text>
+                    <Text style={styles.slotTime}>{clockLabel(item.starts_at, item.timezone) || '—'}</Text>
                     <View style={styles.rail}>
                       <View style={styles.dot} />
                     </View>

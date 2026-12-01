@@ -12,7 +12,7 @@ def upcoming_reminders(bookings: list[Booking], gaps: list, today: date) -> list
     for booking in bookings:
         if booking.status == BookingStatus.cancelled or booking.starts_at is None:
             continue
-        start = booking.starts_at.date()
+        start = booking.start_day
         if start != soon:
             continue
         if booking.category == BookingCategory.flight:

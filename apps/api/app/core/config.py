@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     booking_affiliate_id: str | None = None
     inbound_email_domain: str | None = None
     inbound_email_secret: str | None = None
+    # Optional: the authserv-id the receiving provider writes in Authentication-Results
+    # (e.g. "mx.cloudflare.net"). When set, only that header's verdicts are trusted.
+    inbound_authserv_id: str | None = None
 
     google_client_id: str | None = None
     google_client_secret: str | None = None
@@ -39,6 +42,10 @@ class Settings(BaseSettings):
     supabase_service_key: str | None = None
     storage_bucket: str = "documents"
     gmail_sync_limit: int = 100
+    # Nightly sync trigger: a scheduled GitHub Actions workflow in this repository
+    # ("owner/name") calls POST /api/v1/jobs/daily-sync with its GitHub OIDC token.
+    # Unset, the endpoint is off. No shared secret is needed.
+    daily_sync_repository: str | None = None
     # Send phone push notifications through Expo. Off in tests; on by default elsewhere.
     push_enabled: bool = True
 

@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import hmac
 import html
@@ -12,7 +13,6 @@ from fastapi.responses import HTMLResponse
 from pypdf import PdfReader
 from sqlalchemy import select
 
-from app.services.slots import slot_reminders
 from app.api.deps import CurrentUser, DbSession, Today
 from app.api.ownership import owned
 from app.core.config import get_settings
@@ -37,11 +37,13 @@ from app.schemas import (
     EmailIn,
     GmailAccountOut,
     InboundMailIn,
+    InboundResultOut,
     IngestOut,
     IntegrationOut,
     NotificationOut,
     ReminderOut,
 )
+from app.services import forwarding
 from app.services.documents import document_reminders
 from app.services.gmail import (
     authorization_url,
@@ -53,6 +55,7 @@ from app.services.gmail import (
 )
 from app.services.ingest import InboundMessage, ingest_message, record_for_review
 from app.services.reminders import upcoming_reminders
+from app.services.slots import slot_reminders
 from app.services.stay_coverage import compute_coverage
 from app.services.visa_days import count_stay, stay_reminders
 
@@ -85,44 +88,45 @@ def import_email(payload: EmailIn, user: CurrentUser, session: DbSession) -> Ing
     return _out(result)
 
 
-@router.post("/emails/inbound", response_model=IngestOut)
+@router.post("/emails/inbound", response_model=InboundResultOut)
 def inbound_email(
     payload: InboundMailIn,
     session: DbSession,
     x_inbound_secret: str | None = Header(default=None),
-) -> IngestOut:
-    """Mail provider webhook. The address trips+<user id>@<inbound domain> identifies the account.
+) -> InboundResultOut:
+    """Mail provider webhook for private forwarding addresses (<token>@<inbound domain>).
 
-    Only the mail provider knows the shared secret, so nobody can post bookings into an account directly.
+    Only the mail provider knows the shared secret. The provider's SPF/DKIM/DMARC verdicts then
+    decide whether the sender is who they claim, and app.services.forwarding whether it is theirs.
     """
     settings = get_settings()
-    if not (settings.inbound_email_domain and settings.inbound_email_secret):
+    if not forwarding.forwarding_available():
         raise AppError(404, "Forwarding import is not set up.")
     if not hmac.compare_digest((x_inbound_secret or "").encode(), settings.inbound_email_secret.encode()):
         raise AppError(401, "Not allowed.")
-    if payload.to.split("@", 1)[-1].lower() != settings.inbound_email_domain.lower():
+    if payload.raw:
+        try:
+            parsed = forwarding.parse_mime(base64.b64decode(payload.raw, validate=False))
+        except (ValueError, TypeError) as exc:
+            raise AppError(422, "The raw message could not be read.") from exc
+        recipients = [payload.to] if payload.to else []
+    else:
+        parsed = forwarding.parse_fields(payload)
+        recipients = [part for part in payload.to.split(",") if part.strip()]
+    user = forwarding.user_for_recipient(session, recipients)
+    if user is None:
         raise AppError(404, "That forwarding address is not registered.")
-    local = payload.to.split("@", 1)[0].lower()
-    token = local.removeprefix("trips+")
-    try:
-        user_id = UUID(hex=token)
-    except ValueError as exc:
-        raise AppError(404, "That forwarding address is not registered.") from exc
-    user = session.get(User, user_id)
-    if user is None or not local.startswith("trips+"):
-        raise AppError(404, "That forwarding address is not registered.")
-    result = ingest_message(
-        session,
-        user.id,
-        InboundMessage(
-            external_id=f"forward:{hashlib.sha256((payload.subject + payload.text).encode()).hexdigest()[:24]}",
-            subject=payload.subject or "Forwarded confirmation",
-            body=payload.text,
-            source=BookingSourceKind.forward,
-        ),
-    )
+    outcome = forwarding.receive(session, user, parsed)
     session.commit()
-    return _out(result)
+    parts = [_out(result) for result in outcome.results]
+    first = parts[0] if parts else None
+    return InboundResultOut(
+        status=outcome.status,
+        classification=first.classification if first else None,
+        booking_id=first.booking_id if first else None,
+        detail=outcome.detail,
+        parts=parts,
+    )
 
 
 @router.post("/documents", response_model=IngestOut)

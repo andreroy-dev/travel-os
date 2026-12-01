@@ -175,6 +175,8 @@ class ExtractedBooking:
     missing_fields: list[str] = field(default_factory=list)
     mentioned_dates: list[datetime] = field(default_factory=list)
     details: dict = field(default_factory=dict)
+    start_timezone: str | None = None
+    end_timezone: str | None = None
 
     @property
     def is_actionable(self) -> bool:
@@ -242,6 +244,7 @@ def extract_booking(subject: str, body: str, classification: EmailClassification
     apply_known_provider(text, extracted)
     if extracted.details.get("title"):
         extracted.location_label = str(extracted.details["title"])[:240]
+    _localize(extracted)
 
     if classification == EmailClassification.cancellation:
         extracted.status = BookingStatus.cancelled
@@ -552,6 +555,15 @@ def _apply_clocks(extracted: ExtractedBooking) -> None:
         extracted.ends_at = _with_clock(extracted.ends_at, details.get("arrival_time"))
     elif extracted.category == BookingCategory.activity:
         extracted.starts_at = _with_clock(extracted.starts_at, details.get("start_time"))
+
+
+def _localize(extracted: ExtractedBooking) -> None:
+    """Find the zone of each end. Times stay as the email's wall clock until they are saved."""
+    from app.services.timezones import zones_for_booking
+
+    extracted.start_timezone, extracted.end_timezone = zones_for_booking(
+        extracted.category.value, extracted.details, extracted.location_label
+    )
 
 
 def _with_clock(moment: datetime | None, clock: str | None) -> datetime | None:

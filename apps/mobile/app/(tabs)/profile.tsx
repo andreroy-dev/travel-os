@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
+import { ForwardingCard } from '@/components/ForwardingCard';
 import { CurrencyPicker, TimeZonePicker } from '@/components/Pickers';
 import { Button, Card, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -9,7 +10,7 @@ import { confirmAction } from '@/lib/confirm';
 import { currencyByCode } from '@/lib/currencies';
 import { accountName, connectGmail } from '@/lib/gmail';
 import { useSession } from '@/lib/session';
-import type { Integration } from '@/lib/types';
+import type { Forwarding, Integration } from '@/lib/types';
 
 type Preferences = {
   home_currency: string;
@@ -29,7 +30,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const [gmail, setGmail] = useState<Integration | null>(null);
   const [connecting, setConnecting] = useState(false);
-  const [forwarding, setForwarding] = useState<string | null>(null);
+  const [forwarding, setForwarding] = useState<Forwarding | null>(null);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [currency, setCurrency] = useState('USD');
   const [timezone, setTimezone] = useState('UTC');
@@ -85,11 +86,11 @@ export default function ProfileScreen() {
     try {
       const [integration, address, preferences] = await Promise.all([
         api<Integration>('/integrations/gmail', { token }),
-        api<{ address: string | null; available: boolean }>('/users/me/forwarding', { token }),
+        api<Forwarding>('/users/me/forwarding', { token }),
         api<Preferences>('/preferences', { token }),
       ]);
       setGmail(integration);
-      setForwarding(address.address);
+      setForwarding(address);
       setPrefs(preferences);
       setCurrency(preferences.home_currency);
       setTimezone(preferences.timezone);
@@ -128,16 +129,7 @@ export default function ProfileScreen() {
           </Pressable>
         ))}
       </View>
-      {forwarding ? (
-        <>
-          <Text style={styles.section}>Forward confirmations</Text>
-          <Card>
-            <Text style={styles.plan}>{forwarding}</Text>
-            <Muted>Forward booking emails here from any inbox. They are read with the same confirmation parser as Gmail.</Muted>
-          </Card>
-          <Button label="Share forwarding address" tone="quiet" onPress={() => Share.share({ message: forwarding })} />
-        </>
-      ) : null}
+      {token && forwarding ? <ForwardingCard token={token} forwarding={forwarding} onChange={setForwarding} /> : null}
       <Button label="Edit travel profile (countries, pace, climate)" tone="quiet" onPress={() => router.push('/onboarding' as never)} />
       <Button label="Import a PDF or pasted confirmation" tone="quiet" onPress={() => router.push('/import-confirmation')} />
       <Text style={styles.section}>Travel preferences</Text>

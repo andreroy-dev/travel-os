@@ -24,6 +24,7 @@ def get_session() -> Generator[Session, None, None]:
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     session: Annotated[Session, Depends(get_session)],
+    x_timezone: Annotated[str | None, Header()] = None,
 ) -> User:
     if credentials is None:
         raise AppError(401, "Sign in again.")
@@ -65,7 +66,26 @@ def get_current_user(
                 )
     if user is None:
         raise AppError(401, "Sign in again.")
+    _follow_phone_zone(session, user, x_timezone)
     return user
+
+
+def _follow_phone_zone(session: Session, user: User, name: str | None) -> None:
+    """Save the phone's time zone, so the nightly Gmail sync runs at the owner's midnight.
+
+    Only while the traveller has not picked a zone in Profile (timezone_auto).
+    """
+    if not name or len(name) > 64:
+        return
+    preference = session.get(UserPreference, user.id)
+    if preference is None or not preference.timezone_auto or preference.timezone == name:
+        return
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return
+    preference.timezone = name
+    session.commit()
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

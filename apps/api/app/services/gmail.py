@@ -141,8 +141,13 @@ def sync_gmail(
     query: str | None = None,
     date_window: tuple[date, date] | None = None,
     account_id=None,
+    since: datetime | None = None,
 ) -> list[IngestResult]:
-    """Read booking mail from every connected Gmail account (or the one named)."""
+    """Read booking mail from every connected Gmail account (or the one named).
+
+    `since` limits the read to mail newer than that moment (the nightly sync passes
+    the last sync time); duplicates are skipped by message id either way.
+    """
     accounts = [
         row
         for row in _rows(session, user.id)
@@ -157,7 +162,9 @@ def sync_gmail(
     for integration in accounts:
         try:
             results.extend(
-                _sync_account(session, user, integration, travel_space_id, query, date_window)
+                _sync_account(
+                    session, user, integration, travel_space_id, query, date_window, since
+                )
             )
         except AppError as exc:
             failures.append(exc)
@@ -174,6 +181,7 @@ def _sync_account(
     travel_space_id,
     query: str | None,
     date_window: tuple[date, date] | None,
+    since: datetime | None = None,
 ) -> list[IngestResult]:
     secret = json.loads(decrypt_secret(integration.token_ciphertext))
     try:
@@ -185,7 +193,7 @@ def _sync_account(
         raise AppError(409, message) from exc
     if not integration.external_account:
         integration.external_account = _account_email(access_token)
-    message_ids = _list_message_ids(access_token, query or _QUERY)
+    message_ids = _list_message_ids(access_token, query or _query_since(since))
     parsed_messages = [(mid, _fetch_message(access_token, mid)) for mid in message_ids]
     results: list[IngestResult] = []
     for message_id, parsed in parsed_messages:
@@ -211,6 +219,16 @@ def _sync_account(
 
 
 _LISTED = (IntegrationStatus.connected, IntegrationStatus.error)
+
+
+def _query_since(since: datetime | None) -> str:
+    """The booking query, limited to mail after `since` (with a day of overlap) when given."""
+    if since is None:
+        return _QUERY
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=UTC)
+    after = int((since - timedelta(days=1)).timestamp())
+    return _QUERY.replace("newer_than:120d", f"after:{after}", 1)
 
 
 class _AccessRemoved(Exception):

@@ -5,8 +5,16 @@ from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import create_access_token
-from app.models.entities import User, UserPreference, PushToken
-from app.schemas import DevLoginIn, ForwardingOut, PreferenceIn, PreferenceOut, PushTokenIn, TokenOut, UserOut, UserUpdate
+from app.models.entities import PushToken, User, UserPreference
+from app.schemas import (
+    DevLoginIn,
+    PreferenceIn,
+    PreferenceOut,
+    PushTokenIn,
+    TokenOut,
+    UserOut,
+    UserUpdate,
+)
 from app.services.account_data import delete_account, export_account
 from app.services.validation import ensure_currency, ensure_timezone
 
@@ -44,15 +52,6 @@ def update_me(payload: UserUpdate, user: CurrentUser, session: DbSession) -> Use
     return user
 
 
-@router.get("/users/me/forwarding", response_model=ForwardingOut)
-def forwarding_address(user: CurrentUser) -> ForwardingOut:
-    settings = get_settings()
-    if not (settings.inbound_email_domain and settings.inbound_email_secret):
-        # Never hand out an address on a domain we don't receive mail for.
-        return ForwardingOut(address=None, available=False)
-    return ForwardingOut(address=f"trips+{user.id.hex}@{settings.inbound_email_domain}", available=True)
-
-
 @router.get("/users/me/export")
 def export_me(user: CurrentUser, session: DbSession) -> dict:
     return export_account(session, user)
@@ -83,7 +82,14 @@ def update_preferences(payload: PreferenceIn, user: CurrentUser, session: DbSess
         preference = UserPreference(user_id=user.id)
         session.add(preference)
     # Only fields the client sent change, so an older app build never wipes the new profile fields.
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    sent = payload.model_dump(exclude_unset=True)
+    if sent.get("timezone_auto") is None:
+        sent.pop("timezone_auto", None)
+    # Picking a different zone by hand stops the app following the phone's zone.
+    # (Profile echoes the whole preference back, so a changed zone wins over the echoed flag.)
+    if "timezone" in sent and sent["timezone"] != preference.timezone:
+        sent["timezone_auto"] = False
+    for field, value in sent.items():
         setattr(preference, field, value)
     session.commit()
     return preference
