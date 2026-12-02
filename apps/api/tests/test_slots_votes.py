@@ -25,9 +25,14 @@ def _trip(client, owner):
 
 
 def _join(client, owner, space, guest, role="contributor"):
-    inv = client.post(f"{API}/travel-spaces/{space}/invites", json={"role": role}, headers=owner).json()
+    inv = client.post(f"{API}/travel-spaces/{space}/invites", json={"invitee_name": "Guest"}, headers=owner).json()
     r = client.post(f"{API}/invites/{inv['token']}/accept", headers=guest)
     assert r.status_code == 200, r.text
+    assert r.json()["role"] == "viewer"  # everyone joins as a viewer
+    if role != "viewer":
+        me = next(m for m in client.get(f"{API}/travel-spaces/{space}/members", headers=guest).json() if m["is_you"])
+        out = client.patch(f"{API}/travel-spaces/{space}/members/{me['user_id']}", json={"role": role}, headers=owner)
+        assert out.status_code == 200, out.text
     return inv
 
 
@@ -53,13 +58,38 @@ def test_invite_accept_revoke_expire():
         assert c.delete(f"{API}/travel-spaces/{space}/invites/{inv['id']}", headers=owner).status_code == 204
         assert c.post(f"{API}/invites/{inv['token']}/accept", headers=late).status_code == 410
         # expiry
-        inv2 = c.post(f"{API}/travel-spaces/{space}/invites", json={}, headers=owner).json()
+        inv2 = c.post(f"{API}/travel-spaces/{space}/invites", json={"open": True}, headers=owner).json()
         with Session(get_engine()) as s:
             row = s.scalar(select(TripInvite).where(TripInvite.token == inv2["token"]))
             row.expires_at = datetime.now(UTC) - timedelta(days=1)
             s.commit()
         assert c.get(f"{API}/invites/{inv2['token']}", headers=late).status_code == 410
         assert c.get(f"{API}/invites/nope", headers=late).status_code == 404
+
+
+def test_personal_link_works_once_and_open_link_for_anyone():
+    with TestClient(create_app()) as c:
+        owner, a, b, d = (_login(c, f"{n}-pl@t.test") for n in ("o", "a", "b", "d"))
+        space = _trip(c, owner)
+        # a personal link must say who it is for
+        assert c.post(f"{API}/travel-spaces/{space}/invites", json={}, headers=owner).status_code == 422
+        inv = c.post(f"{API}/travel-spaces/{space}/invites", json={"invitee_name": "Sam", "role": "editor"}, headers=owner).json()
+        assert inv["single_use"] is True and inv["role"] == "viewer"
+        assert c.get(f"{API}/invites/{inv['token']}", headers=a).json()["invitee_name"] == "Sam"
+        # the role asked for is ignored: they join as a viewer
+        assert c.post(f"{API}/invites/{inv['token']}/accept", headers=a).json()["role"] == "viewer"
+        # the same person can open it again; someone else cannot use it
+        assert c.post(f"{API}/invites/{inv['token']}/accept", headers=a).status_code == 200
+        assert c.post(f"{API}/invites/{inv['token']}/accept", headers=b).status_code == 410
+        # a used personal link drops off the owner's list
+        assert c.get(f"{API}/travel-spaces/{space}/invites", headers=owner).json() == []
+        # an open link works for several people, all as viewers
+        open_inv = c.post(f"{API}/travel-spaces/{space}/invites", json={"open": True}, headers=owner).json()
+        assert open_inv["single_use"] is False
+        for guest in (b, d):
+            assert c.post(f"{API}/invites/{open_inv['token']}/accept", headers=guest).json()["role"] == "viewer"
+        roles = {m["role"] for m in c.get(f"{API}/travel-spaces/{space}/members", headers=owner).json() if m["role"] != "owner"}
+        assert roles == {"viewer"}
 
 
 def test_vote_tally_and_viewer_refused():

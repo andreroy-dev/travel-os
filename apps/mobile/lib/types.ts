@@ -234,6 +234,9 @@ export type Invite = {
   id: string;
   token: string;
   role: MemberRole;
+  invitee_name: string | null;
+  single_use: boolean;
+  used: boolean;
   expires_at: string;
   revoked: boolean;
 };
@@ -241,6 +244,7 @@ export type Invite = {
 export type InvitePreview = {
   trip_title: string;
   invited_by: string | null;
+  invitee_name: string | null;
   role: MemberRole;
   already_member: boolean;
 };

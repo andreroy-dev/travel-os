@@ -31,7 +31,6 @@ from app.services.notify import notify
 router = APIRouter()
 
 INVITE_DAYS = 14
-INVITABLE = {Role.editor, Role.contributor, Role.viewer}
 
 
 def _aware(dt: datetime) -> datetime:
@@ -42,7 +41,10 @@ def _aware(dt: datetime) -> datetime:
 
 
 class InviteIn(BaseModel):
-    role: Role = Role.contributor
+    # Everyone joins as a viewer; the owner picks their role on the People screen afterwards.
+    # A personal link names who it is for and works once. An open link (open=True) works for anyone.
+    invitee_name: str | None = Field(default=None, max_length=80)
+    open: bool = False
     days: int = Field(default=INVITE_DAYS, ge=1, le=60)
 
 
@@ -50,6 +52,9 @@ class InviteOut(BaseModel):
     id: UUID
     token: str
     role: Role
+    invitee_name: str | None
+    single_use: bool
+    used: bool
     expires_at: datetime
     revoked: bool
 
@@ -57,6 +62,7 @@ class InviteOut(BaseModel):
 class InvitePreview(BaseModel):
     trip_title: str
     invited_by: str | None
+    invitee_name: str | None
     role: Role
     already_member: bool
 
@@ -68,28 +74,34 @@ class AcceptOut(BaseModel):
 
 def _invite_out(i: TripInvite) -> InviteOut:
     return InviteOut(
-        id=i.id, token=i.token, role=i.role, expires_at=i.expires_at, revoked=i.revoked_at is not None
+        id=i.id, token=i.token, role=Role.viewer, invitee_name=i.invitee_name, single_use=i.single_use,
+        used=i.used_at is not None, expires_at=i.expires_at, revoked=i.revoked_at is not None,
     )
 
 
-def _live_invite(session, token: str) -> TripInvite:
+def _live_invite(session, token: str, user_id: UUID) -> TripInvite:
     invite = session.scalar(select(TripInvite).where(TripInvite.token == token))
     if invite is None:
         raise AppError(404, "This invite does not exist.")
     if invite.revoked_at is not None or _aware(invite.expires_at) < datetime.now(UTC):
         raise AppError(410, "This invite has expired or was withdrawn.")
+    if invite.single_use and invite.used_by_id is not None and invite.used_by_id != user_id:
+        raise AppError(410, "This invite was made for someone else and has already been used.")
     return invite
 
 
 @router.post("/travel-spaces/{space_id}/invites", response_model=InviteOut, status_code=201)
 def create_invite(space_id: UUID, body: InviteIn, session: DbSession, user: CurrentUser):
     space = require_space(session, space_id, user.id, Role.owner)
-    if body.role not in INVITABLE:
-        raise AppError(422, "Invite someone as editor, contributor or viewer.")
+    name = (body.invitee_name or "").strip() or None
+    if not body.open and name is None:
+        raise AppError(422, "Say who this link is for.")
     invite = TripInvite(
         travel_space_id=space.id,
         token=secrets.token_urlsafe(24),
-        role=body.role,
+        role=Role.viewer,
+        invitee_name=name,
+        single_use=not body.open,
         created_by_id=user.id,
         expires_at=datetime.now(UTC) + timedelta(days=body.days),
     )
@@ -98,7 +110,7 @@ def create_invite(space_id: UUID, body: InviteIn, session: DbSession, user: Curr
     session.flush()
     record_audit(
         session, user.id, "invite", invite.id, "created", travel_space_id=space.id,
-        summary=f"Created an invite link ({body.role.value})",
+        summary=f"Created an invite link for {name}" if name else "Created an open invite link",
     )
     session.commit()
     return _invite_out(invite)
@@ -112,7 +124,11 @@ def list_invites(space_id: UUID, session: DbSession, user: CurrentUser):
         .where(TripInvite.travel_space_id == space_id, TripInvite.revoked_at.is_(None))
         .order_by(TripInvite.created_at.desc())
     ).all()
-    return [_invite_out(i) for i in rows if _aware(i.expires_at) >= datetime.now(UTC)]
+    now = datetime.now(UTC)
+    return [
+        _invite_out(i) for i in rows
+        if _aware(i.expires_at) >= now and not (i.single_use and i.used_at is not None)
+    ]
 
 
 @router.delete("/travel-spaces/{space_id}/invites/{invite_id}", status_code=204)
@@ -132,20 +148,21 @@ def revoke_invite(space_id: UUID, invite_id: UUID, session: DbSession, user: Cur
 
 @router.get("/invites/{token}", response_model=InvitePreview)
 def preview_invite(token: str, session: DbSession, user: CurrentUser):
-    invite = _live_invite(session, token)
+    invite = _live_invite(session, token, user.id)
     space = session.get(TravelSpace, invite.travel_space_id)
     inviter = session.get(User, invite.created_by_id) if invite.created_by_id else None
     return InvitePreview(
         trip_title=space.title,
         invited_by=inviter.display_name if inviter else None,
-        role=invite.role,
+        invitee_name=invite.invitee_name,
+        role=Role.viewer,
         already_member=role_in_space(session, space, user.id) is not None,
     )
 
 
 @router.post("/invites/{token}/accept", response_model=AcceptOut)
 def accept_invite(token: str, session: DbSession, user: CurrentUser):
-    invite = _live_invite(session, token)
+    invite = _live_invite(session, token, user.id)
     space = session.get(TravelSpace, invite.travel_space_id)
     existing = role_in_space(session, space, user.id)
     if existing is not None:  # opening your own or an already-used link changes nothing
@@ -153,20 +170,24 @@ def accept_invite(token: str, session: DbSession, user: CurrentUser):
     space.is_group = True
     session.add(
         TripMember(
-            travel_space_id=space.id, user_id=user.id, role=invite.role,
+            travel_space_id=space.id, user_id=user.id, role=Role.viewer,
             invited_by_id=invite.created_by_id,
         )
     )
+    if invite.used_at is None:
+        invite.used_at = datetime.now(UTC)
+        invite.used_by_id = user.id
     record_audit(
         session, user.id, "member", user.id, "joined", travel_space_id=space.id,
-        summary=f"{user.display_name} joined as {invite.role.value}",
+        summary=f"{user.display_name} joined as a viewer",
     )
     notify_members(
         session, space, user.id, "member_joined", "Someone joined your trip",
-        f"{user.display_name} joined {space.title}.", only={space.user_id},
+        f"{user.display_name} joined {space.title} as a viewer. Choose what they can do on the People screen.",
+        only={space.user_id},
     )
     session.commit()
-    return AcceptOut(travel_space_id=space.id, role=invite.role)
+    return AcceptOut(travel_space_id=space.id, role=Role.viewer)
 
 
 # ------------------------------------------------------------------ slots

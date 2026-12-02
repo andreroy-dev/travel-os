@@ -139,7 +139,7 @@ def test_inviting_marks_the_trip_as_group():
         h, emails, sid = _setup(client, "led8")
         solo = client.post("/api/v1/travel-spaces", json={"title": "Solo"}, headers=h["owner"]).json()
         assert solo["is_group"] is False
-        client.post(f"/api/v1/travel-spaces/{solo['id']}/invites", json={"role": "editor"}, headers=h["owner"])
+        client.post(f"/api/v1/travel-spaces/{solo['id']}/invites", json={"invitee_name": "Pat"}, headers=h["owner"])
         assert client.get(f"/api/v1/travel-spaces/{solo['id']}", headers=h["owner"]).json()["is_group"] is True
         made = client.post("/api/v1/travel-spaces", json={"title": "Group", "is_group": True}, headers=h["owner"]).json()
         assert made["is_group"] is True
