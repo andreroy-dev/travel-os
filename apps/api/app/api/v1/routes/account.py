@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Header
+from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, _follow_phone_zone
@@ -17,6 +18,7 @@ from app.schemas import (
     UserOut,
     UserUpdate,
 )
+from app.services import usernames
 from app.services.account_data import delete_account, export_account
 from app.services.validation import ensure_currency, ensure_timezone
 
@@ -48,10 +50,47 @@ def read_me(user: CurrentUser) -> User:
 
 @router.patch("/users/me", response_model=UserOut)
 def update_me(payload: UserUpdate, user: CurrentUser, session: DbSession) -> User:
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    if "username" in changes:
+        raw = changes.pop("username")
+        if raw is None or not raw.strip():
+            user.username = None
+        else:
+            name = usernames.normalise(raw)
+            if reason := usernames.problem(name):
+                raise AppError(422, reason)
+            if usernames.taken(session, name, by=user.id):
+                raise AppError(409, "That username is taken.")
+            user.username = name
+    if "display_name" in changes:
+        name = (changes.pop("display_name") or "").strip()
+        if not name:
+            raise AppError(422, "Your name can't be empty.")
+        user.display_name = name
+    for field, value in changes.items():
         setattr(user, field, value)
     session.commit()
     return user
+
+
+class UsernameCheck(BaseModel):
+    username: str
+    available: bool
+    reason: str | None = None
+
+
+@router.get("/users/username-check", response_model=UsernameCheck)
+def check_username(user: CurrentUser, session: DbSession, name: str = "") -> UsernameCheck:
+    """Live check for the username field. With no name, offers a suggestion."""
+    if not name.strip():
+        suggestion = usernames.suggest(session, user.display_name, user.email) or ""
+        return UsernameCheck(username=suggestion, available=bool(suggestion))
+    clean = usernames.normalise(name)
+    if reason := usernames.problem(clean):
+        return UsernameCheck(username=clean, available=False, reason=reason)
+    if usernames.taken(session, clean, by=user.id):
+        return UsernameCheck(username=clean, available=False, reason="That username is taken.")
+    return UsernameCheck(username=clean, available=True)
 
 
 @router.get("/users/me/export")

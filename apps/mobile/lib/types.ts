@@ -2,6 +2,7 @@ export type User = {
   id: string;
   email: string;
   display_name: string;
+  username?: string | null;
   home_base: string | null;
 };
 
@@ -132,6 +133,7 @@ export type Situation = {
   visa?: { label: string; remaining_days: number; limit_days: number }[];
   days_until?: number | null;
   day_number?: number | null;
+  current_place?: string | null;
   total_days?: number | null;
   bookings?: { confirmed: number; planned: number };
   nights?: { covered: number; total: number; gaps: StayGap[] };
@@ -218,6 +220,8 @@ export type StayCoverage = {
 export type PendingBooking = Booking & {
   suggested_space_id: string | null;
   suggested_space_title: string | null;
+  /** Questions about details that look off, e.g. a past date or a very long stay. */
+  questions?: string[];
 };
 
 export type MemberRole = 'owner' | 'editor' | 'contributor' | 'viewer';
@@ -225,6 +229,7 @@ export type MemberRole = 'owner' | 'editor' | 'contributor' | 'viewer';
 export type Member = {
   user_id: string;
   display_name: string | null;
+  username?: string | null;
   email: string | null;
   role: MemberRole;
   is_you: boolean;
@@ -287,6 +292,8 @@ export type ActivityEntry = {
   action: string;
   summary: string;
   created_at: string;
+  /** For a shared expense: whether you paid or are in its split. */
+  involved?: boolean | null;
 };
 
 export type TripSuggestion = {

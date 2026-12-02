@@ -155,3 +155,53 @@ def test_today_follows_the_phone_time_zone():
         ignored = client.get(url, headers={**h, "X-Timezone": "Not/AZone"}).json()
         assert ahead["day_number"] > behind["day_number"]
         assert ignored["day_number"] is not None
+
+
+def test_home_names_the_place_you_are_in_today():
+    today = datetime.now(UTC).date()
+
+    def day(n):
+        return (today + timedelta(days=n)).isoformat()
+
+    with TestClient(create_app()) as client:
+        h = _auth(client, "where@travelos.test")
+        space = client.post(
+            "/api/v1/travel-spaces",
+            json={"title": "Italy summer", "status": "active", "start_date": day(-6), "end_date": day(5)},
+            headers=h,
+        ).json()
+        for label, start, end in (
+            ("Via Roma 1, 00184 Rome, Italy", -6, -2),
+            ("Via Tornabuoni 3, 50123 Florence, Italy", -2, 3),
+        ):
+            r = client.post(
+                "/api/v1/bookings",
+                json={
+                    "travel_space_id": space["id"],
+                    "category": "accommodation",
+                    "provider": "Hotel",
+                    "location_label": label,
+                    "starts_at": f"{day(start)}T15:00:00",
+                    "ends_at": f"{day(end)}T11:00:00",
+                },
+                headers=h,
+            )
+            assert r.status_code in (200, 201), r.text
+        s = client.get("/api/v1/dashboard", headers=h).json()["situation"]
+        assert s["day_number"] == 7
+        assert s["current_place"] == "Florence"
+
+        # After the last hotel, the arrival point of the latest flight is used.
+        client.post(
+            "/api/v1/bookings",
+            json={
+                "travel_space_id": space["id"],
+                "category": "flight",
+                "provider": "Air",
+                "starts_at": f"{day(0)}T08:00:00",
+                "details": {"segments": [{"origin": "FLR", "destination": "Naples"}]},
+            },
+            headers=h,
+        )
+        s = client.get("/api/v1/dashboard", headers=h).json()["situation"]
+        assert s["current_place"] == "Florence"  # tonight's hotel still wins

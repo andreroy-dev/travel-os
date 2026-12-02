@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, Today
 from app.api.ownership import owned
 from app.core.errors import AppError
 from app.models.entities import Booking, EmailRecord, TravelSpace
@@ -30,6 +30,7 @@ from app.services.pending import (
     file_booking,
     accept_trip,
     pending_bookings,
+    review_questions,
     suggest_space,
     suggest_trips,
 )
@@ -44,11 +45,12 @@ def booking_fields() -> list[dict]:
 
 
 @router.get("/bookings/pending", response_model=list[PendingBookingOut])
-def list_pending(user: CurrentUser, session: DbSession) -> list[PendingBookingOut]:
-    """Bookings that came in but are not on any trip's itinerary yet."""
+def list_pending(user: CurrentUser, session: DbSession, today: Today) -> list[PendingBookingOut]:
+    """Bookings not on any trip yet, with questions where the dates look off."""
     out = []
     for booking in pending_bookings(session, user.id):
         item = PendingBookingOut.model_validate(booking, from_attributes=True)
+        item.questions = review_questions(booking, today)
         space = suggest_space(session, user.id, booking)
         if space is not None:
             item.suggested_space_id = space.id

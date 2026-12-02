@@ -34,11 +34,13 @@ class UserOut(BaseModel):
     id: UUID
     email: str
     display_name: str
+    username: str | None = None
     home_base: str | None
 
 
 class UserUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=120)
+    username: str | None = Field(default=None, max_length=30)
     home_base: str | None = Field(default=None, max_length=160)
 
 
@@ -602,6 +604,7 @@ def reject_large_details(details: dict | None) -> None:
 class PendingBookingOut(BookingOut):
     suggested_space_id: UUID | None = None
     suggested_space_title: str | None = None
+    questions: list[str] = []
 
 
 class AddToItineraryIn(BaseModel):

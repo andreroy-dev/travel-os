@@ -59,6 +59,11 @@ export function PendingBookings({ token, onChanged }: { token: string | null; on
               {row.provider}
               {row.starts_at ? ` · ${prettyDay(row.starts_at, row.timezone)}` : ''}
             </Text>
+            {(row.questions ?? []).map((question) => (
+              <Text key={question} style={styles.question}>
+                {question}
+              </Text>
+            ))}
             <Button
               label={row.suggested_space_title ? `Add to ${row.suggested_space_title}` : 'Add to a new trip'}
               busy={busy === row.id}
@@ -84,5 +89,6 @@ const styles = StyleSheet.create({
   row: { backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 8 },
   name: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   meta: { color: theme.muted },
+  question: { color: theme.danger, fontSize: 13, fontWeight: '600' },
   link: { color: theme.moss, fontWeight: '700', textAlign: 'center' },
 });

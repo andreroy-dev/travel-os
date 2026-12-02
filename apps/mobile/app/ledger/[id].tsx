@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CurrencyPicker } from '@/components/Pickers';
 import { Button, Card, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
@@ -11,6 +11,30 @@ import { useSession } from '@/lib/session';
 import type { Ledger, LedgerBalance, LedgerPerson, Member } from '@/lib/types';
 
 const RED = '#b3402a';
+
+type SplitMode = 'equal' | 'percent' | 'exact' | 'shares';
+
+const MODES: { value: SplitMode; label: string }[] = [
+  { value: 'equal', label: 'Equally' },
+  { value: 'percent', label: '%' },
+  { value: 'exact', label: 'Amounts' },
+  { value: 'shares', label: 'Shares' },
+];
+
+function num(text: string | undefined) {
+  const value = Number((text ?? '').replace(',', '.'));
+  return Number.isFinite(value) ? value : NaN;
+}
+
+function splitHint(mode: SplitMode, values: Record<string, string>, total: number, currency: string) {
+  const sum = Object.values(values).reduce((acc, v) => acc + (Number.isFinite(num(v)) ? num(v) : 0), 0);
+  if (mode === 'percent') return `${sum.toFixed(2).replace(/\.00$/, '')}% of 100% given. Leave someone blank to leave them out.`;
+  if (mode === 'exact') {
+    const left = (Number.isFinite(total) ? total : 0) - sum;
+    return Math.abs(left) < 0.005 ? 'Adds up to the total.' : `${left.toFixed(2)} ${currency} ${left > 0 ? 'still to share out' : 'too much'}.`;
+  }
+  return 'A couple can take 2 shares, a child 1. Blank means not in it.';
+}
 
 function today() {
   const d = new Date();
@@ -40,6 +64,8 @@ export default function LedgerScreen() {
   const [currency, setCurrency] = useState('EUR');
   const [payer, setPayer] = useState<string | null>(null);
   const [shared, setShared] = useState<string[] | null>(null); // null = everyone
+  const [mode, setMode] = useState<SplitMode>('equal');
+  const [values, setValues] = useState<Record<string, string>>({});
   const [settling, setSettling] = useState<string | null>(null); // "currency:userId"
   const [settleAmount, setSettleAmount] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,18 +110,40 @@ export default function LedgerScreen() {
       setError('Add what it was for and an amount.');
       return;
     }
+    let split: Record<string, string> | undefined;
+    if (mode !== 'equal') {
+      split = {};
+      for (const m of everyone) {
+        const raw = (values[m.user_id] ?? '').trim();
+        if (!raw) continue;
+        const n = num(raw);
+        if (!Number.isFinite(n) || n < 0) {
+          setError(`Check the value for ${m.is_you ? 'you' : m.name}.`);
+          return;
+        }
+        if (n > 0) split[m.user_id] = mode === 'exact' ? n.toFixed(2) : String(n);
+      }
+      if (Object.keys(split).length === 0) {
+        setError('Fill in how much each person takes on.');
+        return;
+      }
+    }
     const ok = await call('POST', '/ledger/expenses', {
       name: name.trim(),
       amount: value.toFixed(2),
       currency,
       spent_on: today(),
       paid_by_user_id: payer ?? undefined,
-      split_member_ids: shared ?? undefined,
+      split_member_ids: mode === 'equal' ? (shared ?? undefined) : undefined,
+      split_mode: mode,
+      split_values: split,
     });
     if (ok) {
       setName('');
       setAmount('');
       setShared(null);
+      setMode('equal');
+      setValues({});
       setPayer(null);
       setAdding(false);
     }
@@ -224,18 +272,52 @@ export default function LedgerScreen() {
                 );
               })}
             </View>
-            <Text style={styles.label}>Split between</Text>
-            <View style={styles.chips}>
-              {everyone.map((m) => {
-                const on = (shared ?? everyone.map((x) => x.user_id)).includes(m.user_id);
-                return (
-                  <Pressable key={m.user_id} onPress={() => toggleShare(m.user_id)} style={[styles.chip, on && styles.chipOn]}>
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{m.is_you ? 'You' : m.name}</Text>
-                  </Pressable>
-                );
-              })}
+            <Text style={styles.label}>Split</Text>
+            <View style={styles.tabs}>
+              {MODES.map((m) => (
+                <Pressable
+                  key={m.value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: mode === m.value }}
+                  onPress={() => setMode(m.value)}
+                  style={[styles.tab, mode === m.value && styles.tabOn]}>
+                  <Text style={[styles.tabText, mode === m.value && styles.tabTextOn]}>{m.label}</Text>
+                </Pressable>
+              ))}
             </View>
-            <Muted>Split evenly. {currency} stays {currency}; each currency is settled on its own.</Muted>
+            {mode === 'equal' ? (
+              <>
+                <View style={styles.chips}>
+                  {everyone.map((m) => {
+                    const on = (shared ?? everyone.map((x) => x.user_id)).includes(m.user_id);
+                    return (
+                      <Pressable key={m.user_id} onPress={() => toggleShare(m.user_id)} style={[styles.chip, on && styles.chipOn]}>
+                        <Text style={[styles.chipText, on && styles.chipTextOn]}>{m.is_you ? 'You' : m.name}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Muted>Split evenly. {currency} stays {currency}; each currency is settled on its own.</Muted>
+              </>
+            ) : (
+              <>
+                {everyone.map((m) => (
+                  <View key={m.user_id} style={styles.line}>
+                    <Text style={styles.name}>{m.is_you ? 'You' : m.name}</Text>
+                    <TextInput
+                      value={values[m.user_id] ?? ''}
+                      onChangeText={(text) => setValues((v) => ({ ...v, [m.user_id]: text }))}
+                      keyboardType="decimal-pad"
+                      placeholder={mode === 'percent' ? '0 %' : mode === 'exact' ? `0.00 ${currency}` : '0'}
+                      placeholderTextColor={theme.muted}
+                      accessibilityLabel={`${MODES.find((x) => x.value === mode)?.label} for ${m.is_you ? 'you' : m.name}`}
+                      style={styles.splitInput}
+                    />
+                  </View>
+                ))}
+                <Muted>{splitHint(mode, values, num(amount), currency)}</Muted>
+              </>
+            )}
             <Button label="Add expense" busy={busy} onPress={() => void addExpense()} />
             <Button label="Cancel" tone="quiet" onPress={() => setAdding(false)} />
           </Card>
@@ -354,6 +436,18 @@ const styles = StyleSheet.create({
   settleBox: { gap: 8, paddingLeft: 46 },
   expense: { gap: 4, paddingVertical: 8 },
   dim: { opacity: 0.6 },
+  splitInput: {
+    minWidth: 110,
+    textAlign: 'right',
+    borderWidth: 1,
+    borderColor: '#d8cfc2',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    color: theme.ink,
+    fontSize: 15,
+    backgroundColor: '#fff',
+  },
   notIn: { color: theme.muted, fontSize: 13, fontStyle: 'italic' },
   label: { color: theme.muted, fontSize: 13, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

@@ -8,6 +8,7 @@ from app.models.entities import ItineraryItem, TravelSpace
 from app.schemas import DashboardOut, FocusOut, ItineraryOut, TravelSpaceOut
 from app.services.dashboard import determine_dashboard
 from app.services.dashboard_situation import build_situation
+from app.services.space_status import roll_statuses
 
 router = APIRouter()
 
@@ -21,6 +22,8 @@ def dashboard(user: CurrentUser, session: DbSession, today: Today) -> DashboardO
             .options(selectinload(TravelSpace.destination))
         ).all()
     )
+    if roll_statuses(spaces, today):
+        session.commit()
     mode = determine_dashboard(spaces, today)
     space = mode.travel_space
     today_items: list[ItineraryItem] = []

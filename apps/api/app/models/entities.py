@@ -137,6 +137,8 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(120))
+    # Lower-case handle, unique. Optional until the traveller picks one.
+    username: Mapped[str | None] = mapped_column(String(30), unique=True, index=True)
     home_base: Mapped[str | None] = mapped_column(String(160))
     supabase_user_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     # Private local part of the forwarding address. Random, so it can be replaced if it leaks.

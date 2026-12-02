@@ -117,7 +117,9 @@ export default function PeopleScreen() {
             {m.display_name ?? m.email ?? 'Traveller'}
             {m.is_you ? ' (you)' : ''}
           </Text>
-          {m.email && m.display_name ? <Muted>{m.email}</Muted> : null}
+          {m.username || (m.email && m.display_name) ? (
+            <Muted>{[m.username ? `@${m.username}` : null, m.display_name ? m.email : null].filter(Boolean).join(' · ')}</Muted>
+          ) : null}
           <View style={styles.chips}>
             {m.role === 'owner' || !isOwner || m.is_you ? (
               <Chip label={m.role} />

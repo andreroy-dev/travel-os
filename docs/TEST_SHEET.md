@@ -106,3 +106,18 @@ Each change saves on its own. To check one stuck, leave the Profile tab and come
 | 6.3 | Trip expenses: add a cost, settle up | Balances as before | ☐ | |
 | 6.4 | Invite link on a second phone | Opens in Expo Go and joins the trip | ☐ | |
 | 6.5 | Gmail trip suggestions | Still appear and create a trip | ☐ | |
+
+## 7. Fixes from 2 December
+
+| # | Do this | Expect | ✓ | Notes |
+|---|---|---|---|---|
+| 7.1 | Owner sends a personal invite to Sam; Sam opens it, then a third person opens the same link | Sam joins as a viewer; the third person is told the link is used | ☐ | |
+| 7.2 | Owner changes Sam's role to Editor in Members | Sam can now add bookings | ☐ | |
+| 7.3 | Sync Gmail with an old (past) booking | It shows a red question "in the past. Is it a trip you already took?"; a trip built from it is Completed, not Upcoming | ☐ | |
+| 7.4 | A booking whose end date was misread (months long) | Red question about the length; the trip is not stretched past it | ☐ | |
+| 7.5 | Add an expense split by %: 50 / 30 / 20 | Shares match; saving with totals ≠ 100% is refused | ☐ | |
+| 7.6 | Split by exact amounts, then by shares (2:1:1) | Amounts add up to the total | ☐ | |
+| 7.7 | Another member adds an expense you are not in | It shows in activity greyed out, "You're not part of this expense." | ☐ | |
+| 7.8 | During a trip with tonight's hotel in Lisbon | Home says "Day N in Lisbon" | ☐ | |
+| 7.9 | Profile → Edit → username | Suggestion from your name, "is free"/"taken" as you type; saved handle shows as @name | ☐ | |
+| 7.10 | Open a trip member's page | Shows their @username under the name | ☐ | |

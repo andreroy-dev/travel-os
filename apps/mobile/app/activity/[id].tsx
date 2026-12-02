@@ -32,11 +32,12 @@ export default function ActivityScreen() {
       {rows && rows.length === 0 ? <Empty title="Nothing yet" body="Changes to bookings and members show up here." /> : null}
       {(rows ?? []).map((row) => (
         <Card key={row.id}>
-          <View style={styles.row}>
+          <View style={[styles.row, row.involved === false && styles.dim]}>
             <Text style={styles.summary}>{row.summary}</Text>
             <Muted>
               {row.actor_name ?? 'Someone'} · {prettyDay(row.created_at)}
             </Muted>
+            {row.involved === false ? <Text style={styles.notIn}>You&apos;re not part of this expense.</Text> : null}
           </View>
         </Card>
       ))}
@@ -47,4 +48,6 @@ export default function ActivityScreen() {
 const styles = StyleSheet.create({
   row: { gap: 4 },
   summary: { color: theme.ink, fontSize: 15, fontWeight: '600' },
+  dim: { opacity: 0.55 },
+  notIn: { color: theme.muted, fontSize: 13, fontStyle: 'italic' },
 });

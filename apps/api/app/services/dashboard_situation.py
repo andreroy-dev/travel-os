@@ -4,6 +4,7 @@ Every number is counted from records the traveller saved; nothing is estimated.
 The app decides which of these to show from the dashboard mode.
 """
 
+import re
 from datetime import date
 
 from sqlalchemy import func, select
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.entities import (
     Booking,
     BookingStatus,
+    Destination,
     Journey,
     SavedPlace,
     SavedPlaceStatus,
@@ -48,6 +50,62 @@ def _upcoming(spaces: list[TravelSpace], today: date) -> list[dict]:
     ]
 
 
+_TRAVEL = {"flight", "train", "bus", "cruise", "transfer"}
+
+
+def _town(label: str | None) -> str | None:
+    """The town in an address-like label: "12 Rue X, 75001 Paris, France" -> "Paris"."""
+    parts = [p.strip() for p in (label or "").split(",") if p.strip()]
+    if not parts:
+        return None
+    pick = parts[-2] if len(parts) >= 3 else parts[0]
+    pick = re.sub(r"^[\d\s-]+|[\d\s-]+$", "", pick).strip()
+    return (pick or parts[0])[:80]
+
+
+def current_place(
+    session: Session, bookings: list[Booking], stays: list[Stay], journeys: list[Journey], today: date
+) -> str | None:
+    """Where the traveller is today, read from the itinerary.
+
+    Tonight's stay wins. Otherwise the arrival point of the last journey that has
+    started. None when the itinerary says nothing, so the app falls back to the trip.
+    """
+    live = [b for b in bookings if b.status != BookingStatus.cancelled and b.start_day is not None]
+    for booking in live:
+        if booking.category.value != "accommodation":
+            continue
+        start, end = booking.start_day, booking.end_day or booking.start_day
+        if start <= today and (today < end or start == end == today):
+            if town := _town(booking.location_label):
+                return town
+    for stay in stays:
+        if stay.start_date and stay.start_date <= today and (stay.end_date is None or today < stay.end_date):
+            if stay.destination_id and (dest := session.get(Destination, stay.destination_id)):
+                return dest.name
+    moves = sorted(
+        (b for b in live if b.category.value in _TRAVEL and b.start_day <= today),
+        key=lambda b: b.start_day,
+    )
+
+    def _when(j: Journey) -> date | None:
+        return j.arrive_on or j.depart_on
+
+    arrived = [j for j in journeys if (_when(j) or date.max) <= today and j.destination_label]
+    last_journey = max(arrived, key=_when, default=None)
+    for booking in reversed(moves):
+        if last_journey is not None and _when(last_journey) > booking.start_day:
+            break
+        segments = (booking.details or {}).get("segments") or []
+        last = segments[-1] if segments else (booking.details or {})
+        place = last.get("destination") or last.get("destination_code") or _town(booking.location_label)
+        if place:
+            return str(place)[:80]
+    if last_journey is not None:
+        return _town(last_journey.destination_label)
+    return None
+
+
 def build_situation(session: Session, user_id, space: TravelSpace | None, spaces: list[TravelSpace], today: date) -> dict:
     visible = [s for s in spaces if s.status != TravelSpaceStatus.archived]
     out: dict = {
@@ -78,6 +136,8 @@ def build_situation(session: Session, user_id, space: TravelSpace | None, spaces
             session.scalars(select(Journey).where(Journey.travel_space_id == space.id)).all()
         )
         coverage = compute_coverage(start, end, bookings, stays, journeys)
+        if start <= today <= end:
+            out["current_place"] = current_place(session, bookings, stays, journeys, today)
         tonight = next((n for n in coverage.nights if n.date == today), None)
         out["nights"] = {
             "covered": coverage.covered_nights,

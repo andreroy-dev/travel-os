@@ -9,6 +9,7 @@ in still show, flagged as not including them.
 
 from collections import defaultdict
 from datetime import date
+from typing import Literal
 from decimal import Decimal
 from uuid import UUID
 
@@ -22,7 +23,7 @@ from app.core.errors import AppError
 from app.models import Booking, TravelSpace, TripMember, User
 from app.models.living import CostCategory, Expense, ExpenseSplit, LedgerPayment
 from app.services.audit import record_audit
-from app.services.money import even_split, money_text
+from app.services.money import even_split, money_text, weighted_split
 from app.services.validation import ensure_currency
 
 router = APIRouter()
@@ -39,6 +40,11 @@ class LedgerExpenseIn(BaseModel):
     spent_on: date
     paid_by_user_id: UUID | None = None
     split_member_ids: list[UUID] | None = None
+    # How to split: evenly, by percentage, by exact amounts, or by shares (e.g. 2 for a couple).
+    split_mode: Literal["equal", "percent", "exact", "shares"] = "equal"
+    # For every mode but "equal": member id -> percentage, amount or number of shares.
+    # Members left out, or given 0, are not part of the split.
+    split_values: dict[UUID, Decimal] | None = None
     booking_id: UUID | None = None  # the booking this cost paid for, if any
 
 
@@ -194,6 +200,34 @@ def read_ledger(space_id: UUID, user: CurrentUser, session: DbSession) -> dict:
     return _view(session, space, user.id)
 
 
+def _split(payload: LedgerExpenseIn, names: dict[UUID, str]) -> list[tuple[UUID, Decimal]]:
+    """Who owes what for a new expense, checked so the shares add up to the amount."""
+    on_trip = "Split the cost between people who are on this trip."
+    if payload.split_mode == "equal":
+        ids = list(dict.fromkeys(payload.split_member_ids)) if payload.split_member_ids else list(names)
+        if not ids or len(ids) > MAX_SHARES or any(m not in names for m in ids):
+            raise AppError(422, on_trip)
+        return list(zip(ids, even_split(payload.amount, len(ids)), strict=True))
+    values = {m: v for m, v in (payload.split_values or {}).items() if v != 0}
+    if not values or len(values) > MAX_SHARES or any(m not in names for m in values):
+        raise AppError(422, on_trip)
+    if any(v < 0 for v in values.values()):
+        raise AppError(422, "Split values can't be negative.")
+    ids = list(values)
+    total = sum(values.values())
+    if payload.split_mode == "exact":
+        if any(v != v.quantize(Decimal("0.01")) for v in values.values()):
+            raise AppError(422, "Amounts can have at most two decimal places.")
+        if total != payload.amount:
+            raise AppError(
+                422, f"The amounts add up to {money_text(total)}, not {money_text(payload.amount)}."
+            )
+        return [(m, values[m]) for m in ids]
+    if payload.split_mode == "percent" and abs(total - 100) > Decimal("0.01"):
+        raise AppError(422, f"The percentages add up to {total.normalize():f}%, not 100%.")
+    return list(zip(ids, weighted_split(payload.amount, [values[m] for m in ids]), strict=True))
+
+
 @router.post("/travel-spaces/{space_id}/ledger/expenses", status_code=201)
 def add_expense(space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, session: DbSession) -> dict:
     space = require_space(session, space_id, user.id, Role.editor)
@@ -204,9 +238,7 @@ def add_expense(space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, ses
     payer = payload.paid_by_user_id or user.id
     if payer not in names:
         raise AppError(422, "The person who paid must be on this trip.")
-    share_ids = list(dict.fromkeys(payload.split_member_ids)) if payload.split_member_ids else list(names)
-    if not share_ids or len(share_ids) > MAX_SHARES or any(m not in names for m in share_ids):
-        raise AppError(422, "Split the cost between people who are on this trip.")
+    shares = _split(payload, names)
     if payload.booking_id is not None:
         booking = session.get(Booking, payload.booking_id)
         if booking is None or booking.travel_space_id != space.id:
@@ -220,7 +252,7 @@ def add_expense(space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, ses
     )
     session.add(row)
     session.flush()
-    for member, own in zip(share_ids, even_split(payload.amount, len(share_ids)), strict=True):
+    for member, own in shares:
         session.add(ExpenseSplit(
             user_id=user.id, expense_id=row.id, name=names[member][:120], amount=own,
             member_user_id=member, ledger_amount=own,
