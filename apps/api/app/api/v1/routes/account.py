@@ -1,7 +1,9 @@
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Header
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, _follow_phone_zone
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import create_access_token
@@ -73,7 +75,12 @@ def read_preferences(user: CurrentUser, session: DbSession) -> UserPreference:
 
 
 @router.put("/preferences", response_model=PreferenceOut)
-def update_preferences(payload: PreferenceIn, user: CurrentUser, session: DbSession) -> UserPreference:
+def update_preferences(
+    payload: PreferenceIn,
+    user: CurrentUser,
+    session: DbSession,
+    x_timezone: Annotated[str | None, Header()] = None,
+) -> UserPreference:
     ensure_currency(payload.home_currency)
     ensure_timezone(payload.timezone)
     payload.home_currency = payload.home_currency.upper()
@@ -92,6 +99,9 @@ def update_preferences(payload: PreferenceIn, user: CurrentUser, session: DbSess
     for field, value in sent.items():
         setattr(preference, field, value)
     session.commit()
+    if sent.get("timezone_auto") is True and "timezone" not in sent:
+        # Switching "follow my phone" back on takes the phone's zone now, not on the next request.
+        _follow_phone_zone(session, user, x_timezone)
     return preference
 
 

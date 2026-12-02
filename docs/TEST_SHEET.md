@@ -1,6 +1,6 @@
-# Test sheet: time zones, nightly sync, cancellation reviews, forwarding
+# Test sheet: time zones, nightly sync, cancellation reviews, forwarding, travel profile
 
-What shipped in this round, and what to check before Phase 2 (C1, profile fields) starts.
+What shipped in this round, and what to check. Section 5 covers Phase 2 C1 (profile fields).
 Staging API: https://travel-os-mh5v.onrender.com. Use Expo Go against staging unless a row says "local".
 
 Tick each box. Write anything odd in the Notes column.
@@ -33,7 +33,7 @@ cd apps/api && DATABASE_URL='<staging database url>' uv run python -m app.jobs.b
 | 1.4 | Change the phone's time zone in Settings, reopen the app | Booking times stay the same (they're tied to the place, not the phone) | ☐ | |
 | 1.5 | Overnight flight that lands the next day | The trip day list shows the arrival on the right date | ☐ | |
 | 1.6 | Today tab / living view during a trip | "Now" and "Next" pick the right item for the local time | ☐ | |
-| 1.7 | Profile → Time zone, then travel (or change the phone's zone) and reopen | Shows the phone's current zone (picking one by hand comes with C1) | ☐ | |
+| 1.7 | Profile → Time zone, then travel (or change the phone's zone) and reopen | Shows the phone's current zone while "Follow my phone's time zone" is on (see 5.2) | ☐ | |
 
 ## 2. Nightly Gmail sync and morning summary
 
@@ -41,7 +41,7 @@ Runs every 15 minutes from GitHub Actions (Actions tab → "Daily sync"). Each i
 
 | # | Do this | Expect | ✓ | Notes |
 |---|---|---|---|---|
-| 2.1 | GitHub → Actions → Daily sync → Run workflow | Run goes green; Render logs show "Daily sync: … synced" | ☐ | |
+| 2.1 | GitHub → Actions → Daily sync → Run workflow | Run goes green and prints `{"status":"started"}`; Render logs show `POST /api/v1/jobs/daily-sync` → `202 Accepted` | ☐ | |
 | 2.2 | Leave the schedule running for an hour | A green run every ~15 min (GitHub can delay scheduled runs by a few minutes) | ☐ | |
 | 2.3 | Get a new booking email into Gmail during the day, don't tap "Sync now" | After your local midnight it's imported; next morning at 08:00 one push says e.g. "1 new booking" | ☐ | |
 | 2.4 | A night with no new booking emails | No push at all | ☐ | |
@@ -81,12 +81,28 @@ Staging has no inbound mail domain yet, so the Profile card is hidden there (che
 | 4.8 | "New address" | Old address stops working at once; new one works | ☐ | |
 | 4.9 | Gmail's forwarding confirmation email | Shows up in notifications with the code | ☐ | |
 
-## 5. Regression spot-checks
+## 5. Travel profile (Profile → Travel preferences)
+
+Each change saves on its own. To check one stuck, leave the Profile tab and come back. On staging only after this branch is merged and deployed.
 
 | # | Do this | Expect | ✓ | Notes |
 |---|---|---|---|---|
-| 5.1 | Create a trip (name only), add dates later | Works as before | ☐ | |
-| 5.2 | Add a manual booking with a time | Shows the time you entered | ☐ | |
-| 5.3 | Trip expenses: add a cost, settle up | Balances as before | ☐ | |
-| 5.4 | Invite link on a second phone | Opens in Expo Go and joins the trip | ☐ | |
-| 5.5 | Gmail trip suggestions | Still appear and create a trip | ☐ | |
+| 5.1 | Language → pick another, e.g. Español | Saved. Ask the assistant something: it answers in Spanish | ☐ | |
+| 5.2 | Turn "Follow my phone's time zone" off, then pick a zone under Time zone | Says "Fixed to …". Changing the phone's zone and reopening keeps your pick | ☐ | |
+| 5.3 | Turn the switch back on | Says "Now …" with the phone's current zone straight away | ☐ | |
+| 5.4 | Budget: tap Comfort, then tap it again | Selected, then cleared | ☐ | |
+| 5.5 | Interests, Food, Places to stay: tap a few chips | Each one highlights and stays after leaving and returning | ☐ | |
+| 5.6 | Type your own tag (e.g. "Street food") and press Done | New chip appears, selected; typing an existing tag in other casing adds nothing | ☐ | |
+| 5.7 | Accessibility needs: type a note, tap elsewhere | Saved; clearing the field and tapping elsewhere removes it | ☐ | |
+| 5.8 | Set Vegetarian + an accessibility note, ask the assistant for a dinner and a route | Suggestions respect both | ☐ | |
+| 5.9 | Airplane mode, then tap a chip | Shows an error and the chip goes back | ☐ | |
+
+## 6. Regression spot-checks
+
+| # | Do this | Expect | ✓ | Notes |
+|---|---|---|---|---|
+| 6.1 | Create a trip (name only), add dates later | Works as before | ☐ | |
+| 6.2 | Add a manual booking with a time | Shows the time you entered | ☐ | |
+| 6.3 | Trip expenses: add a cost, settle up | Balances as before | ☐ | |
+| 6.4 | Invite link on a second phone | Opens in Expo Go and joins the trip | ☐ | |
+| 6.5 | Gmail trip suggestions | Still appear and create a trip | ☐ | |

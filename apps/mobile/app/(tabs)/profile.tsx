@@ -4,26 +4,14 @@ import { useFocusEffect, useRouter } from 'expo-router';
 
 import { ForwardingCard } from '@/components/ForwardingCard';
 import { CurrencyPicker, TimeZonePicker } from '@/components/Pickers';
+import { TravelProfile } from '@/components/TravelProfile';
 import { Button, Card, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { currencyByCode } from '@/lib/currencies';
 import { accountName, connectGmail } from '@/lib/gmail';
 import { useSession } from '@/lib/session';
-import type { Forwarding, Integration } from '@/lib/types';
-
-type Preferences = {
-  home_currency: string;
-  locale: string;
-  timezone: string;
-  budget_level: string | null;
-  travel_style: string | null;
-  interests: string[];
-  food_preferences: string[];
-  accommodation_preferences: string[];
-  accessibility_notes: string | null;
-  notifications_enabled: boolean;
-};
+import type { Forwarding, Integration, Preferences } from '@/lib/types';
 
 export default function ProfileScreen() {
   const { token, user, signOut } = useSession();
@@ -133,13 +121,24 @@ export default function ProfileScreen() {
       <Button label="Edit travel profile (countries, pace, climate)" tone="quiet" onPress={() => router.push('/onboarding' as never)} />
       <Button label="Import a PDF or pasted confirmation" tone="quiet" onPress={() => router.push('/import-confirmation')} />
       <Text style={styles.section}>Travel preferences</Text>
+      {token && prefs ? (
+        <TravelProfile
+          token={token}
+          prefs={prefs}
+          onSaved={(next) => {
+            setPrefs(next);
+            setTimezone(next.timezone);
+          }}
+          onError={setError}
+        />
+      ) : null}
       <Pressable
         onPress={async () => {
           if (!token || !prefs) return;
           const next = { ...prefs, notifications_enabled: !prefs.notifications_enabled };
           setPrefs(next);
           try {
-            setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { ...next, home_currency: currency, timezone } }));
+            setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { notifications_enabled: next.notifications_enabled } }));
           } catch (err) {
             setError(err instanceof ApiError ? err.message : 'Could not save settings.');
           }
@@ -156,7 +155,7 @@ export default function ProfileScreen() {
           if (!token || !prefs) return;
           setBusy('prefs');
           try {
-            setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { ...prefs, home_currency: next, timezone } }));
+            setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { home_currency: next } }));
             setEditing(null);
           } catch (err) {
             setError(err instanceof ApiError ? err.message : 'Could not save settings.');
@@ -174,7 +173,7 @@ export default function ProfileScreen() {
           if (!token || !prefs) return;
           setBusy('prefs');
           try {
-            setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { ...prefs, home_currency: currency, timezone: next } }));
+            setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { timezone: next } }));
             setEditing(null);
           } catch (err) {
             setError(err instanceof ApiError ? err.message : 'Could not save settings.');

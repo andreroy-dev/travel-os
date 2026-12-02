@@ -9,6 +9,7 @@ export type Preferences = {
   home_currency: string;
   locale: string;
   timezone: string;
+  timezone_auto?: boolean | null;
   budget_level: string | null;
   travel_style: string | null;
   interests: string[];

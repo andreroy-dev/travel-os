@@ -42,18 +42,23 @@ class UserUpdate(BaseModel):
     home_base: str | None = Field(default=None, max_length=160)
 
 
+MAX_TAGS = 20
+MAX_TAG_LENGTH = 40
+
+
 class PreferenceIn(BaseModel):
     home_currency: str = "USD"
-    locale: str = "en"
+    # Language as a BCP 47 tag: "en", "pt-BR", "zh-Hant".
+    locale: str = Field(default="en", pattern=r"^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$")
     timezone: str = "UTC"
     # True: follow the phone's zone. Sending a different timezone switches this off.
     timezone_auto: bool | None = None
-    budget_level: str | None = None
-    travel_style: str | None = None
+    budget_level: Literal["shoestring", "mid", "comfort", "luxury"] | None = None
+    travel_style: str | None = Field(default=None, max_length=64)
     interests: list[str] = Field(default_factory=list)
     food_preferences: list[str] = Field(default_factory=list)
     accommodation_preferences: list[str] = Field(default_factory=list)
-    accessibility_notes: str | None = None
+    accessibility_notes: str | None = Field(default=None, max_length=1000)
     notifications_enabled: bool = True
     home_country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
     residency_country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
@@ -69,9 +74,49 @@ class PreferenceIn(BaseModel):
     def _upper(cls, value: str | None) -> str | None:
         return value.upper() if value else value
 
+    @field_validator("locale")
+    @classmethod
+    def _locale(cls, value: str) -> str:
+        # Canonical casing: language lower-case, region upper-case, script title-case.
+        language, _, rest = value.partition("-")
+        if not rest:
+            return language.lower()
+        return f"{language.lower()}-{rest.upper() if len(rest) == 2 else rest.title()}"
+
+    @field_validator("interests", "food_preferences", "accommodation_preferences")
+    @classmethod
+    def _tags(cls, values: list[str]) -> list[str]:
+        """Trim, drop blanks and repeats (ignoring case), and cap the list."""
+        seen: set[str] = set()
+        tags: list[str] = []
+        for raw in values:
+            tag = " ".join(raw.split())
+            if not tag:
+                continue
+            if len(tag) > MAX_TAG_LENGTH:
+                raise ValueError(f"Each item must be {MAX_TAG_LENGTH} characters or fewer.")
+            if tag.lower() in seen:
+                continue
+            seen.add(tag.lower())
+            tags.append(tag)
+        if len(tags) > MAX_TAGS:
+            raise ValueError(f"Choose at most {MAX_TAGS} items.")
+        return tags
+
+    @field_validator("accessibility_notes", "travel_style")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
+
 
 class PreferenceOut(PreferenceIn):
     model_config = ConfigDict(from_attributes=True)
+
+    # Read back whatever is stored, so a row saved before these checks never breaks the screen.
+    locale: str = "en"
+    budget_level: str | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
