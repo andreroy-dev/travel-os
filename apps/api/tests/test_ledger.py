@@ -139,7 +139,51 @@ def test_inviting_marks_the_trip_as_group():
         h, emails, sid = _setup(client, "led8")
         solo = client.post("/api/v1/travel-spaces", json={"title": "Solo"}, headers=h["owner"]).json()
         assert solo["is_group"] is False
-        client.post(f"/api/v1/travel-spaces/{solo['id']}/invites", json={"role": "editor"}, headers=h["owner"])
+        client.post(f"/api/v1/travel-spaces/{solo['id']}/invites", json={"invitee_name": "Pat"}, headers=h["owner"])
         assert client.get(f"/api/v1/travel-spaces/{solo['id']}", headers=h["owner"]).json()["is_group"] is True
         made = client.post("/api/v1/travel-spaces", json={"title": "Group", "is_group": True}, headers=h["owner"]).json()
         assert made["is_group"] is True
+
+
+def _my_share(view, name):
+    return next(e for e in view["expenses"] if e["name"] == name)["your_share"]
+
+
+def test_split_by_percent_exact_and_shares():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led-modes")
+        o, e, c = (str(_uid(emails[k])) for k in ("owner", "editor", "contrib"))
+        r = _expense(client, h["owner"], sid, name="Villa", amount="100.00",
+                     split_mode="percent", split_values={o: "50", e: "30", c: "20"})
+        assert r.status_code == 201, r.text
+        assert _my_share(client.get(_url(sid), headers=h["editor"]).json(), "Villa") == "30.00"
+        bad = _expense(client, h["owner"], sid, amount="100.00", split_mode="percent",
+                       split_values={o: "50", e: "30"})
+        assert bad.status_code == 422 and "80" in bad.text
+        r = _expense(client, h["owner"], sid, name="Taxi", amount="45.50",
+                     split_mode="exact", split_values={o: "20.00", e: "25.50"})
+        assert r.status_code == 201, r.text
+        assert _expense(client, h["owner"], sid, amount="45.50", split_mode="exact",
+                        split_values={o: "20.00", e: "20.00"}).status_code == 422
+        # a couple counts as 2 shares: 100 split 2:1 is 66.67 / 33.33, nothing lost
+        r = _expense(client, h["owner"], sid, name="Boat", amount="100.00",
+                     split_mode="shares", split_values={o: "2", e: "1", c: "0"})
+        assert r.status_code == 201, r.text
+        ev = client.get(_url(sid), headers=h["editor"]).json()
+        assert _my_share(ev, "Boat") == "33.33"
+        assert _my_share(client.get(_url(sid), headers=h["contrib"]).json(), "Boat") is None
+        boat = next(x for x in client.get(_url(sid), headers=h["owner"]).json()["expenses"] if x["name"] == "Boat")
+        assert sum(Decimal(s["amount"]) for s in boat["splits"]) == Decimal("100.00")
+
+
+def test_activity_marks_expenses_you_are_not_in():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led-act")
+        o, e = (str(_uid(emails[k])) for k in ("owner", "editor"))
+        r = _expense(client, h["owner"], sid, name="Spa", split_member_ids=[o, e])
+        assert r.status_code == 201, r.text
+        feed = client.get(f"/api/v1/travel-spaces/{sid}/activity", headers=h["contrib"]).json()
+        spa = next(x for x in feed if x["entity_type"] == "expense")
+        assert spa["involved"] is False
+        feed = client.get(f"/api/v1/travel-spaces/{sid}/activity", headers=h["editor"]).json()
+        assert next(x for x in feed if x["entity_type"] == "expense")["involved"] is True

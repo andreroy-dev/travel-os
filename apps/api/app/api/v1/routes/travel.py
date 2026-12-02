@@ -46,7 +46,7 @@ from app.services.dashboard_situation import booked_costs, build_situation
 from app.services.itinerary_sync import sync_journey_itinerary, sync_stay_itinerary
 from app.services.provider_links import DISCLOSURE, stay_search_links
 from app.services.space_merge import merge_spaces
-from app.services.space_status import status_from_dates
+from app.services.space_status import roll_statuses, status_from_dates
 from app.services.stay_coverage import compute_coverage
 from app.services.validation import ensure_date_order
 
@@ -79,6 +79,7 @@ def _require_space(session: DbSession, user_id: UUID, space_id: UUID | None) -> 
 def list_spaces(
     user: CurrentUser,
     session: DbSession,
+    today: Today,
     archived: bool = False,
 ) -> list[TravelSpaceOut]:
     """Active list by default; `archived=true` lists only archived spaces."""
@@ -93,6 +94,8 @@ def list_spaces(
         .options(selectinload(TravelSpace.destination))
         .order_by(TravelSpace.start_date, TravelSpace.created_at)
     ).all()
+    if not archived and roll_statuses(list(spaces), today):
+        session.commit()
     return [_space_out(space) for space in spaces]
 
 

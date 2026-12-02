@@ -35,5 +35,23 @@ def even_split(total: Decimal, count: int) -> list[Decimal]:
     return [Decimal(base + (1 if index < extra else 0)) / Decimal(100) for index in range(count)]
 
 
+def weighted_split(total: Decimal, weights: list[Decimal]) -> list[Decimal]:
+    """Split an amount in proportion to weights, in cents that add up exactly.
+
+    Leftover cents go to the largest remainders, then to the earliest share.
+    """
+    if not weights or any(w < 0 for w in weights) or sum(weights) <= 0:
+        return []
+    cents = int((total.quantize(Decimal("0.01")) * 100).to_integral_value())
+    whole = sum(weights)
+    raw = [Decimal(cents) * w / whole for w in weights]
+    floors = [int(r) for r in raw]
+    left = cents - sum(floors)
+    order = sorted(range(len(raw)), key=lambda i: (-(raw[i] - floors[i]), i))
+    for i in order[:left]:
+        floors[i] += 1
+    return [Decimal(c) / Decimal(100) for c in floors]
+
+
 def money_text(amount: Decimal) -> str:
     return f"{amount.quantize(Decimal('0.01'))}"

@@ -125,7 +125,7 @@ export default function HomeScreen() {
   useFocusEffect(useCallback(() => void load(), [load]));
 
   const space = dashboard?.travel_space;
-  const place = space?.destination_name ?? space?.title;
+  const place = dashboard?.situation?.current_place ?? space?.destination_name ?? space?.title;
   const count = space ? dayLabel(space.start_date, space.end_date) : null;
   const heading = count && place ? `${count} in ${place}` : space?.title ?? 'At home';
   const today = localToday();

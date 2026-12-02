@@ -1,32 +1,22 @@
-import { useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
+import { AccountEditor } from '@/components/AccountEditor';
 import { ForwardingCard } from '@/components/ForwardingCard';
 import { CurrencyPicker, TimeZonePicker } from '@/components/Pickers';
+import { TravelProfile } from '@/components/TravelProfile';
 import { Button, Card, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { currencyByCode } from '@/lib/currencies';
 import { accountName, connectGmail } from '@/lib/gmail';
 import { useSession } from '@/lib/session';
-import type { Forwarding, Integration } from '@/lib/types';
-
-type Preferences = {
-  home_currency: string;
-  locale: string;
-  timezone: string;
-  budget_level: string | null;
-  travel_style: string | null;
-  interests: string[];
-  food_preferences: string[];
-  accommodation_preferences: string[];
-  accessibility_notes: string | null;
-  notifications_enabled: boolean;
-};
+import type { Forwarding, Integration, Preferences } from '@/lib/types';
 
 export default function ProfileScreen() {
-  const { token, user, signOut } = useSession();
+  const { token, user, signOut, refreshUser } = useSession();
+  const [editingAccount, setEditingAccount] = useState(false);
   const router = useRouter();
   const [gmail, setGmail] = useState<Integration | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -102,87 +92,106 @@ export default function ProfileScreen() {
 
   useFocusEffect(useCallback(() => void load(), [load]));
 
+  async function toggleReminders() {
+    if (!token || !prefs) return;
+    const next = { ...prefs, notifications_enabled: !prefs.notifications_enabled };
+    setPrefs(next);
+    try {
+      setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { notifications_enabled: next.notifications_enabled } }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save settings.');
+    }
+  }
+
+  async function savePref(body: Partial<Preferences>) {
+    if (!token || !prefs) return;
+    setBusy('prefs');
+    try {
+      setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body }));
+      setEditing(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save settings.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const name = user?.display_name ?? 'Traveller';
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('');
+  const money = currencyByCode(currency);
+
   return (
     <Screen safeTop>
-      <Text style={styles.name}>{user?.display_name ?? 'Traveller'}</Text>
-      <Muted>{user?.email}</Muted>
-      <View style={styles.grid}>
-        {(
-          [
-            ['Currency', () => setEditing('currency')],
-            ['Time zone', () => setEditing('zone')],
-            ['Emergency', () => router.push('/wallet')],
-            ['Tools', () => router.push('/tools')],
-          ] as const
-        ).map(([label, action]) => (
-          <Pressable key={label} onPress={action} style={styles.util}>
-            <Text style={styles.utilLabel}>{label}</Text>
-            <Text style={styles.utilValue}>
-              {label === 'Currency'
-                ? `${currencyByCode(currency)?.flag ?? ''} ${currencyByCode(currency)?.name ?? currency}`
-                : label === 'Time zone'
-                  ? timezone.split('/').pop()
-                  : label === 'Tools'
-                    ? 'Packing, clocks'
-                    : 'Wallet'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      {token && forwarding ? <ForwardingCard token={token} forwarding={forwarding} onChange={setForwarding} /> : null}
-      <Button label="Edit travel profile (countries, pace, climate)" tone="quiet" onPress={() => router.push('/onboarding' as never)} />
-      <Button label="Import a PDF or pasted confirmation" tone="quiet" onPress={() => router.push('/import-confirmation')} />
-      <Text style={styles.section}>Travel preferences</Text>
-      <Pressable
-        onPress={async () => {
-          if (!token || !prefs) return;
-          const next = { ...prefs, notifications_enabled: !prefs.notifications_enabled };
-          setPrefs(next);
-          try {
-            setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { ...next, home_currency: currency, timezone } }));
-          } catch (err) {
-            setError(err instanceof ApiError ? err.message : 'Could not save settings.');
-          }
-        }}
-        style={styles.util}>
-        <Text style={styles.utilLabel}>Reminders {prefs?.notifications_enabled === false ? 'off' : 'on'}</Text>
-      </Pressable>
-      <CurrencyPicker
-        value={currency}
-        opened={editing === 'currency'}
-        onClose={() => setEditing(null)}
-        onChange={async (next) => {
-          setCurrency(next);
-          if (!token || !prefs) return;
-          setBusy('prefs');
-          try {
-            setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { ...prefs, home_currency: next, timezone } }));
-            setEditing(null);
-          } catch (err) {
-            setError(err instanceof ApiError ? err.message : 'Could not save settings.');
-          } finally {
-            setBusy(null);
-          }
-        }}
-      />
-      <TimeZonePicker
-        value={timezone}
-        opened={editing === 'zone'}
-        onClose={() => setEditing(null)}
-        onChange={async (next) => {
-          setTimezone(next);
-          if (!token || !prefs) return;
-          setBusy('prefs');
-          try {
-            setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { ...prefs, home_currency: currency, timezone: next } }));
-            setEditing(null);
-          } catch (err) {
-            setError(err instanceof ApiError ? err.message : 'Could not save settings.');
-          } finally {
-            setBusy(null);
-          }
-        }}
-      />
+      {/* 1. Who you are */}
+      <Card>
+        {editingAccount && token && user ? (
+          <AccountEditor
+            token={token}
+            user={user}
+            onCancel={() => setEditingAccount(false)}
+            onSaved={async () => {
+              await refreshUser();
+              setEditingAccount(false);
+            }}
+          />
+        ) : (
+          <View style={styles.header}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initials || '?'}</Text>
+            </View>
+            <View style={styles.grow}>
+              <Text style={styles.name} numberOfLines={1}>
+                {name}
+              </Text>
+              {user?.username ? (
+                <Text style={styles.handle}>@{user.username}</Text>
+              ) : (
+                <Pressable onPress={() => setEditingAccount(true)}>
+                  <Text style={styles.pick}>Pick a username</Text>
+                </Pressable>
+              )}
+              <Muted>{user?.email}</Muted>
+            </View>
+            <Pressable onPress={() => setEditingAccount(true)} hitSlop={8}>
+              <Text style={styles.edit}>Edit</Text>
+            </Pressable>
+          </View>
+        )}
+      </Card>
+      <ErrorNote message={error} />
+
+      {/* 2. How you travel */}
+      <Text style={styles.section}>Travel profile</Text>
+      {token && prefs ? (
+        <TravelProfile
+          token={token}
+          prefs={prefs}
+          onSaved={(next) => {
+            setPrefs(next);
+            setTimezone(next.timezone);
+          }}
+          onError={setError}
+        />
+      ) : null}
+      <Group>
+        <Row label="Countries, pace and climate" onPress={() => router.push('/onboarding' as never)} />
+      </Group>
+
+      {/* 3. App settings */}
+      <Text style={styles.section}>Settings</Text>
+      <Group>
+        <Row label="Home currency" value={`${money?.flag ?? ''} ${money?.code ?? currency}`.trim()} onPress={() => setEditing('currency')} />
+        <Row label="Time zone" value={timezone.split('/').pop()?.replace(/_/g, ' ')} onPress={() => setEditing('zone')} />
+        <Row label="Reminders" value={prefs?.notifications_enabled === false ? 'Off' : 'On'} onPress={toggleReminders} last />
+      </Group>
+
+      {/* 4. Where bookings come from */}
+      <Text style={styles.section}>Connections</Text>
       <Card>
         <Pressable onPress={() => router.push('/gmail')} style={{ gap: 6 }}>
           <Text style={styles.plan}>Gmail</Text>
@@ -215,30 +224,91 @@ export default function ProfileScreen() {
           }}
         />
       </Card>
-      <ErrorNote message={error} />
+      {token && forwarding ? <ForwardingCard token={token} forwarding={forwarding} onChange={setForwarding} /> : null}
+      <Group>
+        <Row label="Import a PDF or pasted confirmation" onPress={() => router.push('/import-confirmation')} last />
+      </Group>
+
+      {/* 5. Handy on the road */}
+      <Text style={styles.section}>Tools</Text>
+      <Group>
+        <Row label="Emergency wallet" value="Documents, contacts" onPress={() => router.push('/wallet')} />
+        <Row label="Packing and clocks" onPress={() => router.push('/tools')} last />
+      </Group>
+
+      {/* 6. Your data */}
       <Text style={styles.section}>Your data</Text>
-      <Button label="Export my data" tone="quiet" onPress={exportData} busy={busy === 'export'} />
-      <Button label="Sign out" tone="quiet" onPress={signOut} />
+      <Group>
+        <Row label={busy === 'export' ? 'Exporting…' : 'Export my data'} onPress={exportData} />
+        <Row label="Sign out" onPress={signOut} last />
+      </Group>
       <Pressable onPress={deleteAccount} disabled={busy !== null} style={styles.delete}>
         <Text style={styles.deleteLabel}>{busy === 'delete' ? 'Deleting…' : 'Delete account'}</Text>
       </Pressable>
+
+      <CurrencyPicker
+        value={currency}
+        opened={editing === 'currency'}
+        onClose={() => setEditing(null)}
+        onChange={(next) => {
+          setCurrency(next);
+          void savePref({ home_currency: next });
+        }}
+      />
+      <TimeZonePicker
+        value={timezone}
+        opened={editing === 'zone'}
+        onClose={() => setEditing(null)}
+        onChange={(next) => {
+          setTimezone(next);
+          void savePref({ timezone: next });
+        }}
+      />
     </Screen>
   );
 }
 
+function Group({ children }: { children: ReactNode }) {
+  return <View style={styles.group}>{children}</View>;
+}
+
+function Row({ label, value, onPress, last }: { label: string; value?: string; onPress: () => void; last?: boolean }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && styles.rowPressed]}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      {value ? (
+        <Text style={styles.rowValue} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
+      <Text style={styles.chevron}>›</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  name: { fontSize: 28, fontWeight: '700', color: theme.ink },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: theme.mossSoft, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: theme.moss, fontWeight: '800', fontSize: 20 },
+  grow: { flex: 1, gap: 2 },
+  name: { fontSize: 22, fontWeight: '700', color: theme.ink },
+  handle: { color: theme.moss, fontWeight: '600', fontSize: 15 },
+  pick: { color: theme.clay, fontWeight: '700', fontSize: 14 },
+  edit: { color: theme.moss, fontWeight: '700', fontSize: 15 },
   plan: { color: theme.moss, fontWeight: '700', fontSize: 16 },
   mailRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mailDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.moss },
   mailDotOff: { backgroundColor: theme.danger },
   mailText: { flex: 1, color: theme.ink, fontWeight: '600', fontSize: 15 },
   mailOff: { color: theme.danger, fontWeight: '700', fontSize: 13 },
-  section: { fontSize: 18, fontWeight: '700', color: theme.ink },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  util: { flex: 1, minWidth: 96, backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line },
-  utilValue: { color: theme.moss, fontWeight: '700', fontSize: 13 },
+  section: { fontSize: 13, fontWeight: '700', color: theme.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 8 },
+  group: { backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 14 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: theme.line },
+  rowPressed: { backgroundColor: theme.paper },
+  rowLabel: { flex: 1, color: theme.ink, fontSize: 15, fontWeight: '600' },
+  rowValue: { color: theme.muted, fontSize: 14, maxWidth: '45%' },
+  chevron: { color: theme.muted, fontSize: 20 },
   delete: { alignItems: 'center', paddingVertical: 14 },
   deleteLabel: { color: theme.danger, fontWeight: '700' },
-  utilLabel: { fontSize: 11, textAlign: 'center', color: theme.ink },
 });

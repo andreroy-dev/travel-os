@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Button, Card, Chip, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
@@ -25,7 +25,7 @@ export default function PeopleScreen() {
   const router = useRouter();
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
-  const [role, setRole] = useState<MemberRole>('contributor');
+  const [who, setWho] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,18 +63,24 @@ export default function PeopleScreen() {
     }
   }
 
-  async function createAndShare() {
+  async function createAndShare(open: boolean) {
     if (!token) return;
-    setBusy('invite');
+    const name = who.trim();
+    if (!open && !name) {
+      setError('Type who this link is for.');
+      return;
+    }
+    setBusy(open ? 'open' : 'invite');
     setError(null);
     try {
       const invite = await api<Invite>(`/travel-spaces/${id}/invites`, {
         method: 'POST',
         token,
-        body: { role, days: 7 },
+        body: open ? { open: true, days: 7 } : { invitee_name: name, days: 7 },
       });
+      setWho('');
       await load();
-      await Share.share({ message: inviteMessage(invite.token) });
+      await Share.share({ message: inviteMessage(invite.token, invite.invitee_name) });
     } catch {
       setError('Could not create the invite link.');
     } finally {
@@ -111,7 +117,9 @@ export default function PeopleScreen() {
             {m.display_name ?? m.email ?? 'Traveller'}
             {m.is_you ? ' (you)' : ''}
           </Text>
-          {m.email && m.display_name ? <Muted>{m.email}</Muted> : null}
+          {m.username || (m.email && m.display_name) ? (
+            <Muted>{[m.username ? `@${m.username}` : null, m.display_name ? m.email : null].filter(Boolean).join(' · ')}</Muted>
+          ) : null}
           <View style={styles.chips}>
             {m.role === 'owner' || !isOwner || m.is_you ? (
               <Chip label={m.role} />
@@ -144,25 +152,26 @@ export default function PeopleScreen() {
       {isOwner ? (
         <Card>
           <Text style={styles.name}>Invite someone</Text>
-          <Muted>Links work for 7 days. Pick what they can do.</Muted>
-          <View style={styles.chips}>
-            {ASSIGNABLE.map((r) => (
-              <PressableScale key={r} onPress={() => setRole(r)}>
-                <View style={[styles.pick, role === r && styles.picked]}>
-                  <Text style={[styles.pickText, role === r && { color: '#fff' }]}>{r}</Text>
-                </View>
-              </PressableScale>
-            ))}
-          </View>
-          <Muted>{BLURB[role]}</Muted>
-          <Button label="Create link and share" busy={busy === 'invite'} onPress={() => void createAndShare()} />
+          <Muted>Each link is made for one person and stops working once they join. Everyone joins as a viewer; change their role above once they are in.</Muted>
+          <TextInput
+            value={who}
+            onChangeText={setWho}
+            placeholder="Who is this link for?"
+            placeholderTextColor={theme.muted}
+            maxLength={80}
+            returnKeyType="done"
+            onSubmitEditing={() => void createAndShare(false)}
+            style={styles.input}
+          />
+          <Button label="Create their link and share" busy={busy === 'invite'} onPress={() => void createAndShare(false)} />
+          <Button label="Make an open link instead" tone="quiet" busy={busy === 'open'} onPress={() => void createAndShare(true)} />
           {invites.map((inv) => (
             <View key={inv.id} style={styles.invite}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.pickText}>{inv.role} link</Text>
-                <Muted>{`Expires ${prettyDay(inv.expires_at)}`}</Muted>
+                <Text style={styles.inviteName}>{inv.single_use ? `For ${inv.invitee_name ?? 'one person'}` : 'Open link (anyone)'}</Text>
+                <Muted>{`Joins as viewer · expires ${prettyDay(inv.expires_at)}`}</Muted>
               </View>
-              <PressableScale onPress={() => void Share.share({ message: inviteMessage(inv.token) })}>
+              <PressableScale onPress={() => void Share.share({ message: inviteMessage(inv.token, inv.invitee_name) })}>
                 <Text style={styles.link}>Share</Text>
               </PressableScale>
               <PressableScale
@@ -189,5 +198,16 @@ const styles = StyleSheet.create({
   pickText: { color: theme.ink, fontWeight: '600', textTransform: 'capitalize' },
   danger: { color: theme.danger, fontWeight: '700' },
   link: { color: theme.moss, fontWeight: '700' },
+  inviteName: { color: theme.ink, fontWeight: '600' },
+  input: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.line,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: theme.ink,
+    fontSize: 15,
+  },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
 });

@@ -23,7 +23,7 @@ export default function InviteScreen() {
       .catch((e) =>
         setError(
           e instanceof ApiError && e.status === 410
-            ? 'This invite has expired or was revoked. Ask for a new link.'
+            ? e.message || 'This invite has expired or was revoked. Ask for a new link.'
             : e instanceof ApiError && e.status === 404
               ? 'We could not find that invite.'
               : 'Could not load the invite.',
@@ -51,7 +51,7 @@ export default function InviteScreen() {
         <Card>
           <Text style={{ color: theme.ink, fontSize: 18, fontWeight: '700' }}>{preview.trip_title}</Text>
           <Muted>
-            {`${preview.invited_by ?? 'Someone'} invited you as ${preview.role === 'editor' ? 'an editor' : `a ${preview.role}`}.`}
+            {`${preview.invited_by ?? 'Someone'} invited ${preview.invitee_name ?? 'you'} to this trip. You join as a viewer; the owner can let you edit or vote once you're in.`}
           </Muted>
           {preview.already_member ? (
             <Button label="Open trip" onPress={() => void accept()} busy={busy} />

@@ -137,6 +137,8 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(120))
+    # Lower-case handle, unique. Optional until the traveller picks one.
+    username: Mapped[str | None] = mapped_column(String(30), unique=True, index=True)
     home_base: Mapped[str | None] = mapped_column(String(160))
     supabase_user_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     # Private local part of the forwarding address. Random, so it can be replaced if it leaks.
@@ -645,7 +647,10 @@ class SlotStatus(str, enum.Enum):
 
 
 class TripInvite(Base):
-    """A shareable link that adds whoever opens it to the trip with a fixed role."""
+    """A link that adds someone to the trip as a viewer; the owner sets their role once they join.
+
+    A personal link (single_use) names who it is for and stops working once one person has used it.
+    An open link can be used by anyone until it expires or is withdrawn."""
 
     __tablename__ = "trip_invites"
 
@@ -654,7 +659,11 @@ class TripInvite(Base):
         Uuid, ForeignKey("travel_spaces.id", ondelete="CASCADE"), index=True
     )
     token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    role: Mapped[TripRole] = mapped_column(enum_column(TripRole), default=TripRole.contributor)
+    role: Mapped[TripRole] = mapped_column(enum_column(TripRole), default=TripRole.viewer)
+    invitee_name: Mapped[str | None] = mapped_column(String(80))
+    single_use: Mapped[bool] = mapped_column(Boolean, default=True, server_default=expression.true())
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    used_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )

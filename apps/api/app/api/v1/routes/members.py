@@ -17,6 +17,7 @@ from app.api.permissions import Role, require_space, role_in_space
 from app.core.errors import AppError
 from app.models import Booking, TravelSpace, TripMember, User
 from app.models.entities import AuditLog
+from app.models.living import Expense, ExpenseSplit
 from app.services.audit import record_audit
 from app.services.slots import drop_votes
 
@@ -28,6 +29,7 @@ ASSIGNABLE = {Role.editor, Role.contributor, Role.viewer}
 class MemberOut(BaseModel):
     user_id: UUID
     display_name: str
+    username: str | None = None
     email: str
     role: Role
     is_you: bool
@@ -82,6 +84,7 @@ def list_members(space_id: UUID, user: CurrentUser, session: DbSession) -> list[
         MemberOut(
             user_id=uid,
             display_name=u.display_name,
+            username=u.username,
             email=u.email,
             role=Role.owner if uid == space.user_id else role,
             is_you=uid == user.id,
@@ -156,6 +159,8 @@ class ActivityOut(BaseModel):
     action: str
     summary: str
     created_at: datetime
+    # For a shared expense: whether you paid or are in its split. None for everything else.
+    involved: bool | None = None
 
 
 @router.get("/travel-spaces/{space_id}/activity", response_model=list[ActivityOut])
@@ -172,10 +177,21 @@ def trip_activity(space_id: UUID, user: CurrentUser, session: DbSession, limit: 
         u.id: u.display_name
         for u in session.scalars(select(User).where(User.id.in_({r.actor_id for r in rows if r.actor_id})))
     }
+    expense_ids = {r.entity_id for r in rows if r.entity_type == "expense" and r.entity_id}
+    mine: set[UUID] = set()
+    if expense_ids:
+        mine = set(session.scalars(
+            select(Expense.id).where(Expense.id.in_(expense_ids), Expense.paid_by == user.id)
+        )) | set(session.scalars(
+            select(ExpenseSplit.expense_id).where(
+                ExpenseSplit.expense_id.in_(expense_ids), ExpenseSplit.member_user_id == user.id
+            )
+        ))
     return [
         ActivityOut(
             id=r.id, actor_id=r.actor_id, actor_name=names.get(r.actor_id), entity_type=r.entity_type,
             action=r.action, summary=r.summary, created_at=r.created_at,
+            involved=(r.entity_id in mine) if r.entity_type == "expense" and r.action == "created" else None,
         )
         for r in rows
     ]
