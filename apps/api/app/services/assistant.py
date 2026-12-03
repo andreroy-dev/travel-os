@@ -22,6 +22,7 @@ from app.models.entities import (
     User,
     UserPreference,
 )
+from app.services import gateway
 from app.services.dashboard import determine_dashboard
 from app.services.living_summary import assistant_context
 from app.services.memories import memory_context
@@ -46,19 +47,12 @@ def reply(
     used_model = False
     if override is not None:
         content = override
-    elif settings.openai_api_key:
-        _enforce_limit(session, user.id)
-        content, usage = _openai_reply(message, context)
-        used_model = True
-        if usage:
-            session.add(
-                AiUsage(
-                    user_id=user.id,
-                    model=settings.openai_model,
-                    prompt_tokens=usage.get("prompt_tokens", 0),
-                    completion_tokens=usage.get("completion_tokens", 0),
-                )
-            )
+    elif gateway.enabled():
+        content = _model_reply(session, user.id, message, context)
+        used_model = content is not None
+        if content is None:
+            content = grounded_reply(message, context)
+            proposal = None
     else:
         content = grounded_reply(message, context)
         proposal = None
@@ -405,21 +399,7 @@ def _iso(value) -> str | None:
     return value.isoformat() if value is not None else None
 
 
-def _enforce_limit(session: Session, user_id: uuid.UUID) -> None:
-    settings = get_settings()
-    start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    count = session.scalar(
-        select(func.count()).select_from(AiUsage).where(
-            AiUsage.user_id == user_id,
-            AiUsage.created_at >= start,
-        )
-    )
-    if count is not None and count >= settings.ai_daily_request_limit:
-        raise AppError(429, "Daily AI limit reached. Saved travel data is still available in the app.")
-
-
-def _openai_reply(message: str, context: dict) -> tuple[str, dict | None]:
-    settings = get_settings()
+def _model_reply(session: Session, user_id: uuid.UUID, message: str, context: dict) -> str | None:
     system = (
         "You are the Travel OS assistant. Answer only from the JSON context. "
         "If a fact is absent, say you do not have it. Never invent bookings, "
@@ -428,31 +408,9 @@ def _openai_reply(message: str, context: dict) -> tuple[str, dict | None]:
         "Reply in the traveller's preferences.language unless they write in another "
         "language, and respect their food and accessibility needs in any suggestion."
     )
-    payload = {
-        "model": settings.openai_model,
-        "temperature": 0,
-        "messages": [
-            {"role": "system", "content": system},
-            {
-                "role": "user",
-                "content": "Context JSON:\n"
-                + json.dumps(context)
-                + "\n\nQuestion:\n"
-                + message,
-            },
-        ],
-    }
-    try:
-        response = httpx.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={"Authorization": f"Bearer {settings.openai_api_key}"},
-            json=payload,
-            timeout=30,
-        )
-        response.raise_for_status()
-    except httpx.HTTPError:
-        return grounded_reply(message, context), None
-    body = response.json()
-    usage = body.get("usage")
-    content = body["choices"][0]["message"]["content"].strip()
-    return content, usage
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": "Context JSON:\n" + json.dumps(context) + "\n\nQuestion:\n" + message},
+    ]
+    result = gateway.complete(session, user_id, "companion", messages)
+    return result.text if result else None
