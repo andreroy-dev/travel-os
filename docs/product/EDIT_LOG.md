@@ -4,9 +4,9 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** `662e5b6` (2026-12-02)
+**Logged through commit:** `ca3cc61` (2026-12-03)
 
-**Pending (uncommitted):** Phase 3b document protection, and a refresh of the status column in docs/NEXT_PHASE_PLAN.md section 10 (phases 2 to 7 were already built).
+**Pending (uncommitted):** none.
 
 Entries before 2026-12-02 were reconstructed from git history. Their "Docs updated" column reads *initial docs set* because the whole documentation set was first written on 2026-12-02.
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| uncommitted | Phase 3b (complete): wallet files and numbers encrypted at rest with per-user keys, masked numbers with an audited reveal, per-document grants for trip companions, owner-only delete, audit entries, account export decrypts numbers. Mobile viewer shows a masked number with a Show button. Also: expired-document retention setting (migration b5d8f2a1c3e7, GET/PUT /wallet/retention, picker in the wallet), Face ID/passcode lock on the document viewer, and a People screen for sharing (GET /wallet/companions). Biometric flow not yet tried on a device. | features/wallet-and-documents.md, api-reference.md, data-model.md, configuration-and-operations.md |
+| `ca3cc61` | Phase 3b (complete): wallet files and numbers encrypted at rest with per-user keys, masked numbers with an audited reveal, per-document grants for trip companions, owner-only delete, audit entries, account export decrypts numbers. Mobile viewer shows a masked number with a Show button. Also: expired-document retention setting (migration b5d8f2a1c3e7, GET/PUT /wallet/retention, picker in the wallet), Face ID/passcode lock on the document viewer, and a People screen for sharing (GET /wallet/companions). Biometric flow not yet tried on a device. | features/wallet-and-documents.md, api-reference.md, data-model.md, configuration-and-operations.md |
 
 ## 2026-12-02
 
