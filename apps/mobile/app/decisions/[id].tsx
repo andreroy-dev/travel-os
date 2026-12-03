@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
+import { ReturnLoop } from '@/components/ReturnLoop';
 import { Button, Card, Chip, Empty, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
@@ -47,6 +48,16 @@ export default function DecisionsScreen() {
   }, [id, token]);
 
   useFocusEffect(useCallback(() => void load(), [load]));
+
+  async function openProvider(slotId: string, optionId: string, url: string) {
+    // Remember the click so the app can ask "Did you book?" when the traveller comes back.
+    try {
+      await api(`/slots/${slotId}/options/${optionId}/open`, { method: 'POST', token, body: {} });
+    } catch {
+      // Opening the link matters more than remembering it.
+    }
+    void Linking.openURL(url);
+  }
 
   async function run(key: string, path: string, body: unknown, fail: string) {
     setBusy(key);
@@ -100,6 +111,7 @@ export default function DecisionsScreen() {
       <Title>Decisions</Title>
       <Muted>Suggest options, vote, then book the winner.</Muted>
       <ErrorNote message={error} />
+      <ReturnLoop token={token} travelSpaceId={id} onChanged={() => void load()} />
       {slots && slots.length === 0 ? <Empty title="No decisions yet" body="Start one, like where to stay or where to eat." /> : null}
 
       {(slots ?? []).map((slot) => (
@@ -142,7 +154,7 @@ export default function DecisionsScreen() {
                     </Muted>
                   </View>
                   {opt.url ? (
-                    <Text style={styles.link} onPress={() => void Linking.openURL(opt.url!)}>
+                    <Text style={styles.link} onPress={() => void openProvider(slot.id, opt.id, opt.url!)}>
                       Open
                     </Text>
                   ) : null}

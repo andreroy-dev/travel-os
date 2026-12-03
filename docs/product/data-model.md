@@ -108,7 +108,7 @@ erDiagram
 | Table | Purpose | Key columns and notes |
 |---|---|---|
 | `slots` | A decision the group still has to make (where to stay, what to do on a day). | `title`, `kind` (stay, transport, activity, restaurant, other), `day`, `deadline`, `status` (open, decided, booked), `decided_option_id`, `decided_at`, `booking_id` (set when the choice is booked). |
-| `slot_options` | A choice a member suggests for a slot. | `title`, `notes`, `estimated_cost`, `currency`, `provider`, `url`, `price_observed_at`, `suggested_by_id`. |
+| `slot_options` | A choice a member suggests for a slot. | `title`, `notes`, `estimated_cost`, `currency`, `provider`, `url`, `price_observed_at`, `opened_by_id`, `opened_at`, `prompt_dismissed_at`, `suggested_by_id`. |
 | `slot_votes` | One vote per member per slot. | `slot_id`, `option_id`, `user_id`. Unique per slot and user. |
 
 ## Living abroad (`models/living.py`)
@@ -182,7 +182,9 @@ Alembic revisions in `apps/api/migrations/versions`, in the order they apply (ea
 | 22 | `c7e1a9d3b5f2` onboarding planning inputs | 2026-12-04 | Adds 14 nullable planning columns to user_preferences (home city, nearest airport, party, group size, trip length, date flexibility, nightly spend, stay priority, flight preferences, preferred providers, onboarding step). |
 | 23 | `d2a6f4c8e1b3` slot option provider | 2026-12-04 | Adds nullable provider, url and price_observed_at to slot_options. |
 
-The current head is `d2a6f4c8e1b3`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
+| 24 | `e4b8c2d6a9f1` return loop | 2026-12-04 | Adds nullable opened_by_id, opened_at and prompt_dismissed_at to slot_options. |
+
+The current head is `e4b8c2d6a9f1`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
 
 Two points about how the schema is created:
 

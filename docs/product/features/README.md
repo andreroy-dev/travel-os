@@ -9,6 +9,7 @@ One page per feature. Copy an existing page for the template (summary, What it d
 | [Booking reviews](booking-reviews.md) | When an email says a booking was cancelled or changed, the app asks you before touching anything. |
 | [Bookings](bookings.md) | Every flight, stay, activity and ride in one place, whether it came from email, a file or your own typing. |
 | [Currency and FX](currency-and-fx.md) | Amounts keep their own currency. A converted total is shown only as an extra, from published rates. |
+| [Booking Return Loop](booking-return-loop.md) | "Did you book?" after following a provider link, and one-tap matching of a confirmation to the decision option. |
 | [Decisions and Voting](decisions-and-voting.md) | Open a question for the group ("Which hotel in Lisbon?"), collect options, let everyone vote and have the owner make the final call. |
 | [Discover and Providers](discover-and-providers.md) | Save links to places and stays you find, and jump to Booking.com, Airbnb or Google Hotels with your dates filled in. |
 | [Email forwarding](email-forwarding.md) | Forward a booking email to your personal Travel OS address and it is filed for you, no Gmail connection needed. |

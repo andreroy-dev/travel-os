@@ -105,6 +105,7 @@ The file names above follow the route names; the `File` column gives the expecte
 | `DateField.tsx` | `isoDate`, `dateFromIso`, `DateField` (uses `@react-native-community/datetimepicker`). |
 | `AccountEditor.tsx` | Edit name and username with a live availability check (`GET /users/username-check`, then update on `/users/me`; method not verified). |
 | `TravelProfile.tsx` | Travel profile fields (language, time zone override, budget, interests, food, stays, accessibility), saved one at a time with `PUT /preferences`. Exports `LANGUAGES`. |
+| `ReturnLoop.tsx` | "Did you book?" and "This is the booking for X" cards (Home and Decisions): `GET /return-loop`, `POST /slots/{id}/confirm-booking`, `/options/{id}/not-booked`. |
 | `BookingReviews.tsx` | Cancellation and change reviews: `GET /reviews`, `POST /reviews/{id}/apply`, `/match`, `/keep`, `GET /bookings`. |
 | `PendingBookings.tsx` | Bookings waiting for review: `GET /bookings/pending`. |
 | `TripSuggestions.tsx` | Trips suggested from email: `GET /trips/suggestions`, `POST /integrations/gmail/sync`, `POST /trips/suggestions/accept`. |

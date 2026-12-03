@@ -21,6 +21,7 @@ from app.services.push import queue_push
 from app.services.association import match_travel_space
 from app.services.timezones import local_date, localize
 from app.services.extraction import ExtractedBooking, classify_email, extract_booking, is_promotion
+from app.services.return_loop import offer_for_new_booking
 from app.services.itinerary_sync import sync_booking_itinerary
 from app.services.pending import PENDING_KIND
 
@@ -380,6 +381,7 @@ def _apply_extracted(
     end = extracted.ends_at.date() if extracted.ends_at else start
     space_id = match_travel_space(spaces, start, end)
 
+    is_new = existing is None
     if existing is None:
         existing = Booking(
             user_id=user_id,
@@ -440,6 +442,8 @@ def _apply_extracted(
     ):
         existing.travel_space_id = chosen_space
     sync_booking_itinerary(session, existing)
+    if is_new and classification == EmailClassification.confirmation:
+        offer_for_new_booking(session, user_id, existing)
     return existing
 
 

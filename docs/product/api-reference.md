@@ -355,3 +355,14 @@ Source: `routes/jobs.py`.
 ---
 
 *Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*
+
+## Booking return loop
+
+Source: `routes/return_loop.py`. See [Booking return loop](features/booking-return-loop.md).
+
+| Method | Path | Purpose | Who may call | Request | Response |
+|---|---|---|---|---|---|
+| POST | `/api/v1/slots/{slot_id}/options/{option_id}/open` | Record that the link was followed; returns it. | Trip member | none | `{url, provider}` |
+| POST | `/api/v1/slots/{slot_id}/options/{option_id}/not-booked` | Stop asking "Did you book?" for this option. | Trip member | none | `{ok}` |
+| GET | `/api/v1/return-loop` | Confirmations that match a decision option, and links followed without a confirmation. | Signed-in user | none | `{matches[], prompts[]}` |
+| POST | `/api/v1/slots/{slot_id}/confirm-booking` | Link the booking, mark the decision Booked, add the expense. | Editor or owner | `{booking_id, option_id?}` | `SlotOut` |

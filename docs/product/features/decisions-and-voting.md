@@ -7,6 +7,7 @@
 - The screen shows the vote counts and which option leads. A tie is flagged: "Tied. The owner can break it."
 - The owner closes the decision (or picks an option) and everyone is told which one was chosen. It can be reopened. After booking, it can be marked as booked and linked to the booking.
 - From Discover, "Suggest to a trip" on a provider card or listing adds it as an option (with provider name, link and, for priced listings, when the price was seen). It joins an open decision of the same kind, or opens one. Options with a link show "Open".
+- Following an option's link is remembered; see [Booking return loop](booking-return-loop.md) for "Did you book?" and one-tap matching of the confirmation.
 - The owner gets reminders for decisions made but not booked, and for ties that need a call.
 
 ## How it works
