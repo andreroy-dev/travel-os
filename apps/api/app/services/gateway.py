@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.models.entities import AiUsage
+from app.models.entities import AiUsage, UserPreference
 from app.services import plans
 
 # US dollars per million tokens (input, output).
@@ -80,6 +80,9 @@ def usage_summary(session: Session, user_id: uuid.UUID) -> dict:
 
 
 def check_quota(session: Session, user_id: uuid.UUID) -> None:
+    pref = session.get(UserPreference, user_id)
+    if pref is not None and pref.ai_enabled is False:
+        raise AppError(403, "AI features are turned off. Turn them on in Privacy and data.")
     u = usage_summary(session, user_id)
     if u["today_requests"] >= u["daily_limit"]:
         raise AppError(429, "Daily AI limit reached. Saved travel data is still available in the app.")

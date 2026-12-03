@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -13,6 +13,7 @@ import { DateField, isoDate } from '@/components/DateField';
 import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
+import { unlockDocuments } from '@/lib/documentLock';
 import { success } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import { documentKinds, uploadWalletFile, type WalletDocument } from '@/lib/walletFiles';
@@ -58,6 +59,18 @@ export default function WalletScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [retention, setRetention] = useState<number | null>(null);
+  const [left, setLeft] = useState(0); // seconds until the wallet locks again; 0 = locked
+
+  const unlocked = left > 0;
+  useEffect(() => {
+    if (!unlocked) return;
+    const timer = setInterval(() => setLeft((value) => Math.max(0, value - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [unlocked]);
+
+  async function unlock() {
+    if (await unlockDocuments('Unlock your Travel Wallet')) setLeft(60);
+  }
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -77,17 +90,6 @@ export default function WalletScreen() {
       api<{ days: number | null }>('/wallet/retention', { token }).then((r) => setRetention(r.days)).catch(() => undefined);
     }, [token]),
   );
-
-  async function chooseRetention(days: number | null) {
-    if (!token) return;
-    try {
-      const saved = await api<{ days: number | null }>('/wallet/retention', { method: 'PUT', token, body: { days } });
-      setRetention(saved.days);
-      await load();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save that.');
-    }
-  }
 
   useFocusEffect(
     useCallback(() => {
@@ -197,6 +199,20 @@ export default function WalletScreen() {
         </View>
       </View>
       <ErrorNote message={error} />
+      {!unlocked ? (
+        <View style={styles.locked}>
+          <SymbolView name="lock.fill" tintColor={theme.moss} size={34} />
+          <Text style={styles.title}>Locked</Text>
+          <Muted>Your {documents.length} saved documents stay hidden until you confirm it is you.</Muted>
+          <Button label="Unlock with Face ID" onPress={() => void unlock()} />
+          <Button label="Use passcode" tone="quiet" onPress={() => void unlock()} />
+        </View>
+      ) : (
+      <>
+      <View style={styles.unlockedPill}>
+        <SymbolView name="lock.open" tintColor={theme.moss} size={12} />
+        <Text style={styles.badgeText}>Unlocked · locks again in {left} s</Text>
+      </View>
       <View style={styles.grid}>
         {(cards.length ? cards : documents.slice(0, 4)).map((document) => {
           const left = document.expires_on ? daysUntil(document.expires_on) : null;
@@ -303,15 +319,15 @@ export default function WalletScreen() {
         <Field label="Number" value={reference} onChangeText={setReference} placeholder="Only if you want it searchable" />
         <Button label="Save details without a file" tone="quiet" onPress={addDocument} busy={busy} />
       </Sheet>
-      <Text style={styles.section}>Remove expired documents</Text>
-      <Muted>Expired documents are deleted automatically after the period you pick.</Muted>
-      <View style={styles.chips}>
-        {([[null, 'Keep'], [30, '30 days'], [90, '90 days'], [365, '1 year']] as const).map(([days, label]) => (
-          <PressableScale key={label} onPress={() => void chooseRetention(days)} style={[styles.chip, retention === days && styles.chipOn]}>
-            <Text style={retention === days ? styles.on : styles.off}>{label}</Text>
-          </PressableScale>
-        ))}
-      </View>
+      <PressableScale onPress={() => router.push('/privacy/retention' as never)} style={styles.line}>
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>Delete documents after</Text>
+            <Text style={styles.meta}>{retention ? `${retention} days` : 'Keep until I delete them'}</Text>
+          </View>
+          <Text style={styles.moss}>Change ›</Text>
+        </View>
+      </PressableScale>
       <Text style={styles.section}>Emergency contacts</Text>
       {contacts.map((contact) => (
         <View key={contact.id} style={styles.line}>
@@ -320,6 +336,8 @@ export default function WalletScreen() {
         </View>
       ))}
       <Button label="Add contact" tone="quiet" onPress={() => setAddingContact(true)} />
+      </>
+      )}
       <Sheet visible={addingContact} title="Emergency contact" onClose={() => setAddingContact(false)}>
         <Field label="Name" value={name} onChangeText={setName} />
         <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
@@ -330,6 +348,8 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
+  locked: { backgroundColor: '#fff', borderRadius: 24, padding: 22, gap: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
+  unlockedPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#E3F1EE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start' },
   empty: { backgroundColor: theme.mossSoft, borderRadius: 18, padding: 16, gap: 6 },
   sources: { gap: 8 },
   source: { backgroundColor: theme.moss, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },

@@ -133,6 +133,11 @@ function RootNavigator() {
         <Stack.Screen name="activity/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="invite/[token]" options={{ title: '', presentation: 'modal' }} />
         <Stack.Screen name="join" options={{ title: '', presentation: 'modal' }} />
+        <Stack.Screen name="privacy/index" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="privacy/retention" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="privacy/accounts" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="privacy/data" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="privacy/log" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="tools" options={{ title: '', headerBackTitle: 'Back' }} />
       </Stack>
   );

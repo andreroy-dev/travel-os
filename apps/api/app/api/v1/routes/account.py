@@ -2,13 +2,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header
 from pydantic import BaseModel
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession, _follow_phone_zone
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import create_access_token
-from app.models.entities import PushToken, User, UserPreference
+from app.models.entities import AuditLog, PushToken, User, UserPreference
+from app.models.wallet import TravelDocument
 from app.schemas import (
     DevLoginIn,
     PreferenceIn,
@@ -103,6 +106,48 @@ def delete_me(user: CurrentUser, session: DbSession) -> None:
     delete_account(session, user)
 
 
+class AccessLogEntry(BaseModel):
+    id: str
+    kind: str  # documents, roles or accounts
+    action: str
+    summary: str
+    actor: str
+    is_you: bool
+    at: datetime
+
+
+_LOG_KINDS = {"document": "documents", "member": "roles", "integration": "accounts"}
+
+
+@router.get("/users/me/access-log", response_model=list[AccessLogEntry])
+def access_log(user: CurrentUser, session: DbSession, kind: str | None = None, limit: int = 100) -> list[AccessLogEntry]:
+    """Every grant and change touching the caller's documents, roles and connected accounts, newest first."""
+    mine = select(TravelDocument.id).where(TravelDocument.user_id == user.id)
+    query = (
+        select(AuditLog, User.display_name)
+        .outerjoin(User, User.id == AuditLog.actor_id)
+        .where(
+            AuditLog.entity_type.in_(_LOG_KINDS),
+            or_(AuditLog.actor_id == user.id, (AuditLog.entity_type == "document") & AuditLog.entity_id.in_(mine)),
+        )
+        .order_by(AuditLog.created_at.desc(), AuditLog.id)
+        .limit(max(1, min(limit, 200)))
+    )
+    if kind:
+        types = [t for t, label in _LOG_KINDS.items() if label == kind]
+        if not types:
+            raise AppError(422, "Choose documents, roles or accounts.")
+        query = query.where(AuditLog.entity_type.in_(types))
+    return [
+        AccessLogEntry(
+            id=str(row.id), kind=_LOG_KINDS[row.entity_type], action=row.action, summary=row.summary,
+            actor="You" if row.actor_id == user.id else (name or "Someone"), is_you=row.actor_id == user.id,
+            at=row.created_at,
+        )
+        for row, name in session.execute(query).all()
+    ]
+
+
 @router.get("/preferences", response_model=PreferenceOut)
 def read_preferences(user: CurrentUser, session: DbSession) -> UserPreference:
     preference = session.get(UserPreference, user.id)
@@ -131,6 +176,8 @@ def update_preferences(
     sent = payload.model_dump(exclude_unset=True)
     if sent.get("timezone_auto") is None:
         sent.pop("timezone_auto", None)
+    if sent.get("ai_enabled") is None:
+        sent.pop("ai_enabled", None)
     # Picking a different zone by hand stops the app following the phone's zone.
     # (Profile echoes the whole preference back, so a changed zone wins over the echoed flag.)
     if "timezone" in sent and sent["timezone"] != preference.timezone:

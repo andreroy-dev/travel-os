@@ -18,6 +18,7 @@ export type Preferences = {
   accommodation_preferences: string[];
   accessibility_notes: string | null;
   notifications_enabled: boolean;
+  ai_enabled?: boolean;
   home_country?: string | null;
   residency_country?: string | null;
   passport_nationality?: string | null;

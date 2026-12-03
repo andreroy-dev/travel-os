@@ -18,6 +18,7 @@ from app.api.deps import CurrentUser, DbSession, Today
 from app.api.ownership import owned
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.services.audit import record_audit
 from app.core.security import create_access_token, decode_access_token, read_return_to
 from app.models.entities import (
     Booking,
@@ -263,7 +264,9 @@ def gmail_callback(
         user = session.get(User, identity.user_id) if identity.user_id else None
         if user is None:
             return _gmail_page("Gmail was not connected", "This sign-in expired. Close this window and try Connect again.")
-        connect_from_code(session, user, code)
+        integration = connect_from_code(session, user, code)
+        record_audit(session, user.id, "integration", integration.id, "connected", summary="Gmail connected")
+        session.commit()
     except AppError as exc:
         return _gmail_page("Gmail was not connected", exc.detail)
     return_to = _app_return_url(read_return_to(state))
@@ -279,12 +282,16 @@ def gmail_callback(
 def gmail_disconnect(user: CurrentUser, session: DbSession) -> None:
     """Disconnect every linked Gmail account."""
     disconnect(session, user)
+    record_audit(session, user.id, "integration", None, "disconnected", summary="Gmail disconnected")
+    session.commit()
 
 
 @router.delete("/integrations/gmail/{account_id}", status_code=204)
 def gmail_disconnect_account(account_id: UUID, user: CurrentUser, session: DbSession) -> None:
     """Disconnect one Gmail account; bookings already read from it stay."""
     disconnect(session, user, account_id)
+    record_audit(session, user.id, "integration", account_id, "disconnected", summary="Gmail disconnected")
+    session.commit()
 
 
 @router.post("/integrations/gmail/sync", response_model=list[IngestOut])

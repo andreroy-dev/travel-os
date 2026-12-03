@@ -1,10 +1,10 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.ownership import owned
@@ -72,6 +72,7 @@ class DocumentOut(BaseModel):
 class GrantOut(BaseModel):
     user_id: UUID
     display_name: str
+    expires_at: datetime | None = None
 
 
 class ContactIn(BaseModel):
@@ -113,6 +114,11 @@ def _doc_out(row: TravelDocument, shared_by: str | None = None) -> DocumentOut:
     )
 
 
+def _live_grant():
+    """A grant counts until its end time passes; no end time lasts until the owner revokes it."""
+    return or_(DocumentGrant.expires_at.is_(None), DocumentGrant.expires_at > datetime.now(UTC))
+
+
 def _access(session, document_id: UUID, user_id: UUID) -> tuple[TravelDocument, bool]:
     """A document is private to its owner unless the owner granted this person. Anyone else gets 404."""
     row = session.get(TravelDocument, document_id)
@@ -121,7 +127,9 @@ def _access(session, document_id: UUID, user_id: UUID) -> tuple[TravelDocument, 
     if row.user_id == user_id:
         return row, True
     granted = session.scalar(
-        select(DocumentGrant.id).where(DocumentGrant.document_id == document_id, DocumentGrant.user_id == user_id)
+        select(DocumentGrant.id).where(
+            DocumentGrant.document_id == document_id, DocumentGrant.user_id == user_id, _live_grant()
+        )
     )
     if granted is None:
         raise AppError(404, "Not found.")
@@ -140,7 +148,7 @@ def _share_a_trip(session, a: UUID, b: UUID) -> bool:
     return session.scalar(select(TripMember.id).where(TripMember.user_id == b, TripMember.travel_space_id.in_(mine))) is not None
 
 
-RETENTION_CHOICES = (30, 90, 365)
+RETENTION_CHOICES = (30, 90, 180, 365)
 
 
 class RetentionIO(BaseModel):
@@ -175,7 +183,7 @@ def read_retention(user: CurrentUser, session: DbSession) -> RetentionIO:
 @router.put("/wallet/retention", response_model=RetentionIO)
 def set_retention(payload: RetentionIO, user: CurrentUser, session: DbSession) -> RetentionIO:
     if payload.days is not None and payload.days not in RETENTION_CHOICES:
-        raise AppError(422, "Choose 30, 90 or 365 days, or keep documents.")
+        raise AppError(422, "Choose 30, 90, 180 or 365 days, or keep documents.")
     pref = session.get(UserPreference, user.id)
     if pref is None:
         pref = UserPreference(user_id=user.id)
@@ -202,7 +210,7 @@ def shared_with_me(user: CurrentUser, session: DbSession) -> list[DocumentOut]:
         select(TravelDocument, User.display_name)
         .join(DocumentGrant, DocumentGrant.document_id == TravelDocument.id)
         .join(User, User.id == TravelDocument.user_id)
-        .where(DocumentGrant.user_id == user.id)
+        .where(DocumentGrant.user_id == user.id, _live_grant())
         .order_by(TravelDocument.created_at.desc())
     ).all()
     return [_doc_out(doc, shared_by=name) for doc, name in rows]
@@ -293,28 +301,42 @@ def companions(user: CurrentUser, session: DbSession) -> list[GrantOut]:
 def list_grants(document_id: UUID, user: CurrentUser, session: DbSession) -> list[GrantOut]:
     _own(session, document_id, user.id)
     rows = session.execute(
-        select(User.id, User.display_name)
+        select(User.id, User.display_name, DocumentGrant.expires_at)
         .join(DocumentGrant, DocumentGrant.user_id == User.id)
-        .where(DocumentGrant.document_id == document_id)
+        .where(DocumentGrant.document_id == document_id, _live_grant())
     ).all()
-    return [GrantOut(user_id=uid, display_name=name) for uid, name in rows]
+    return [GrantOut(user_id=uid, display_name=name, expires_at=ends) for uid, name, ends in rows]
+
+
+class GrantIn(BaseModel):
+    # How long the person keeps access: 7 days, 30 days, or until the owner revokes it.
+    lasts: str = Field(default="revoke", pattern=r"^(7d|30d|revoke)$")
 
 
 @router.put("/wallet/documents/{document_id}/grants/{member_id}", response_model=list[GrantOut])
-def grant_access(document_id: UUID, member_id: UUID, user: CurrentUser, session: DbSession) -> list[GrantOut]:
+def grant_access(
+    document_id: UUID, member_id: UUID, user: CurrentUser, session: DbSession, payload: GrantIn | None = None
+) -> list[GrantOut]:
     """Let one person on a shared trip see one document. Nothing is shared by default."""
     row = _own(session, document_id, user.id)
     if member_id == user.id:
         raise AppError(422, "You already have access to your own document.")
     if not _share_a_trip(session, user.id, member_id):
         raise AppError(422, "You can only share a document with someone on one of your trips.")
-    exists = session.scalar(
-        select(DocumentGrant.id).where(DocumentGrant.document_id == document_id, DocumentGrant.user_id == member_id)
+    lasts = (payload.lasts if payload else "revoke")
+    days = {"7d": 7, "30d": 30}.get(lasts)
+    ends = datetime.now(UTC) + timedelta(days=days) if days else None
+    grant = session.scalar(
+        select(DocumentGrant).where(DocumentGrant.document_id == document_id, DocumentGrant.user_id == member_id)
     )
-    if exists is None:
-        session.add(DocumentGrant(document_id=document_id, user_id=member_id, granted_by_id=user.id))
-        record_audit(session, user.id, "document", row.id, "shared", summary=f"Shared a {row.kind} with a trip member")
-        session.commit()
+    who = session.scalar(select(User.display_name).where(User.id == member_id)) or "a trip member"
+    if grant is None:
+        session.add(DocumentGrant(document_id=document_id, user_id=member_id, granted_by_id=user.id, expires_at=ends))
+    else:
+        grant.expires_at = ends  # sharing again renews or changes how long it lasts
+    label = {"7d": "for 7 days", "30d": "for 30 days"}.get(lasts, "until revoked")
+    record_audit(session, user.id, "document", row.id, "shared", summary=f"Shared a {row.kind} with {who}, {label}")
+    session.commit()
     return list_grants(document_id, user, session)
 
 
@@ -326,7 +348,8 @@ def revoke_access(document_id: UUID, member_id: UUID, user: CurrentUser, session
     )
     if grant is not None:
         session.delete(grant)
-        record_audit(session, user.id, "document", row.id, "unshared", summary=f"Stopped sharing a {row.kind}")
+        who = session.scalar(select(User.display_name).where(User.id == member_id)) or "a trip member"
+        record_audit(session, user.id, "document", row.id, "unshared", summary=f"Stopped sharing a {row.kind} with {who}")
         session.commit()
 
 
@@ -352,6 +375,20 @@ def create_document(payload: DocumentIn, user: CurrentUser, session: DbSession) 
     session.commit()
     session.refresh(row)
     return _doc_out(row)
+
+
+@router.delete("/wallet/documents", status_code=204)
+def delete_all_documents(user: CurrentUser, session: DbSession) -> None:
+    """Delete every document the caller owns, with its file and every grant on it."""
+    rows = session.scalars(select(TravelDocument).where(TravelDocument.user_id == user.id)).all()
+    keys = [row.file_key for row in rows if row.file_key]
+    for row in rows:
+        session.delete(row)
+    if rows:
+        record_audit(session, user.id, "document", None, "deleted", summary=f"Deleted all {len(rows)} documents")
+        session.commit()
+    for key in keys:
+        document_files.delete(key)
 
 
 @router.delete("/wallet/documents/{document_id}", status_code=204)

@@ -20,13 +20,17 @@
 - **Encrypted at rest (Phase 3b).** Every new upload is encrypted before it is stored, with a key derived per user from `TOKEN_ENCRYPTION_KEY` (falling back to `JWT_SECRET`), in `services/doc_crypto.py`. Stored files start with `TOSENC1:`. Older plain files stay readable. The same key protects the document number (`reference_enc`).
 - **Masked numbers.** Lists return `reference_masked` (last four characters, for example "•••• 4567"), never the full number. `GET /wallet/documents/{id}/reference` returns the full number and writes a `number_revealed` audit entry.
 - **Sharing.** A document is private to its owner. The owner can grant it to a person who shares one of their trips (otherwise 422), and revoke it. A grantee can open the file and reveal the number, and sees it under `GET /wallet/documents/shared`. Trip membership alone shares nothing: members of a trip no longer open a document filed to that trip. Everyone else gets 404. Only the owner can delete.
-- **Retention.** `GET`/`PUT /wallet/retention` store `document_retention_days` (null keeps everything; 30, 90 or 365, else 422). Documents expired for longer than that are deleted with their files and an audit row, when the list loads and when the setting is saved. The wallet screen has a "Remove expired documents" picker.
+- **Retention.** `GET`/`PUT /wallet/retention` store `document_retention_days` (null keeps everything; 30, 90, 180 or 365, else 422). Documents expired for longer than that are deleted with their files and an audit row, when the list loads and when the setting is saved. The picker lives on Privacy and data > Document retention; the wallet shows the current value as a link.
+- **Timed sharing.** `PUT .../grants/{member}` takes an optional body `{lasts: "7d"|"30d"|"revoke"}` (no body = until revoked; anything else 422). A grant stores `expires_at`; an expired grant stops working at once (file, number and the shared list return 404 or omit it) and sharing again renews it. The share screen has an "Access lasts" choice.
+- **Delete everything.** `DELETE /wallet/documents` removes all of the caller's documents, files and grants and audits "Deleted all N documents".
+- **Locked wallet.** The wallet opens locked; "Unlock with Face ID" (or passcode) shows it for 60 seconds, then it locks again. The viewer hides a revealed number again after 30 seconds, with a countdown.
 - **Biometric lock.** The document viewer asks for Face ID or the passcode first (`lib/documentLock.ts`, `expo-local-authentication`). If the phone has no lock set, it opens. The number shows masked with a Show pill.
 - **Sharing screen.** The viewer's People pill (owner only) opens `app/document/share/[id].tsx`, listing trip companions (`GET /wallet/companions`) with Share/Shared toggles.
 - **Audit.** created, viewed, number_revealed, shared, unshared and deleted are recorded in the audit log.
 - **AI.** The assistant code does not read wallet documents, so scans are never sent to AI.
 
 Known gaps:
+- Not built from the privacy wireframes: an "Until trip ends" share length (30 days instead), the "You are notified" row, per-document retention and an "Excluded from AI" toggle (documents are never sent to AI, shown as a fixed row).
 - Contacts and documents cannot be edited, only added and deleted.
 - Biometric unlock, the grants screen and the retention picker are built but not yet tried on a physical device.
 - Existing files stay unencrypted until re-uploaded.

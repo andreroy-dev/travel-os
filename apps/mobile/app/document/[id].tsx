@@ -25,6 +25,16 @@ export default function DocumentScreen() {
   const [error, setError] = useState<string | null>(null);
   const [number, setNumber] = useState<string | null>(null);
   const [unlocked, setUnlocked] = useState(false);
+  const [hideIn, setHideIn] = useState(0); // seconds until the revealed number is masked again
+
+  useEffect(() => {
+    if (hideIn <= 0) return;
+    const timer = setTimeout(() => {
+      if (hideIn === 1) setNumber(null);
+      setHideIn(hideIn - 1);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [hideIn]);
 
   useEffect(() => {
     void unlockDocuments().then((ok) => {
@@ -61,6 +71,7 @@ export default function DocumentScreen() {
     try {
       const res = await api<{ reference: string }>(`/wallet/documents/${doc.id}/reference`, { token });
       setNumber(res.reference);
+      setHideIn(30);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not show the number.');
     }
@@ -99,7 +110,10 @@ export default function DocumentScreen() {
         {doc?.expires_on ? <Text style={styles.meta}>Valid until {prettyDate(doc.expires_on)}</Text> : null}
         {doc?.reference_masked ? (
           number ? (
-            <Text style={styles.meta}>Number {number}</Text>
+            <>
+              <Text style={styles.meta}>Number {number}</Text>
+              <Text style={styles.hides}>Hides again in {hideIn} seconds</Text>
+            </>
           ) : (
             <PressableScale onPress={() => void reveal()} style={styles.pill}>
               <Text style={styles.pillText}>Number {doc.reference_masked} · Show</Text>
@@ -136,6 +150,7 @@ const styles = StyleSheet.create({
   kind: { color: theme.clay, fontWeight: '700', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
   title: { color: '#fff', fontSize: 24, fontWeight: '800' },
   meta: { color: '#b7c4be' },
+  hides: { color: '#ff9b85', fontWeight: '700', fontSize: 13 },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   fill: { width: '100%', height: '100%' },
   pdf: { flex: 1, width: '100%', alignSelf: 'stretch', borderRadius: 12, backgroundColor: '#fff' },

@@ -62,6 +62,7 @@ class PreferenceIn(BaseModel):
     accommodation_preferences: list[str] = Field(default_factory=list)
     accessibility_notes: str | None = Field(default=None, max_length=1000)
     notifications_enabled: bool = True
+    ai_enabled: bool | None = None
     home_country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
     residency_country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
     passport_nationality: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")

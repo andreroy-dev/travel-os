@@ -278,6 +278,7 @@ export default function ProfileScreen() {
       {/* 6. Your data */}
       <Text style={styles.section}>Your data</Text>
       <Group>
+        <Row icon="lock.shield" label="Privacy and data" value="AI, retention, access log" onPress={() => router.push('/privacy' as never)} />
         <Row icon="square.and.arrow.up" label={busy === 'export' ? 'Exporting…' : 'Export my data'} onPress={exportData} />
         <Row icon="rectangle.portrait.and.arrow.right" label="Sign out" onPress={signOut} last />
       </Group>

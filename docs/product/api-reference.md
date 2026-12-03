@@ -76,6 +76,7 @@ Sign-in, profile, preferences, push tokens, health. Source: `routes/account.py`.
 | GET | `/api/v1/users/me` | Read the signed-in user. | Signed-in user | none | `UserOut`: `id, email, display_name, username, home_base` |
 | PATCH | `/api/v1/users/me` | Update name, username or home base. | Signed-in user | `UserUpdate`: `display_name?, username? (max 30), home_base?` | `UserOut` |
 | GET | `/api/v1/users/username-check` | Check whether a username is usable. | Signed-in user | query `name` | `UsernameCheck` (availability result) |
+| GET | `/api/v1/users/me/access-log` | Your audit trail; `kind` = documents, roles or accounts (else 422), `limit`. | Signed-in user | query | `AccessLogEntry[]` |
 | GET | `/api/v1/users/me/export` | Export all of the user's account data. | Signed-in user | none | JSON object of account data |
 | DELETE | `/api/v1/users/me` | Delete the account and its data. | Signed-in user | none | 204 |
 | GET | `/api/v1/preferences` | Read travel preferences. | Signed-in user | none | `PreferenceOut` |
@@ -265,11 +266,12 @@ Travel documents and emergency contacts, private to the user unless a document i
 | GET | `/api/v1/wallet/documents/shared` | Documents shared with you (adds `shared_by`). | Signed-in user | none | `DocumentOut[]` |
 | GET | `/api/v1/wallet/documents/{document_id}/reference` | Full number; writes an audit entry. | Owner or grantee | none | `{reference}` |
 | GET | `/api/v1/wallet/documents/{document_id}/grants` | People it is shared with. | Owner | none | `GrantOut[]`: `user_id, display_name` |
-| PUT | `/api/v1/wallet/documents/{document_id}/grants/{member_id}` | Share with someone on one of your trips (else 422). | Owner | none | `GrantOut[]` |
+| PUT | `/api/v1/wallet/documents/{document_id}/grants/{member_id}` | Share with someone on one of your trips (else 422). Optional body `{lasts: 7d|30d|revoke}`; renews an existing grant. | Owner | none | `GrantOut[]` (now with `expires_at`) |
 | DELETE | `/api/v1/wallet/documents/{document_id}/grants/{member_id}` | Stop sharing. | Owner | none | 204 |
 | GET | `/api/v1/wallet/companions` | People who share a trip with you. | Signed-in user | none | `GrantOut[]` |
+| DELETE | `/api/v1/wallet/documents` | Delete all your documents, files and grants. | Signed-in user | none | 204 |
 | GET | `/api/v1/wallet/retention` | Your expired-document retention. | Signed-in user | none | `{days}` (null = keep) |
-| PUT | `/api/v1/wallet/retention` | Set retention to 30, 90, 365 or null (else 422); purges now. | Signed-in user | `{days}` | `{days}` |
+| PUT | `/api/v1/wallet/retention` | Set retention to 30, 90, 180, 365 or null (else 422); purges now. | Signed-in user | `{days}` | `{days}` |
 | GET | `/api/v1/wallet/contacts` | List emergency contacts. | Signed-in user | none | `ContactOut[]`: `id, name, phone, relationship` |
 | POST | `/api/v1/wallet/contacts` | Add an emergency contact. | Signed-in user | `ContactIn`: `name, phone (3-40), relationship?` | `ContactOut` (201) |
 | DELETE | `/api/v1/wallet/contacts/{contact_id}` | Delete a contact. | Contact owner | none | 204 |
