@@ -114,6 +114,8 @@ The file names above follow the route names; the `File` column gives the expecte
 | `TripSuggestions.tsx` | Trips suggested from email: `GET /trips/suggestions`, `POST /integrations/gmail/sync`, `POST /trips/suggestions/accept`. |
 | `ForwardingCard.tsx` | Personal forwarding address: `GET /users/me/forwarding`, `POST /users/me/forwarding/rotate`, approve or block senders at `/users/me/forwarding/senders/{id}/{verdict}`, delete senders. |
 | `HomeSituation.tsx` | Situation cards on Home: at home, planning, on holiday, living abroad, paused, just back. |
+| `FixDates.tsx` | "Trip dates look off" card with a one-tap fix, shown on the trip page to the owner. |
+| `BookingPicker.tsx` | List of the trip's bookings to link to a decision (replaces pasting an id). |
 | `SpaceHub.tsx` | Shortcut grid for a space (Add booking, Import, Add travel, Expenses, Trip expenses, People, Decisions, Activity). Exports `SpaceSummary`. |
 | `SpaceCalendar.tsx` | Calendar of a space. |
 | `SpacePlaces.tsx` | Saved places and plans: `GET`/`POST`/`DELETE /saved-places`, `POST /itinerary/plans`. |
@@ -275,4 +277,4 @@ Run from `apps/mobile`:
 
 Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
 
-*Last reviewed: 2026-12-04 against commit bcb1750 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit ad376ce + uncommitted.*

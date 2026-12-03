@@ -198,6 +198,34 @@ def restore_space(space_id: UUID, user: CurrentUser, session: DbSession, today: 
     return _space_out(space)
 
 
+@router.get("/travel-spaces/{space_id}/date-suggestion")
+def date_suggestion(space_id: UUID, user: CurrentUser, session: DbSession) -> dict:
+    """One-tap fix for old or wrong trip dates: the span of the trip's live bookings, when it differs.
+
+    Returns `{"suggestion": null}` when the dates already match or there is nothing to go on.
+    Apply it with `PATCH /travel-spaces/{id}` (start_date, end_date).
+    """
+    space = owned(session, TravelSpace, space_id, user.id)
+    starts, ends = [], []
+    for b in session.scalars(select(Booking).where(Booking.travel_space_id == space.id)).all():
+        if b.status.value == "cancelled" or b.starts_at is None:
+            continue
+        starts.append(b.starts_at.date())
+        ends.append((b.ends_at or b.starts_at).date())
+    if not starts:
+        return {"suggestion": None}
+    start, end = min(starts), max(ends)
+    if (space.start_date, space.end_date) == (start, end):
+        return {"suggestion": None}
+    return {
+        "suggestion": {"start_date": start.isoformat(), "end_date": end.isoformat(), "bookings": len(starts)},
+        "current": {
+            "start_date": space.start_date.isoformat() if space.start_date else None,
+            "end_date": space.end_date.isoformat() if space.end_date else None,
+        },
+    }
+
+
 @router.get("/travel-spaces/{space_id}/coverage", response_model=StayCoverageOut)
 def space_coverage(space_id: UUID, user: CurrentUser, session: DbSession) -> StayCoverageOut:
     space = owned(session, TravelSpace, space_id, user.id)

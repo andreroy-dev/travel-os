@@ -460,6 +460,42 @@ def reopen_slot(slot_id: UUID, session: DbSession, user: CurrentUser):
     return _slot_out(session, space, slot, user.id)
 
 
+@router.get("/slots/{slot_id}/bookable")
+def bookable(slot_id: UUID, session: DbSession, user: CurrentUser) -> list[dict]:
+    """The trip's bookings an editor can link to this decision (not already linked to another one)."""
+    slot, space = _slot(session, slot_id, user.id, Role.editor)
+    taken = set(
+        session.scalars(
+            select(Slot.booking_id).where(Slot.travel_space_id == space.id, Slot.booking_id.is_not(None), Slot.id != slot.id)
+        ).all()
+    )
+    rows = session.scalars(
+        select(Booking).where(Booking.travel_space_id == space.id).order_by(Booking.starts_at)
+    ).all()
+    return [
+        {
+            "id": str(b.id), "category": b.category.value, "provider": b.provider,
+            "confirmation_reference": b.confirmation_reference,
+            "starts_at": b.starts_at.isoformat() if b.starts_at else None,
+            "ends_at": b.ends_at.isoformat() if b.ends_at else None,
+            "location_label": b.location_label,
+            "price_amount": str(b.price_amount) if b.price_amount is not None else None,
+            "price_currency": b.price_currency,
+            "likely": b.category.value in _KIND_CATEGORIES.get(slot.kind.value, set()),
+        }
+        for b in rows
+        if b.id not in taken and b.status.value != "cancelled"
+    ]
+
+
+_KIND_CATEGORIES = {
+    "stay": {"accommodation"},
+    "transport": {"flight", "train", "bus", "transfer", "cruise", "car_rental"},
+    "activity": {"activity"},
+    "restaurant": {"restaurant"},
+}
+
+
 @router.post("/slots/{slot_id}/book", response_model=SlotOut)
 def mark_booked(slot_id: UUID, body: BookIn, session: DbSession, user: CurrentUser):
     slot, space = _slot(session, slot_id, user.id, Role.editor)

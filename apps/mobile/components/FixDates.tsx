@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Button, ErrorNote, Muted, theme } from '@/components/ui';
+import { ApiError, api } from '@/lib/api';
+import { prettyDay } from '@/lib/dates';
+
+type Suggestion = {
+  suggestion: { start_date: string; end_date: string; bookings: number } | null;
+  current?: { start_date: string | null; end_date: string | null };
+};
+
+/**
+ * One-tap fix for old or wrong trip dates. The dates come from the trip's own live bookings
+ * (earliest start to latest end). Shown only to the owner and only when they differ; nothing
+ * changes until the person taps.
+ */
+export function FixDates({ token, spaceId, version, onFixed }: { token: string | null; spaceId: string; version: string; onFixed: () => void }) {
+  const [data, setData] = useState<Suggestion | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    api<Suggestion>(`/travel-spaces/${spaceId}/date-suggestion`, { token })
+      .then(setData)
+      .catch(() => setData(null)); // not the owner, or offline: nothing to offer
+  }, [token, spaceId, version]);
+
+  const s = data?.suggestion;
+  if (!s) return null;
+  const cur = data?.current;
+  const was = cur?.start_date ? `${prettyDay(cur.start_date)}${cur.end_date ? ` → ${prettyDay(cur.end_date)}` : ''}` : 'no dates';
+
+  async function apply() {
+    if (!s) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/travel-spaces/${spaceId}`, { method: 'PATCH', token, body: { start_date: s.start_date, end_date: s.end_date } });
+      setData(null);
+      onFixed();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not change the dates.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>Trip dates look off</Text>
+      <Muted>
+        {`Your ${s.bookings === 1 ? 'booking runs' : `${s.bookings} bookings run`} ${prettyDay(s.start_date)} → ${prettyDay(s.end_date)}, but the trip says ${was}.`}
+      </Muted>
+      <ErrorNote message={error} />
+      <Button label={`Use ${prettyDay(s.start_date)} → ${prettyDay(s.end_date)}`} busy={busy} onPress={() => void apply()} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 8 },
+  title: { fontWeight: '800', fontSize: 16, color: theme.ink },
+});

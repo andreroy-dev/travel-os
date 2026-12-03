@@ -22,7 +22,7 @@
 - **Notifications:** new decision, new option, decided, and vote changed go to the other members (everyone except the actor). Owner reminders `slot_not_booked` ("Decided but not booked") and `slot_tie` ("A tie needs your call"; open slot with a tie, once the deadline has passed or everyone has voted) come from the inbox builder.
 - **Leaving:** a member who leaves or is removed has their votes dropped.
 - **Audit:** opened, option added, voted, decided, reopened and booked are in the activity feed.
-- **Known gaps:** "Mark as booked" in the app asks you to paste a booking id by hand.
+- **Mark as booked:** once decided, the editor sees the trip's own bookings (likely matches by kind first, cancelled and already-linked ones left out) and taps one, then confirms. `GET /slots/{id}/bookable` feeds `BookingPicker`. If the trip has no bookings the screen says to add or import one.
 
 ## Screens and components
 - `apps/mobile/app/decisions/[id].tsx`: list of decisions with a status chip; "No decisions yet" empty state; options with counts; "Suggest an option" form (optional estimated cost); owner buttons "Close and decide" or "Choose <option>" (confirm: "Everyone will be told which option was chosen."); "Reopen voting"; "Mark as booked"; "New decision" form with a kind picker.
@@ -40,6 +40,7 @@ All paths are prefixed with `/api/v1`.
 | POST | `/slots/{id}/vote` | Vote or change your vote | Contributor and above |
 | POST | `/slots/{id}/close` | Decide (optional `option_id`) | Owner |
 | POST | `/slots/{id}/reopen` | Reopen a decided decision | Owner |
+| GET | `/slots/{id}/bookable` | Bookings on the trip that can be linked | Editor and above |
 | POST | `/slots/{id}/book` | Link a booking (`booking_id`) | Editor and above |
 
 ## Data
@@ -65,4 +66,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit ad376ce + uncommitted.*

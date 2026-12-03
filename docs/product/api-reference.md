@@ -96,6 +96,7 @@ Trips ("travel spaces"), stays, journeys, destinations, saved places. Source: `r
 | DELETE | `/api/v1/travel-spaces/{space_id}` | Archive the trip (same handler as the archive route; nothing is deleted). | Trip owner | none | 204 |
 | POST | `/api/v1/travel-spaces/{space_id}/archive` | Archive the trip. | Trip owner | none | 204 |
 | POST | `/api/v1/travel-spaces/{space_id}/restore` | Restore an archived trip; status is recomputed from dates and today. | Trip owner | none | `TravelSpaceOut` |
+| GET | `/api/v1/travel-spaces/{space_id}/date-suggestion` | Trip dates taken from the live bookings, when they differ from the trip's. | Trip owner | none | `{suggestion: {start_date, end_date, bookings} or null, current}` |
 | GET | `/api/v1/travel-spaces/{space_id}/coverage` | Night-by-night stay coverage. | Trip viewer | none | `StayCoverageOut`: `nights[], gaps[], moves[], total_nights, covered_nights` |
 | GET | `/api/v1/travel-spaces/{space_id}/summary` | Trip summary. | Trip viewer | none | JSON object |
 | GET | `/api/v1/travel-spaces/{space_id}/stay-search` | Provider search links for a gap's dates (no listings or prices). | Trip viewer | query `start, end (after start), city? (max 160)` | `{city, links, disclosure}`; 422 if no city can be found |
@@ -318,6 +319,7 @@ Invites, and shared decisions (slots with options and votes). Source: `routes/sl
 | POST | `/api/v1/slots/{slot_id}/vote` | Vote for an option. | Trip contributor or above | `{option_id}` | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/close` | Close voting, optionally naming the winner (needed to break a tie). | Trip owner | `{option_id?}` | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/reopen` | Reopen a closed slot. | Trip owner | none | `SlotOut` |
+| GET | `/api/v1/slots/{slot_id}/bookable` | The trip's bookings that can be linked to this decision (not cancelled, not linked to another decision), likely matches by kind first. | Trip editor or above | none | list of `{id, category, provider, confirmation_reference, starts_at, ends_at, location_label, price_amount, price_currency, likely}` |
 | POST | `/api/v1/slots/{slot_id}/book` | Link the decided slot to a booking. | Trip editor or above | `{booking_id}` | `SlotOut` |
 
 ## ledger
@@ -365,7 +367,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-04 against commit bcb1750 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit ad376ce + uncommitted.*
 
 ## Booking return loop
 

@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
+import { BookingPicker, type Bookable } from '@/components/BookingPicker';
 import { PressableScale } from '@/components/motion';
 import { ReturnLoop } from '@/components/ReturnLoop';
 import { Button, Card, Chip, Empty, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
@@ -26,7 +27,6 @@ export default function DecisionsScreen() {
   const [adding, setAdding] = useState<string | null>(null); // slot id adding option
   const [optTitle, setOptTitle] = useState('');
   const [optCost, setOptCost] = useState('');
-  const [bookingId, setBookingId] = useState('');
 
   const isOwner = role === 'owner';
   const canVote = role !== 'viewer';
@@ -100,10 +100,9 @@ export default function DecisionsScreen() {
     void run(`c${slot.id}`, `/slots/${slot.id}/close`, optionId ? { option_id: optionId } : {}, 'Could not close it. Pick an option to break a tie.');
   }
 
-  async function book(slot: Slot) {
-    const value = bookingId.trim();
-    if (!value) return;
-    if (await run(`b${slot.id}`, `/slots/${slot.id}/book`, { booking_id: value }, 'Could not link that booking.')) setBookingId('');
+  async function book(slot: Slot, booking: Bookable) {
+    if (!(await confirmAction('Mark as booked', `Link ${booking.provider} to "${slot.title}"?`, 'Link'))) return;
+    await run(`b${slot.id}`, `/slots/${slot.id}/book`, { booking_id: booking.id }, 'Could not link that booking.');
   }
 
   return (
@@ -194,10 +193,7 @@ export default function DecisionsScreen() {
             <Button label="Reopen voting" tone="quiet" busy={busy === `r${slot.id}`} onPress={() => void run(`r${slot.id}`, `/slots/${slot.id}/reopen`, undefined, 'Could not reopen it.')} />
           ) : null}
           {canBook && slot.status === 'decided' ? (
-            <View style={{ gap: 8 }}>
-              <Field label="Booking id to link" value={bookingId} onChangeText={setBookingId} placeholder="Paste the booking id" />
-              <Button label="Mark as booked" busy={busy === `b${slot.id}`} onPress={() => void book(slot)} />
-            </View>
+            <BookingPicker token={token} slotId={slot.id} busy={busy === `b${slot.id}`} onPick={(b) => void book(slot, b)} />
           ) : null}
         </Card>
       ))}

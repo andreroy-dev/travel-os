@@ -17,6 +17,7 @@
 - **Archive and restore:** owner only. Archive sets status to archived and deletes nothing. `DELETE /travel-spaces/{id}` does the same as archive (204). Restore sets the status back from the dates.
 - **Merge:** the owner of both trips can bring one trip (`from_space_id`) into another. It moves the source owner's bookings, stays, journeys, itinerary items and conversations, and saved places (a saved place already at that location in the target is dropped). Target dates widen to cover both trips, the target takes the source destination if it has none, and the source is archived. Same trip on both sides gives 422.
 - **Permissions:** reads need viewer, writes need editor, owner-only actions are listed in the API table. A non-member gets 404; a member with too low a role gets 403.
+- **Fix dates:** `GET /travel-spaces/{id}/date-suggestion` (owner) returns the span of the trip's live bookings (earliest start to latest end, cancelled ignored) when it differs from the trip's dates, else `{suggestion: null}`. The trip page shows a "Trip dates look off" card (`FixDates.tsx`) with one button that applies it through `PATCH /travel-spaces/{id}`. Nothing changes until the tap; trips with no dated bookings get no card.
 - **Summary:** `GET /travel-spaces/{id}/summary` returns the live hub counts, plus a document count (documents in this trip or with no trip) and booked costs.
 - **Known gaps:**
   - Merge does not move members, decision slots, shared-ledger expenses or invites, and it is not written to the activity feed.
@@ -79,4 +80,4 @@ n/a. No environment variables are specific to this feature.
 - [Trip suggestions](trip-suggestions.md)
 - [Map](map.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit ad376ce + uncommitted.*

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/motion';
 import { Button, ErrorNote, Muted, Screen, theme } from '@/components/ui';
+import { FixDates } from '@/components/FixDates';
 import { BookingReviews } from '@/components/BookingReviews';
 import { TripSuggestions } from '@/components/TripSuggestions';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
@@ -288,6 +289,7 @@ export default function SpaceDetailScreen() {
       ) : (
         <SkeletonList count={2} />
       )}
+      {space ? <FixDates token={token} spaceId={space.id} version={`${space.start_date}|${space.end_date}|${bookings.length}`} onFixed={() => void load()} /> : null}
       <TripSuggestions token={token} reloadKey={suggestKey} />
       <View style={styles.segment}>
         {tabs.map((item) => (
