@@ -733,6 +733,10 @@ class SlotOption(Base):
     provider: Mapped[str | None] = mapped_column(String(64))
     url: Mapped[str | None] = mapped_column(String(1000))
     price_observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Return loop: who last followed the provider link, when, and whether they said "not yet".
+    opened_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    prompt_dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     suggested_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )

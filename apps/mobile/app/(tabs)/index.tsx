@@ -6,6 +6,7 @@ import { SymbolView } from 'expo-symbols';
 import { HomeSituation } from '@/components/HomeSituation';
 import { BookingReviews } from '@/components/BookingReviews';
 import { PendingBookings } from '@/components/PendingBookings';
+import { ReturnLoop } from '@/components/ReturnLoop';
 import { Appear, PressableScale, SkeletonList } from '@/components/motion';
 import { Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -247,6 +248,7 @@ export default function HomeScreen() {
         <Muted>Confirmed bookings show up here after you add one. A link is not a booking.</Muted>
       ) : null}
 
+      {loaded ? <ReturnLoop token={token} /> : null}
       {loaded ? <ReminderStrip token={token} /> : null}
 
       {loaded ? (
