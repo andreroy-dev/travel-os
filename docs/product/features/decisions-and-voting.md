@@ -1,0 +1,65 @@
+# Decisions and Voting
+> Open a question for the group ("Which hotel in Lisbon?"), collect options, let everyone vote and have the owner make the final call.
+
+## What it does (for users)
+- Anyone who can contribute opens a decision (a stay, transport, activity, restaurant or other) with an optional day and deadline.
+- People suggest options with an optional estimated cost, and vote. One vote each, and you can change it.
+- The screen shows the vote counts and which option leads. A tie is flagged: "Tied. The owner can break it."
+- The owner closes the decision (or picks an option) and everyone is told which one was chosen. It can be reopened. After booking, it can be marked as booked and linked to the booking.
+- The owner gets reminders for decisions made but not booked, and for ties that need a call.
+
+## How it works
+- **Status:** open (shown as "Suggested"), decided ("Decided, not booked"), booked ("Booked").
+- **Who votes:** the owner and every non-viewer member. Viewers can look but their votes are not counted.
+- **Leaders:** the options sharing the top vote count (none if nobody voted).
+- **Deciding** (owner, `services/slots.py`): 422 if there are no options. If the owner is the only voter, any option can be chosen. Otherwise the candidates are the leaders, or all options if nobody voted. One candidate and no `option_id` (or the same one) is chosen straight away. A tie or no votes without an `option_id` gives 409; an `option_id` that is not a candidate gives 422 "Pick one of the tied options."
+- **Reopening:** only from decided (else 409); clears the chosen option.
+- **Voting after the decision:** if a non-owner votes for a different option once it is decided, the owner is notified ("Reopen the decision?"). Voting on a booked decision gives 409. A vote for an option not on the slot gives 404.
+- **Adding options:** only while open (409 "Reopen it to add options."). Currency is stored upper case.
+- **Booking:** the decision must be decided (409) and the booking must be on the same trip (404).
+- **Notifications:** new decision, new option, decided, and vote changed go to the other members (everyone except the actor). Owner reminders `slot_not_booked` ("Decided but not booked") and `slot_tie` ("A tie needs your call"; open slot with a tie, once the deadline has passed or everyone has voted) come from the inbox builder.
+- **Leaving:** a member who leaves or is removed has their votes dropped.
+- **Audit:** opened, option added, voted, decided, reopened and booked are in the activity feed.
+- **Known gaps:** "Mark as booked" in the app asks you to paste a booking id by hand.
+
+## Screens and components
+- `apps/mobile/app/decisions/[id].tsx`: list of decisions with a status chip; "No decisions yet" empty state; options with counts; "Suggest an option" form (optional estimated cost); owner buttons "Close and decide" or "Choose <option>" (confirm: "Everyone will be told which option was chosen."); "Reopen voting"; "Mark as booked"; "New decision" form with a kind picker.
+- Hub tile "Decisions" (group trips only) in `components/SpaceHub.tsx`.
+
+## API
+All paths are prefixed with `/api/v1`.
+
+| Method | Path | Purpose | Who may call |
+|---|---|---|---|
+| POST | `/travel-spaces/{id}/slots` | Open a decision (title, kind, day, deadline) | Contributor and above |
+| GET | `/travel-spaces/{id}/slots` | List decisions with options, your vote, voters, tie and chosen option | Viewer and above |
+| POST | `/slots/{id}/options` | Suggest an option (201) | Contributor and above |
+| POST | `/slots/{id}/vote` | Vote or change your vote | Contributor and above |
+| POST | `/slots/{id}/close` | Decide (optional `option_id`) | Owner |
+| POST | `/slots/{id}/reopen` | Reopen a decided decision | Owner |
+| POST | `/slots/{id}/book` | Link a booking (`booking_id`) | Editor and above |
+
+## Data
+- `Slot` (table `slots`): travel_space_id, title (160), kind (stay, transport, activity, restaurant, other), day, deadline, status, decided_option_id, decided_at, booking_id, created_by_id, created_at.
+- `SlotOption`: slot_id, title, notes, estimated_cost (Numeric 12,2), currency, suggested_by_id.
+- `SlotVote`: unique per (slot, user), option_id, updated_at.
+- Migration `f6c0e4a8b2d5`.
+
+## Settings
+n/a.
+
+## Tests
+- `apps/api/tests/test_slots_votes.py`: vote tally and viewer refused; a tie needs the owner's pick and sends a nudge; a solo owner decides without voting; changing a vote after the decision asks the owner; leaving drops votes; a booked label appears after linking a booking.
+
+## History
+- 598ab65 2026-11-29 Add trip invites and shared decisions.
+- 95d589e 2026-11-29 Add mobile screens for people, invite sharing and joining, shared decisions with voting, and the activity feed, with hub tiles and notification routes.
+
+## Related
+- [Trip members and roles](trip-members-and-roles.md)
+- [Activity feed](activity-feed.md)
+- [Notifications and push](notifications-and-push.md)
+- [Bookings](bookings.md)
+- [Travel Spaces](travel-spaces.md)
+
+*Last reviewed: 2026-12-02 against commit 662e5b6.*

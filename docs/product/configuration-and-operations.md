@@ -1,0 +1,338 @@
+# Configuration and operations
+
+Every setting Travel OS reads, and the step-by-step procedures for running, testing, deploying and operating it.
+
+This page describes what the code and config files do today. It never contains secret values: it names a setting and says where it lives. Where something is inferred rather than confirmed, it says so.
+
+## Configuration reference
+
+### API settings (`apps/api/app/core/config.py`)
+
+The API reads these from environment variables (and from `apps/api/.env` on a developer machine). "Required" means required in production; locally most have a safe default.
+
+| Name | What it does | Required? | Where it is set |
+|---|---|---|---|
+| `ENVIRONMENT` | `development` or `production`. Production turns on the startup safety checks and forces dev login off. | Required in production | `render.yaml` (`production`); `.env` locally |
+| `DATABASE_URL` | Database connection. SQLite locally (`sqlite:///./travelos.db`). In production it must be the Supabase Session pooler string with the scheme `postgresql+psycopg://`. SQLite is refused in production. | Required in production | Render dashboard (not in `render.yaml`); `.env` locally |
+| `JWT_SECRET` | Signs the app's own tokens. Production refuses to start if it is still the default. | Required in production | Render generates it (`generateValue` in `render.yaml`); `.env` locally (32 or more characters for `dev-remote.sh`) |
+| `JWT_TTL_DAYS` | Lifetime of the app's access tokens. Default 30. | Optional | Environment only |
+| `TOKEN_ENCRYPTION_KEY` | Fernet key that encrypts stored Gmail tokens. It also derives the per-user keys that encrypt wallet documents and numbers (falls back to `JWT_SECRET` when unset), so losing it makes those unreadable. Keep it fixed: if it changes, every connected Gmail inbox is disconnected and people must reconnect. | Required in production | Render dashboard; `.env` locally (generation commands are in `.env.example`) |
+| `CORS_ORIGINS` | Allowed browser origins. | Optional | `render.yaml` (`*`) |
+| `SUPABASE_URL` | Supabase project URL. Used to verify Supabase tokens (JWKS) and for Storage. Production needs `SUPABASE_URL` or `SUPABASE_JWT_SECRET`, and Storage needs `SUPABASE_URL`. | Required in production | Render dashboard; `.env` locally |
+| `SUPABASE_JWT_SECRET` | Legacy shared secret for verifying Supabase HS256 tokens. Not needed for projects on signing keys. | Optional | Environment only (not in `render.yaml`) |
+| `SUPABASE_SERVICE_KEY` | Service key the API uses to write to Supabase Storage. Production refuses to start without it. | Required in production | Render dashboard; `.env` locally |
+| `STORAGE_BUCKET` | Storage bucket name for uploaded documents. Default `documents`. The bucket must exist and be private. | Optional | `render.yaml` (`documents`) |
+| `UPLOAD_DIR` | Where uploads go on disk when Supabase Storage is not configured (local development). | Optional | Environment only |
+| `DEV_LOGIN_ENABLED` | Allows email-only dev login. Default true, but it only works when `ENVIRONMENT=development`. | Optional | `.env` locally |
+| `GOOGLE_CLIENT_ID` | Google OAuth client for the Gmail connection. | Required for Gmail | Render dashboard; `.env` locally |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret. | Required for Gmail | Render dashboard; `.env` locally |
+| `GOOGLE_REDIRECT_URI` | Where Google sends people back after connecting Gmail (`/api/v1/integrations/gmail/callback` on the API's public URL). Must also be listed under Authorized redirect URIs in Google Cloud Console. | Required for Gmail | Render dashboard; `.env` locally; set automatically by `scripts/dev-remote.sh` |
+| `GMAIL_SYNC_LIMIT` | Maximum messages read per inbox per sync. Default 100. | Optional | Environment only |
+| `OPENAI_API_KEY` | Key for the assistant and email extraction. | Required for the assistant | Render dashboard; `.env` locally |
+| `OPENAI_MODEL` | Model name. Default `gpt-4o-mini`. | Optional | Environment only |
+| `AI_DAILY_REQUEST_LIMIT` | Assistant requests allowed per user per day. Default 30. | Optional | Environment only |
+| `INBOUND_EMAIL_DOMAIN` | Domain of the forwarding addresses (for example `<code>@domain`). Forwarding is off without it. | Required for forwarding | Render dashboard; `.env` locally |
+| `INBOUND_EMAIL_SECRET` | Shared secret the inbound provider sends in an `X-Inbound-Secret` header to `/api/v1/emails/inbound`. | Required for forwarding | Render dashboard; `.env` locally |
+| `INBOUND_AUTHSERV_ID` | The mail server identity whose SPF, DKIM and DMARC results the API trusts on forwarded mail. | Optional | Environment only |
+| `BOOKING_AFFILIATE_ID` | Affiliate id added to booking links. | Optional | Environment only |
+| `DAILY_SYNC_REPOSITORY` | The GitHub repository (`owner/name`) allowed to call the nightly sync. The API rejects any other repository. | Required for the nightly sync | Environment only (not in `render.yaml`) |
+| `PUSH_ENABLED` | Turns Expo push notifications on or off. Default true. | Optional | Environment only |
+| `TRAVEL_OS_AUTO_CREATE` | On SQLite, tables are created at startup. Set to `0` to turn that off and rely on migrations. | Optional | Environment only |
+
+Production safety: `ensure_production_safe()` makes the API refuse to start in production if the database is SQLite, `JWT_SECRET` is the default, neither `SUPABASE_URL` nor `SUPABASE_JWT_SECRET` is set, or either of `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` is missing.
+
+### `apps/api/.env.example`
+
+A template for a developer's own `.env`. It lists: `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_KEY`, `STORAGE_BUCKET`, `DEV_LOGIN_ENABLED`, the three `GOOGLE_*` settings, `OPENAI_API_KEY`, `INBOUND_EMAIL_DOMAIN` and `INBOUND_EMAIL_SECRET`. Its Gmail redirect points at port 8002, which is the port the dev servers use. The code default is port 8000, so the two differ.
+
+It does not list `JWT_TTL_DAYS`, `CORS_ORIGINS`, `OPENAI_MODEL`, `AI_DAILY_REQUEST_LIMIT`, `GMAIL_SYNC_LIMIT`, `PUSH_ENABLED`, `INBOUND_AUTHSERV_ID`, `BOOKING_AFFILIATE_ID`, `UPLOAD_DIR` or `DAILY_SYNC_REPOSITORY`.
+
+### `render.yaml` (repo root)
+
+One web service, `travel-os-api`.
+
+| Field | Value |
+|---|---|
+| Runtime | Docker, `rootDir: apps/api`, `dockerfilePath: ./Dockerfile` |
+| Plan | `starter`. A comment says the free plan works for a first test, but it sleeps after 15 minutes idle. |
+| Health check | `/api/v1/health` |
+| Auto deploy | on (Render builds `main` on every push) |
+| Set in the file | `ENVIRONMENT=production`, `STORAGE_BUCKET=documents`, `CORS_ORIGINS=*`, `JWT_SECRET` (generated) |
+| Entered in the Render dashboard (`sync: false`) | `DATABASE_URL`, `TOKEN_ENCRYPTION_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `OPENAI_API_KEY`, `INBOUND_EMAIL_DOMAIN`, `INBOUND_EMAIL_SECRET` |
+
+Not in the file: `DAILY_SYNC_REPOSITORY`, `SUPABASE_JWT_SECRET`, `OPENAI_MODEL`, `INBOUND_AUTHSERV_ID` and the other optional settings. Add them in the dashboard when needed.
+
+### `apps/api/Dockerfile`
+
+- Base image `python:3.12-slim`. Dependencies installed with `uv` (pinned version, `uv sync --frozen --no-dev`).
+- Copies `app`, `migrations`, `alembic.ini` and `scripts`.
+- Runs as the non-root user `travelos` and exposes port 8000.
+- Start command: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'`. Migrations therefore run on every deploy, before the server starts. If a migration fails, the service does not start.
+
+### `.github/workflows/daily-sync.yml`
+
+| Item | Value |
+|---|---|
+| Triggers | Cron every 15 minutes, and manual `workflow_dispatch` |
+| Permissions | `id-token: write` (to get a GitHub OIDC token) |
+| Concurrency | group `daily-sync`, runs are not cancelled |
+| Job timeout | 6 minutes |
+| Repository variable | `API_URL`: the API's base URL. The job exits without calling anything if it is unset. |
+| OIDC audience | `travel-os-daily-sync` |
+| Call | `POST ${API_URL}/api/v1/jobs/daily-sync` with a bearer OIDC token; `curl --retry 6 --retry-delay 20 --retry-all-errors --max-time 90` (a sleeping free service takes up to a minute to wake) |
+
+No secret is stored in GitHub. The API trusts the call only if the token's repository equals `DAILY_SYNC_REPOSITORY`, the ref is `refs/heads/main` and the event is `schedule` or `workflow_dispatch`.
+
+### Mobile: `app.json`
+
+| Field | Value |
+|---|---|
+| Name, slug, scheme | "Travel OS", `travel-os`, `travelos` |
+| Version | 1.0.0 (iOS build number 1, Android version code 1) |
+| iOS bundle id, Android package | `com.travelos.app` |
+| Sign in with Apple | enabled |
+| Plugins | expo-router, splash, apple-authentication, secure-store, web-browser, media-library, location, sharing, image-picker, image |
+| Other | typed routes on; `runtimeVersion` policy `appVersion`; updates URL on `u.expo.dev` for the project's EAS id; owner `andreroy-dev` |
+
+### Mobile: `eas.json`
+
+| Profile | Behaviour |
+|---|---|
+| `development` | Development client, internal distribution, `APP_VARIANT=development`. It also has a stray `NOTE` key in `env` (see Gaps). |
+| `preview` | Internal distribution, update channel `preview`, `EXPO_PUBLIC_API_URL` set to the staging API on Render. |
+| `production` | Auto-incrementing build number, channel `production`, `EXPO_PUBLIC_API_URL` set to the same staging API (see Gaps). |
+| `submit.production` | Android track `internal`; iOS empty. |
+
+Other fields: CLI version `>=16`, `appVersionSource: remote`.
+
+### Mobile: `EXPO_PUBLIC_` variables
+
+These are bundled into the app and are public. Never put a secret in one.
+
+| Name | What it does | Required? | Where it is set |
+|---|---|---|---|
+| `EXPO_PUBLIC_API_URL` | The API base URL (`lib/api.ts`). Falls back to a local address on port 8002 if unset. | Required for builds | `eas.json` for builds; set on the command line by `scripts/dev-remote.sh`; `.claude/launch.json` for the local web config |
+| `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL for sign-in (`lib/supabase.ts`). | Required for sign-in | Not set in any repo config. Where it comes from is unconfirmed (see Gaps). |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase public (anon) key for sign-in. | Required for sign-in | Same as above. |
+
+### Local dev servers: `.claude/launch.json`
+
+| Name | What it runs |
+|---|---|
+| `api` | `uv run --directory apps/api uvicorn app.main:app --host 0.0.0.0 --port 8002` |
+| `api-forwarding` | The API on port 8002 with a throwaway SQLite file (`preview.db`), a test inbound domain and a test inbound secret, after `alembic upgrade head`. For trying the forwarding address locally. |
+| `mobile-web` | `expo start --web --port 8081` |
+| `mobile-web-local` | The web app pointed at `http://localhost:8002` (`EXPO_PUBLIC_API_URL`, `EXPO_NO_DOTENV=1`) on port 8081, with a cleared cache |
+
+## Runbooks
+
+Commands assume the repository root unless a `cd` is shown.
+
+### Run the API locally
+
+1. Copy `apps/api/.env.example` to `apps/api/.env` and fill in what you need. For plain local work the defaults (SQLite, dev login) are enough. Never commit `.env`.
+2. From `apps/api`, install and start:
+   ```
+   cd apps/api
+   uv sync
+   uv run alembic upgrade head
+   uv run uvicorn app.main:app --reload --port 8002
+   ```
+   Port 8002 matches what the mobile app expects by default. On SQLite the tables are also created at startup unless `TRAVEL_OS_AUTO_CREATE=0`.
+3. Check `http://localhost:8002/api/v1/health`.
+4. Dev login works because `ENVIRONMENT=development` and `DEV_LOGIN_ENABLED` is on.
+
+Or use the `api` entry in `.claude/launch.json`.
+
+### Run the mobile app
+
+**On a phone with Expo Go, against your local API (`scripts/dev-remote.sh`):**
+
+1. Put a `JWT_SECRET` of 32 or more characters (not the default) in `apps/api/.env`. The script refuses to start otherwise.
+2. Make sure ports 8002 and 8081 are free, and that `cloudflared` is installed.
+3. Run `scripts/dev-remote.sh`. It keeps the Mac awake, opens a Cloudflare quick tunnel to the API, starts the API with `--reload` and with `GOOGLE_REDIRECT_URI` pointed at the tunnel, waits for `/api/v1/health`, then starts Expo with `--tunnel --go --clear` and `EXPO_PUBLIC_API_URL` set to the tunnel URL.
+4. Scan the Expo QR code with Expo Go.
+5. If you use Gmail, add the callback URL the script prints to Authorized redirect URIs in Google Cloud Console. The tunnel URL changes every run, so this is needed every time.
+6. Ctrl-C stops everything. Logs are in `apps/api/var/logs` (`cloudflared.log`, `api.log`); the current URLs are saved there too (`public-api-url.txt`, `gmail-redirect-uri.txt`).
+
+Anyone who has the tunnel URL can use email-only dev login, so do not share it.
+
+**On the web, locally:** use the `mobile-web-local` entry in `.claude/launch.json`, or from `apps/mobile` run `EXPO_PUBLIC_API_URL=http://localhost:8002 npx expo start --web --port 8081`.
+
+**Against staging:** run `npx expo start` in `apps/mobile` with Expo Go. With no `EXPO_PUBLIC_API_URL` the app talks to a local API, so set it to the staging URL first.
+
+Checks before you commit mobile changes (from `apps/mobile`): `npx expo lint`, `npx tsc --noEmit`, and `npx expo-doctor`. The mobile app has no test script.
+
+### Run the tests
+
+From `apps/api`:
+
+```
+env -u DATABASE_URL uv run pytest
+```
+
+`env -u DATABASE_URL` stops a stray `DATABASE_URL` in your shell from pointing the tests at a real database. Run one file with `uv run pytest tests/test_daily_sync.py`. Lint with `uv run ruff check` (line length 100, Python 3.12).
+
+The suite has one file per area (for example `test_daily_sync`, `test_forwarding`, `test_timezones`, `test_trip_members`, `test_production_safety`, `test_booking_reviews`).
+
+### Create and apply a migration
+
+1. Change the models in `apps/api/app/models`.
+2. From `apps/api`, generate a revision:
+   ```
+   uv run alembic revision --autogenerate -m "short description"
+   ```
+3. Open the new file in `migrations/versions` and check it. Autogenerate misses some changes, and a change that adds a required column to a table with data needs a default.
+4. Apply it locally: `uv run alembic upgrade head`.
+5. Run the tests.
+6. Commit the model change and the migration together. The Docker start command applies it on deploy. See [Data model](data-model.md) for the current chain; the head is `f3b8d2a6c9e1`.
+
+Never edit a migration that has already been deployed. Add a new one.
+
+### Deploy to Render
+
+Render builds `main` and deploys automatically (`autoDeploy: true`).
+
+1. Merge or push to `main`.
+2. Watch the deploy in the Render dashboard. The container runs `alembic upgrade head` and then starts the server.
+3. Check `/api/v1/health` on the service URL. On a free plan allow about a minute if the service was asleep.
+4. If the deploy fails at startup, read the logs: the usual causes are a failed migration or a failed production safety check (see "Production-safety checks").
+
+First-time setup: create a Blueprint from `render.yaml` and fill in the dashboard-only settings listed above. If the service was created as a plain Web Service instead, set Language to Docker, Root Directory to `apps/api` and Health Check Path to `/api/v1/health`. See the hosting summary below.
+
+### Push an EAS update (over-the-air)
+
+An update changes only JavaScript and assets. It reaches builds with the same `runtimeVersion` (which follows the app version) and the same channel.
+
+The repo does not script this. The command below is inferred from the config (`preview` and `production` channels):
+
+```
+cd apps/mobile
+npx eas-cli@latest update --channel preview --message "what changed"
+```
+
+Push to `preview` first, check it, then to `production`. Any change that needs native code (a new plugin, a permission, an app version bump) needs a new build instead: `npx eas-cli@latest build --profile preview` (or `production`).
+
+### The nightly sync
+
+**What it does.** Once a day per person, at their local midnight, the app reads each connected Gmail inbox for new booking emails, creates or updates bookings, and sends the person a morning summary.
+
+**How it runs.**
+
+1. GitHub Actions runs `daily-sync.yml` every 15 minutes (cron, or a manual run).
+2. It gets a GitHub OIDC token and POSTs it to `/api/v1/jobs/daily-sync`.
+3. The API checks the token (the repository, `refs/heads/main`, event `schedule` or `workflow_dispatch`). It answers 202 and does the work in a background task.
+4. An inbox is due when its owner's local date is later than the local date of its last sync. Running every 15 minutes means each person is picked up shortly after their midnight.
+5. A Postgres advisory lock is held for each inbox while it syncs, so two runs cannot sync the same inbox at once.
+6. Per-booking push notifications are held. The summary and any "Reconnect Gmail" notice go out through `notifications.push_at`: 08:00 local, or the next morning if the run finished after 22:00.
+7. Forwarded mail held from unverified senders is purged after 7 days.
+8. The manual "Sync now" button does not take the advisory lock (see Gaps).
+
+**Why GitHub Actions.** The free Render plan has no scheduler, GitHub Actions is free, the call wakes a sleeping service, and the OIDC token means no stored secret. A Render Cron Job (about $1 a month) is the paid alternative.
+
+**Trigger it by hand.** In GitHub, open the repository's Actions tab, choose the daily sync workflow and run it (it supports `workflow_dispatch`). A manual run from `main` is accepted by the API.
+
+**Debug it.**
+
+- The workflow exits straight away: the repository variable `API_URL` is not set.
+- The API returns 401 or 403: check that `DAILY_SYNC_REPOSITORY` on the API equals the repository's `owner/name`, and that the run is on `main`.
+- Timeouts at the start: the free service was asleep. The curl retries (6 retries, 20 seconds apart) cover about two minutes.
+- It returns 202 but nothing changes: the work is in a background task, so read the API logs. Remember an inbox is only due after its owner's local midnight.
+- A person had no summary: check the time (`push_at`), whether push is on (`PUSH_ENABLED`) and whether they have a registered push token.
+
+A separate one-off job, `app/jobs/backfill_timezones.py`, fills in time zones for existing places.
+
+### Copy a database
+
+`apps/api/scripts/copy_database.py` copies every row from one Travel OS database to another, for example from local SQLite to Supabase Postgres.
+
+1. Create the schema on the target first: `DATABASE_URL=<target> uv run alembic upgrade head` (from `apps/api`).
+2. Run `uv run python scripts/copy_database.py <source-url> <target-url>`.
+3. It prints the row count for each table.
+
+The target must be empty: if any table already has rows, the script aborts before writing anything. Tables are copied parents-first so foreign keys hold, and the self-referencing `destinations` table is handled in two passes. The script writes to the target, so double-check the order of the two URLs, and keep database URLs out of shell history and notes.
+
+### Production-safety checks
+
+Before and after a production deploy:
+
+1. `ENVIRONMENT=production` is set.
+2. `DATABASE_URL` is a Postgres URL (the Session pooler, with `postgresql+psycopg://`), not SQLite.
+3. `JWT_SECRET` is set and is not the default.
+4. `SUPABASE_URL` is set and `SUPABASE_SERVICE_KEY` is set. Authentication needs `SUPABASE_URL` or `SUPABASE_JWT_SECRET`.
+5. `TOKEN_ENCRYPTION_KEY` is set and has not changed since people connected Gmail.
+6. Dev login is off (it is forced off in production).
+7. `/api/v1/health` answers.
+8. The `documents` bucket exists and is private.
+9. Use separate keys for staging and production. Never copy staging keys into production.
+
+If any of items 2 to 4 is wrong the app will not start, and the deploy log shows a `RuntimeError`. This is covered by `tests/test_production_safety.py`.
+
+## Hosting and launch documents, summarised
+
+### Hosting setup ([HOSTING_SETUP.md](../HOSTING_SETUP.md))
+
+The step-by-step guide to putting the app online. The shape is: the phone app (built with EAS) talks to the API in a Docker container on Render, which uses Supabase for Postgres, Auth and Storage.
+
+- **Costs by stage.** Build and test: $0 to $7 a month. Beta: about $7 for the API plus the free Supabase tier. Launch: $7 to $25 for the API plus $25 for Supabase Pro. One-off costs are Apple ($99 a year), Google Play ($25 once) and a domain (about $12 a year).
+- **Things to know.** Free Supabase projects pause after a week and have no backups, so move to Pro before real users. Keep the API and database in the same region (Render Virginia with Supabase us-east-1).
+- **Accounts you set up yourself.** Supabase (staging and production projects, each with a private `documents` bucket), Render (Blueprint from `render.yaml`), Expo and EAS, Apple Developer, Google Play (a new personal account needs a closed test with 12 testers for 14 days), a domain, and later the Google OAuth client, an OpenAI key and an inbound email provider.
+- **Where secrets live.** The Render environment, the Supabase dashboard and EAS credentials. `EXPO_PUBLIC_API_URL` lives in `eas.json` and is public.
+- **Current staging.** Render builds `main` and autodeploys from Virginia. The Supabase project is `travel-os-staging-us` in us-east-1 (an older Seoul project is unused). The Gmail callback must be set both in `GOOGLE_REDIRECT_URI` and in Google Cloud. Supabase Auth uses Site URL `travelos://` with a redirect URL of `travelos://**`; Google sign-in returns to `travelos://auth-callback`. Sign in with Apple needs the client ids `host.exp.Exponent` and `com.travelos.app`.
+- **The database URL.** Use the Supabase Session pooler string, because Render has no IPv6, and change the scheme to `postgresql+psycopg://`.
+- **Order of operations.** Supabase project and `alembic upgrade head`, create the bucket, deploy to Render, check health, set `EXPO_PUBLIC_API_URL` in `eas.json`, run `eas build --profile preview`, invite testers, then repeat for production.
+- **Done in code.** Storage uploads, refusing SQLite in production, dev login forced off in production, migrations on every deploy.
+- **Not done.** Row-level security policies, Supabase Auth provider keys, a custom domain.
+
+### Launch plan ([LAUNCH_PLAN.md](../LAUNCH_PLAN.md))
+
+Written 1 December 2026. It sets out what stands between staging and a store launch.
+
+- **Where we are.** Gmail import across inboxes, manual entry, wallet uploads, trips with members, roles, invites, votes and an audit log, the expense ledger, onboarding, map, memories, visa counting, assistant, push, inbox, and Apple and Google sign-in are built on staging. At the time of writing the blockers were: no production environment, no schedule, no per-place time zones, silent cancellations, and missing ingestion paths. The commit history shows the schedule, time zones, reviews and forwarding have since been built, so that section is partly out of date.
+- **iOS.** Xcode is optional (EAS builds in the cloud) but gives the simulator, local dev builds and crash logs. Four ways to run on a phone: Expo Go (free, no push or share extension), a free Apple ID with Xcode (the build stops working after 7 days), EAS internal distribution ($99 a year, up to 100 devices), and TestFlight ($99 a year, up to 10,000 testers). The advice is to enrol in the Apple program now, keep testing in Expo Go, and decide the final bundle id before the first TestFlight build because it cannot change after.
+- **Product work.** Cancellations and changes wait for the traveller; the daily Gmail sync at local midnight; time zones on every booking; a forwarding address with sender checks.
+- **Waves.** A foundations (time zones, daily sync, cancellations, forwarding, profile fields), B Release 1 ingestion (share extension, PDF and screenshot reading, boarding-pass barcode, Wallet pass import), C security and compliance, D production and store, then launch, then later releases. Decided 2 December: launch is held until every feature in the product requirements is built. The plan's rough timing put an iOS launch in early to mid January; treat that as superseded by the 2 December decision (the plan's wave table moves the launch line to after the last wave, but I did not re-check the dates).
+- **Testing before production.** A nine-step script for three phones in Expo Go (create a trip, invite an editor and a viewer, split an expense, check the viewer is refused, vote, settle, remove a member), then TestFlight with push, the share extension, invite links and the overnight sync. Gmail testers must be added as test users in Google Cloud and reconnect every 7 days while the app is unverified.
+- **Production changes.** A separate Render service on Starter or higher, a new Supabase Pro project, new secrets (only `TOKEN_ENCRYPTION_KEY` must stay fixed), the daily sync pointed at the production URL, a manual promote step, and `render.yaml` split into staging and production services with `DAILY_SYNC_REPOSITORY` set on each.
+- **Open decisions.** Apple enrolment, the final bundle id and domain, launch markets, and how linked expenses behave when a booking is cancelled.
+
+### Test sheet ([TEST_SHEET.md](../TEST_SHEET.md))
+
+A tick-box checklist for the work done around 1 to 2 December, run in Expo Go against staging unless a row says "local". Each row has a Notes column.
+
+- **0. Before you start.** Check the staging health URL (allow about a minute if it was asleep).
+- **1. Times in the place's local time.**
+- **2. Nightly Gmail sync and morning summary.**
+- **3. Cancellation and change reviews.**
+- **4. Forwarding address with sender checks** (local only for now).
+- **5. Travel profile** (language, time zone, budget, interests, food, stays and accessibility).
+- **6. Regression spot-checks.**
+- **7. Fixes from 2 December.**
+
+Every box in the file is unticked, so there are no recorded results yet.
+
+## Gaps and open questions
+
+1. `render.yaml` does not list `DAILY_SYNC_REPOSITORY`, `SUPABASE_JWT_SECRET`, `OPENAI_MODEL`, `INBOUND_AUTHSERV_ID` and other optional settings. It also sets `ENVIRONMENT=production` while the launch plan says the one service is really staging.
+2. `.env.example` is incomplete (see the list above), and its Gmail redirect port (8002) differs from the code default (8000).
+3. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are not set in any repo config. Where they come from for builds is unconfirmed.
+4. The mobile app has no test script.
+5. The mobile `CLAUDE.md` says screens are in `src/app/`; the real folder is `app/`.
+6. The `development` profile in `eas.json` has a stray `NOTE` key under `env`.
+7. The EAS update command is not scripted in the repo; the runbook above is inferred.
+8. The inbound email provider is not confirmed. `.env.example` suggests Postmark or Mailgun, but nothing in the code names one, and the launch plan says none is set up yet.
+9. The manual "Sync now" does not take the advisory lock that the nightly job uses.
+10. The test sheet has no recorded results.
+11. `EDIT_LOG.md` refers to `docs/product/README.md`, which does not exist.
+12. Which routes require the `contributor` role was not audited.
+13. The launch plan's "Where we are" section is out of date.
+14. The `preview` and `production` EAS profiles both point at the staging API.
+15. I summarised the launch plan from its headings, its first section and the later sections as read; the timing section in particular may predate the 2 December decision.
+
+## Related pages
+
+- [Architecture](architecture.md)
+- [Data model](data-model.md)
+- [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
+
+*Last reviewed: 2026-12-02 against commit 662e5b6.*

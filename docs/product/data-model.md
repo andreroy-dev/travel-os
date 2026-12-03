@@ -1,0 +1,195 @@
+# Data model
+
+Every database table in Travel OS, what each one is for, how they connect, and the order the migrations were applied.
+
+The table and column details below were read from the SQLAlchemy models in `apps/api/app/models` (46 tables). Column lists show the columns that matter for understanding the table, not every one. For the full list, read the model file named in each section.
+
+## Conventions
+
+- **Ids** are UUIDs (stored as 32-character strings in SQLite, native UUIDs in Postgres). The exceptions are `fx_snapshots`, which uses an integer id.
+- **Timestamps** are timezone-aware. Most tables have `created_at`; mutable ones also have `updated_at`.
+- **Trip ownership.** Most records carry a `user_id` (who created or owns it) and an optional or required `travel_space_id` (the trip they belong to). Deleting a user cascades to their records. Deleting a trip either cascades (records that make no sense without it, such as journal notes) or sets `travel_space_id` to null (records that can stand alone, such as bookings).
+- **Money** uses `NUMERIC(12, 2)` for amounts and a 3-letter ISO code for currency. Exchange rates use `NUMERIC(18, 8)`.
+- **Times** for bookings and itinerary items are stored in UTC with the IANA zone for each end (`timezone`, `end_timezone`).
+- **Enums** are stored as database enums or short strings. They are listed next to the table that uses them.
+
+## ER diagram
+
+The main entities and their relationships. Supporting tables (wallet, tools, memories, living-abroad) are left out to keep it readable and are described below.
+
+```mermaid
+erDiagram
+    users ||--o| user_preferences : has
+    users ||--o{ travel_spaces : owns
+    users ||--o{ trip_members : "joins as"
+    travel_spaces ||--o{ trip_members : has
+    travel_spaces ||--o{ trip_invites : issues
+    travel_spaces ||--o{ bookings : contains
+    travel_spaces ||--o{ stays : contains
+    travel_spaces ||--o{ journeys : contains
+    travel_spaces ||--o{ itinerary_items : schedules
+    travel_spaces ||--o{ expenses : tracks
+    travel_spaces ||--o{ slots : "decides with"
+    travel_spaces ||--o{ audit_logs : records
+    destinations ||--o{ travel_spaces : "is the place of"
+    destinations ||--o{ locations : groups
+    locations ||--o{ saved_places : "saved as"
+    users ||--o{ integrations : connects
+    integrations ||--o{ emails : "read from"
+    emails }o--o| bookings : "created or changed"
+    bookings ||--o{ booking_reviews : "may need review"
+    bookings ||--o| itinerary_items : "shown as"
+    stays ||--o| itinerary_items : "shown as"
+    journeys ||--o| itinerary_items : "shown as"
+    bookings ||--o{ expenses : "paid by"
+    expenses ||--o{ expense_splits : "split into"
+    travel_spaces ||--o{ ledger_payments : settles
+    slots ||--o{ slot_options : offers
+    slot_options ||--o{ slot_votes : receives
+    users ||--o{ slot_votes : casts
+    users ||--o{ forward_senders : allows
+    users ||--o{ notifications : receives
+    users ||--o{ push_tokens : registers
+    conversations ||--o{ conversation_messages : holds
+    users ||--o{ conversations : starts
+```
+
+## Core: people and preferences (`models/entities.py`)
+
+| Table | Purpose | Key columns and notes |
+|---|---|---|
+| `users` | One row per person. | `email` (unique), `display_name`, `username` (unique, nullable, added in `f3b8d2a6c9e1`), `home_base`, `supabase_user_id` (unique, links to Supabase Auth), `forward_token` (unique, makes up the person's private forwarding address). |
+| `user_preferences` | Travel profile, one row per user (primary key is `user_id`). | `home_currency` (default USD), `locale` (default en), `timezone` (default UTC), `timezone_auto` (follow the phone until the traveller picks one), `budget_level`, `travel_style`, JSON lists `interests`, `food_preferences`, `accommodation_preferences`, `accessibility_notes`, `notifications_enabled`, and the onboarding fields `home_country`, `residency_country`, `passport_nationality`, `trip_type`, `pace`, `climate`, `available_time`, `provider_priority`. |
+| `integrations` | A connected outside account, today only Gmail. | `provider` (enum: gmail), `status` (pending, connected, error, disconnected), `scopes` (JSON), `token_ciphertext` (Fernet-encrypted; never the raw token), `external_account` (the Gmail address), `last_synced_at`. Unique on user, provider and account, so one person can connect several Gmail accounts. |
+| `forward_senders` | Addresses allowed to forward mail to a user's private address. | `email`, `status` (default pending), `held` (JSON of mail waiting for the sender to be verified), `held_at`, `verified_at`. Unique per user and email. |
+| `notifications` | In-app notices, and pushes still owed. | `kind`, `title`, `body`, `read_at`, `push_at` (when a push should go out; null once sent or not wanted). |
+| `push_tokens` | Device tokens for Expo push. | `token`, `platform` (default ios). Unique per user and token. |
+| `ai_usages` | One row per assistant call, for the daily limit. | `model`, `prompt_tokens`, `completion_tokens`. |
+| `audit_logs` | Trail of changes on trips. | `actor_id` (set null on user delete), `travel_space_id` (no foreign key, so history outlives a trip), `entity_type`, `entity_id`, `action`, `summary`, `changes` (JSON). Indexed on actor, trip and time. |
+
+## Core: trips and sharing
+
+| Table | Purpose | Key columns and notes |
+|---|---|---|
+| `travel_spaces` | A trip, stay or long-term base. The app calls it a "space" internally. | `title`, `kind` (holiday, long_stay, relocation, open_ended, business, other), `status` (planning, upcoming, active, paused, completed, archived), `start_date`, `end_date`, `approx_month` (YYYY-MM when dates are undecided), `destination_id`, `summary`, `ledger_currency` (the one currency the trip's balances use), `is_group`. `user_id` is the creator and always the owner. |
+| `trip_members` | Who else is on a trip, and their role. | `role` (owner, editor, contributor, viewer; default viewer), `invited_by_id`, `joined_at`. Unique per trip and user. The migration created one owner row per existing trip. |
+| `trip_invites` | Invite links. | `token` (unique), `role` (default viewer), `invitee_name`, `single_use` (default true), `used_at`, `used_by_id`, `created_by_id`, `expires_at`, `revoked_at`. |
+| `destinations` | A place hierarchy: country, region, city, neighbourhood. | `kind`, `name`, `country_code`, `parent_id` (self-reference), `latitude`, `longitude`. Unique on name, country and kind. |
+| `locations` | A specific place (a restaurant, a viewpoint). | `destination_id`, `created_by_user_id`, `name`, `category` (default place), `address`, `country_code`, coordinates. |
+| `saved_places` | A user's saved or visited location. | `location_id`, optional `travel_space_id`, `status` (saved, considering, visited). Unique per user, location and trip. |
+
+## Core: bookings, stays and the itinerary
+
+| Table | Purpose | Key columns and notes |
+|---|---|---|
+| `bookings` | A reservation or ticket. | `category` (flight, accommodation, activity, restaurant, car_rental, train, bus, transfer, cruise, insurance, other), `provider`, `confirmation_reference`, `status` (confirmed, modified, cancelled, completed, planned), `source` (manual, gmail, upload, screenshot, forward), `starts_at`, `ends_at`, `timezone`, `end_timezone`, `location_label`, coordinates, `price_amount`, `price_currency`, `cancellation_policy`, `notes`, `details` (JSON; type-specific data such as flight numbers), plus how it was found: `source_channel`, `sender_domain`, `booking_url`, and `dedup_key` (used to spot the same booking arriving twice). Indexed on user and start time. |
+| `stays` | A longer accommodation period. | `title`, `accommodation_type`, `destination_id`, `start_date`, `end_date`, `notes`. |
+| `journeys` | A leg of travel between two places, without a ticket. | `origin_label`, `destination_label`, `mode` (default other), `depart_on`, `arrive_on`, `notes`. |
+| `itinerary_items` | The timeline the app shows. Each row mirrors one booking, stay or journey (or stands alone as a reminder or activity). | `kind` (flight, accommodation, activity, transport, destination, restaurant, reminder, stay, journey), `status` (planned, confirmed, completed), `title`, date and datetime fields with `timezone` and `end_timezone`, coordinates. `booking_id`, `stay_id` and `journey_id` are each unique and cascade on delete, so removing the source removes its itinerary row. |
+| `emails` | Every email the sync has processed, so none is handled twice. | `integration_id`, `external_id` (unique per user), `subject`, `classification` (confirmation, modification, cancellation, needs_review, ignored), `booking_id`, `received_at`, `processed_at`. |
+| `booking_reviews` | A cancellation or change found in an email, waiting for the traveller. | `booking_id`, `email_external_id` (unique per user), `email_subject`, `provider`, `kind`, `match` (how sure the match to a booking is), `proposed` (JSON of the change), `status` (default open), `decided_by`, `decided_at`. |
+| `saved_listings` | A bookmarked listing URL (a stay to consider). | `name`, `category` (default accommodation), `url`, `notes`. |
+| `listing_clicks` | A tap on a saved listing, for tracking use of provider links. | `saved_listing_id`. |
+
+## Money
+
+| Table | Purpose | Key columns and notes |
+|---|---|---|
+| `expenses` | A cost on a trip. | `name`, `category` (rent, deposit, utilities, groceries, transport, fitness, entertainment, other), `amount` and `currency` as entered, `spent_on`, `paid_by` (who paid), `ledger_amount` (converted to the trip currency), `fx_rate` and `fx_date` (the rate used, fixed at entry), `booking_id` (link to the booking it pays for), `refund_pending`. |
+| `expense_splits` | Each person's share of an expense. | `name`, `amount`, `member_user_id` (a real member, or null for a named non-member), `ledger_amount`. |
+| `ledger_payments` | A payment between two members that settles balances. | `from_user_id`, `to_user_id`, `amount`, `currency` (null means the trip currency), `paid_on`. |
+| `fx_snapshots` | Cached exchange rates. | `base`, `rate_date`, `rates_json`, `fetched_at`. |
+| `trip_budgets` | A user's budget for one trip. | `amount`, `currency`. Unique per user and trip. |
+| `monthly_budgets` | A budget for one month of a long stay. | `year`, `month`, `amount`, `currency`. Unique per user, trip, year and month. |
+| `recurring_costs` | Rent and other repeating costs of a long stay. | `name`, `category` (same list as expenses), `amount`, `currency`, `starts_on`, `ends_on`. |
+
+## Group decisions
+
+| Table | Purpose | Key columns and notes |
+|---|---|---|
+| `slots` | A decision the group still has to make (where to stay, what to do on a day). | `title`, `kind` (stay, transport, activity, restaurant, other), `day`, `deadline`, `status` (open, decided, booked), `decided_option_id`, `decided_at`, `booking_id` (set when the choice is booked). |
+| `slot_options` | A choice a member suggests for a slot. | `title`, `notes`, `estimated_cost`, `currency`, `suggested_by_id`. |
+| `slot_votes` | One vote per member per slot. | `slot_id`, `option_id`, `user_id`. Unique per slot and user. |
+
+## Living abroad (`models/living.py`)
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| `local_services` | Useful local places (gym, coworking, pharmacy, laundry). | `name`, `category` (gym, coworking, grocery, cafe, healthcare, pharmacy, laundry, library, transport, community, other), `address`, `notes`. |
+| `local_events` | Events worth remembering. | `title`, `starts_on`, `place_label`, `source_url`. |
+| `neighbourhood_notes` | Notes on an area. | `name` and separate notes for accommodation, transport, distance, amenities and safety, with a `safety_source`. |
+| `packing_items` | Packing and to-do list. | `kind` (default packing), `label`, `packed`. |
+| `prompt_dismissals` | Suggestions the user has dismissed. | `kind`, `prompt_key`. Unique per user, trip, kind and key. |
+
+## Memories (`models/memories.py`)
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| `memory_photos` | Photos tied to a trip. | `asset_key` (unique per user), `filename`, `taken_on`, coordinates, `place_label`, `caption`, `album`. |
+| `journal_notes` | A dated journal entry. | `on_date`, `body`. |
+
+## Wallet and tools (`models/wallet.py`, `models/tools.py`)
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| `travel_documents` | Passports, visas, insurance and similar, with an optional uploaded file. | `kind`, `title`, `reference` (legacy), `reference_enc` (encrypted number), `expires_on`, `notes`, and the file fields `file_key`, `file_name`, `content_type`, `file_size`. |
+| `document_grants` | Which document the owner shared with which person. | `document_id`, `user_id` (unique together). |
+| `emergency_contacts` | People to call in an emergency. | `name`, `phone`, `relationship`. |
+| `visa_logs` | A visa-days tracker. | `label`, `country_code`, `rule` (countdown or schengen_90_180), `allowed_days`. |
+| `visa_spans` | A stay inside a visa log. | `visa_log_id`, `entered_on`, `exited_on`. |
+
+## Assistant
+
+| Table | Purpose | Key columns |
+|---|---|---|
+| `conversations` | A chat with the assistant, optionally about one trip. | `user_id`, `travel_space_id`. |
+| `conversation_messages` | One message in a conversation. | `role`, `content`. |
+
+## Relationship rules worth knowing
+
+- **User deleted:** nearly everything owned by the user is removed (cascade). Fields that only record who did something (`actor_id`, `invited_by_id`, `paid_by`, `suggested_by_id`) are set to null so shared trips keep their history.
+- **Trip deleted:** trip-only records (expenses, journal notes, local services, budgets, memories, ledger payments, slots, members, invites) are removed. Records that can exist on their own (bookings, stays, journeys, saved listings, travel documents, conversations) lose the trip link and stay.
+- **Booking deleted:** its itinerary row is removed. Expenses, emails, reviews and slots keep their rows but lose the booking link.
+- **One itinerary row per source:** unique constraints on `booking_id`, `stay_id` and `journey_id` guarantee this.
+
+## Migrations
+
+Alembic revisions in `apps/api/migrations/versions`, in the order they apply (each one's `down_revision` is the one above it). Dates are the `Create Date` in the file where it has one. The later hand-written revisions carry no date.
+
+| # | Revision | Dated | What it changed |
+|---|---|---|---|
+| 1 | `c767c642008b` initial schema | 2026-11-20 | Creates the first tables: destinations, users, ai_usages, integrations, locations, notifications, travel_spaces, user_preferences, bookings, conversations, journeys, saved_places, stays, conversation_messages, emails, itinerary_items. |
+| 2 | `f2fb84cb8af7` long stay, money, memories, wallet, tools | 2026-11-24 | Adds fx_snapshots, emergency_contacts, push_tokens, visa_logs, visa_spans, expenses, expense_splits, journal_notes, local_events, local_services, memory_photos, monthly_budgets, trip_budgets, neighbourhood_notes, packing_items, prompt_dismissals, recurring_costs, saved_listings, listing_clicks and travel_documents. |
+| 3 | `cc2260ea161b` document uploads | 2026-11-24 | Adds `file_key`, `file_name`, `content_type`, `file_size` to the wallet's `travel_documents` table so a document can have an attached file. |
+| 4 | `a3e91c0d5b27` several gmail accounts | 2026-11-25 | Lets a user connect more than one Gmail account. Clears existing Gmail `external_account` values so they are re-detected. |
+| 5 | `b7d1e4a9c302` booking identity fields | 2026-11-28 | Adds `source_channel`, `sender_domain`, `booking_url` and an indexed `dedup_key` to bookings. |
+| 6 | `c4f8a2b6d913` onboarding profile fields | none | Adds the onboarding fields to user_preferences (home country, residency country, passport nationality, trip type, pace, climate, available time, provider priority). |
+| 7 | `d2a6c8e1f547` trip members | none | Creates `trip_members` and inserts one owner row for every existing trip. |
+| 8 | `e5b9d3f7a1c4` audit log | none | Creates `audit_logs`. |
+| 9 | `f6c0e4a8b2d5` invites and slot votes | none | Creates `trip_invites`, `slots`, `slot_options`, `slot_votes`. |
+| 10 | `a7d1f5b9c3e6` travel space approx month | none | Adds `approx_month` to travel_spaces for trips with no fixed dates. |
+| 11 | `b8e2a6c4d0f7` expense ledger | none | Adds `ledger_currency` to travel_spaces, `paid_by` and `ledger_amount`/FX fields to expenses, `member_user_id` and `ledger_amount` to expense_splits, and creates `ledger_payments`. |
+| 12 | `e9c3b7a5d1f2` group trips and multi-currency ledger | none | Adds `is_group` to travel_spaces and `currency` to ledger_payments, and backfills existing rows. |
+| 13 | `f1a4c8e2b6d0` booking end timezone | none | Adds `end_timezone` to bookings and itinerary_items. |
+| 14 | `a7d2e9c4f1b3` notification push_at | none | Adds an indexed `push_at` to notifications for pushes still owed. |
+| 15 | `b3e8d1f6a2c9` preference timezone auto | none | Adds `timezone_auto` to user_preferences. |
+| 16 | `c5f2a9e7d4b1` booking reviews | none | Creates `booking_reviews`, and lets expenses name a booking. |
+| 17 | `d8b4f1c6e3a7` forwarding senders | none | Creates `forward_senders` (private forwarding addresses and their allowed senders). |
+| 18 | `e2a9c7f4b1d8` personal invites | none | Adds `invitee_name`, `single_use`, `used_at`, `used_by_id` to trip_invites. Links created before this stay open; new ones default to single use. |
+| 19 | `f3b8d2a6c9e1` usernames | none | Adds a unique `username` to users. |
+| 20 | `a4c7e1f9b2d6` document protection | 2026-12-03 | Adds `reference_enc` to travel_documents and the `document_grants` table. |
+| 21 | `b5d8f2a1c3e7` document retention | 2026-12-03 | Adds `document_retention_days` to user_preferences. |
+
+The current head is `b5d8f2a1c3e7`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
+
+Two points about how the schema is created:
+
+- **Postgres** (staging and production): the Dockerfile runs `alembic upgrade head` before starting the server, so migrations are the source of truth.
+- **SQLite** (local): tables are created automatically from the models on startup unless `TRAVEL_OS_AUTO_CREATE=0`. A local SQLite file can therefore differ from what the migrations produce. Run the tests and a migration against Postgres before relying on a schema change.
+
+## Related pages
+
+- [Architecture](architecture.md)
+- [Configuration and operations](configuration-and-operations.md)
+
+*Last reviewed: 2026-12-02 against commit 662e5b6.*

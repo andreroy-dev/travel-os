@@ -11,6 +11,7 @@ import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { prettyDate } from '@/lib/dates';
 import { useSession } from '@/lib/session';
+import { unlockDocuments } from '@/lib/documentLock';
 import { forgetLocalCopy, kindLabel, localCopy, type WalletDocument } from '@/lib/walletFiles';
 
 /** Full-screen document, ready to hand over at a desk or border. Works offline after the first open. */
@@ -22,9 +23,18 @@ export default function DocumentScreen() {
   const [doc, setDoc] = useState<WalletDocument | null>(null);
   const [file, setFile] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [number, setNumber] = useState<string | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
 
   useEffect(() => {
-    if (!token || !id) return;
+    void unlockDocuments().then((ok) => {
+      setUnlocked(ok);
+      if (!ok) setError('Unlock with Face ID or your passcode to see this document.');
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!token || !id || !unlocked) return;
     (async () => {
       try {
         const all = await api<WalletDocument[]>('/wallet/documents', { token });
@@ -35,7 +45,7 @@ export default function DocumentScreen() {
         setError(err instanceof ApiError ? err.message : 'Could not open that document.');
       }
     })();
-  }, [id, token]);
+  }, [id, token, unlocked]);
 
   async function remove() {
     if (!token || !doc) return;
@@ -44,6 +54,16 @@ export default function DocumentScreen() {
     await api(`/wallet/documents/${doc.id}`, { method: 'DELETE', token });
     await forgetLocalCopy(doc);
     router.back();
+  }
+
+  async function reveal() {
+    if (!token || !doc) return;
+    try {
+      const res = await api<{ reference: string }>(`/wallet/documents/${doc.id}/reference`, { token });
+      setNumber(res.reference);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not show the number.');
+    }
   }
 
   const isPdf = doc?.content_type === 'application/pdf';
@@ -61,7 +81,12 @@ export default function DocumentScreen() {
               <Text style={styles.pillText}>Share</Text>
             </PressableScale>
           ) : null}
-          {doc ? (
+          {doc && !doc.shared_by ? (
+            <PressableScale onPress={() => router.push(`/document/share/${doc.id}`)} style={styles.pill}>
+              <Text style={styles.pillText}>People</Text>
+            </PressableScale>
+          ) : null}
+          {doc && !doc.shared_by ? (
             <PressableScale onPress={() => void remove()} style={styles.pill}>
               <Text style={[styles.pillText, { color: '#ff9b85' }]}>Delete</Text>
             </PressableScale>
@@ -72,11 +97,20 @@ export default function DocumentScreen() {
         <Text style={styles.kind}>{doc ? kindLabel[doc.kind] ?? doc.kind : ' '}</Text>
         <Text style={styles.title}>{doc?.title ?? ''}</Text>
         {doc?.expires_on ? <Text style={styles.meta}>Valid until {prettyDate(doc.expires_on)}</Text> : null}
+        {doc?.reference_masked ? (
+          number ? (
+            <Text style={styles.meta}>Number {number}</Text>
+          ) : (
+            <PressableScale onPress={() => void reveal()} style={styles.pill}>
+              <Text style={styles.pillText}>Number {doc.reference_masked} · Show</Text>
+            </PressableScale>
+          )
+        ) : null}
       </View>
       <View style={styles.body}>
         {error ? <Text style={styles.meta}>{error}</Text> : null}
         {!error && doc && !doc.has_file ? (
-          <Text style={styles.meta}>No file attached. {doc.reference ? `Number ${doc.reference}.` : ''}</Text>
+          <Text style={styles.meta}>No file attached.</Text>
         ) : null}
         {!error && doc?.has_file && !file ? <ActivityIndicator color="#fff" /> : null}
         {file && !isPdf ? <Image source={{ uri: file }} style={styles.fill} resizeMode="contain" /> : null}

@@ -47,6 +47,7 @@ export default function WalletScreen() {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [retention, setRetention] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -59,6 +60,24 @@ export default function WalletScreen() {
     setContacts(people);
     setVisas(logs);
   }, [token]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!token) return;
+      api<{ days: number | null }>('/wallet/retention', { token }).then((r) => setRetention(r.days)).catch(() => undefined);
+    }, [token]),
+  );
+
+  async function chooseRetention(days: number | null) {
+    if (!token) return;
+    try {
+      const saved = await api<{ days: number | null }>('/wallet/retention', { method: 'PUT', token, body: { days } });
+      setRetention(saved.days);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save that.');
+    }
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -177,7 +196,7 @@ export default function WalletScreen() {
                     : `Dated ${document.expires_on}`
                   : document.has_file
                     ? 'Tap to show'
-                    : document.reference ?? 'Saved by you'}
+                    : document.reference_masked ?? 'Saved by you'}
               </Text>
             </PressableScale>
           );
@@ -261,6 +280,15 @@ export default function WalletScreen() {
         <Field label="Number" value={reference} onChangeText={setReference} placeholder="Only if you want it searchable" />
         <Button label="Save details without a file" tone="quiet" onPress={addDocument} busy={busy} />
       </Sheet>
+      <Text style={styles.section}>Remove expired documents</Text>
+      <Muted>Expired documents are deleted automatically after the period you pick.</Muted>
+      <View style={styles.chips}>
+        {([[null, 'Keep'], [30, '30 days'], [90, '90 days'], [365, '1 year']] as const).map(([days, label]) => (
+          <PressableScale key={label} onPress={() => void chooseRetention(days)} style={[styles.chip, retention === days && styles.chipOn]}>
+            <Text style={retention === days ? styles.on : styles.off}>{label}</Text>
+          </PressableScale>
+        ))}
+      </View>
       <Text style={styles.section}>Emergency contacts</Text>
       {contacts.map((contact) => (
         <View key={contact.id} style={styles.line}>

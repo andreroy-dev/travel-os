@@ -171,6 +171,8 @@ class UserPreference(Base):
     accommodation_preferences: Mapped[list] = mapped_column(JSON, default=list)
     accessibility_notes: Mapped[str | None] = mapped_column(Text)
     notifications_enabled: Mapped[bool] = mapped_column(default=True)
+    # Wallet documents are deleted this many days after their expiry date. None keeps them.
+    document_retention_days: Mapped[int | None] = mapped_column(default=None)
     # Onboarding profile (PRD v3 C1). Countries are ISO 3166-1 alpha-2.
     home_country: Mapped[str | None] = mapped_column(String(2))
     residency_country: Mapped[str | None] = mapped_column(String(2))

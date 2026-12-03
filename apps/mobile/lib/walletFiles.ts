@@ -6,7 +6,8 @@ export type WalletDocument = {
   id: string;
   kind: string;
   title: string;
-  reference: string | null;
+  reference_masked: string | null;
+  shared_by?: string | null;
   expires_on: string | null;
   travel_space_id: string | null;
   file_name: string | null;

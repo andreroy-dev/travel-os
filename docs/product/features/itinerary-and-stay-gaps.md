@@ -1,0 +1,72 @@
+# Itinerary and Stay Gaps
+> A day-by-day plan of the whole trip that spots the nights with nowhere to sleep and the moves with no way to get there.
+
+## What it does (for users)
+- The itinerary lists everything on a trip in date order: bookings, stays you arranged yourself, journeys and simple plans. You can view it as a list, a calendar or on a map.
+- The hub tells you how many nights are sorted ("N of M nights sorted"). Each night with no stay shows as a gap: "I'm staying somewhere" (add your own stay), "Find a place to book" (provider search links) or "I've sorted this" (dismiss).
+- When you change place between two nights, the app asks how you are getting there. You can add the travel or dismiss the question.
+- You can add a simple plan (a title and a day) to the trip without making a booking.
+- Dismissals are personal: dismissing a gap hides it for you only.
+
+## How it works
+- **Source of items:** a booking, stay or journey writes its own itinerary item (`services/itinerary_sync.py`). A cancelled booking removes its item. Booking category maps to kind (flight, accommodation, activity, restaurant; train, bus, car rental, transfer and cruise become transport; insurance becomes reminder; other becomes activity). Status confirmed or modified gives confirmed, completed gives completed, anything else planned. Dates use the local date in the booking's time zone. Stays are titled "Stay: <title>", journeys "origin to destination".
+- **Listing:** with a trip, every member sees all items on the trip. Without a trip, only the user's own items. Ordered by `starts_on` then `starts_at`. The calendar view groups by date with an "unscheduled" bucket; the map view splits items with and without coordinates.
+- **Plans:** `POST /itinerary/plans` creates an activity item (status planned, one day). The date must fall inside the trip's dates (422 otherwise). It creates no booking. A plan can be deleted, but an item that comes from a booking, stay or journey cannot (409); remove the source instead.
+- **Coverage** (`services/stay_coverage.py`, pure date arithmetic, no AI):
+  - A night is identified by its start date. An accommodation booking from the 3rd to the 5th covers nights 3 and 4. The last day of the trip has no night.
+  - An overnight flight, train, bus or cruise arriving on a later date counts as "transit". Your own stays count as "own_stay". Order of strength: booked, own_stay, transit. Cancelled bookings are ignored.
+  - A gap is a run of consecutive uncovered nights (start, end = the morning after, number of nights).
+  - A move is a change of place name between two consecutive covered nights. `has_transport` is true if a transfer, car rental, flight, train, bus or cruise booking starts that day, or a journey departs that day.
+  - With no dates, or an end on or before the start, the result is empty. Maximum 400 nights are considered.
+  - Gaps and moves you dismissed are filtered out for you.
+- **Stay search:** `GET /travel-spaces/{id}/stay-search` returns provider search links and a disclosure text only. No listings, prices or availability are fetched. 422 if end is not after start, or "Add the city you want to stay in." when there is no city and no destination.
+- **Known gaps:**
+  - Stay search is links only.
+  - Coverage compares place names as text, so a differently spelled name between two nights can show as a move.
+
+## Screens and components
+- `apps/mobile/app/spaces/[id].tsx`: summary line, gap cards, move cards ("From X", Add travel), remove buttons for your own stay, journey and plan, a departure-day note and the empty state "Nothing on the itinerary yet."
+- `apps/mobile/components/SpaceCalendar.tsx`: month grid with a dot for days with something planned, tap a day, nights coloured by status.
+- `apps/mobile/components/StaySearchSheet.tsx`: city field, "Search providers", disclosure text.
+- `apps/mobile/components/StayCard.tsx` and `apps/mobile/app/add-stay.tsx`: show and add an own stay, prefilled from a gap.
+
+## API
+All paths are prefixed with `/api/v1`.
+
+| Method | Path | Purpose | Who may call |
+|---|---|---|---|
+| GET | `/itinerary?travel_space_id&view=chronological\|calendar\|map` | Itinerary items in the chosen view | Viewer and above on the trip; own items without a trip |
+| POST | `/itinerary/plans` | Add a plan (title, starts_on, location_label) | Editor and above |
+| DELETE | `/itinerary/plans/{id}` | Remove a plan (409 if from a booking, stay or journey) | Editor and above |
+| GET | `/travel-spaces/{id}/coverage` | Night-by-night coverage, gaps and moves | Viewer and above |
+| POST | `/travel-spaces/{id}/prompts/dismiss` | Dismiss a gap or move (`kind` gap or move, `key` ISO date), 204 | Viewer and above (personal) |
+| GET | `/travel-spaces/{id}/stay-search?start&end&city` | Provider search links and disclosure | Viewer and above |
+
+## Data
+- `ItineraryItem` (table `itinerary_items`): user_id, travel_space_id, booking_id, stay_id, journey_id (each unique, cascade), kind, status, title (240), starts_on, ends_on, starts_at, ends_at, timezone, end_timezone, location_label, latitude, longitude. Kinds: flight, accommodation, activity, transport, destination, restaurant, reminder, stay, journey. Statuses: planned, confirmed, completed.
+- `PromptDismissal`: unique per (user, space, kind, prompt_key).
+- Migrations: `c767c642008b` (initial), `f1a4c8e2b6d0` (end_timezone), `f2fb84cb8af7` (prompt dismissals).
+
+## Settings
+n/a. The 400-night limit is a constant in code.
+
+## Tests
+- `apps/api/tests/test_stay_coverage.py`: a multi-night stay covers until checkout; gaps are grouped by nights; back-to-back stays leave no gap; a friend's place fills a gap; an overnight flight covers its night and a cancelled hotel does not; switching hotels asks how you travel unless travel is booked.
+- `apps/api/tests/test_timezones.py`, `test_pending_bookings.py`, `test_booking_reviews.py`: itinerary dates and cancellation effects.
+
+## History
+- 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
+- 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
+- fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
+- 8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.
+- 92e6f04 2026-12-02 Add place time zones, the nightly Gmail sync, the cancellation review flow and a forwarding address with sender checks.
+
+## Related
+- [Travel Spaces](travel-spaces.md)
+- [Journeys and stays](journeys-and-stays.md)
+- [Bookings](bookings.md)
+- [Time zones](time-zones.md)
+- [Map](map.md)
+- [Discover and providers](discover-and-providers.md)
+
+*Last reviewed: 2026-12-02 against commit 662e5b6.*

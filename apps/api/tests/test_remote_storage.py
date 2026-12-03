@@ -55,7 +55,7 @@ def test_save_read_delete_round_trip(fake_supabase):
     user = uuid.uuid4()
     key, content_type, size = document_files.save(user, PDF, "application/pdf", "p.pdf")
     assert content_type == "application/pdf" and size == len(PDF) and key.startswith(user.hex)
-    assert store[key] == PDF
+    assert store[key].startswith(b"TOSENC1:") and PDF not in store[key]  # encrypted before upload
     assert seen[0].headers["authorization"] == "Bearer service-key"
     assert document_files.read(key) == PDF
     document_files.delete(key)

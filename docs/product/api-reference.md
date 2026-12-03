@@ -1,0 +1,356 @@
+# Travel OS API reference
+
+Every HTTP endpoint of the FastAPI backend in `apps/api`. Paths were taken from the route decorators in `apps/api/app/api/v1/routes/*.py`, the tag list in `apps/api/app/api/v1/router.py`, and the mount prefix in `apps/api/app/main.py`.
+
+## Basics
+
+**Base URL.** All routes are mounted under `/api/v1` (`app.include_router(router, prefix="/api/v1")`). Every path below is shown in full, for example `GET /api/v1/travel-spaces`. The host depends on the deployment.
+
+**Authentication.** Send a bearer token on every request that needs a signed-in user:
+
+```
+Authorization: Bearer <access token>
+```
+
+The token is either a Travel OS dev token (from `POST /api/v1/auth/dev-login`, development only) or a Supabase access token. A first sign-in with a Supabase identity creates the user. A missing token gives `401 {"detail": "Sign in again."}`.
+
+**Optional header.** `X-Timezone: <IANA zone, e.g. Europe/Lisbon>` on any signed-in request. While the traveller has not picked a zone in Profile (`timezone_auto`), the server saves the phone's zone. Endpoints that depend on "today" (`Today` dependency) use this header first, then the saved zone, then UTC.
+
+**Error format.** Application errors are raised as `AppError(status_code, detail)` and returned as:
+
+```json
+{ "detail": "Not found." }
+```
+
+Request validation failures (bad body or query) use FastAPI's standard 422 shape, where `detail` is a list of field errors. Common statuses: 401 not signed in, 403 role too low, 404 not found or not visible to you, 409 conflict, 410 expired invite, 422 invalid input.
+
+**Access rules used in the tables.**
+
+- **Signed-in user**: any valid bearer token.
+- **Trip role**: roles rank owner > editor > contributor > viewer. The trip creator is always owner. Someone who is not on the trip gets 404 (trip ids are not revealed). A member with too low a role gets 403.
+- **Default rule (`owned` helper)**: a trip is checked by membership. A read (GET/HEAD/OPTIONS) needs viewer. Any other method needs editor. Records filed to a trip follow that trip's rules. Records with no trip are private to the person who made them (404 for anyone else). Where a route asks for a specific role, the table says so.
+- **Public**: no token.
+- **Webhook secret**: `X-Inbound-Secret` header.
+- **GitHub OIDC**: `Authorization: Bearer <GitHub Actions OIDC token>`.
+
+**Health.** `GET /api/v1/health` is public. It runs `SELECT 1` and returns `{"status": "ok", "service": "travel-os"}`. If the database is unreachable the request fails with a server error.
+
+## Endpoint count by tag
+
+| Tag | Endpoints |
+|---|---|
+| account | 11 |
+| travel | 25 |
+| bookings | 12 |
+| itinerary | 3 |
+| inbox | 12 |
+| dashboard | 1 |
+| assistant | 1 |
+| inventory | 5 |
+| living | 22 |
+| memories | 5 |
+| map | 1 |
+| wallet | 16 |
+| tools | 8 |
+| members | 5 |
+| slots | 12 |
+| ledger | 5 |
+| reviews | 4 |
+| forwarding | 5 |
+| jobs | 1 |
+| **Total** | **146** |
+
+The 146 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
+
+---
+
+## account
+
+Sign-in, profile, preferences, push tokens, health. Source: `routes/account.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| POST | `/api/v1/auth/dev-login` | Get a dev token for an email; creates the user if new. Only works when the environment is `development` and dev login is on, otherwise 404. | Public | `{email, display_name}` | `{access_token, token_type: "bearer"}` |
+| GET | `/api/v1/auth/config` | Tell the app which sign-in methods the server accepts. | Public | none | `{dev_login: bool, supabase: bool}` |
+| GET | `/api/v1/health` | Liveness and database check. | Public | none | `{status: "ok", service: "travel-os"}` |
+| GET | `/api/v1/users/me` | Read the signed-in user. | Signed-in user | none | `UserOut`: `id, email, display_name, username, home_base` |
+| PATCH | `/api/v1/users/me` | Update name, username or home base. | Signed-in user | `UserUpdate`: `display_name?, username? (max 30), home_base?` | `UserOut` |
+| GET | `/api/v1/users/username-check` | Check whether a username is usable. | Signed-in user | query `name` | `UsernameCheck` (availability result) |
+| GET | `/api/v1/users/me/export` | Export all of the user's account data. | Signed-in user | none | JSON object of account data |
+| DELETE | `/api/v1/users/me` | Delete the account and its data. | Signed-in user | none | 204 |
+| GET | `/api/v1/preferences` | Read travel preferences. | Signed-in user | none | `PreferenceOut` |
+| PUT | `/api/v1/preferences` | Replace travel preferences. | Signed-in user | `PreferenceIn`: `home_currency, locale (BCP 47), timezone, timezone_auto?, budget_level? (shoestring/mid/comfort/luxury), travel_style?, interests[], food_preferences[], accommodation_preferences[] (max 20 tags of 40 chars), accessibility_notes?, notifications_enabled, home_country?, residency_country?, passport_nationality? (2-letter), trip_type?, pace?, climate?, available_time?, provider_priority?`. Optional `X-Timezone`. | `PreferenceOut` = the same fields plus `onboarding_complete` (true when home country and passport nationality are set) |
+| POST | `/api/v1/push-tokens` | Register a push token for this device. | Signed-in user | `{token (8-255 chars), platform = "ios"}` | 204 |
+
+## travel
+
+Trips ("travel spaces"), stays, journeys, destinations, saved places. Source: `routes/travel.py`. A trip is a `TravelSpaceOut`: `id, title, kind, status, start_date, end_date, destination_name, country_code, summary, approx_month, is_group`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/travel-spaces` | List trips you own or joined. Rolls statuses forward by date. | Signed-in user | query `archived=false` (true lists only archived) | `TravelSpaceOut[]` |
+| POST | `/api/v1/travel-spaces` | Create a trip; you become owner. | Signed-in user | `TravelSpaceIn`: `title, kind = holiday, status = planning, start_date?, end_date?, destination_name?, country_code?, summary?, approx_month? (YYYY-MM), is_group = false` | `TravelSpaceOut` (201) |
+| GET | `/api/v1/travel-spaces/{space_id}` | Read one trip. | Trip viewer | none | `TravelSpaceOut` |
+| PATCH | `/api/v1/travel-spaces/{space_id}` | Edit a trip. | Trip editor | `TravelSpacePatch` (same fields as create, all optional) | `TravelSpaceOut` |
+| POST | `/api/v1/travel-spaces/{space_id}/merge` | Merge another trip into this one. | Trip owner on both trips | `{from_space_id}` | `TravelSpaceOut` |
+| DELETE | `/api/v1/travel-spaces/{space_id}` | Archive the trip (same handler as the archive route; nothing is deleted). | Trip owner | none | 204 |
+| POST | `/api/v1/travel-spaces/{space_id}/archive` | Archive the trip. | Trip owner | none | 204 |
+| POST | `/api/v1/travel-spaces/{space_id}/restore` | Restore an archived trip; status is recomputed from dates and today. | Trip owner | none | `TravelSpaceOut` |
+| GET | `/api/v1/travel-spaces/{space_id}/coverage` | Night-by-night stay coverage. | Trip viewer | none | `StayCoverageOut`: `nights[], gaps[], moves[], total_nights, covered_nights` |
+| GET | `/api/v1/travel-spaces/{space_id}/summary` | Trip summary. | Trip viewer | none | JSON object |
+| GET | `/api/v1/travel-spaces/{space_id}/stay-search` | Provider search links for a gap's dates (no listings or prices). | Trip viewer | query `start, end (after start), city? (max 160)` | `{city, links, disclosure}`; 422 if no city can be found |
+| POST | `/api/v1/travel-spaces/{space_id}/prompts/dismiss` | Dismiss a gap or move prompt. | Trip viewer | `{kind: "gap" or "move", key (10-32 chars)}` | 204 |
+| GET | `/api/v1/travel-spaces/{space_id}/stays` | List stays on a trip. | Trip viewer | none | `StayOut[]` |
+| POST | `/api/v1/stays` | Add a stay. | Trip editor if `travel_space_id` is set, otherwise private | `StayIn`: `travel_space_id?, title, accommodation_type?, destination_name?, country_code?, start_date?, end_date?, notes?` | `StayOut` (201): `id, travel_space_id, title, accommodation_type, start_date, end_date, notes` |
+| DELETE | `/api/v1/stays/{stay_id}` | Delete a stay. | Trip editor (or creator if no trip) | none | 204 |
+| POST | `/api/v1/journeys` | Add a journey (travel leg). | Trip editor if `travel_space_id` is set, otherwise private | `JourneyIn`: `travel_space_id?, origin_label, destination_label, mode = "other", depart_on?, arrive_on?, notes?` | `JourneyOut` (201) |
+| GET | `/api/v1/travel-spaces/{space_id}/journeys` | List journeys on a trip. | Trip viewer | none | `JourneyOut[]` |
+| DELETE | `/api/v1/journeys/{journey_id}` | Delete a journey. | Trip editor (or creator if no trip) | none | 204 |
+| GET | `/api/v1/destinations` | Search destinations. | Signed-in user | query `q` (max 160) | `DestinationOut[]`: `id, name, kind, country_code, latitude, longitude` |
+| POST | `/api/v1/destinations` | Add a destination. | Signed-in user | `DestinationIn`: `name, kind = "city", country_code?, latitude?, longitude?` | `DestinationOut` (201) |
+| GET | `/api/v1/saved-places` | List saved places, optionally for one trip. | Signed-in user; trip viewer if filtered | query `travel_space_id?` | `SavedPlaceOut[]`: `id, name, category, address, latitude, longitude, travel_space_id, status, notes` |
+| POST | `/api/v1/saved-places` | Save a place. | Trip editor if `travel_space_id` is set, otherwise private | `SavedPlaceIn`: `name, category = "place", address?, country_code?, latitude?, longitude?, travel_space_id?, status = saved, notes?, destination_name?` | `SavedPlaceOut` (201) |
+| PATCH | `/api/v1/saved-places/{place_id}` | Change a saved place's status. | Trip editor (or creator if no trip) | `{status}` | `SavedPlaceOut` |
+| PATCH | `/api/v1/saved-places/{place_id}/location` | Set a saved place's coordinates. | Trip editor (or creator if no trip) | `{latitude (-90..90), longitude (-180..180)}` | `SavedPlaceOut` |
+| DELETE | `/api/v1/saved-places/{place_id}` | Delete a saved place. | Trip editor (or creator if no trip) | none | 204 |
+
+## bookings
+
+Bookings, the pending-bookings queue and trip suggestions. Source: `routes/bookings.py`. `BookingOut`: `id, travel_space_id, category, provider, confirmation_reference, status, source, starts_at, ends_at, timezone, end_timezone, location_label, latitude, longitude, price_amount, price_currency, cancellation_policy, notes, details`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/bookings/fields` | Catalogue of per-category detail fields for booking forms. | Public (no auth dependency) | none | list of field definitions |
+| GET | `/api/v1/bookings/pending` | Bookings read from email that are not yet filed to a trip. | Signed-in user | none | `PendingBookingOut[]` (`BookingOut` plus `suggested_space_id, suggested_space_title, questions[]`) |
+| POST | `/api/v1/bookings/pending/add-all` | File every pending booking to a trip. | Signed-in user | none | `FiledBookingOut[]`: `booking_id, travel_space_id, travel_space_title, created_space` |
+| POST | `/api/v1/bookings/{booking_id}/add-to-itinerary` | File one pending booking to a trip (a suggested one if none is given). | Booking owner, or editor on its trip; trip editor if a trip is named | `{travel_space_id?}` | `FiledBookingOut` |
+| POST | `/api/v1/bookings/{booking_id}/dismiss-pending` | Dismiss a pending booking. | Booking owner or trip editor | none | 204 |
+| GET | `/api/v1/trips/suggestions` | Suggested new trips grouped from unfiled bookings. | Signed-in user | none | `TripSuggestionOut[]`: `booking_ids, destination, start_date, end_date, booking_count, headline, suggested_title` |
+| POST | `/api/v1/trips/suggestions/accept` | Create a trip from a suggestion and file its bookings. | Signed-in user | `{booking_ids (min 1), title}` | `FiledBookingOut[]` (201) |
+| GET | `/api/v1/bookings` | List bookings: for one trip, or all of yours. | Signed-in user; trip viewer if filtered | query `travel_space_id?` | `BookingOut[]` |
+| POST | `/api/v1/bookings` | Create a booking. | Trip editor if `travel_space_id` is set, otherwise private | `BookingIn`: `travel_space_id?, category, provider, confirmation_reference? (max 64), status = confirmed, starts_at?, ends_at?, timezone?, end_timezone?, location_label?, latitude?, longitude?, price_amount?, price_currency?, cancellation_policy?, notes?, details?` (details over 20,000 characters gives 422) | `BookingOut` (201) |
+| GET | `/api/v1/bookings/{booking_id}` | Read a booking with where it came from. | Booking owner or trip viewer | none | `BookingDetailOut` = `BookingOut` plus `sources[]` (`kind, subject, received_at, url`) |
+| PATCH | `/api/v1/bookings/{booking_id}` | Partial update; only sent fields change. | Booking owner or trip editor | `BookingPatch` (same fields as create, all optional) | `BookingOut` |
+| DELETE | `/api/v1/bookings/{booking_id}` | Delete a booking. | Booking owner or trip editor | none | 204 |
+
+## itinerary
+
+Source: `routes/itinerary.py`. `ItineraryOut`: `id, booking_id, stay_id, journey_id, travel_space_id, kind, status, title, starts_on, ends_on, starts_at, ends_at, timezone, end_timezone, location_label, latitude, longitude`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/itinerary` | Itinerary for one trip or all of yours. | Signed-in user; trip viewer if filtered | query `travel_space_id?`, `view = chronological` (chronological, calendar or map) | `ItineraryViewOut`: `view, items[]`, plus `days` (calendar) or `located` and `unlocated` (map) |
+| POST | `/api/v1/itinerary/plans` | Add a manual plan item. | Trip editor | `{travel_space_id, title, starts_on, location_label?}` | `ItineraryOut` (201) |
+| DELETE | `/api/v1/itinerary/plans/{item_id}` | Delete a plan item. | Trip editor (or creator if no trip) | none | 204 |
+
+## inbox
+
+Email and document import, Gmail integration, reminders, notifications. Source: `routes/inbox.py`. `IngestOut`: `status, classification, booking_id, detail`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| POST | `/api/v1/emails/import` | Parse a forwarded email text into a booking or review. | Signed-in user | `{external_id, subject = "", body = "", received_at?}` | `IngestOut` |
+| POST | `/api/v1/emails/inbound` | Mail provider webhook for private forwarding addresses. Returns 404 if forwarding is not set up, 401 on a wrong secret, 404 for an unknown address. | Webhook secret (`X-Inbound-Secret`, compared in constant time) | `InboundMailIn`: parsed `to, from, subject, text, html, message_id, headers, spf, dkim, dmarc, attachments[]` or a base64 `raw` message | `InboundResultOut`: `status, classification, booking_id, detail, parts[]` |
+| POST | `/api/v1/documents` | Upload a PDF, TXT or EML to read bookings from. Other file types are recorded for review with a message. | Signed-in user; trip editor if `travel_space_id` is set | multipart: `file`, `travel_space_id?` | `IngestOut` |
+| GET | `/api/v1/integrations/gmail` | Status of linked Gmail inboxes. | Signed-in user | none | `IntegrationOut`: `provider, status, scopes[], last_synced_at, accounts[]` (`id, email, status, last_synced_at`) |
+| POST | `/api/v1/integrations/gmail/connect` | Start Gmail OAuth. | Signed-in user | `{return_to?}` | `{authorization_url}` |
+| GET | `/api/v1/integrations/gmail/callback` | OAuth redirect target; returns a small HTML page. | Public, but needs the signed `state` token from the connect call | query `state, code?, error?` | HTML |
+| DELETE | `/api/v1/integrations/gmail` | Disconnect every linked Gmail account. | Signed-in user | none | 204 |
+| DELETE | `/api/v1/integrations/gmail/{account_id}` | Disconnect one Gmail account; bookings already read stay. | Signed-in user | none | 204 |
+| POST | `/api/v1/integrations/gmail/sync` | Sync bookings from Gmail now. | Signed-in user; trip editor if `travel_space_id` is set | query `travel_space_id?, account_id?` | `IngestOut[]` |
+| GET | `/api/v1/reminders` | Upcoming reminders (bookings, documents, visa, slots). | Signed-in user | none | `ReminderOut[]`: `kind, title, body, when` |
+| GET | `/api/v1/notifications` | List notifications. | Signed-in user | none | `NotificationOut[]`: `id, kind, title, body, read_at, created_at` |
+| POST | `/api/v1/notifications/{notification_id}/read` | Mark a notification read. | Signed-in user (own notification) | none | `NotificationOut` |
+
+## dashboard
+
+Source: `routes/dashboard.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/dashboard` | Adaptive home screen. | Signed-in user | none (uses `X-Timezone`) | `DashboardOut`: `mode, headline, travel_space, focus[], today[], situation` |
+
+## assistant
+
+Source: `routes/assistant.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| POST | `/api/v1/ai/chat` | Trip companion chat. A change is only proposed, never written, until the traveller confirms. | Signed-in user | `{message (1-4000), travel_space_id?, conversation_id?}` | `ChatOut`: `conversation_id, reply, used_model, proposal?` (`ActionProposal`: `kind, title, travel_space_id, start_date?, end_date?, starts_on?`) |
+
+## inventory
+
+Provider search and saved listings. Travel OS does not book; opening a listing logs a click and returns the provider URL. Source: `routes/inventory.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/inventory/search` | Search provider listings. | Signed-in user | query `q = ""`, `category = "accommodation"` | `InventoryOut`: `providers[], listings[]` |
+| GET | `/api/v1/saved-listings` | List your saved listings. | Signed-in user | none | `SavedListingOut[]`: `id, name, url, category, travel_space_id, notes` |
+| POST | `/api/v1/saved-listings` | Save a listing. | Signed-in user | `SavedListingIn`: `name, url (8-500), category = "accommodation", travel_space_id?, notes? (max 500)` | `SavedListingOut` (201) |
+| POST | `/api/v1/saved-listings/{listing_id}/open` | Log a click and get the provider URL. | Listing owner (or trip member if filed to a trip) | none | `{url, disclosure}` |
+| DELETE | `/api/v1/saved-listings/{listing_id}` | Delete a saved listing. | Listing owner (or trip editor) | none | 204 |
+
+## living
+
+Long-stay module: monthly costs, shared costs, services, neighbourhoods, events, visa days. Source: `routes/living.py`; schemas in `living_schemas.py`. Trip-scoped routes check trip membership with the default rule (viewer to read, editor to write). `RecordOut` is a loose record with the common optional fields `id, name, title, category, amount, currency, spent_on, starts_on, ends_on, address, notes, place_label, source_url, label, country_code, rule, allowed_days, year, month, entered_on, exited_on, splits[]` plus the neighbourhood note fields.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/living/summary` | Month totals by currency. | Trip viewer | query `travel_space_id, year (2000-2100), month (1-12)` | `{year, month, currencies, note}` |
+| GET | `/api/v1/living/expenses` | List expenses on a trip. | Trip viewer | query `travel_space_id` | `RecordOut[]` |
+| POST | `/api/v1/living/expenses` | Add an expense. | Trip editor | `MoneyIn`: `travel_space_id, name, category = other, amount (> 0), currency (3 letters), spent_on?, starts_on?, ends_on?, split_with[]` | `RecordOut` (201) |
+| GET | `/api/v1/living/exchange` | Expense totals converted to your home currency. | Trip viewer | query `travel_space_id, scope = "trip" (trip or month), include_bookings = true` | JSON totals |
+| DELETE | `/api/v1/living/expenses/{record_id}` | Delete an expense. | Trip editor | none | 204 |
+| GET | `/api/v1/living/recurring` | List recurring costs. | Trip viewer | query `travel_space_id` | `RecordOut[]` |
+| POST | `/api/v1/living/recurring` | Add a recurring cost. | Trip editor | `MoneyIn` | `RecordOut` (201) |
+| DELETE | `/api/v1/living/recurring/{record_id}` | Delete a recurring cost. | Trip editor | none | 204 |
+| PUT | `/api/v1/living/budget` | Set a month's budget. | Trip editor | `BudgetIn`: `travel_space_id, year, month, amount (> 0), currency` | `RecordOut` |
+| GET | `/api/v1/living/services` | List local services. | Trip viewer | query `travel_space_id` | `RecordOut[]` |
+| POST | `/api/v1/living/services` | Add a local service. | Trip editor | `ServiceIn`: `travel_space_id, name, category = other, address?, notes?` | `RecordOut` (201) |
+| DELETE | `/api/v1/living/services/{record_id}` | Delete a local service. | Trip editor | none | 204 |
+| GET | `/api/v1/living/neighbourhoods` | List neighbourhood notes. | Trip viewer | query `travel_space_id` | `RecordOut[]` |
+| POST | `/api/v1/living/neighbourhoods` | Add a neighbourhood note. A `safety_note` needs a `safety_source`. | Trip editor | `NeighbourhoodIn`: `travel_space_id, name, accommodation_note?, transport_note?, distance_note?, amenities_note?, safety_note?, safety_source?` | `RecordOut` (201) |
+| DELETE | `/api/v1/living/neighbourhoods/{record_id}` | Delete a neighbourhood note. | Trip editor | none | 204 |
+| GET | `/api/v1/living/events` | List local events. | Trip viewer | query `travel_space_id` | `RecordOut[]` |
+| POST | `/api/v1/living/events` | Add a local event. | Trip editor | `EventIn`: `travel_space_id, title, starts_on, place_label?, source_url?` | `RecordOut` (201) |
+| DELETE | `/api/v1/living/events/{record_id}` | Delete a local event. | Trip editor | none | 204 |
+| GET | `/api/v1/living/visa-logs` | Your visa logs with their stay spans. | Signed-in user (private to you) | none | list of logs with spans |
+| POST | `/api/v1/living/visa-logs` | Create a visa log. | Signed-in user | `VisaLogIn`: `label, country_code?, rule, allowed_days? (1-3660)` | log object (201) |
+| POST | `/api/v1/living/visa-logs/{log_id}/spans` | Add an entry/exit span to a log. | Log owner | `VisaSpanIn`: `entered_on, exited_on?` | span object (201) |
+| DELETE | `/api/v1/living/visa-logs/{log_id}` | Delete a visa log. | Log owner | none | 204 |
+
+## memories
+
+Photos and journal notes on a trip. Source: `routes/memories.py`; schemas in `memory_schemas.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/memories` | Photos and notes for a trip. | Trip viewer | query `travel_space_id` | JSON object with photos and notes |
+| POST | `/api/v1/memories/photos` | Add a photo record. | Trip editor | `PhotoIn`: `travel_space_id, asset_key, filename, taken_on?, latitude?, longitude?, place_label?, caption?, album?` | `PhotoOut` (201): `id, asset_key, filename, taken_on, latitude, longitude, place_label, caption, album` |
+| DELETE | `/api/v1/memories/photos/{photo_id}` | Delete a photo record. | Trip editor (or creator if no trip) | none | 204 |
+| POST | `/api/v1/memories/notes` | Add a journal note. | Trip editor | `JournalIn`: `travel_space_id, on_date, body (1-4000)` | `JournalOut` (201): `id, on_date, body` |
+| DELETE | `/api/v1/memories/notes/{note_id}` | Delete a journal note. | Trip editor (or creator if no trip) | none | 204 |
+
+## map
+
+Source: `routes/map.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/map/points` | Located bookings, saved places and photos, plus the ones without coordinates. Cancelled bookings are left out. | Signed-in user; trip viewer if filtered | query `travel_space_id?` | `{points[], unlocated[]}` |
+
+## wallet
+
+Travel documents and emergency contacts, private to the user unless a document is filed to a trip. Source: `routes/wallet.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/wallet/documents` | List your documents. | Signed-in user | none | `DocumentOut[]`: `id, travel_space_id, kind, title, reference_masked, expires_on, notes, file_name, content_type, file_size, has_file` |
+| POST | `/api/v1/wallet/documents/upload` | Upload a scan or PDF. | Signed-in user; trip editor if `travel_space_id` is set | multipart: `file`, `kind = "other"` (must be a known type, else 422), `title?, expires_on?, travel_space_id?` | `DocumentOut` (201) |
+| GET | `/api/v1/wallet/documents/{document_id}/file` | Download the stored file. | Owner or grantee | none | file bytes |
+| POST | `/api/v1/wallet/documents` | Add a document record without a file. | Signed-in user; trip editor if `travel_space_id` is set | `DocumentIn`: `travel_space_id?, kind, title, reference? (max 80), expires_on?, notes?` | `DocumentOut` (201) |
+| DELETE | `/api/v1/wallet/documents/{document_id}` | Delete a document. | Document owner | none | 204 |
+| GET | `/api/v1/wallet/documents/shared` | Documents shared with you (adds `shared_by`). | Signed-in user | none | `DocumentOut[]` |
+| GET | `/api/v1/wallet/documents/{document_id}/reference` | Full number; writes an audit entry. | Owner or grantee | none | `{reference}` |
+| GET | `/api/v1/wallet/documents/{document_id}/grants` | People it is shared with. | Owner | none | `GrantOut[]`: `user_id, display_name` |
+| PUT | `/api/v1/wallet/documents/{document_id}/grants/{member_id}` | Share with someone on one of your trips (else 422). | Owner | none | `GrantOut[]` |
+| DELETE | `/api/v1/wallet/documents/{document_id}/grants/{member_id}` | Stop sharing. | Owner | none | 204 |
+| GET | `/api/v1/wallet/companions` | People who share a trip with you. | Signed-in user | none | `GrantOut[]` |
+| GET | `/api/v1/wallet/retention` | Your expired-document retention. | Signed-in user | none | `{days}` (null = keep) |
+| PUT | `/api/v1/wallet/retention` | Set retention to 30, 90, 365 or null (else 422); purges now. | Signed-in user | `{days}` | `{days}` |
+| GET | `/api/v1/wallet/contacts` | List emergency contacts. | Signed-in user | none | `ContactOut[]`: `id, name, phone, relationship` |
+| POST | `/api/v1/wallet/contacts` | Add an emergency contact. | Signed-in user | `ContactIn`: `name, phone (3-40), relationship?` | `ContactOut` (201) |
+| DELETE | `/api/v1/wallet/contacts/{contact_id}` | Delete a contact. | Contact owner | none | 204 |
+
+## tools
+
+Packing lists, trip budgets, currency conversion, simple settlement. Source: `routes/tools.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/packing` | List packing items for a trip. | Trip viewer | query `travel_space_id` | `PackingOut[]`: `id, travel_space_id, kind, label, packed` |
+| POST | `/api/v1/packing` | Add a packing item. | Trip editor | `{travel_space_id, label (1-200), kind = "packing"}` | `PackingOut` (201) |
+| PATCH | `/api/v1/packing/{item_id}` | Tick or untick an item. | Trip editor | `{packed: bool}` | `PackingOut` |
+| DELETE | `/api/v1/packing/{item_id}` | Delete an item. | Trip editor | none | 204 |
+| GET | `/api/v1/trip-budgets` | Read the trip's budget. | Trip viewer | query `travel_space_id` | JSON object |
+| PUT | `/api/v1/trip-budgets` | Set the trip's budget. | Trip editor | `{travel_space_id, amount (> 0), currency (3 letters)}` | `{amount, currency}` |
+| GET | `/api/v1/fx/convert` | Convert an amount using the latest stored rates. | Signed-in user | query `amount (> 0), from_currency, to_currency` | conversion quote |
+| GET | `/api/v1/settlement` | Who owes whom from a trip's split expenses. | Trip viewer | query `travel_space_id` | settlement object plus `home_currency` |
+
+## members
+
+People on a trip and the activity log. Source: `routes/members.py`. Roles you can assign: editor, contributor, viewer (owner cannot be assigned).
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/travel-spaces/{space_id}/members` | List members, owner first. | Trip viewer | none | `MemberOut[]`: `user_id, display_name, username, email, role, is_you` |
+| PATCH | `/api/v1/travel-spaces/{space_id}/members/{member_id}` | Change a member's role. | Trip owner | `{role}` | `MemberOut` |
+| DELETE | `/api/v1/travel-spaces/{space_id}/members/{member_id}` | Remove a member; their personal copies are kept and votes dropped. | Trip owner | none | 204 |
+| POST | `/api/v1/travel-spaces/{space_id}/leave` | Leave a trip. The owner cannot (400). | Trip member | none | 204 |
+| GET | `/api/v1/travel-spaces/{space_id}/activity` | Who changed what, newest first. | Trip viewer | query `limit = 50` (clamped 1-200) | `ActivityOut[]`: `id, actor_id, actor_name, entity_type, action, summary, created_at, involved` |
+
+## slots
+
+Invites, and shared decisions (slots with options and votes). Source: `routes/slots.py`. Everyone who accepts an invite joins as viewer until the owner changes their role.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| POST | `/api/v1/travel-spaces/{space_id}/invites` | Create an invite link (personal and single-use, or open). Marks the trip as a group. | Trip owner | `{invitee_name? (max 80), open = false, days = 14 (1-60)}`; a personal link needs a name (422) | `InviteOut` (201): `id, token, role, invitee_name, single_use, used, expires_at, revoked` |
+| GET | `/api/v1/travel-spaces/{space_id}/invites` | List live invites. | Trip owner | none | `InviteOut[]` |
+| DELETE | `/api/v1/travel-spaces/{space_id}/invites/{invite_id}` | Withdraw an invite. | Trip owner | none | 204 |
+| GET | `/api/v1/invites/{token}` | Preview an invite before accepting. 404 unknown, 410 expired, revoked or used by someone else. | Signed-in user holding the token | none | `InvitePreview`: `trip_title, invited_by, invitee_name, role, already_member` |
+| POST | `/api/v1/invites/{token}/accept` | Join the trip as a viewer. Existing members get their current role back unchanged. | Signed-in user holding the token | none | `AcceptOut`: `travel_space_id, role` |
+| POST | `/api/v1/travel-spaces/{space_id}/slots` | Create a decision slot. | Trip contributor or above | `SlotIn`: `title (1-160), kind = other, day?, deadline?` | `SlotOut` (201) |
+| GET | `/api/v1/travel-spaces/{space_id}/slots` | List slots. | Trip viewer | none | `SlotOut[]`: `id, travel_space_id, title, kind, day, deadline, status, label, options[], my_vote, voters, voted, tie, decided_option_id, booking_id` |
+| POST | `/api/v1/slots/{slot_id}/options` | Suggest an option. | Trip contributor or above | `OptionIn`: `title, notes?, estimated_cost?, currency? (max 3)` | `SlotOut` (201); options carry `id, title, notes, estimated_cost, currency, suggested_by, votes, leading, chosen` |
+| POST | `/api/v1/slots/{slot_id}/vote` | Vote for an option. | Trip contributor or above | `{option_id}` | `SlotOut` |
+| POST | `/api/v1/slots/{slot_id}/close` | Close voting, optionally naming the winner (needed to break a tie). | Trip owner | `{option_id?}` | `SlotOut` |
+| POST | `/api/v1/slots/{slot_id}/reopen` | Reopen a closed slot. | Trip owner | none | `SlotOut` |
+| POST | `/api/v1/slots/{slot_id}/book` | Link the decided slot to a booking. | Trip editor or above | `{booking_id}` | `SlotOut` |
+
+## ledger
+
+Shared trip ledger: who paid, splits, and payments between people. Every route returns the refreshed ledger view for the trip. Source: `routes/ledger.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/travel-spaces/{space_id}/ledger` | Ledger with balances and suggested settlements. | Trip viewer | none | ledger object |
+| POST | `/api/v1/travel-spaces/{space_id}/ledger/expenses` | Add a shared expense. | Trip editor | `LedgerExpenseIn`: `name, category = other, amount (> 0), currency, spent_on, paid_by_user_id?, split_member_ids?, split_mode = "equal" (equal, percent, exact, shares), split_values?, booking_id?` | ledger object (201) |
+| DELETE | `/api/v1/travel-spaces/{space_id}/ledger/expenses/{expense_id}` | Delete a shared expense. | Trip member; only the person who added it, or the trip owner (otherwise 403) | none | ledger object |
+| POST | `/api/v1/travel-spaces/{space_id}/ledger/payments` | Record a payment between two members. You must be the payer or receiver (403), and the two must differ and both be on the trip (422). | Trip member | `PaymentIn`: `from_user_id, to_user_id, amount (> 0), currency, paid_on?` | ledger object (201) |
+| DELETE | `/api/v1/travel-spaces/{space_id}/ledger/payments/{payment_id}` | Delete a payment. | Trip member who is the payer, receiver or recorder, or the trip owner (otherwise 403) | none | ledger object |
+
+## reviews
+
+Email-driven changes to existing bookings (for example a cancellation) waiting for a decision. Source: `routes/reviews.py`. A review is visible if it is yours or belongs to a trip you are on; deciding on it has a further check.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/reviews` | List open reviews. | Signed-in user | query `travel_space_id?` | list of review objects |
+| POST | `/api/v1/reviews/{review_id}/apply` | Apply the proposed change to the booking (for example cancel it). 422 if no booking is matched yet. | Review visible to you and allowed to decide | `{expense?: "remove" or "refund_pending"}` (what to do with expenses already logged) | result object |
+| POST | `/api/v1/reviews/{review_id}/keep` | Keep the booking as it is and close the review. | Same as apply | none | result object |
+| POST | `/api/v1/reviews/{review_id}/match` | Choose which booking the email is about. | Same as apply | `{booking_id}` | result object |
+
+## forwarding
+
+Your private forwarding address and the senders allowed to use it. Source: `routes/forwarding.py`. The inbound webhook itself is `POST /api/v1/emails/inbound` under inbox.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/users/me/forwarding` | Read your forwarding address and senders. | Signed-in user | none | `ForwardingOut`: `address, available, senders[]` (`id, email, status, source, held`) |
+| POST | `/api/v1/users/me/forwarding/rotate` | Replace your forwarding address. | Signed-in user | none | `ForwardingOut` |
+| POST | `/api/v1/users/me/forwarding/senders/{sender_id}/confirm` | Approve a sender and import the mail held from them. | Signed-in user (own sender) | none | `IngestOut[]` |
+| POST | `/api/v1/users/me/forwarding/senders/{sender_id}/reject` | Reject a sender. | Signed-in user (own sender) | none | `ForwardingOut` |
+| DELETE | `/api/v1/users/me/forwarding/senders/{sender_id}` | Remove a sender. | Signed-in user (own sender) | none | 204 |
+
+## jobs
+
+Source: `routes/jobs.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| POST | `/api/v1/jobs/daily-sync` | Start the nightly Gmail sync for whoever is due now. A GitHub Actions workflow calls it every 15 minutes. The work runs in the background after the response. | GitHub OIDC token (audience `travel-os-daily-sync`, issued for the configured repository, `main` branch, `schedule` or `workflow_dispatch` events). 404 if no repository is configured, 401 without a bearer token or with an invalid one, 403 for the wrong repository, branch or event. | none | `{status: "started"}` (202) |
+
+---
+
+*Last reviewed: 2026-12-02 against commit 662e5b6.*
