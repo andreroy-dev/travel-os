@@ -65,7 +65,10 @@ All API paths below are under `/api/v1`.
 |---|---|---|---|
 | `/sign-in` | `app/sign-in.tsx` | Sign in: Apple (iOS), Google OAuth, email one-time code, and a Developer sign-in when the API allows it. | `GET /auth/config` (dev-login flag); everything else goes through Supabase |
 | `/onboarding` | `app/onboarding.tsx` | 16 animated single-question steps (home country, city and airport are dependent dropdowns; currency comes before nightly spend; teal, coral progress bar, Back, Skip, Continue), each answer saved immediately with the step number for resume; ends with Setting up and You are set screens. Tokens: teal #176B61, coral #FF8A65, cream #F5F5ED. Home country and passport are needed for `onboarding_complete`. Can be skipped until the app is closed. Profile shows a summary card with Edit that reopens it. | `GET`/`PUT /preferences` |
-| `/plan` | `app/plan.tsx` | Plan and usage: meters for AI today and this month, shared photo storage and active trips against the plan's limits, and a Premium card (billing not open yet). Linked from the Profile tab's Plan group. | `GET /plan` |
+| `/premium` | `app/premium/index.tsx` | Paywall: perks, monthly/yearly toggle (placeholder prices), Continue (no purchase until billing is connected). Redirects to welcome when already Premium. | `GET /plan` |
+| `/premium/compare` | `app/premium/compare.tsx` | Free vs Premium table with real limits. | `GET /plan` |
+| `/premium/welcome` | `app/premium/welcome.tsx` | Welcome to Premium. | none |
+| `/plan` | `app/plan.tsx` | Plan and usage: meters for AI today and this month, shared photo storage and active trips against the plan's limits, a Premium card with Raise my limits, and for Premium users a Subscription card (Redeem a code, Open App Store settings). Linked from the Profile tab's Plan group. | `GET /plan` |
 | `/auth-callback` | `app/auth-callback.tsx` | Landing for `travelos://auth-callback`; redirects to `/`. | none |
 | `/join` | `app/join.tsx` | Paste an invite link or code, then replaces to `/invite/{code}`. | none |
 | `/invite/[token]` | `app/invite/[token].tsx` | Preview and accept an invite. Says the joiner joins as a viewer. 404 and 410 show friendly messages. On accept, goes to `/spaces/{id}`. | `GET /invites/{code}`, `POST /invites/{code}/accept` |

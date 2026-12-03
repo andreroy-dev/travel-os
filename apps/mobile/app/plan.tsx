@@ -1,25 +1,12 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
-import { Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
-import { api } from '@/lib/api';
+import { Button, Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
+import { gb, loadPlan, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 
-type PlanInfo = {
-  plan: 'free' | 'premium';
-  plan_until: string | null;
-  limits: { ai_daily_requests: number; ai_monthly_requests: number; photo_quota_bytes: number; max_spaces: number | null };
-  premium_limits: { ai_daily_requests: number; ai_monthly_requests: number; photo_quota_bytes: number; max_spaces: number | null };
-  use: {
-    ai: { today_requests: number; month_requests: number };
-    photo_bytes: number;
-    active_spaces: number;
-  };
-  billing_enabled: boolean;
-};
-
-const gb = (bytes: number) => `${Math.round((bytes / 1024 ** 3) * 10) / 10} GB`;
 const mb = (bytes: number) => (bytes >= 1024 ** 3 ? gb(bytes) : `${Math.round(bytes / 1024 ** 2)} MB`);
 
 function Meter({ label, used, limit, text }: { label: string; used: number; limit: number | null; text: string }) {
@@ -41,13 +28,14 @@ function Meter({ label, used, limit, text }: { label: string; used: number; limi
 
 export default function PlanScreen() {
   const { token } = useSession();
+  const router = useRouter();
   const [info, setInfo] = useState<PlanInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       if (!token) return;
-      api<PlanInfo>('/plan', { token })
+      loadPlan(token)
         .then((p) => {
           setInfo(p);
           setError(null);
@@ -61,8 +49,21 @@ export default function PlanScreen() {
   const p = info.premium_limits;
   return (
     <Screen>
-      <Title>{premium ? 'Premium' : 'Free plan'}</Title>
-      {premium && info.plan_until ? <Muted>Renews or ends {info.plan_until.slice(0, 10)}</Muted> : null}
+      <Title>{premium ? 'Subscription' : 'AI allowance'}</Title>
+      {premium ? (
+        <View style={{ backgroundColor: theme.mossDeep, borderRadius: 24, padding: 18, gap: 4 }}>
+          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>Premium</Text>
+          <Text style={{ color: '#d6e9e3' }}>{info.plan_until ? `Active until ${info.plan_until.slice(0, 10)}` : 'Active'}</Text>
+        </View>
+      ) : (
+        <View style={{ backgroundColor: theme.mossDeep, borderRadius: 24, padding: 18, gap: 6 }}>
+          <Text style={{ color: '#d6e9e3', fontWeight: '700', letterSpacing: 0.6 }}>AI REQUESTS THIS MONTH</Text>
+          <Text style={{ color: '#fff', fontSize: 34, fontWeight: '800' }}>
+            {info.use.ai.month_requests} <Text style={{ fontSize: 18, fontWeight: '600' }}>of {info.limits.ai_monthly_requests} used</Text>
+          </Text>
+          <Text style={{ color: '#d6e9e3' }}>{Math.max(0, info.limits.ai_monthly_requests - info.use.ai.month_requests)} left this month</Text>
+        </View>
+      )}
       <Card>
         <Meter
           label="AI help today"
@@ -89,6 +90,17 @@ export default function PlanScreen() {
           text={info.limits.max_spaces ? `${info.use.active_spaces} of ${info.limits.max_spaces}` : `${info.use.active_spaces}, no limit`}
         />
       </Card>
+      <Card>
+        <Muted>Caps are enforced on the server, never only in the app. Planning by hand never uses your allowance: Discover, decisions and the ledger are unlimited.</Muted>
+      </Card>
+      {premium ? (
+        <Card>
+          <Text style={{ fontWeight: '800', fontSize: 17, color: theme.ink }}>Cancel or change plan</Text>
+          <Muted>Subscriptions are managed in your App Store settings. If you cancel you keep Premium until the date above, then move to the free plan. Your trips and data stay.</Muted>
+          <Button label="Redeem a code" tone="quiet" onPress={() => void Linking.openURL('https://apps.apple.com/redeem')} />
+          <Button label="Open App Store settings" tone="quiet" onPress={() => void Linking.openURL('https://apps.apple.com/account/subscriptions')} />
+        </Card>
+      ) : null}
       {!premium ? (
         <Card>
           <Text style={{ fontWeight: '800', fontSize: 17, color: theme.ink }}>Premium</Text>
@@ -100,6 +112,7 @@ export default function PlanScreen() {
               ? 'Purchases are handled by the App Store or Google Play and apply here once confirmed.'
               : 'Paid plans are not open yet. Everything on the free plan keeps working.'}
           </Muted>
+          <Button label="Raise my limits" onPress={() => router.push('/premium' as never)} />
         </Card>
       ) : null}
       {error ? <ErrorNote message={error} /> : null}

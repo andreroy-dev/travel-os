@@ -10,6 +10,7 @@ import { loadCached } from '@/lib/cache';
 import { confirmAction } from '@/lib/confirm';
 import { prettyDate, prettyDay } from '@/lib/dates';
 import { loadGmail } from '@/lib/gmail';
+import { loadPlan, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 import type { Booking, TravelSpace } from '@/lib/types';
 
@@ -41,11 +42,13 @@ export default function TripsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [plan, setPlan] = useState<PlanInfo | null>(null);
   const [stats, setStats] = useState<Record<string, Stat>>({});
 
   const load = useCallback(async () => {
     if (!token) return;
     setRefreshing(true);
+    loadPlan(token).then(setPlan).catch(() => undefined);
     // Only offer to connect Gmail until at least one inbox is connected.
     loadGmail(token)
       .then((gmail) => setGmailConnected(gmail.status === 'connected'))
@@ -116,6 +119,9 @@ export default function TripsScreen() {
     return space.status === filter;
   });
 
+  const cap = plan?.limits.max_spaces ?? null;
+  const atLimit = plan?.plan === 'free' && cap != null && plan.use.active_spaces >= cap;
+
   return (
     <Screen safeTop onRefresh={load} refreshing={refreshing}>
       <View style={styles.top}>
@@ -137,6 +143,14 @@ export default function TripsScreen() {
       </View>
       {gmailConnected === false ? <Button label="Connect Gmail" tone="quiet" onPress={() => router.push('/gmail')} /> : null}
       <Button label="Join a trip with an invite link" tone="quiet" onPress={() => router.push('/join' as never)} />
+      {atLimit ? (
+        <View style={styles.limit}>
+          <Text style={styles.limitTitle}>Free plan limit reached</Text>
+          <Text style={styles.limitBody}>{`Your plan includes ${plan?.limits.max_spaces} active Travel Spaces. Finish or archive one, or go Premium.`}</Text>
+          <Button label="See Premium" onPress={() => router.push('/premium' as never)} />
+          <Button label="Archive a Space" tone="quiet" onPress={() => { setFilter('all'); setError('Open a trip and choose Archive to free a place.'); }} />
+        </View>
+      ) : null}
       {error ? <Muted>{error}</Muted> : null}
       {!loaded ? <SkeletonList /> : null}
       {loaded
@@ -186,6 +200,9 @@ export default function TripsScreen() {
 }
 
 const styles = StyleSheet.create({
+  limit: { backgroundColor: theme.coralSoft, borderRadius: 20, padding: 16, gap: 8 },
+  limitTitle: { color: theme.ink, fontSize: 18, fontWeight: '800' },
+  limitBody: { color: theme.ink },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   title: { fontSize: 32, fontWeight: '800', color: theme.ink },
   add: { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
