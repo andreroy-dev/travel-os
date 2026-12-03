@@ -167,7 +167,6 @@ export default function SpaceDetailScreen() {
   const nightByDate = new Map<string, CoverageNight>((coverage?.nights ?? []).map((night) => [night.date, night]));
   const gapByStart = new Map<string, StayGap>((coverage?.gaps ?? []).map((gap) => [gap.start, gap]));
   const moveByDate = new Map<string, StayMove>((coverage?.moves ?? []).map((move) => [move.date, move]));
-  const archived = space?.status === 'archived';
 
   async function archive() {
     if (!token || !id || !space) return;

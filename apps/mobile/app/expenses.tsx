@@ -14,7 +14,7 @@ import { addAmounts, categoryLabel, inMonth, money, monthName } from '@/lib/disp
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
 
-type MoneyRow = {
+type MoneyData = {
   currency: string;
   expenses: string;
   recurring: string;
@@ -65,7 +65,7 @@ export default function ExpensesScreen() {
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
   const [spaceId, setSpaceId] = useState<string | null>(space ?? null);
   const [scope, setScope] = useState<'trip' | 'month'>('trip');
-  const [rows, setRows] = useState<MoneyRow[]>([]);
+  const [rows, setRows] = useState<MoneyData[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
@@ -95,7 +95,7 @@ export default function ExpensesScreen() {
     }
     const now = new Date();
     const [summary, history, preferences, exchange, tripSummary] = await loadCached(`expenses:${chosen}:${scope}:${token}`, () => Promise.all([
-      api<{ currencies: MoneyRow[] }>(
+      api<{ currencies: MoneyData[] }>(
         `/living/summary?travel_space_id=${chosen}&year=${now.getFullYear()}&month=${now.getMonth() + 1}`,
         { token },
       ),

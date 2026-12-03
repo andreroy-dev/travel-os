@@ -5,7 +5,6 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import BaseModel
-from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.permissions import Role

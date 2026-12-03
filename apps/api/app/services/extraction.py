@@ -126,7 +126,7 @@ _MODIFY_WORDS = ("modified", "rescheduled", "rebooked", "change to your booking"
 _CONFIRMATION = re.compile(
     r"(?:confirmation|booking|reservation|record locator|pnr)"
     r"(?:\s+(?:number|code|id|no\.?|reference|#))?"
-    r"\s*[:#]?\s*([A-Z0-9-]*\d[A-Z0-9-]{3,})",
+    r"\s*[:#]?\s*([A-Z0-9-]*\d[A-Z0-9-]{2,})",
     re.IGNORECASE,
 )
 _MONTH = (

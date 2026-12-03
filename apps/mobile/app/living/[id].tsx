@@ -13,7 +13,7 @@ import { currentBooking } from '@/lib/currentBooking';
 import { useSession } from '@/lib/session';
 import type { Booking, TravelSpace } from '@/lib/types';
 
-type MoneyRow = {
+type MoneyData = {
   currency: string;
   expenses: string;
   recurring: string;
@@ -22,7 +22,7 @@ type MoneyRow = {
   remaining: string | null;
 };
 
-type Summary = { currencies: MoneyRow[]; note: string };
+type Summary = { currencies: MoneyData[]; note: string };
 
 type Named = { id: string; name?: string | null; title?: string | null; category?: string | null; amount?: string | null; currency?: string | null };
 

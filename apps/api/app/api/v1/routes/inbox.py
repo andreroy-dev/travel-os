@@ -10,6 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, File, Form, Header, UploadFile
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
 from pypdf import PdfReader
 from sqlalchemy import select
 
@@ -53,6 +54,7 @@ from app.services.gmail import (
     sync_gmail,
     trip_search_query,
 )
+from app.services.passes import bcbp_to_text, parse_bcbp, pkpass_to_text, read_pkpass
 from app.services.ingest import InboundMessage, ingest_message, record_for_review
 from app.services.reminders import upcoming_reminders
 from app.services.slots import slot_reminders
@@ -139,6 +141,12 @@ async def import_document(
     raw = await file.read()
     name = file.filename or "upload"
     external_id = f"file:{hashlib.sha256(raw).hexdigest()[:20]}"
+    if name.lower().endswith(".pkpass"):
+        data = read_pkpass(raw)
+        if data is None:
+            raise AppError(422, "Could not read that Wallet pass.")
+        subject, body = pkpass_to_text(data)
+        return _ingest_text(session, user.id, external_id, subject, body, travel_space_id)
     if not name.lower().endswith((".pdf", ".txt", ".eml")):
         result = record_for_review(
             session,
@@ -179,6 +187,36 @@ async def import_document(
     )
     session.commit()
     return _out(result)
+
+
+def _ingest_text(session, user_id, external_id, subject, body, travel_space_id) -> IngestOut:
+    window = None
+    if travel_space_id is not None:
+        space = owned(session, TravelSpace, travel_space_id, user_id)
+        if space.start_date and space.end_date:
+            window = (space.start_date, space.end_date)
+    result = ingest_message(
+        session, user_id,
+        InboundMessage(external_id=external_id, subject=subject, body=body, source=BookingSourceKind.upload,
+                       travel_space_id=travel_space_id, date_window=window),
+    )
+    session.commit()
+    return _out(result)
+
+
+class BarcodeIn(BaseModel):
+    text: str = Field(min_length=20, max_length=2000)
+    travel_space_id: UUID | None = None
+
+
+@router.post("/documents/barcode", response_model=IngestOut)
+def import_barcode(payload: BarcodeIn, user: CurrentUser, session: DbSession) -> IngestOut:
+    """A scanned or pasted boarding-pass barcode (IATA BCBP), read by code with no AI."""
+    legs = parse_bcbp(payload.text)
+    if not legs:
+        raise AppError(422, "That barcode is not a boarding pass this app can read. Add the booking manually.")
+    external_id = f"bcbp:{hashlib.sha256(payload.text.strip().encode()).hexdigest()[:20]}"
+    return _ingest_text(session, user.id, external_id, "Boarding pass", bcbp_to_text(legs), payload.travel_space_id)
 
 
 @router.get("/integrations/gmail", response_model=IntegrationOut)

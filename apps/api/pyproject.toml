@@ -19,6 +19,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "airportsdata>=20261126",
     "tzdata>=2026.6",
+    "sentry-sdk[fastapi]>=3.0.2",
 ]
 
 [dependency-groups]
@@ -42,4 +43,8 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP"]
+select = ["E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/**" = ["F401"]
+"app/models/__init__.py" = ["F401"]

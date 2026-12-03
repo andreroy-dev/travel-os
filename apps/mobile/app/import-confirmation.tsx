@@ -45,7 +45,7 @@ export default function ImportConfirmationScreen() {
     setError(null);
     try {
       const picked = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'text/plain', 'message/rfc822'],
+        type: ['application/pdf', 'text/plain', 'message/rfc822', 'application/vnd.apple.pkpass'],
         copyToCacheDirectory: true,
       });
       if (picked.canceled || !picked.assets[0]) return;

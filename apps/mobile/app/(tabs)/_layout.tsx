@@ -8,7 +8,9 @@ import { useReducedMotion } from '@/components/motion';
 import { theme } from '@/components/ui';
 
 function icon(name: SFSymbol) {
-  return ({ focused }: { focused: boolean }) => <TabIcon name={name} focused={focused} />;
+  const TabBarIcon = ({ focused }: { focused: boolean }) => <TabIcon name={name} focused={focused} />;
+  TabBarIcon.displayName = 'TabBarIcon';
+  return TabBarIcon;
 }
 
 function TabIcon({ name, focused }: { name: SFSymbol; focused: boolean }) {

@@ -77,10 +77,11 @@ Migrations: `a4c7e1f9b2d6_document_protection.py` (reference_enc, document_grant
 - `apps/api/tests/test_e2e_sanity.py`: wallet flow in the all-modules run.
 
 ## History
+- (uncommitted) 2026-12-04 Upload fix: the private storage bucket is created on first use if missing and the upload retried; storage failures are logged; the app reports unreachable-server and status errors clearly (`test_document_storage.py`).
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
 - `8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.`
 
 ## Related
 [Visa day tracking](visa-day-tracking.md), [Home dashboard](home-dashboard.md), [Notifications and push](notifications-and-push.md), [Sign-in and account](sign-in-and-account.md), [Living abroad](living-abroad.md)
 
-*Last reviewed: 2026-12-03 against commit 662e5b6 plus uncommitted Phase 3b changes*
+*Last reviewed: 2026-12-04 against commit 49f3b49 + uncommitted.*

@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.models.entities import Slot, SlotKind, SlotOption, SlotStatus, TravelSpace, User, UserPreference
+from app.models.entities import Slot, SlotKind, SlotOption, TravelSpace, User, UserPreference
 from app.services import gateway
 from app.services.audit import record_audit
 from app.services.providers import ListingQuery, registry
