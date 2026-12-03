@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.entities import AiUsage
+from app.services import plans
 
 # US dollars per million tokens (input, output).
 PRICES = {
@@ -58,7 +59,7 @@ def _window_start(monthly: bool) -> datetime:
 
 
 def usage_summary(session: Session, user_id: uuid.UUID) -> dict:
-    s = get_settings()
+    lim = plans.limits(session, user_id)
 
     def agg(start):
         row = session.execute(
@@ -72,20 +73,19 @@ def usage_summary(session: Session, user_id: uuid.UUID) -> dict:
     month_n, month_cost = agg(_window_start(True))
     return {
         "enabled": enabled(),
-        "today_requests": day_n, "daily_limit": s.ai_daily_request_limit,
-        "month_requests": month_n, "monthly_limit": s.ai_monthly_request_limit,
-        "month_spend_usd": round(month_cost / 1_000_000, 4), "monthly_spend_cap_usd": s.ai_monthly_spend_cap_usd,
+        "plan": lim.plan, "today_requests": day_n, "daily_limit": lim.ai_daily_requests,
+        "month_requests": month_n, "monthly_limit": lim.ai_monthly_requests,
+        "month_spend_usd": round(month_cost / 1_000_000, 4), "monthly_spend_cap_usd": lim.ai_monthly_spend_usd,
     }
 
 
 def check_quota(session: Session, user_id: uuid.UUID) -> None:
-    s = get_settings()
     u = usage_summary(session, user_id)
-    if u["today_requests"] >= s.ai_daily_request_limit:
+    if u["today_requests"] >= u["daily_limit"]:
         raise AppError(429, "Daily AI limit reached. Saved travel data is still available in the app.")
-    if u["month_requests"] >= s.ai_monthly_request_limit:
+    if u["month_requests"] >= u["monthly_limit"]:
         raise AppError(429, "Monthly AI limit reached. Saved travel data is still available in the app.")
-    if u["month_spend_usd"] >= s.ai_monthly_spend_cap_usd:
+    if u["month_spend_usd"] >= u["monthly_spend_cap_usd"]:
         raise AppError(429, "Monthly AI budget reached. Saved travel data is still available in the app.")
 
 

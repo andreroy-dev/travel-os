@@ -270,6 +270,11 @@ export default function ProfileScreen() {
         <Row icon="suitcase" label="Packing and clocks" onPress={() => router.push('/tools')} last />
       </Group>
 
+      <Text style={styles.section}>Plan</Text>
+      <Group>
+        <Row icon="creditcard" label="Plan and usage" value="AI, storage, trips" onPress={() => router.push('/plan' as never)} last />
+      </Group>
+
       {/* 6. Your data */}
       <Text style={styles.section}>Your data</Text>
       <Group>

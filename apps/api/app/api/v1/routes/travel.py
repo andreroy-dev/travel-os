@@ -41,6 +41,7 @@ from app.schemas import (
     TravelSpaceOut,
     TravelSpacePatch,
 )
+from app.services import plans
 from app.services.catalog import find_or_create_destination
 from app.services.dashboard_situation import booked_costs, build_situation
 from app.services.itinerary_sync import sync_journey_itinerary, sync_stay_itinerary
@@ -101,6 +102,7 @@ def list_spaces(
 
 @router.post("/travel-spaces", response_model=TravelSpaceOut, status_code=201)
 def create_space(payload: TravelSpaceIn, user: CurrentUser, session: DbSession) -> TravelSpaceOut:
+    plans.check_can_create_space(session, user)
     ensure_date_order(payload.start_date, payload.end_date)
     destination = find_or_create_destination(session, payload.destination_name, payload.country_code)
     space = TravelSpace(

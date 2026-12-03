@@ -23,6 +23,10 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `SUPABASE_SERVICE_KEY` | Service key the API uses to write to Supabase Storage. Production refuses to start without it. | Required in production | Render dashboard; `.env` locally |
 | `STORAGE_BUCKET` | Storage bucket name for uploaded documents. Default `documents`. The bucket must exist and be private. | Optional | `render.yaml` (`documents`) |
 | `PHOTO_QUOTA_BYTES` | Shared-photo storage allowed per person. Default 2147483648 (2 GB). | Optional | Environment only |
+| `PLAN_WEBHOOK_SECRET` | Shared secret a payment provider sends to `POST /plan/webhook`; also guards `GET /admin/costs`. Both return 404 when unset. | Optional | Environment only |
+| `FREE_MAX_SPACES` | Active trips on the free plan, checked on creation only. Default 5. | Optional | Environment only |
+| `PREMIUM_AI_DAILY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_SPEND_CAP_USD` | Premium AI caps. Defaults 150, 3000 and 6. Free caps are the `AI_*` settings. | Optional | Environment only |
+| `PREMIUM_PHOTO_QUOTA_BYTES` | Premium shared-photo storage per person. Default 53687091200 (50 GB). | Optional | Environment only |
 | `PHOTO_MAX_BYTES` | Largest single shared photo. Default 41943040 (40 MB). | Optional | Environment only |
 | `UPLOAD_DIR` | Where uploads go on disk when Supabase Storage is not configured (local development). | Optional | Environment only |
 | `DEV_LOGIN_ENABLED` | Allows email-only dev login. Default true, but it only works when `ENVIRONMENT=development`. | Optional | `.env` locally |
@@ -344,4 +348,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit bcb1750 + uncommitted.*

@@ -32,6 +32,7 @@ One page per feature. Copy an existing page for the template (summary, What it d
 | [Time zones](time-zones.md) | Every booking keeps its real moment in time plus the zone of each end, and "today" follows the traveller's phone. |
 | [Tools](tools.md) | A packing list, a trip budget, who owes what, clocks and a currency converter, all in one screen per trip. |
 | [Travel Spaces](travel-spaces.md) | One home for everything about a trip: dates, bookings, stays, people and costs, from a first idea to a finished journey. |
+| [Premium and costs](premium-and-costs.md) | Free and premium plans with server-enforced limits, a Plan and usage screen and an owner-only cost view. |
 | [Trip Members and Roles](trip-members-and-roles.md) | Share a trip with friends and family and decide, person by person, who can look, who can suggest and who can change things. |
 | [Trip suggestions](trip-suggestions.md) | The app notices bookings that belong together and offers to create a trip for them. |
 | [Usernames](usernames.md) | Pick a short handle so friends can find and add you. |

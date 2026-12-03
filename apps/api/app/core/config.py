@@ -51,6 +51,16 @@ class Settings(BaseSettings):
     ai_price_input_per_m: float | None = None
     ai_price_output_per_m: float | None = None
 
+    # Plans (PRD v4 A11). Free limits are the settings above; premium limits are these.
+    # The webhook (and the cost view) are off until a secret is set; a payment provider such as
+    # RevenueCat calls the webhook with it after a purchase.
+    plan_webhook_secret: str | None = None
+    free_max_spaces: int = 5
+    premium_ai_daily_request_limit: int = 150
+    premium_ai_monthly_request_limit: int = 3000
+    premium_ai_monthly_spend_cap_usd: float = 6.0
+    premium_photo_quota_bytes: int = 50 * 1024**3
+
     upload_dir: str = "./var/uploads"
     # Private Supabase Storage bucket for wallet files. Set both to store files off-server.
     supabase_service_key: str | None = None

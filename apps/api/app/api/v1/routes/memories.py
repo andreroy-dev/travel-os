@@ -8,13 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import CurrentUser, DbSession
 from app.api.ownership import owned
 from app.api.permissions import Role, require_space, role_in_space
-from app.core.config import get_settings
 from app.core.errors import AppError
 from app.memory_schemas import JournalIn, JournalOut, PhotoIn, PhotoOut
 from app.models import User
 from app.models.entities import TravelSpace
 from app.models.memories import JournalNote, MemoryPhoto
-from app.services import photo_files
+from app.services import photo_files, plans
 from app.services.audit import record_audit
 
 router = APIRouter()
@@ -94,7 +93,7 @@ def used_bytes(session, user_id: UUID) -> int:
 @router.get("/memories/storage")
 def storage_usage(user: CurrentUser, session: DbSession) -> dict:
     """How much of the free photo storage the caller's shared originals use."""
-    limit = get_settings().photo_quota_bytes
+    limit = plans.limits(session, user.id).photo_quota_bytes
     used = used_bytes(session, user.id)
     return {"used_bytes": used, "limit_bytes": limit, "remaining_bytes": max(limit - used, 0)}
 
@@ -122,9 +121,9 @@ async def upload_photo(
     raw = await file.read()
     photo_files.check_size(raw)
     content_type = photo_files.sniff(raw)
-    limit = get_settings().photo_quota_bytes
+    limit = plans.limits(session, user.id).photo_quota_bytes
     if used_bytes(session, user.id) + len(raw) > limit:
-        raise AppError(413, "You have used all of your photo storage. Remove some shared photos to add more.")
+        raise AppError(413, "You have used all of your photo storage. Remove some shared photos or upgrade to add more.")
     sha = photo_files.digest(raw)
     if session.scalar(select(MemoryPhoto.id).where(MemoryPhoto.travel_space_id == space.id, MemoryPhoto.sha256 == sha)):
         raise AppError(409, "That photo is already shared on this trip.")

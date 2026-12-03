@@ -7,7 +7,7 @@
 - The **original file** is uploaded and stored byte for byte. A person saving it to their phone gets an identical file (same quality, same bytes). A small preview is used only for the grid.
 - Photos can be viewed **by place** or **by day**, opened full size (with who shared it and the file size), saved to the phone ("Save to my phone" for one, **Select** then "Save N to phone" or "Save all to phone" for many) and shown on the trip map.
 - A photo can be removed by the person who shared it or the trip owner. Removing deletes it for everyone; the person's own gallery copy is untouched.
-- Each person has a storage allowance for what they share (default 2 GB); the screen shows used and total. Over it, sharing stops with a message.
+- Each person has a storage allowance for what they share (default 2 GB on the free plan, 50 GB on Premium); the screen shows used and total. Over it, sharing stops with a message.
 - Members can **leave** a trip (button on the trip page and on People) and choose whether to take the photos they shared with them.
 - You can write a dated journal note ("Today's note"). Nothing is analysed; the AI companion can use captions and notes, not the pictures.
 - See [Storage and costs](../../STORAGE_AND_COSTS.md) for how files are stored and what they cost.
@@ -28,7 +28,7 @@
 Known gaps:
 - The home screen still runs a metadata-only sync (no files) when access was already granted; it never uploads photos.
 - No caption or album editing in the app; notes only for today.
-- Not built: retention after a trip ends, premium storage tiers, videos, bulk "download as zip", resumable uploads.
+- Not built: retention after a trip ends, videos, bulk "download as zip", resumable uploads.
 - Not yet tried on a phone: iCloud-only originals, large HEIC files and the Save flow need a real-device check.
 
 ## Screens and components
@@ -74,4 +74,4 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 ## Related
 [Map](map.md), [AI companion](ai-companion.md), [Home dashboard](home-dashboard.md), [Travel spaces](travel-spaces.md), [Trip members and roles](trip-members-and-roles.md)
 
-*Last reviewed: 2026-12-04 against commit 3448be6 plus uncommitted shared-photo changes.*
+*Last reviewed: 2026-12-04 against commit bcb1750 + uncommitted.*

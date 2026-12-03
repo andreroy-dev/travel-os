@@ -198,5 +198,6 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*
+*Last reviewed: 2026-12-04 against commit bcb1750 + uncommitted.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
+| 26 | `c8e2a4f6b1d3` user plans | 2026-12-04 | Adds `plan` (free default), `plan_until` and `plan_source` to users. Set only by the plan webhook. |

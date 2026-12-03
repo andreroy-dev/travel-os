@@ -47,6 +47,9 @@ Per-user, a full 2 GB quota costs about **$0.03 to $0.04 per month** to store. T
 
 Not worth doing: recompressing originals (saves 30 to 60% but breaks the identical-quality promise), or deleting photos silently.
 
+## Built: quota follows the plan
+Premium raises the per-person photo quota (`PREMIUM_PHOTO_QUOTA_BYTES`, 50 GB); see [Premium and costs](product/features/premium-and-costs.md). `GET /admin/costs` reports stored bytes and an estimated storage cost.
+
 ## Open items
 - Premium limits and prices depend on the A11 subscription work.
 - Retention after trip end is a product decision not yet built.

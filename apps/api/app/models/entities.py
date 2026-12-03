@@ -143,6 +143,10 @@ class User(Base):
     supabase_user_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     # Private local part of the forwarding address. Random, so it can be replaced if it leaks.
     forward_token: Mapped[str | None] = mapped_column(String(32), unique=True)
+    # Subscription (PRD v4 A11). Set only by the payment webhook; `plan_until` empty means no end date.
+    plan: Mapped[str] = mapped_column(String(20), default="free", server_default="free")
+    plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    plan_source: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
