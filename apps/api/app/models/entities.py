@@ -171,6 +171,8 @@ class UserPreference(Base):
     accommodation_preferences: Mapped[list] = mapped_column(JSON, default=list)
     accessibility_notes: Mapped[str | None] = mapped_column(Text)
     notifications_enabled: Mapped[bool] = mapped_column(default=True)
+    # Wallet documents are deleted this many days after their expiry date. None keeps them.
+    document_retention_days: Mapped[int | None] = mapped_column(default=None)
     # Onboarding profile (PRD v3 C1). Countries are ISO 3166-1 alpha-2.
     home_country: Mapped[str | None] = mapped_column(String(2))
     residency_country: Mapped[str | None] = mapped_column(String(2))
@@ -180,6 +182,22 @@ class UserPreference(Base):
     climate: Mapped[str | None] = mapped_column(String(16))
     available_time: Mapped[str | None] = mapped_column(String(32))
     provider_priority: Mapped[str | None] = mapped_column(String(16))
+    # Planning inputs collected by the onboarding flow (PRD v4 section 3.1).
+    home_city: Mapped[str | None] = mapped_column(String(80))
+    nearest_airport: Mapped[str | None] = mapped_column(String(8))
+    travelling_party: Mapped[str | None] = mapped_column(String(16))
+    group_size: Mapped[int | None] = mapped_column()
+    trip_length: Mapped[str | None] = mapped_column(String(16))
+    date_flexibility: Mapped[str | None] = mapped_column(String(16))
+    nightly_spend: Mapped[int | None] = mapped_column()
+    stay_priority: Mapped[str | None] = mapped_column(String(16))
+    flight_stops: Mapped[str | None] = mapped_column(String(16))
+    flight_times: Mapped[list | None] = mapped_column(JSON, default=list)
+    preferred_airlines: Mapped[list | None] = mapped_column(JSON, default=list)
+    flight_sort: Mapped[str | None] = mapped_column(String(16))
+    preferred_providers: Mapped[list | None] = mapped_column(JSON, default=list)
+    # Last onboarding step reached, so the flow resumes where it stopped.
+    onboarding_step: Mapped[int | None] = mapped_column()
 
     user: Mapped[User] = relationship(back_populates="preference")
 
@@ -712,6 +730,9 @@ class SlotOption(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     currency: Mapped[str | None] = mapped_column(String(3))
+    provider: Mapped[str | None] = mapped_column(String(64))
+    url: Mapped[str | None] = mapped_column(String(1000))
+    price_observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     suggested_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )

@@ -177,3 +177,22 @@ def test_booked_label_after_linking_booking():
         assert b.status_code in (200, 201), b.text
         r = c.post(f"{API}/slots/{slot['id']}/book", json={"booking_id": b.json()["id"]}, headers=owner).json()
         assert r["label"] == "Booked"
+
+
+def test_suggest_a_provider_listing_to_a_trip():
+    with TestClient(create_app()) as client:
+        owner = _login(client, "sug-owner@travelos.test")
+        space = _trip(client, owner)
+        body = {"kind": "stay", "title": "Hotel Sacher", "provider": "Booking.com", "url": "https://www.booking.com/hotel/x",
+                "estimated_cost": "180", "currency": "eur"}
+        first = client.post(f"{API}/travel-spaces/{space}/suggest", json=body, headers=owner)
+        assert first.status_code == 201, first.text
+        second = client.post(f"{API}/travel-spaces/{space}/suggest", json={**body, "title": "Pension Wild"}, headers=owner)
+        slot = second.json()
+        assert len(slot["options"]) == 2  # reused the same open decision
+        opt = slot["options"][0]
+        assert opt["provider"] == "Booking.com" and opt["currency"] == "EUR" and opt["price_observed_at"]
+        bad = client.post(f"{API}/travel-spaces/{space}/suggest", json={**body, "url": "javascript:alert(1)"}, headers=owner)
+        assert bad.status_code == 422
+        stranger = _login(client, "sug-stranger@travelos.test")
+        assert client.post(f"{API}/travel-spaces/{space}/suggest", json=body, headers=stranger).status_code in (403, 404)

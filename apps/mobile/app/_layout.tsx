@@ -8,7 +8,7 @@ import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import SignInScreen from '@/app/sign-in';
-import { serif, theme } from '@/components/ui';
+import { theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { onboardingWasSkipped } from '@/lib/onboarding';
 import { registerForPush } from '@/lib/push';
@@ -92,7 +92,7 @@ function RootNavigator() {
           headerStyle: { backgroundColor: theme.paper },
           headerShadowVisible: false,
           headerTintColor: theme.ink,
-          headerTitleStyle: { fontFamily: serif, fontSize: 18 },
+          headerTitleStyle: { fontSize: 18, fontWeight: '700' },
           contentStyle: { backgroundColor: theme.paper },
           headerBackTitle: Platform.OS === 'ios' ? 'Back' : undefined,
           animation: 'slide_from_right',

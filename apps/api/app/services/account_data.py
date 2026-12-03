@@ -27,6 +27,7 @@ from app.models.living import Expense, LocalEvent, LocalService, MonthlyBudget, 
 from app.models.memories import JournalNote, MemoryPhoto
 from app.models.tools import PackingItem, TripBudget
 from app.models.wallet import EmergencyContact, TravelDocument
+from app.services import doc_crypto
 from app.services import document_files
 from app.services.gmail import revoke_google_access
 
@@ -50,6 +51,14 @@ def _row(record) -> dict:
         for column in inspect(record).mapper.column_attrs
         if column.key not in _PRIVATE_COLUMNS
     }
+
+
+def _document_row(doc: TravelDocument) -> dict:
+    """The export carries the readable number, never the stored ciphertext."""
+    row = _row(doc)
+    row.pop("reference_enc", None)
+    row["reference"] = doc_crypto.decrypt_text(doc.user_id, doc.reference_enc) if doc.reference_enc else doc.reference
+    return row
 
 
 def export_account(session: Session, user: User) -> dict:
@@ -96,7 +105,7 @@ def export_account(session: Session, user: User) -> dict:
         "visa_spans": rows(VisaSpan),
         "memory_photos": rows(MemoryPhoto),
         "journal_notes": rows(JournalNote),
-        "travel_documents": rows(TravelDocument),
+        "travel_documents": [_document_row(d) for d in session.scalars(select(TravelDocument).where(TravelDocument.user_id == user.id)).all()],
         "emergency_contacts": rows(EmergencyContact),
         "packing_items": rows(PackingItem),
         "trip_budgets": rows(TripBudget),

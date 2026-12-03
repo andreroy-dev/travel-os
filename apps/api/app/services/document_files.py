@@ -1,6 +1,6 @@
 """Private storage for uploaded travel documents (passport scans, insurance PDFs, permits).
 
-Files are only ever served to their owner through an authenticated endpoint. Two backends:
+Files are encrypted per user (services/doc_crypto.py) before they are stored, and only served through an authenticated endpoint to their owner or a person the owner granted. Two backends:
 - local disk under UPLOAD_DIR/documents/<user id>/ (development, tests);
 - a private Supabase Storage bucket, used when SUPABASE_URL and SUPABASE_SERVICE_KEY are set
   (hosted servers lose local disk on every deploy, so production must use this).
@@ -14,6 +14,7 @@ import httpx
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.services import doc_crypto
 
 MAX_BYTES = 15 * 1024 * 1024
 ALLOWED = {
@@ -71,19 +72,25 @@ def save(user_id: uuid.UUID, raw: bytes, declared: str | None, name: str) -> tup
     if len(raw) > MAX_BYTES:
         raise AppError(413, "Files can be up to 15 MB.")
     content_type = _kind(raw, declared, name)
+    size = len(raw)
+    raw = doc_crypto.encrypt_bytes(user_id, raw)
     key = f"{user_id.hex}/{uuid.uuid4().hex}{ALLOWED[content_type]}"
     if _remote():
         _check(
-            httpx.post(_object_url(key), content=raw, headers={**_headers(), "Content-Type": content_type}, timeout=30),
+            httpx.post(_object_url(key), content=raw, headers={**_headers(), "Content-Type": "application/octet-stream"}, timeout=30),
             "upload",
         )
     else:
         (_root() / user_id.hex).mkdir(parents=True, exist_ok=True)
         (_root() / key).write_bytes(raw)
-    return key, content_type, len(raw)
+    return key, content_type, size
 
 
 def read(key: str) -> bytes:
+    return doc_crypto.decrypt_bytes(uuid.UUID(key.split("/")[0]), _read_raw(key))
+
+
+def _read_raw(key: str) -> bytes:
     if _remote():
         response = httpx.get(_object_url(key), headers=_headers(), timeout=30)
         if response.status_code == 404:

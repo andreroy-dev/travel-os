@@ -1,0 +1,82 @@
+# Travel Spaces
+> One home for everything about a trip: dates, bookings, stays, people and costs, from a first idea to a finished journey.
+
+## What it does (for users)
+- A Travel Space is a trip, a long stay or a move abroad. You create one by giving it a name; everything else (dates, destination) can wait.
+- You can say the trip is "Just me" or "With others". Group-only features (shared expenses, people, decisions, activity) only appear on trips marked as a group.
+- If you do not know the dates yet, pick an approximate month ("Still planning? Pick a month").
+- The trip hub shows a hero line ("In 12 days", "Day 3 of 10", "Around March", "No dates yet"), quick actions (Add booking, Import, Add travel, Sync Gmail) and tiles for each area of the trip.
+- Trips can be archived (hidden from the list, nothing deleted) and restored later. Two trips can be merged into one.
+- The trip status (planning, upcoming, active, completed) follows the dates on its own.
+
+## How it works
+- **Kinds:** holiday, long_stay, relocation, open_ended, business, other. **Statuses:** planning, upcoming, active, paused, completed, archived.
+- **Status from dates** (`services/space_status.py`): no start date gives planning; start after today gives upcoming; end before today gives completed; otherwise active. The list call rolls statuses forward and saves any change. Only upcoming and active trips are rolled; planning, paused, completed and archived are never changed automatically, and an active trip never goes back to upcoming.
+- **Creating:** the creator becomes an owner `TripMember`. The destination is found or created by name and country code. `approx_month` ("YYYY-MM") is only kept when there is no start date. Dates must be in order.
+- **Editing (PATCH):** needs editor role. `title`, `kind` and `status` cannot be set to null (422). Setting `is_group` to false on a trip with more than one member row fails with 409 "This trip already has other people on it."
+- **Archive and restore:** owner only. Archive sets status to archived and deletes nothing. `DELETE /travel-spaces/{id}` does the same as archive (204). Restore sets the status back from the dates.
+- **Merge:** the owner of both trips can bring one trip (`from_space_id`) into another. It moves the source owner's bookings, stays, journeys, itinerary items and conversations, and saved places (a saved place already at that location in the target is dropped). Target dates widen to cover both trips, the target takes the source destination if it has none, and the source is archived. Same trip on both sides gives 422.
+- **Permissions:** reads need viewer, writes need editor, owner-only actions are listed in the API table. A non-member gets 404; a member with too low a role gets 403.
+- **Summary:** `GET /travel-spaces/{id}/summary` returns the live hub counts, plus a document count (documents in this trip or with no trip) and booked costs.
+- **Known gaps:**
+  - Merge does not move members, decision slots, shared-ledger expenses or invites, and it is not written to the activity feed.
+  - `ledger_currency` on the model is a legacy column and is not used.
+  - Saved places and destinations have their own routes (see Map and Discover).
+
+## Screens and components
+- `apps/mobile/app/(tabs)/trips.tsx`: list of trips with a filter, an archived view with restore, "Join a trip with an invite link" and Connect Gmail.
+- `apps/mobile/app/new-space.tsx`: the name-first create form ("Just me" / "With others" toggle at creation only, Starts/Ends date fields with "Not decided yet", month pills when there is no start date). It shows Gmail-based trip suggestions on create, and is reused in edit mode (PATCH).
+- `apps/mobile/app/merge-space.tsx`: pick a trip to bring into the current one (archived trips included).
+- `apps/mobile/app/spaces/[id].tsx` and `apps/mobile/components/SpaceHub.tsx`: the hub. Tiles are Expenses, Trip expenses, People, Decisions, Activity, Map, Packing, Documents, Memories and Local life / Visa and costs. The last uses "Local life" for long_stay, relocation, open_ended trips or any trip longer than 21 days. An archived trip shows "Hidden from your trips. Everything inside it is kept."
+
+## API
+All paths are prefixed with `/api/v1`.
+
+| Method | Path | Purpose | Who may call |
+|---|---|---|---|
+| GET | `/travel-spaces?archived=false` | List trips you own or have joined (`archived=true` lists only archived), ordered by start date then created | Signed-in user |
+| POST | `/travel-spaces` | Create a trip (also adds the owner member) | Signed-in user |
+| GET | `/travel-spaces/{id}` | One trip | Viewer and above |
+| PATCH | `/travel-spaces/{id}` | Edit title, kind, status, dates, summary, approx month, destination, is_group | Editor and above |
+| POST | `/travel-spaces/{id}/merge` | Merge `from_space_id` into this trip | Owner of both trips |
+| DELETE | `/travel-spaces/{id}` | Archive (204) | Owner |
+| POST | `/travel-spaces/{id}/archive` | Archive (204) | Owner |
+| POST | `/travel-spaces/{id}/restore` | Restore an archived trip | Owner |
+| GET | `/travel-spaces/{id}/summary` | Hub counts, documents, booked costs | Viewer and above |
+
+## Data
+- Model `TravelSpace` (table `travel_spaces`): id, user_id (creator), title (200), kind, status, start_date, end_date, destination_id, summary, approx_month (String 7), ledger_currency (legacy, unused), is_group, created_at, updated_at.
+- `TripMember` links people to a trip (see Trip members and roles). The creator is always treated as owner even without a member row.
+- Migrations in `apps/api/migrations/versions`: `c767c642008b` (initial), `a7d1f5b9c3e6` (approx_month), `e9c3b7a5d1f2` (is_group), `b8e2a6c4d0f7` (ledger_currency).
+
+## Settings
+n/a. No environment variables are specific to this feature.
+
+## Tests
+- `apps/api/tests/test_trip_members.py`: access rules by role on trips.
+- `apps/api/tests/test_stay_coverage.py`: restoring an archived trip sets the status from the dates.
+- `apps/api/tests/test_e2e_sanity.py` and `test_v1_connections.py`: end-to-end create, read and hub calls.
+
+## History
+- 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
+- 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
+- fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
+- d719058 2026-11-24 Fix bugs found in a full sanity pass and add an end-to-end test of every module.
+- 9482baa 2026-11-25 Connect several Gmail inboxes, fix gallery photos in Memories, use the traveller's local date.
+- 8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.
+- 95d589e 2026-11-29 Add mobile screens for people, invite sharing and joining, shared decisions with voting, and the activity feed, with hub tiles and notification routes.
+- 10a3593 2026-11-29 Make creating a trip effortless: name-only form, modal dates with approximate month, and Gmail-based trip suggestions.
+- 62c3d66 2026-11-29 Add group vs solo trips and a Splitwise-style Trip expenses screen.
+- 662e5b6 2026-12-02 Fix the 2 December test findings: sync sanity checks, expense splits, place on home, usernames and a cleaner profile.
+
+## Related
+- [Itinerary and stay gaps](itinerary-and-stay-gaps.md)
+- [Journeys and stays](journeys-and-stays.md)
+- [Trip members and roles](trip-members-and-roles.md)
+- [Invites](invites.md)
+- [Home dashboard](home-dashboard.md)
+- [Bookings](bookings.md)
+- [Trip suggestions](trip-suggestions.md)
+- [Map](map.md)
+
+*Last reviewed: 2026-12-02 against commit 662e5b6.*

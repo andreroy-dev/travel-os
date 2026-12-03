@@ -37,7 +37,7 @@ export default function TabLayout() {
           borderTopColor: theme.line,
           height: Platform.OS === 'ios' ? 88 : 64,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
         sceneStyle: { backgroundColor: theme.paper },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('house.fill') }} />
@@ -56,8 +56,10 @@ export default function TabLayout() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginBottom: 18,
+                borderWidth: 4,
+                borderColor: theme.paper,
               }}>
-              <SymbolView name="sparkles" tintColor="#fff" size={24} />
+              <SymbolView name="sparkles" tintColor={theme.ink} size={24} />
             </View>
           ),
         }}

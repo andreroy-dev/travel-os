@@ -281,13 +281,13 @@ Each phase is done only when its new tests pass, the full suite is green and the
 | # | Phase | Status |
 |---|---|---|
 | 1 | Booking identity fields | Done |
-| 2 | Profile and onboarding fields. Gap to close: preferred currency, language, time zone, budget, interests, food and accessibility (C1) | Built, C1 fields to add |
-| 3 | Permission helper and trip members (owner, editor, contributor, viewer). Includes the D3 rule: a member who leaves keeps personal copies of bookings they imported | In progress |
-| 3b | Identity-document protection: per-user encryption, masked values, biometric view, per-document grants, retention and one-tap delete, no passport images sent to AI unless the user asks | Planned |
-| 4 | Audit log | Planned |
-| 5 | Invites, suggestions and votes (owner breaks ties) | Planned |
-| 6 | Expense ledger: one trip currency, rate stored at entry, balances by member | Planned |
-| 7 | Remaining ingestion paths, plus email-security handling (A5): discard raw bodies, quarantine unsafe attachments, flag unauthenticated senders | Planned |
+| 2 | Profile and onboarding fields. Gap to close: preferred currency, language, time zone, budget, interests, food and accessibility (C1) | Built: the C1 fields (currency, language, time zone, budget, interests, food, accessibility) are in the API and the Travel profile card |
+| 3 | Permission helper and trip members (owner, editor, contributor, viewer). Includes the D3 rule: a member who leaves keeps personal copies of bookings they imported | Built (members, roles, leave and remove; confirm the D3 rule by hand) |
+| 3b | Identity-document protection: per-user encryption, masked values, biometric view, per-document grants, retention and one-tap delete, no passport images sent to AI unless the user asks | Built: encryption, masking, grants, audit, retention, biometric lock, app grants screen (biometric flow not yet tried on a device) |
+| 4 | Audit log | Built (record_audit across members, wallet, trips; Activity feed screen) |
+| 5 | Invites, suggestions and votes (owner breaks ties) | Built (invites, decisions, voting, tie reminders) |
+| 6 | Expense ledger: one trip currency, rate stored at entry, balances by member | Built (ledger, settle-up, Split costs screen) |
+| 7 | Remaining ingestion paths, plus email-security handling (A5): discard raw bodies, quarantine unsafe attachments, flag unauthenticated senders | Mostly built: sender authentication (SPF/DKIM/DMARC), held mail for unconfirmed senders with a one-week purge, attachments read for text only and never stored. Not verified: an explicit unsafe-attachment quarantine |
 | 8a | Provider bridge: adapter interface, capability matrix, routing | Planned |
 | 8b | Discovery and Path B/C | Planned |
 | 8c | Part N features | Planned |

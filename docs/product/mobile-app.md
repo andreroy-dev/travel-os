@@ -1,0 +1,272 @@
+# Travel OS mobile app (apps/mobile)
+
+This page describes the Expo / React Native app in `apps/mobile`, based only on the code at the commit named at the bottom. Where the code did not settle a detail, it is marked **Unclear** or **Not verified**. No secrets or IDs are recorded here; settings are named, not valued.
+
+## 1. Overview
+
+- Framework: Expo SDK 58 (`expo ~58.0.26`), React 19.3, React Native 0.88, `expo-router ~58.0.32` with typed routes on, TypeScript ~6.0 in strict mode. Path alias `@/*` maps to the `apps/mobile` root.
+- Web is supported through `react-native-web` (Metro bundler, single-page output), but the map and some native features are placeholders or no-ops there (see section 8).
+- Routes live in `apps/mobile/app/` (not `src/app/`; see section 15).
+- The app talks to the Travel OS API under `/api/v1` with a Bearer token. Sign-in is Supabase; a developer email-only login exists for local work.
+- Light mode only (`userInterfaceStyle: light`).
+
+## 2. Conventions from `apps/mobile/CLAUDE.md` and `AGENTS.md`
+
+`CLAUDE.md` contains only an include of `AGENTS.md`. `AGENTS.md` is the standard Expo template. It sets these rules:
+
+- Do not trust memory for Expo APIs. Check the installed Expo major version (58) and read the matching docs (`docs.expo.dev/versions/v58.0.0/`, `docs.expo.dev/llms.txt`).
+- Install packages with `npx expo install` (use `bunx` if a `bun.lock` exists).
+- Use Expo Router for all navigation. Keep non-route code outside the routes directory.
+- Use EAS for build, submit and update, run as `npx eas-cli@latest` (or `bunx eas-cli`).
+- Do not hand-edit `ios/` or `android/` (Continuous Native Generation). Configure native behaviour in `app.json` and config plugins.
+- Expo Go only bundles some native modules. A library with its own native code needs a development build.
+- Prefer Expo modules.
+- Run lint and type-check before calling a task done (commands in section 14).
+
+## 3. Navigation structure
+
+The root layout is `app/_layout.tsx`. It wraps everything in `SafeAreaProvider` and `SessionProvider` on a paper-coloured background, loads the SpaceMono font and holds the splash screen until the font is ready.
+
+Stack options: paper header with no shadow, serif 18pt title, `slide_from_right` for 280 ms, swipe-back gestures on (full-screen gesture on iOS).
+
+Presentation per screen:
+
+| Screen | Presentation |
+|---|---|
+| `(tabs)`, `sign-in`, `auth-callback`, `spaces/[id]`, `map` | header hidden |
+| `new-space`, `new-booking`, `import-confirmation` | modal, slides from bottom |
+| `add-journey`, `add-stay`, `invite/[token]`, `join` | modal |
+| `document/[id]` | full-screen modal, header hidden |
+| `onboarding` | header hidden (full-screen teal flow) |
+| others | titled headers (Notifications, Expenses, Trip expenses, Bookings, Merge spaces, Living, Booking) |
+
+Tab bar (`app/(tabs)/_layout.tsx`): five tabs. Home (house icon), Discover (magnifier), a centre Companion tab (sparkles in a 56 px clay circle, no title), Trips (briefcase), Profile (person). Active tint is moss green, inactive is muted grey. White bar, 88 high on iOS and 64 elsewhere. Icons are `SymbolView` with a spring scale that respects the reduced-motion setting.
+
+Other app-level files:
+
+- `app/+html.tsx`: web-only HTML shell (viewport meta, scroll-view style reset, hidden body overflow, `#f3efe6` background).
+- `app/+not-found.tsx`: template not-found screen with a link to `/`.
+
+### 3.1 Tab screens
+
+All API paths below are under `/api/v1`.
+
+| Route | File | Purpose | Main API calls |
+|---|---|---|---|
+| `/` (Home) | `app/(tabs)/index.tsx` | Dashboard: situation panel, reminders strip, bell to notifications, shortcuts, current trip, booking categories that open `/trip-bookings`. Also schedules local reminder notifications and runs a throttled background photo sync for the current trip. | `GET /dashboard` (cached as `home:<token>`), `GET /reminders`, `GET /preferences` |
+| `/discover` | `app/(tabs)/discover.tsx` | Stay-gap finder, saved listings, provider inventory search, "Save a link". | `GET /travel-spaces`, `GET /saved-listings`, `GET /inventory/search`, `GET /travel-spaces/{id}/coverage`, `POST /saved-listings` (inferred from the save flow), `POST /saved-listings/{id}/open` |
+| `/companion` | `app/(tabs)/companion.tsx` | AI Travel Companion chat. The assistant proposes an action (add stay, add plan, save place); the user confirms and the app writes it. | `POST /ai/chat` (sends message, `conversation_id`, `travel_space_id`; returns reply and optional proposal), `GET /travel-spaces`, then on confirm `POST /stays`, `POST /itinerary/plans`, `POST /saved-places` |
+| `/trips` | `app/(tabs)/trips.tsx` | List of Travel Spaces (active and archived), restore, Connect Gmail, "Join a trip with an invite link" (opens `/join`). | `GET /travel-spaces`, `GET /travel-spaces?archived=true` (cached as `trips:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological&travel_space_id=`, `POST /travel-spaces/{id}/restore` |
+| `/profile` | `app/(tabs)/profile.tsx` | Account, travel profile, notifications toggle, Gmail, forwarding address, import, wallet, tools, data export, account delete (double confirmation). | `GET`/`DELETE /users/me`, `GET /users/me/forwarding`, `GET /integrations/gmail`, `GET`/`PUT /preferences`, `GET /users/me/export` (shared through the share sheet) |
+
+### 3.2 Stack screens
+
+| Route | File | Purpose | Main API calls |
+|---|---|---|---|
+| `/sign-in` | `app/sign-in.tsx` | Sign in: Apple (iOS), Google OAuth, email one-time code, and a Developer sign-in when the API allows it. | `GET /auth/config` (dev-login flag); everything else goes through Supabase |
+| `/onboarding` | `app/onboarding.tsx` | 16 animated single-question steps (home country, city and airport are dependent dropdowns; currency comes before nightly spend; teal, coral progress bar, Back, Skip, Continue), each answer saved immediately with the step number for resume; ends with Setting up and You are set screens. Tokens: teal #176B61, coral #FF8A65, cream #F5F5ED. Home country and passport are needed for `onboarding_complete`. Can be skipped until the app is closed. Profile shows a summary card with Edit that reopens it. | `GET`/`PUT /preferences` |
+| `/auth-callback` | `app/auth-callback.tsx` | Landing for `travelos://auth-callback`; redirects to `/`. | none |
+| `/join` | `app/join.tsx` | Paste an invite link or code, then replaces to `/invite/{code}`. | none |
+| `/invite/[token]` | `app/invite/[token].tsx` | Preview and accept an invite. Says the joiner joins as a viewer. 404 and 410 show friendly messages. On accept, goes to `/spaces/{id}`. | `GET /invites/{code}`, `POST /invites/{code}/accept` |
+| `/new-space` | `app/new-space.tsx` | Create or edit a trip (Travel Space). | `GET /travel-spaces/{id}`, `POST /travel-spaces` (create), `/travel-spaces/{id}` (edit; method inferred as PATCH, not verified) |
+| `/spaces/[id]` | `app/spaces/[id].tsx` | Space hub: calendar, bookings by section, itinerary, coverage gaps, Gmail sync, archive/restore, dismiss prompts. Uses BookingReviews, TripSuggestions, SpaceCalendar, SpaceHub, SpacePlaces, StaySearchSheet. | `GET /travel-spaces/{id}`, `/coverage`, `/summary` (cached as `space:<id>:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological`, `GET /integrations/gmail`, `POST /integrations/gmail/sync?travel_space_id=`, `POST /travel-spaces/{id}/archive`, `/restore`, `/prompts/dismiss`, `DELETE /itinerary/plans/{id}`, `/journeys/{id}`, `/stays/{id}` |
+| `/new-booking` | `app/new-booking.tsx` | Add or edit a booking. | `POST`/`PATCH /bookings`, `GET /bookings/{id}`, `GET /travel-spaces` |
+| `/bookings/[id]` | `app/bookings/[id].tsx` | Booking detail with its sources. | `GET`/`DELETE /bookings/{id}` |
+| `/trip-bookings` | `app/trip-bookings.tsx` | All bookings of one category, optionally for one trip. | `GET /bookings` (optional `travel_space_id`) |
+| `/import-confirmation` | `app/import-confirmation.tsx` | Import a booking: paste text, or pick a PDF, text, `.eml` file or a photo. | `POST /emails/import`, `POST /documents` (multipart, via `uploadDocument`) |
+| `/gmail` | `app/gmail.tsx` | Manage connected Gmail inboxes. | `GET /integrations/gmail`, `POST /integrations/gmail/connect` (via `connectGmail` and the in-app browser), `DELETE /integrations/gmail/{id}` |
+| `/add-journey` | `app/add-journey.tsx` | Add a flight, train or similar journey. | `POST /journeys` |
+| `/add-stay` | `app/add-stay.tsx` | Add a stay. | `POST /stays` |
+| `/merge-space` | `app/merge-space.tsx` | Merge one trip into another. | `GET /travel-spaces` (including archived), `GET /travel-spaces/{id}`, `POST /travel-spaces/{id}/merge` |
+| `/expenses` | `app/expenses.tsx` | Private spending, exchange totals and a trip summary. | `GET`/`POST`/`DELETE /living/expenses`, `GET /living/exchange`, `GET /travel-spaces`, `GET /travel-spaces/{id}/summary`, `GET /preferences` (cached as `expenses:<space>:<scope>:<token>`) |
+| `/ledger/[id]` | `app/ledger/[id].tsx` | Shared trip expenses, Splitwise style, with settle and undo. | `/travel-spaces/{id}/ledger` and other mutation paths under it, plus `/members`. **Not verified:** exact mutation paths and methods. |
+| `/living/[id]` | `app/living/[id].tsx` | Living-abroad space: budget, recurring costs, events, services, neighbourhoods, expenses, visa logs. | `/living/summary`, `/living/budget`, `/living/events`, `/living/expenses`, `/living/neighbourhoods`, `/living/recurring`, `/living/services`, `/living/visa-logs` and `/living/visa-logs/{id}/spans`, `GET /bookings`, `GET /travel-spaces/{id}` |
+| `/memories/[id]` | `app/memories/[id].tsx` | Trip photos and day notes, with gallery sync. | `GET /memories?travel_space_id=`, `POST /memories/notes`, `POST /memories/photos` (via `syncTripPhotos`), `DELETE /memories/photos/{id}`, `GET /travel-spaces/{id}` |
+| `/people/[id]` | `app/people/[id].tsx` | Members, roles, invites, leave the trip. Shares an invite with the system share sheet. | `GET /travel-spaces/{id}/members`, `GET`/`POST /travel-spaces/{id}/invites`, `DELETE /travel-spaces/{id}/invites/{id}`, `PATCH`/`DELETE /travel-spaces/{id}/members/{userId}`, leave under `/travel-spaces/{id}/leave` (method **not verified**) |
+| `/decisions/[id]` | `app/decisions/[id].tsx` | Decision slots with options and votes (suggest, vote, book, close). | `GET /travel-spaces/{id}/slots`, `GET /travel-spaces/{id}/members`, plus POST mutations under slots (exact paths **not verified**) |
+| `/activity/[id]` | `app/activity/[id].tsx` | Activity feed for a trip. | `GET /travel-spaces/{id}/activity` |
+| `/map` | `app/map.tsx` | Native map of bookings, saved places and photos, with a list. Opens Google Maps for directions. | `GET /map/points`, `GET /travel-spaces`, `PATCH /bookings/{id}`, `PATCH /saved-places/{id}/location` |
+| `/wallet` | `app/wallet.tsx` | Emergency wallet: documents, contacts, visa logs. | `GET`/`POST /wallet/documents`, `GET`/`POST /wallet/contacts`, `GET /living/visa-logs`, `POST /wallet/documents/upload` (via `uploadWalletFile`); cached as `wallet:<token>` |
+| `/document/share/[id]` | `app/document/share/[id].tsx` | Owner picks which trip companions can open a document. | `GET /wallet/companions`, `GET`/`PUT`/`DELETE /wallet/documents/{id}/grants[/{user}]` |
+| `/document/[id]` | `app/document/[id].tsx` | Biometric-locked. Full-screen document viewer that works offline through a local copy; shareable with `expo-sharing`. | `GET /wallet/documents/{id}/reference`, `GET /wallet/documents`, `GET /wallet/documents/{id}/file`, `DELETE /wallet/documents/{id}` |
+| `/tools` | `app/tools.tsx` | Packing list, trip budget, currency convert, settlement, world clocks. | `/packing`, `/trip-budgets`, `/fx/convert`, `/living/exchange`, `/settlement`, `GET /bookings`, `GET /travel-spaces`, `GET /preferences` (cached as `tools-trips:<token>` and `tools:<space>:<token>`) |
+| `/notifications` | `app/notifications.tsx` | Notification inbox. Tapping an item routes by type (section 11). | `GET /notifications`, `POST /notifications/{id}/read` |
+
+The file names above follow the route names; the `File` column gives the expected path for each route. **Unclear:** file extensions and exact file names were taken from the route list, not re-listed after this summary, so confirm with `ls apps/mobile/app` if a path looks off.
+
+## 4. Shared components (`apps/mobile/components`)
+
+| Component | What it does |
+|---|---|
+| `ui.tsx` | The theme object, serif font stack and primitives: `Screen` (scroll view with keyboard handling, pull-to-refresh, optional safe top), `Title`, `Muted`, `Card`, `Field`, `Button` (tones, busy state), `ErrorNote`, `Chip`, `Empty`, `labelize`. |
+| `motion.tsx` | `useReducedMotion`, `PressableScale`, `Appear`, `FadePanel`, `SkeletonBlock`, `SkeletonList`, `SharedTitle`, `ShakeNote`, `Toast`. |
+| `Sheet.tsx` | Modal bottom sheet. |
+| `Pickers.tsx` | `CurrencyPicker`, `ChoicePicker`, `TimeZonePicker`. |
+| `DateField.tsx` | `isoDate`, `dateFromIso`, `DateField` (uses `@react-native-community/datetimepicker`). |
+| `AccountEditor.tsx` | Edit name and username with a live availability check (`GET /users/username-check`, then update on `/users/me`; method not verified). |
+| `TravelProfile.tsx` | Travel profile fields (language, time zone override, budget, interests, food, stays, accessibility), saved one at a time with `PUT /preferences`. Exports `LANGUAGES`. |
+| `BookingReviews.tsx` | Cancellation and change reviews: `GET /reviews`, `POST /reviews/{id}/apply`, `/match`, `/keep`, `GET /bookings`. |
+| `PendingBookings.tsx` | Bookings waiting for review: `GET /bookings/pending`. |
+| `TripSuggestions.tsx` | Trips suggested from email: `GET /trips/suggestions`, `POST /integrations/gmail/sync`, `POST /trips/suggestions/accept`. |
+| `ForwardingCard.tsx` | Personal forwarding address: `GET /users/me/forwarding`, `POST /users/me/forwarding/rotate`, approve or block senders at `/users/me/forwarding/senders/{id}/{verdict}`, delete senders. |
+| `HomeSituation.tsx` | Situation cards on Home: at home, planning, on holiday, living abroad, paused, just back. |
+| `SpaceHub.tsx` | Shortcut grid for a space (Add booking, Import, Add travel, Expenses, Trip expenses, People, Decisions, Activity). Exports `SpaceSummary`. |
+| `SpaceCalendar.tsx` | Calendar of a space. |
+| `SpacePlaces.tsx` | Saved places and plans: `GET`/`POST`/`DELETE /saved-places`, `POST /itinerary/plans`. |
+| `StaySearchSheet.tsx` | Stay search for a space: `GET /travel-spaces/{id}/stay-search`; opens provider links. |
+| `FlightCard.tsx` | Boarding-pass style flight card. |
+| `StayCard.tsx` | Stay card. |
+| `MoneyRow.tsx` | Money line with confirm-to-delete. |
+| `TripMap.tsx` | `react-native-maps` map. Exports `MapPoint`, `TripMapHandle`, `pinColor`. |
+| `TripMap.web.tsx` | Web placeholder: "The map opens in the iPhone and Android app." |
+| `Themed.tsx`, `useColorScheme.ts`, `useColorScheme.web.ts` (always `light`), `constants/Colors.ts` | Leftover Expo template files with the template palette. **Not verified** whether anything in the app still imports them; `+not-found.tsx` does use `Themed`. |
+
+## 5. `lib/` modules and how they fit together
+
+| Module | What it does |
+|---|---|
+| `api.ts` | The only HTTP client. `apiBase()` picks the API address: the `EXPO_PUBLIC_API_URL` setting first; otherwise the Expo Go host (`Constants.expoConfig.hostUri`) on port 8002; otherwise `http://127.0.0.1:8002`. `api<T>(path, {method, token, body})` sends a Bearer token, an `Accept` header and an `X-Timezone` header from the device. Defaults to GET without a body and POST with one; 204 returns nothing; a network failure becomes `ApiError(0, "Travel OS is unreachable...")`. FastAPI validation errors are turned into readable sentences. `normalizeAmounts` accepts "24,50" and "1 000" for the `amount` and `price_amount` keys. Also exports `apiUrl`, `ApiError`, `uploadDocument` (multipart to `/documents`), `optionalDate`, `optionalDateTime`. |
+| `session.tsx` | `SessionProvider` and `useSession`: `ready`, `token`, `user`, `signIn` (developer login), `realAuth`, `signOut`, `refreshUser`. The developer token is kept in SecureStore (localStorage on web) under the key `travelos.token`. With Supabase configured, it reads the session, listens for auth changes, and calls `GET /users/me`; a sign-out event clears state. A stored token that fails `/users/me` is dropped. |
+| `supabase.ts` | Builds the Supabase client from `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. The client is `null` when either is missing. Uses AsyncStorage on native, auto token refresh, persisted session and the PKCE flow. Token refresh starts and stops with the app's foreground state. |
+| `cache.ts` | `loadCached(key, load)`: tries the network first, saves the result to AsyncStorage, and on failure returns the saved copy (otherwise rethrows). |
+| `push.ts` | Sets the notification handler (banner and list, no sound or badge). `registerForPush` asks permission, uses the EAS project setting, gets the Expo push token and posts it to `POST /push-tokens` with the platform. Never throws; does nothing on web. |
+| `notify.ts` | `scheduleReminderNotes`: schedules a local notification at 09:00 on each reminder date, de-duplicated through the AsyncStorage key `scheduled-reminders`; past dates are skipped. |
+| `invite.ts` | `inviteMessage(code, name)`: builds the share text with `Linking.createURL('invite/<code>')` and repeats the code for the Join screen. |
+| `onboarding.ts` | In-memory "skipped this launch" flag. |
+| `gmail.ts` | `loadGmail`, `connectGmail` (`POST /integrations/gmail/connect` with a return link from `Linking.createURL('/gmail')`, then `WebBrowser.openAuthSessionAsync`), `accountName`. |
+| `photoSync.ts` | Adds gallery photos to a trip's memories (section 10). |
+| `photoMeta.ts` | Turns EXIF data into photo fields. |
+| `walletFiles.ts` | Document kinds, `uploadWalletFile` (`POST /wallet/documents/upload`), `localCopy` (downloads once to the app document directory under `wallet/<id>.<ext>` for offline use), `forgetLocalCopy`. |
+| `confirm.ts` | `confirmAction`: `Alert` on native, `window.confirm` on web. |
+| `haptics.ts` | `tap` and `success`; silent on web. |
+| `currentBooking.ts` | Picks one booking per category: in progress, else next, else latest non-cancelled. Exports `categoryNames`. |
+| `dates.ts` | Time-zone-aware date formatting. Booking times are UTC instants plus a zone. |
+| `display.ts` | Money display helpers. |
+| `bookingFields.ts` | Category labels, sections and form fields. |
+| `countries.ts`, `currencies.ts` | Static lists. |
+| `types.ts` | API response types. |
+
+How they fit: screens call `api()` with the token from `useSession()`. Read-heavy screens wrap that call in `loadCached()` so they still render offline. `session.tsx` uses `supabase.ts` when configured and `api.ts` for `/users/me`. The root layout uses `push.ts` after sign-in. Home uses `notify.ts` and `photoSync.ts`. Sharing uses `invite.ts`. Imports and Gmail use `gmail.ts` and `uploadDocument`.
+
+## 6. Theming and colours
+
+There is no dark mode: `userInterfaceStyle` is `light`, and `useColorScheme.web.ts` always returns `light`. The live palette is the `theme` object in `components/ui.tsx`:
+
+| Token | Value |
+|---|---|
+| paper | `#f3f6f1` |
+| card | `#ffffff` |
+| ink | `#14211c` |
+| muted | `#66716c` |
+| line | `#e3ebe6` |
+| clay | `#f07b4a` |
+| moss | `#0f6e56` |
+| mossDeep | `#0c5c48` |
+| mossSoft | `#e7f3ee` |
+| danger | `#c2412d` |
+| coralSoft | `#fff1ea` |
+
+Fonts: a serif stack for titles (set in `ui.tsx`) and SpaceMono loaded in the root layout.
+
+**Inconsistency:** the splash background (`app.json`) and `+html.tsx` use `#f3efe6`, a slightly warmer paper than the in-app `#f3f6f1`. `constants/Colors.ts` holds the unused template palette.
+
+## 7. Onboarding and sign-in flow
+
+1. The root navigator renders a blank view until the session is ready.
+2. With no token it shows the sign-in screen directly.
+3. Sign-in options: Apple (iOS only, `usesAppleSignIn` is on), Google OAuth, email one-time code (all through Supabase, PKCE), and a Developer sign-in. The Developer option appears only when `GET /auth/config` says dev login is enabled; it posts an email to the API's `/auth/dev-login`. When Supabase variables are not set, developer login is the only path.
+4. After sign-in, unless onboarding was skipped this launch, the layout calls `GET /preferences`. If `onboarding_complete === false` it replaces the route with `/onboarding`.
+5. Onboarding saves each answer with `PUT /preferences` (partial), resumes from `onboarding_step`, needs home country and passport to count as complete, and can be skipped; the skip lasts until the app process closes (in-memory flag in `onboarding.ts`).
+6. The layout then registers for push (`registerForPush`, respecting `notifications_enabled`).
+7. OAuth returns to `travelos://auth-callback`, which immediately redirects to `/`.
+
+## 8. Web variants (`.web.tsx`)
+
+- `components/TripMap.web.tsx`: replaces the map with a text placeholder.
+- `components/useColorScheme.web.ts`: always `light`.
+- `app/+html.tsx`: web-only HTML shell.
+- Web behaviour differences handled in `lib`: SecureStore falls back to localStorage, `confirmAction` uses `window.confirm`, haptics and push do nothing, photo sync returns `unavailable`.
+- `app.json` sets `web.bundler` to metro, `web.output` to single, and `extra.router.asyncRoutes.web` to true.
+
+## 9. Deep links and invite links
+
+- The URL scheme is `travelos` (`app.json`). Links made with `Linking.createURL(...)` are `exp://...` in Expo Go and `travelos://...` in a build.
+- An invite share message (from `/people/[id]`) contains the link `invite/<code>` and repeats the code. Opening the link goes to `/invite/[token]`. In Expo Go, tapping an `exp://` link opens it in Expo Go; if the recipient has no link handler, they can paste the code on `/join`, which replaces to `/invite/<code>`.
+- `/invite/[token]` shows a preview, then accepts. The preview says the joiner joins as a viewer (the owner sets the role later). Unknown (404) and used or expired (410) codes show friendly messages.
+- Gmail connect and sign-in return links use `Linking.createURL('/gmail')` and `travelos://auth-callback`.
+- `scripts/dev-remote.sh` (repo root) starts the API on port 8002, publishes it through a Cloudflare quick tunnel, starts Metro with an Expo tunnel and sets `EXPO_PUBLIC_API_URL`, so Expo Go works on any network. It refuses to start with a weak JWT secret.
+
+## 10. Offline and caching behaviour
+
+- Network-first with a fallback: `loadCached` keys are `home:<token>`, `trips:<token>`, `space:<id>:<token>`, `expenses:<space>:<scope>:<token>`, `wallet:<token>`, `tools-trips:<token>` and `tools:<space>:<token>`. Screens not listed here call the API directly and show an error when offline.
+- Wallet documents are downloaded once to the phone and opened from that copy (`localCopy`), so the viewer works offline.
+- Local reminder notifications are scheduled on the device, so they fire without a connection.
+- Photo sync (`photoSync.ts`):
+  - Window: from the day before a trip starts to the end of the day after it ends, capped at now.
+  - Needs gallery permission. Automatic runs never prompt and run at most every 30 minutes.
+  - Reads up to 400 assets per run, 50 at a time. Reverse geocoding gives place names (Android needs location permission, which is never prompted).
+  - Checks `GET /memories?travel_space_id=`, then `POST /memories/photos`; a 409 means already added. The photo stays in the gallery; only the reference, date, coordinates and place are saved.
+  - AsyncStorage keys: `memory-asset-uris` and `photo-sync:<spaceId>`.
+- Not covered: there is no write queue. **Unclear:** edits made offline appear to fail with the "unreachable" message rather than sync later.
+
+## 11. Notification routing
+
+- Push token registered at `POST /push-tokens`; foreground notifications show as banner and list entry (no sound or badge).
+- Tapping any notification (the response listener in the root layout) calls `router.push('/notifications')`.
+- In the inbox, an item marks read (`POST /notifications/{id}/read`) and routes by type:
+  - `booking_pending`, `import_needs_review`: `/(tabs)`
+  - `booking_import`, `slot_new`, `slot_option`, `slot_decided`, `slot_vote_changed`, `slot_tie`, `slot_not_booked`, `member_joined`: `/(tabs)/trips`
+  - anything else: `/(tabs)`
+- Local reminders: 09:00 on each reminder date, scheduled from Home.
+
+## 12. EAS and `app.json` settings (by name)
+
+`app.json`:
+
+- `name` Travel OS, `slug` travel-os, `version` 1.0.0, `orientation` portrait, `scheme` travelos, `userInterfaceStyle` light.
+- iOS: `bundleIdentifier` set, `supportsTablet` false, `usesAppleSignIn` true, `ITSAppUsesNonExemptEncryption` false.
+- Android: `package` set, `versionCode` 1, predictive back off. Permissions include storage and media read, `ACCESS_MEDIA_LOCATION`, coarse and fine location; `RECORD_AUDIO` is blocked.
+- Plugins: `expo-router`, `expo-splash-screen` (background `#f3efe6`), `expo-apple-authentication`, `expo-secure-store`, `expo-status-bar`, `expo-web-browser`, `expo-media-library` (photo permission text, no save-photos permission, access media location, granular photo), `expo-location` (when-in-use text), `expo-sharing`, `expo-image-picker` (camera and photo text, microphone off), `expo-image`.
+- `experiments.typedRoutes` true. `runtimeVersion.policy` appVersion. `extra.eas.projectId` and `owner` are set. `updates.url` points at EAS Update.
+
+`eas.json`:
+
+- `cli.version` ">= 16.0.0", `appVersionSource` remote.
+- `development`: `developmentClient` true, internal distribution, env `APP_VARIANT=development`. A note says to run `npx expo install expo-dev-client` before the first development build.
+- `preview`: internal distribution, update channel `preview`, env `EXPO_PUBLIC_API_URL` pointing at the hosted API (a public address, not a secret).
+- `production`: `autoIncrement` true, channel `production`, same `EXPO_PUBLIC_API_URL`.
+- `submit.production`: iOS block empty, Android track `internal`.
+
+**Unclear:** `expo-dev-client` is not confirmed as installed; `expo-updates` is installed and channels match the profile names.
+
+## 13. Dependencies of note
+
+- Auth and storage: `@supabase/supabase-js`, `@react-native-async-storage/async-storage`, `expo-secure-store`, `expo-apple-authentication`, `expo-web-browser`, `expo-linking`.
+- Notifications and updates: `expo-notifications`, `expo-updates`.
+- Device access: `expo-media-library`, `expo-location`, `expo-image-picker`, `expo-document-picker`, `expo-file-system`, `expo-sharing`, `expo-haptics`.
+- UI: `expo-symbols`, `expo-image`, `react-native-maps` 1.29.11, `react-native-reanimated` 4.7.1 with `react-native-worklets`, `react-native-webview`, `react-native-safe-area-context`, `react-native-screens`, `@react-native-community/datetimepicker`, `react-native-url-polyfill`.
+- Several of these have native code, so the full feature set (maps, push, Apple sign-in) may need a development build rather than Expo Go. **Not verified** which features run in Expo Go.
+
+## 14. Lint and type-check commands
+
+Run from `apps/mobile`:
+
+- `npx expo lint` (also `npm run lint`). ESLint config is `eslint-config-expo/flat`, ignoring `dist/*`.
+- `npx tsc --noEmit` (there is no `typecheck` script in `package.json`).
+- `npx expo-doctor` and `npx expo install --fix` for dependency health.
+- Start: `npx expo start` (scripts `start`, `android`, `ios`, `web` all wrap `expo start`).
+
+## 15. Open questions and things that don't match
+
+- `AGENTS.md` says routes live in `src/app/`, but this repo uses `apps/mobile/app/`. Treat `app/` as correct.
+- Exact paths and methods not verified: ledger mutations, decisions mutations, people "leave", new-space edit, AccountEditor update.
+- Template leftovers (`Themed.tsx`, `constants/Colors.ts`, `useColorScheme`) may be unused except by `+not-found.tsx`.
+- Splash and web paper colour differs from the in-app paper colour (section 6).
+- No offline write queue (section 10).
+- Developer login is a server-controlled flag (`/auth/config`); confirm it is off in production API settings.
+
+**Visual refresh (2026-12-04):** theme tokens in `components/ui.tsx` now follow the wireframe design system (teal #176B61, coral #FF8A65, cream #F5F5ED, bold system sans, 22px cards, 52px buttons). The `serif` export remains but screens no longer use it. Centre tab button is coral with an ink sparkles icon.
+
+Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
+
+*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*

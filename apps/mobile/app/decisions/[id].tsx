@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Button, Card, Chip, Empty, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
@@ -132,6 +132,8 @@ export default function DecisionsScreen() {
                     <Muted>
                       {[
                         opt.estimated_cost != null ? `${opt.currency ?? ''} ${opt.estimated_cost}`.trim() : null,
+                        opt.provider ? `via ${opt.provider}` : null,
+                        opt.price_observed_at ? `price seen ${prettyDay(opt.price_observed_at.slice(0, 10))}` : null,
                         opt.suggested_by ? `by ${opt.suggested_by}` : null,
                         mine ? 'your vote' : null,
                       ]
@@ -139,6 +141,11 @@ export default function DecisionsScreen() {
                         .join(' · ')}
                     </Muted>
                   </View>
+                  {opt.url ? (
+                    <Text style={styles.link} onPress={() => void Linking.openURL(opt.url!)}>
+                      Open
+                    </Text>
+                  ) : null}
                   <Text style={styles.count}>{opt.votes}</Text>
                 </View>
               </PressableScale>
@@ -204,6 +211,7 @@ export default function DecisionsScreen() {
 }
 
 const styles = StyleSheet.create({
+  link: { color: theme.moss, fontWeight: '700', marginRight: 12 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   name: { color: theme.ink, fontSize: 17, fontWeight: '700', flexShrink: 1 },
   warn: { color: theme.danger, fontWeight: '600' },

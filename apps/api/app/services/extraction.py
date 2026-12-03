@@ -183,9 +183,86 @@ class ExtractedBooking:
         return bool(self.confirmation_reference or self.starts_at or self.mentioned_dates)
 
 
+_PROMO_SUBJECT = (
+    "% off",
+    "deal",
+    "offer",
+    "save ",
+    "sale",
+    "discount",
+    "recommend",
+    "inspiration",
+    "ideas",
+    "price drop",
+    "price alert",
+    "your next",
+    "dreaming",
+    "getaway",
+    "genius",
+    "reward",
+    "rate your stay",
+    "how was",
+    "review your",
+    "leave a review",
+    "tell us",
+    "survey",
+    "newsletter",
+    "still thinking",
+    "still looking",
+    "complete your booking",
+    "finish your booking",
+    "ready to book",
+    "welcome",
+    "free cancellation",
+    "trending",
+    "top picks",
+    "limited",
+    "last chance",
+    "stays in",
+    "hotels in",
+    "places to stay",
+    "explore",
+)
+_STRONG_SUBJECT = ("confirmed", "confirmation", "e-ticket", "eticket", "boarding pass", "booking reference")
+
+
+_LABELLED_REFERENCE = re.compile(
+    r"(?:booking|confirmation|reservation|reference|pnr|record locator)"
+    r"(?:\s+(?:number|code|id|no\.?|reference|ref))?\s*[:#]\s*[A-Z0-9-]{5,}",
+    re.IGNORECASE,
+)
+
+
+def _has_booking_evidence(subject: str, body: str) -> bool:
+    """A real booking mail carries a reference, or the fields a confirmation always has."""
+    text = f"{subject}\n{body}"
+    lowered = text.lower()
+    if _CONFIRMATION.search(text) or _LABELLED_REFERENCE.search(text):
+        return True
+    if "pnr number" in lowered and "departure flight" in lowered:
+        return True
+    if "total price" in lowered and "check-in" in lowered:
+        return True
+    if "room type" in lowered and "check in" in lowered and "booking id" in lowered:
+        return True
+    return False
+
+
+def is_marketing(subject: str, body: str) -> bool:
+    """Offers, newsletters, review requests and abandoned-search nudges are never bookings."""
+    subject_lower = subject.lower()
+    strong = any(word in subject_lower for word in _STRONG_SUBJECT)
+    if not strong and any(word in subject_lower for word in _PROMO_SUBJECT):
+        return True
+    return is_promotion(subject, body)
+
+
 def classify_email(subject: str, body: str) -> EmailClassification:
     text = f"{subject}\n{body}".lower()
     if _provider_name(text) is None and not any(word in text for word in _BOOKING_WORDS):
+        return EmailClassification.ignored
+    # A provider's name or the word "booking" is not a booking: offers use both.
+    if is_marketing(subject, body) or not _has_booking_evidence(subject, body):
         return EmailClassification.ignored
     # A confirmation almost always mentions the cancellation policy. Only a
     # subject, or a sentence that says the booking was cancelled, counts.

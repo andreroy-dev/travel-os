@@ -1,0 +1,44 @@
+# Usernames
+
+> Pick a short handle so friends can find and add you.
+
+## What it does (for users)
+- You can set a username in Profile. The field checks as you type and offers a free suggestion based on your name.
+- Rules: 3 to 30 characters; letters, numbers, dots and underscores; it must start with a letter; no doubled dots and no dot at the end.
+- Some words are reserved (for example admin, support, staff).
+- Usernames are stored in lower case, and a leading `@` is ignored.
+- Clearing the field removes your username.
+
+## How it works
+- `GET /users/username-check?name=...` returns `{username, available, reason}`. With no name it returns a suggestion built from the display name or the email prefix, trying numbered variants until one is free.
+- `PATCH /users/me` with `username` normalises it, checks the rules (422 with the reason), then checks it is not taken by someone else (409 "That username is taken."). Your own current name does not count as taken.
+- Known gaps:
+  - Where else usernames are used (search, invites, member lists) was not traced for this page; see [Invites](invites.md) and [Trip members and roles](trip-members-and-roles.md).
+
+## Screens and components
+`apps/mobile/components/AccountEditor.tsx` in Profile.
+
+## API
+| Method | Path | Purpose | Who may call |
+|---|---|---|---|
+| GET | /users/username-check | Live availability check or suggestion | Signed-in user |
+| PATCH | /users/me | Set or clear the username | Signed-in user |
+
+Under `/api/v1`, in `apps/api/app/api/v1/routes/account.py`. Rules live in `apps/api/app/services/usernames.py`.
+
+## Data
+`users.username` (nullable, stored lower-case).
+
+## Settings
+n/a
+
+## Tests
+`apps/api/tests/test_usernames.py`.
+
+## History
+- 662e5b6 2026-12-02 Fix the 2 December test findings: sync sanity checks, expense splits, place on home, usernames and a cleaner profile.
+
+## Related
+[Sign-in and account](sign-in-and-account.md), [Invites](invites.md), [Trip members and roles](trip-members-and-roles.md)
+
+*Last reviewed: 2026-12-02 against commit 662e5b6.*

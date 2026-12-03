@@ -3,6 +3,7 @@
 import secrets
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from urllib.parse import urlparse
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -205,6 +206,14 @@ class OptionIn(BaseModel):
     notes: str | None = None
     estimated_cost: Decimal | None = None
     currency: str | None = Field(default=None, max_length=3)
+    provider: str | None = Field(default=None, max_length=64)
+    url: str | None = Field(default=None, max_length=1000)
+
+
+class SuggestIn(OptionIn):
+    kind: SlotKind = SlotKind.stay
+    slot_id: UUID | None = None
+    decision_title: str | None = Field(default=None, max_length=160)
 
 
 class VoteIn(BaseModel):
@@ -225,6 +234,9 @@ class OptionOut(BaseModel):
     notes: str | None
     estimated_cost: Decimal | None
     currency: str | None
+    provider: str | None = None
+    url: str | None = None
+    price_observed_at: datetime | None = None
     suggested_by: str | None
     votes: int
     leading: bool
@@ -270,7 +282,8 @@ def _slot_out(session, space: TravelSpace, slot: Slot, user_id: UUID) -> SlotOut
         options=[
             OptionOut(
                 id=o.id, title=o.title, notes=o.notes, estimated_cost=o.estimated_cost,
-                currency=o.currency, suggested_by=names.get(o.suggested_by_id),
+                currency=o.currency, provider=o.provider, url=o.url,
+                price_observed_at=o.price_observed_at, suggested_by=names.get(o.suggested_by_id),
                 votes=sum(1 for v in counted if v.option_id == o.id),
                 leading=o.id in top, chosen=o.id == slot.decided_option_id,
             )
@@ -318,14 +331,23 @@ def list_slots(space_id: UUID, session: DbSession, user: CurrentUser):
     return [_slot_out(session, space, s, user.id) for s in rows]
 
 
-@router.post("/slots/{slot_id}/options", response_model=SlotOut, status_code=201)
-def add_option(slot_id: UUID, body: OptionIn, session: DbSession, user: CurrentUser):
-    slot, space = _slot(session, slot_id, user.id, Role.contributor)
+def _check_link(url: str | None) -> str | None:
+    if not url:
+        return None
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise AppError(422, "A listing link must be an http or https address.")
+    return url.strip()
+
+
+def _new_option(session, slot: Slot, space: TravelSpace, body: OptionIn, user) -> SlotOption:
     if slot.status != SlotStatus.open:
         raise AppError(409, "This decision is closed. Reopen it to add options.")
     option = SlotOption(
         slot_id=slot.id, title=body.title.strip(), notes=body.notes,
         estimated_cost=body.estimated_cost, currency=(body.currency or "").upper() or None,
+        provider=(body.provider or "").strip() or None, url=_check_link(body.url),
+        price_observed_at=datetime.now(UTC) if body.estimated_cost is not None and body.provider else None,
         suggested_by_id=user.id,
     )
     session.add(option)
@@ -338,6 +360,35 @@ def add_option(slot_id: UUID, body: OptionIn, session: DbSession, user: CurrentU
         session, space, user.id, "slot_option", "New suggestion",
         f"{user.display_name} suggested {option.title} for {slot.title}.",
     )
+    return option
+
+
+@router.post("/slots/{slot_id}/options", response_model=SlotOut, status_code=201)
+def add_option(slot_id: UUID, body: OptionIn, session: DbSession, user: CurrentUser):
+    slot, space = _slot(session, slot_id, user.id, Role.contributor)
+    _new_option(session, slot, space, body, user)
+    session.commit()
+    return _slot_out(session, space, slot, user.id)
+
+
+@router.post("/travel-spaces/{space_id}/suggest", response_model=SlotOut, status_code=201)
+def suggest_to_trip(space_id: UUID, body: SuggestIn, session: DbSession, user: CurrentUser):
+    """Put a listing from Discover on a trip as an option. Reuses an open decision, or opens one."""
+    space = require_space(session, space_id, user.id, Role.contributor)
+    if body.slot_id is not None:
+        slot = session.get(Slot, body.slot_id)
+        if slot is None or slot.travel_space_id != space.id:
+            raise AppError(404, "Not found.")
+    else:
+        title = (body.decision_title or "").strip() or f"Which {body.kind.value}?"
+        slot = session.scalars(
+            select(Slot).where(Slot.travel_space_id == space.id, Slot.kind == body.kind, Slot.title == title, Slot.status == SlotStatus.open)
+        ).first()
+        if slot is None:
+            slot = Slot(travel_space_id=space.id, title=title, kind=body.kind, created_by_id=user.id)
+            session.add(slot)
+            session.flush()
+    _new_option(session, slot, space, body, user)
     session.commit()
     return _slot_out(session, space, slot, user.id)
 

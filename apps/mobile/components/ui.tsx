@@ -16,17 +16,21 @@ import { Appear, PressableScale, ShakeNote } from '@/components/motion';
 import { tap } from '@/lib/haptics';
 
 export const theme = {
-  paper: '#f3f6f1',
+  paper: '#F5F5ED',
   card: '#ffffff',
   ink: '#14211c',
-  muted: '#66716c',
-  line: '#e3ebe6',
-  clay: '#f07b4a',
-  moss: '#0f6e56',
-  mossDeep: '#0c5c48',
-  mossSoft: '#e7f3ee',
+  muted: '#5f6b66',
+  line: '#e4e6dc',
+  clay: '#FF8A65',
+  moss: '#176B61',
+  mossDeep: '#0F5249',
+  mossSoft: '#e2efec',
   danger: '#c2412d',
-  coralSoft: '#fff1ea',
+  coralSoft: '#FFF0E9',
+  /** Wireframe K1 names for the same colours. */
+  teal: '#176B61',
+  coral: '#FF8A65',
+  cream: '#F5F5ED',
 };
 
 export const serif = Platform.select({
@@ -194,11 +198,11 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? { minHeight: '100vh' } : null),
   },
   content: { padding: 20, paddingBottom: 48, gap: 14 },
-  title: { fontFamily: serif, fontSize: 34, color: theme.ink, lineHeight: 40 },
+  title: { fontSize: 32, fontWeight: '800', color: theme.ink, lineHeight: 38, letterSpacing: -0.4 },
   muted: { color: theme.muted, fontSize: 15, lineHeight: 21 },
   card: {
     backgroundColor: theme.card,
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 16,
     gap: 6,
     borderWidth: 1,
@@ -209,7 +213,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 1,
   },
-  cardTitle: { fontFamily: serif, fontSize: 20, color: theme.ink },
+  cardTitle: { fontSize: 19, fontWeight: '700', color: theme.ink },
   field: { gap: 6 },
   label: {
     color: theme.muted,
@@ -232,7 +236,7 @@ const styles = StyleSheet.create({
   button: {
     backgroundColor: theme.moss,
     borderRadius: 999,
-    minHeight: 50,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
@@ -245,7 +249,7 @@ const styles = StyleSheet.create({
   quietButton: { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, shadowOpacity: 0, elevation: 0 },
   busy: { opacity: 0.75 },
   buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  buttonLabel: { color: '#fffdf8', fontSize: 16, fontWeight: '600' },
+  buttonLabel: { color: '#fffdf8', fontSize: 16, fontWeight: '700' },
   quietLabel: { color: theme.ink },
   chip: {
     alignSelf: 'flex-start',

@@ -1,0 +1,37 @@
+# Feature pages
+
+One page per feature. Copy an existing page for the template (summary, What it does, How it works, Screens, API, Data, Settings, Tests, History, Related, Last reviewed).
+
+| Feature | Summary |
+|---|---|
+| [Activity Feed](activity-feed.md) | A per-trip log of who changed what, so a group always knows what happened while they were away. |
+| [AI Companion](ai-companion.md) | Ask about your trips in plain words and get answers taken only from what you saved, with changes made only after you confirm. |
+| [Booking reviews](booking-reviews.md) | When an email says a booking was cancelled or changed, the app asks you before touching anything. |
+| [Bookings](bookings.md) | Every flight, stay, activity and ride in one place, whether it came from email, a file or your own typing. |
+| [Currency and FX](currency-and-fx.md) | Amounts keep their own currency. A converted total is shown only as an extra, from published rates. |
+| [Decisions and Voting](decisions-and-voting.md) | Open a question for the group ("Which hotel in Lisbon?"), collect options, let everyone vote and have the owner make the final call. |
+| [Discover and Providers](discover-and-providers.md) | Save links to places and stays you find, and jump to Booking.com, Airbnb or Google Hotels with your dates filled in. |
+| [Email forwarding](email-forwarding.md) | Forward a booking email to your personal Travel OS address and it is filed for you, no Gmail connection needed. |
+| [Gmail inbox sync](gmail-inbox-sync.md) | Connect one or more Gmail inboxes and your flight, hotel and activity bookings are found and filed for you. |
+| [Home Dashboard](home-dashboard.md) | A Home screen that changes with your situation: planning, packing, on holiday, living abroad, or just back, it shows what matters right now and nothing else. |
+| [Invites](invites.md) | Send a personal, one-use link to bring someone onto your trip, or an open link for a whole group. |
+| [Itinerary and Stay Gaps](itinerary-and-stay-gaps.md) | A day-by-day plan of the whole trip that spots the nights with nowhere to sleep and the moves with no way to get there. |
+| [Journeys and Stays](journeys-and-stays.md) | Add a place you are sleeping or a trip between two places in a few taps, without needing a booking confirmation. |
+| [Living Abroad](living-abroad.md) | Run a months-long stay from one place: monthly costs and budget, the places you use, notes on your area, local events and your stay-day count. |
+| [Map](map.md) | Every booking, saved place and trip photo that has a location, pinned on one native map. |
+| [Memories](memories.md) | Trip photos from your own gallery, sorted by place and day, plus a short journal for each trip. |
+| [Nightly sync and morning summary](nightly-sync-and-morning-summary.md) | Each night your Gmail is checked for new bookings, and a single morning note tells you what changed. |
+| [Notifications and push](notifications-and-push.md) | An in-app inbox plus phone pushes for bookings, reviews, reminders and the morning summary. |
+| [Onboarding and travel profile](onboarding-and-travel-profile.md) | Tell the app how you like to travel once, and it uses that for suggestions, the home screen and time zones. |
+| [Pending bookings](pending-bookings.md) | Bookings found in your email that are not on a trip yet wait in one list until you file them. |
+| [Personal Expenses](personal-expenses.md) | Log your own spending by trip or by month, keep every currency separate, and see a converted total only when you ask for one. |
+| [Shared Expense Ledger](shared-expense-ledger.md) | Split trip costs with your group Splitwise-style, see only your own balance in each currency, and settle up in part or in full. |
+| [Sign-in and account](sign-in-and-account.md) | Sign in with an email code, Apple or Google, then export or delete your data whenever you like. |
+| [Time zones](time-zones.md) | Every booking keeps its real moment in time plus the zone of each end, and "today" follows the traveller's phone. |
+| [Tools](tools.md) | A packing list, a trip budget, who owes what, clocks and a currency converter, all in one screen per trip. |
+| [Travel Spaces](travel-spaces.md) | One home for everything about a trip: dates, bookings, stays, people and costs, from a first idea to a finished journey. |
+| [Trip Members and Roles](trip-members-and-roles.md) | Share a trip with friends and family and decide, person by person, who can look, who can suggest and who can change things. |
+| [Trip suggestions](trip-suggestions.md) | The app notices bookings that belong together and offers to create a trip for them. |
+| [Usernames](usernames.md) | Pick a short handle so friends can find and add you. |
+| [Visa Day Tracking](visa-day-tracking.md) | Count the days you have stayed against a limit you choose, such as the Schengen 90/180 rule or a fixed visa allowance. |
+| [Wallet and Documents](wallet-and-documents.md) | Passport, visas, insurance and permits in one place, with an offline copy on your phone and a warning before they expire. |
