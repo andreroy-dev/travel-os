@@ -4,11 +4,21 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** `ca3cc61` (2026-12-03)
+**Logged through commit:** see the latest commit (2026-12-04)
 
-**Pending (uncommitted):** none.
+**Pending (uncommitted):** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
 Entries before 2026-12-02 were reconstructed from git history. Their "Docs updated" column reads *initial docs set* because the whole documentation set was first written on 2026-12-02.
+
+## 2026-12-04
+
+| Commit | What changed | Docs updated |
+|---|---|---|
+| (uncommitted) | Suggest to a trip (PRD v4 A5): Discover cards and listings can be suggested to a trip as a decision option carrying provider, link and price-seen date (new `POST /travel-spaces/{id}/suggest`, migration d2a6f4c8e1b3); decisions show provider and an Open link. | features/decisions-and-voting.md, features/discover-and-providers.md, api-reference.md, data-model.md |
+| (uncommitted) | Provider foundation (PRD v4 A3) and Discover: provider records, extended query and listing, in-memory cache, ranking in code, region filter, failure isolation, provider disabled when its key is missing, and link adapters for stays (Booking.com, Airbnb, Google Hotels), flights (Google Flights) and activities (Viator, GetYourGuide). Discover restyled with Stays/Flights/Activities pills and provider cards. Profile, Trips, Wallet, Map and Expenses restyled to the wireframes. No live provider yet. | features/discover-and-providers.md, api-reference.md, mobile-app.md |
+| (uncommitted) | Onboarding: home country, city and nearest airport are now dependent dropdowns (new `lib/places.ts`); currency is asked before nightly spend, which is entered in the home currency (API limit on `nightly_spend` raised to 50,000,000). Gmail import: promotional mail, including Booking.com offers and review requests, is no longer filed as a booking; cancellations and changes still detected (new `is_marketing`, stricter booking evidence). Existing wrongly imported bookings are not removed automatically. | features/onboarding-and-travel-profile.md, features/gmail-inbox-sync.md, api-reference.md, mobile-app.md |
+| (uncommitted) | Visual refresh to the wireframe design: teal/coral/cream palette and bolder type app-wide, pill tabs on the trip page, itinerary items as cards with Booked/Confirmed/Proposed tags and a dashed coral open-slot card, Add item and View on map buttons, coral assistant banner on Home. No data or API changes. Not yet seen on a device. | mobile-app.md, features/itinerary-and-stay-gaps.md, features/home-dashboard.md |
+| (uncommitted) | Onboarding redesign (Phase A1): 16 animated single-question steps saved as you tap, resumable, with a Setting up screen and a You are set summary. Profile shows a compact summary with Edit. API gains 14 optional planning fields (migration c7e1a9d3b5f2). Not yet tried on a device. | features/onboarding-and-travel-profile.md, data-model.md, api-reference.md, mobile-app.md |
 
 ## 2026-12-03
 

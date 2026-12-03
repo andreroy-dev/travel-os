@@ -59,7 +59,7 @@ erDiagram
 | Table | Purpose | Key columns and notes |
 |---|---|---|
 | `users` | One row per person. | `email` (unique), `display_name`, `username` (unique, nullable, added in `f3b8d2a6c9e1`), `home_base`, `supabase_user_id` (unique, links to Supabase Auth), `forward_token` (unique, makes up the person's private forwarding address). |
-| `user_preferences` | Travel profile, one row per user (primary key is `user_id`). | `home_currency` (default USD), `locale` (default en), `timezone` (default UTC), `timezone_auto` (follow the phone until the traveller picks one), `budget_level`, `travel_style`, JSON lists `interests`, `food_preferences`, `accommodation_preferences`, `accessibility_notes`, `notifications_enabled`, and the onboarding fields `home_country`, `residency_country`, `passport_nationality`, `trip_type`, `pace`, `climate`, `available_time`, `provider_priority`. |
+| `user_preferences` | Travel profile, one row per user (primary key is `user_id`). | `home_currency` (default USD), `locale` (default en), `timezone` (default UTC), `timezone_auto` (follow the phone until the traveller picks one), `budget_level`, `travel_style`, JSON lists `interests`, `food_preferences`, `accommodation_preferences`, `accessibility_notes`, `notifications_enabled`, and the onboarding fields `home_country`, `residency_country`, `passport_nationality`, `trip_type`, `pace`, `climate`, `available_time`, `provider_priority`, and the planning inputs `home_city`, `nearest_airport`, `travelling_party`, `group_size`, `trip_length`, `date_flexibility`, `nightly_spend`, `stay_priority`, `flight_stops`, `flight_times`, `preferred_airlines`, `flight_sort`, `preferred_providers`, `onboarding_step` (all nullable). |
 | `integrations` | A connected outside account, today only Gmail. | `provider` (enum: gmail), `status` (pending, connected, error, disconnected), `scopes` (JSON), `token_ciphertext` (Fernet-encrypted; never the raw token), `external_account` (the Gmail address), `last_synced_at`. Unique on user, provider and account, so one person can connect several Gmail accounts. |
 | `forward_senders` | Addresses allowed to forward mail to a user's private address. | `email`, `status` (default pending), `held` (JSON of mail waiting for the sender to be verified), `held_at`, `verified_at`. Unique per user and email. |
 | `notifications` | In-app notices, and pushes still owed. | `kind`, `title`, `body`, `read_at`, `push_at` (when a push should go out; null once sent or not wanted). |
@@ -108,7 +108,7 @@ erDiagram
 | Table | Purpose | Key columns and notes |
 |---|---|---|
 | `slots` | A decision the group still has to make (where to stay, what to do on a day). | `title`, `kind` (stay, transport, activity, restaurant, other), `day`, `deadline`, `status` (open, decided, booked), `decided_option_id`, `decided_at`, `booking_id` (set when the choice is booked). |
-| `slot_options` | A choice a member suggests for a slot. | `title`, `notes`, `estimated_cost`, `currency`, `suggested_by_id`. |
+| `slot_options` | A choice a member suggests for a slot. | `title`, `notes`, `estimated_cost`, `currency`, `provider`, `url`, `price_observed_at`, `suggested_by_id`. |
 | `slot_votes` | One vote per member per slot. | `slot_id`, `option_id`, `user_id`. Unique per slot and user. |
 
 ## Living abroad (`models/living.py`)
@@ -179,8 +179,10 @@ Alembic revisions in `apps/api/migrations/versions`, in the order they apply (ea
 | 19 | `f3b8d2a6c9e1` usernames | none | Adds a unique `username` to users. |
 | 20 | `a4c7e1f9b2d6` document protection | 2026-12-03 | Adds `reference_enc` to travel_documents and the `document_grants` table. |
 | 21 | `b5d8f2a1c3e7` document retention | 2026-12-03 | Adds `document_retention_days` to user_preferences. |
+| 22 | `c7e1a9d3b5f2` onboarding planning inputs | 2026-12-04 | Adds 14 nullable planning columns to user_preferences (home city, nearest airport, party, group size, trip length, date flexibility, nightly spend, stay priority, flight preferences, preferred providers, onboarding step). |
+| 23 | `d2a6f4c8e1b3` slot option provider | 2026-12-04 | Adds nullable provider, url and price_observed_at to slot_options. |
 
-The current head is `b5d8f2a1c3e7`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
+The current head is `d2a6f4c8e1b3`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
 
 Two points about how the schema is created:
 
@@ -192,4 +194,4 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*

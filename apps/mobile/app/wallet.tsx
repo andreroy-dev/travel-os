@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
@@ -24,6 +25,15 @@ const kinds = documentKinds;
 
 const labels = Object.fromEntries(kinds);
 const featured = ['passport', 'visa', 'insurance', 'international_driving_permit', 'driving_licence', 'boarding_pass'];
+
+const kindIcon: Record<string, SFSymbol> = {
+  passport: 'person.text.rectangle',
+  visa: 'doc.text',
+  insurance: 'shield',
+  boarding_pass: 'airplane',
+  driving_licence: 'car',
+  international_driving_permit: 'car',
+};
 
 function daysUntil(value: string) {
   const today = new Date();
@@ -176,7 +186,16 @@ export default function WalletScreen() {
 
   return (
     <Screen onRefresh={load} refreshing={busy}>
-      <Text style={styles.heading}>Travel Wallet</Text>
+      <View style={styles.row}>
+        <View>
+          <Text style={styles.heading}>Travel Wallet</Text>
+          <Text style={styles.meta}>Offline ready</Text>
+        </View>
+        <View style={styles.badge}>
+          <SymbolView name="checkmark" tintColor={theme.moss} size={12} />
+          <Text style={styles.badgeText}>{documents.length} saved</Text>
+        </View>
+      </View>
       <ErrorNote message={error} />
       <View style={styles.grid}>
         {(cards.length ? cards : documents.slice(0, 4)).map((document) => {
@@ -187,7 +206,11 @@ export default function WalletScreen() {
               key={document.id}
               onPress={() => router.push({ pathname: '/document/[id]', params: { id: document.id } })}
               style={[styles.tile, document.kind === 'passport' && styles.tileOn]}>
-              <Text style={[styles.kicker, document.kind === 'passport' && styles.onDark]}>{labels[document.kind] ?? document.kind}</Text>
+              <SymbolView
+                name={kindIcon[document.kind] ?? 'doc'}
+                tintColor={document.kind === 'passport' ? '#fff' : theme.moss}
+                size={26}
+              />
               <Text style={[styles.tileTitle, document.kind === 'passport' && styles.onDark]}>{document.title}</Text>
               <Text style={[styles.meta, warn && styles.warn, document.kind === 'passport' && styles.onDark]}>
                 {document.expires_on
@@ -311,27 +334,29 @@ const styles = StyleSheet.create({
   sources: { gap: 8 },
   source: { backgroundColor: theme.moss, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
   sourceText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  heading: { fontSize: 28, fontWeight: '700', color: theme.ink },
+  heading: { fontSize: 30, fontWeight: '800', color: theme.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 6, minHeight: 110, borderWidth: 1, borderColor: theme.line },
+  tile: { width: '48%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 24, padding: 16, gap: 8, minHeight: 124, justifyContent: 'space-between', borderWidth: 1, borderColor: theme.line },
   tileOn: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
-  tileTitle: { color: theme.ink, fontSize: 16, fontWeight: '700' },
+  tileTitle: { color: theme.ink, fontSize: 17, fontWeight: '800' },
   kicker: { color: theme.moss, fontWeight: '700', fontSize: 12 },
   meta: { color: theme.muted, fontSize: 13 },
   warn: { color: theme.clay, fontWeight: '700' },
   onDark: { color: '#e7f3ee' },
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.line },
+  card: { backgroundColor: '#fff', borderRadius: 24, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.line },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   title: { color: theme.ink, fontSize: 16, fontWeight: '700' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#E3F1EE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start' },
+  badgeText: { color: theme.moss, fontWeight: '700', fontSize: 13 },
   moss: { color: theme.moss, fontWeight: '700' },
   track: { height: 8, borderRadius: 99, backgroundColor: theme.line, overflow: 'hidden' },
   fill: { height: 8, backgroundColor: theme.moss },
   alert: { backgroundColor: theme.coralSoft, borderRadius: 16, padding: 14 },
-  section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 8 },
-  line: { backgroundColor: '#fff', borderRadius: 14, padding: 14, gap: 2, borderWidth: 1, borderColor: theme.line },
+  section: { fontSize: 18, fontWeight: '800', color: theme.ink, marginTop: 8 },
+  line: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 2, borderWidth: 1, borderColor: theme.line },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: theme.paper, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
-  chipOn: { backgroundColor: theme.moss },
+  chip: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
+  chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   off: { color: theme.ink, fontWeight: '600' },
   on: { color: '#fff', fontWeight: '600' },
 });

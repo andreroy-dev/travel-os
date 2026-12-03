@@ -1,12 +1,13 @@
 import { type ReactNode, useCallback, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { SymbolView, type SFSymbol } from 'expo-symbols';
 
 import { AccountEditor } from '@/components/AccountEditor';
 import { ForwardingCard } from '@/components/ForwardingCard';
 import { CurrencyPicker, TimeZonePicker } from '@/components/Pickers';
 import { TravelProfile } from '@/components/TravelProfile';
-import { Button, Card, ErrorNote, Muted, Screen, theme } from '@/components/ui';
+import { Button, Card, ErrorNote, Muted, Screen, labelize, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { currencyByCode } from '@/lib/currencies';
@@ -17,6 +18,7 @@ import type { Forwarding, Integration, Preferences } from '@/lib/types';
 export default function ProfileScreen() {
   const { token, user, signOut, refreshUser } = useSession();
   const [editingAccount, setEditingAccount] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const router = useRouter();
   const [gmail, setGmail] = useState<Integration | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -128,8 +130,8 @@ export default function ProfileScreen() {
   return (
     <Screen safeTop>
       {/* 1. Who you are */}
-      <Card>
-        {editingAccount && token && user ? (
+      {editingAccount && token && user ? (
+        <Card>
           <AccountEditor
             token={token}
             user={user}
@@ -139,35 +141,70 @@ export default function ProfileScreen() {
               setEditingAccount(false);
             }}
           />
-        ) : (
-          <View style={styles.header}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{initials || '?'}</Text>
-            </View>
-            <View style={styles.grow}>
-              <Text style={styles.name} numberOfLines={1}>
-                {name}
-              </Text>
-              {user?.username ? (
-                <Text style={styles.handle}>@{user.username}</Text>
-              ) : (
-                <Pressable onPress={() => setEditingAccount(true)}>
-                  <Text style={styles.pick}>Pick a username</Text>
-                </Pressable>
-              )}
-              <Muted>{user?.email}</Muted>
-            </View>
-            <Pressable onPress={() => setEditingAccount(true)} hitSlop={8}>
-              <Text style={styles.edit}>Edit</Text>
-            </Pressable>
+        </Card>
+      ) : (
+        <View style={styles.header}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials || '?'}</Text>
           </View>
-        )}
-      </Card>
+          <View style={styles.grow}>
+            <Text style={styles.name} numberOfLines={1}>
+              {name}
+            </Text>
+            {user?.username ? (
+              <Text style={styles.handle}>@{user.username}</Text>
+            ) : (
+              <Pressable onPress={() => setEditingAccount(true)}>
+                <Text style={styles.pick}>Pick a username</Text>
+              </Pressable>
+            )}
+            <Muted>{user?.email}</Muted>
+          </View>
+          <Pressable onPress={() => setEditingAccount(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit account" style={styles.pencil}>
+            <SymbolView name="pencil" tintColor={theme.ink} size={18} />
+          </Pressable>
+        </View>
+      )}
       <ErrorNote message={error} />
 
       {/* 2. How you travel */}
-      <Text style={styles.section}>Travel profile</Text>
-      {token && prefs ? (
+      {prefs ? (
+        <Card>
+          <View style={styles.cardHead}>
+            <Text style={styles.cardTitle}>Your travel profile</Text>
+            <Pressable onPress={() => router.push('/onboarding' as never)} accessibilityRole="button" hitSlop={10}>
+              <Text style={styles.edit}>Edit</Text>
+            </Pressable>
+          </View>
+          {[
+            [prefs.home_country ? `Based in ${[prefs.home_city, prefs.home_country].filter(Boolean).join(', ')}` : '', prefs.passport_nationality ? `passport ${prefs.passport_nationality}` : ''],
+            [prefs.travelling_party ? labelize(prefs.travelling_party) : '', prefs.group_size ? `${prefs.group_size} people` : ''],
+            [prefs.budget_level ? labelize(prefs.budget_level) : '', prefs.pace ? `${prefs.pace} pace` : ''],
+            [(prefs.interests ?? []).slice(0, 4).join(', '), ''],
+          ]
+            .map((parts) => parts.filter(Boolean).join(' · '))
+            .filter(Boolean)
+            .map((line) => (
+              <Text key={line} style={styles.profileLine}>
+                {line}
+              </Text>
+            ))}
+          {(() => {
+            const answers = [prefs.home_country, prefs.passport_nationality, prefs.travelling_party, prefs.trip_length, prefs.budget_level, prefs.nightly_spend, prefs.accommodation_preferences?.length, prefs.stay_priority, prefs.flight_stops, prefs.interests?.length, prefs.pace, prefs.climate, prefs.food_preferences?.length, prefs.provider_priority];
+            const done = answers.filter(Boolean).length;
+            return (
+              <View style={styles.chipRow}>
+                <Text style={styles.chipGood}>{`${done} of ${answers.length} answered`}</Text>
+                {done < answers.length ? <Text style={styles.chipWarn}>{`Finish ${answers.length - done}`}</Text> : null}
+              </View>
+            );
+          })()}
+        </Card>
+      ) : null}
+      <Group>
+        <Row icon="globe" label="Language, time zone and details" value={showDetails ? 'Hide' : 'Show'} onPress={() => setShowDetails((v) => !v)} last />
+      </Group>
+      {showDetails && token && prefs ? (
         <TravelProfile
           token={token}
           prefs={prefs}
@@ -178,16 +215,13 @@ export default function ProfileScreen() {
           onError={setError}
         />
       ) : null}
-      <Group>
-        <Row label="Countries, pace and climate" onPress={() => router.push('/onboarding' as never)} />
-      </Group>
 
       {/* 3. App settings */}
       <Text style={styles.section}>Settings</Text>
       <Group>
-        <Row label="Home currency" value={`${money?.flag ?? ''} ${money?.code ?? currency}`.trim()} onPress={() => setEditing('currency')} />
-        <Row label="Time zone" value={timezone.split('/').pop()?.replace(/_/g, ' ')} onPress={() => setEditing('zone')} />
-        <Row label="Reminders" value={prefs?.notifications_enabled === false ? 'Off' : 'On'} onPress={toggleReminders} last />
+        <Row icon="coloncurrencysign.circle" label="Home currency" value={`${money?.flag ?? ''} ${money?.code ?? currency}`.trim()} onPress={() => setEditing('currency')} />
+        <Row icon="clock" label="Time zone" value={timezone.split('/').pop()?.replace(/_/g, ' ')} onPress={() => setEditing('zone')} />
+        <Row icon="bell" label="Reminders" value={prefs?.notifications_enabled === false ? 'Off' : 'On'} onPress={toggleReminders} last />
       </Group>
 
       {/* 4. Where bookings come from */}
@@ -226,21 +260,21 @@ export default function ProfileScreen() {
       </Card>
       {token && forwarding ? <ForwardingCard token={token} forwarding={forwarding} onChange={setForwarding} /> : null}
       <Group>
-        <Row label="Import a PDF or pasted confirmation" onPress={() => router.push('/import-confirmation')} last />
+        <Row icon="doc.text" label="Import a PDF or pasted confirmation" onPress={() => router.push('/import-confirmation')} last />
       </Group>
 
       {/* 5. Handy on the road */}
       <Text style={styles.section}>Tools</Text>
       <Group>
-        <Row label="Emergency wallet" value="Documents, contacts" onPress={() => router.push('/wallet')} />
-        <Row label="Packing and clocks" onPress={() => router.push('/tools')} last />
+        <Row icon="wallet.pass" label="Emergency wallet" value="Documents, contacts" onPress={() => router.push('/wallet')} />
+        <Row icon="suitcase" label="Packing and clocks" onPress={() => router.push('/tools')} last />
       </Group>
 
       {/* 6. Your data */}
       <Text style={styles.section}>Your data</Text>
       <Group>
-        <Row label={busy === 'export' ? 'Exporting…' : 'Export my data'} onPress={exportData} />
-        <Row label="Sign out" onPress={signOut} last />
+        <Row icon="square.and.arrow.up" label={busy === 'export' ? 'Exporting…' : 'Export my data'} onPress={exportData} />
+        <Row icon="rectangle.portrait.and.arrow.right" label="Sign out" onPress={signOut} last />
       </Group>
       <Pressable onPress={deleteAccount} disabled={busy !== null} style={styles.delete}>
         <Text style={styles.deleteLabel}>{busy === 'delete' ? 'Deleting…' : 'Delete account'}</Text>
@@ -272,9 +306,14 @@ function Group({ children }: { children: ReactNode }) {
   return <View style={styles.group}>{children}</View>;
 }
 
-function Row({ label, value, onPress, last }: { label: string; value?: string; onPress: () => void; last?: boolean }) {
+function Row({ icon, label, value, onPress, last }: { icon?: SFSymbol; label: string; value?: string; onPress: () => void; last?: boolean }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && styles.rowPressed]}>
+      {icon ? (
+        <View style={styles.rowIcon}>
+          <SymbolView name={icon} tintColor={theme.moss} size={20} />
+        </View>
+      ) : null}
       <Text style={styles.rowLabel}>{label}</Text>
       {value ? (
         <Text style={styles.rowValue} numberOfLines={1}>
@@ -288,10 +327,18 @@ function Row({ label, value, onPress, last }: { label: string; value?: string; o
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: theme.mossSoft, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: theme.moss, fontWeight: '800', fontSize: 20 },
+  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: theme.moss, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontWeight: '800', fontSize: 26 },
+  pencil: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.line, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardTitle: { fontSize: 20, fontWeight: '800', color: theme.ink },
+  profileLine: { color: theme.muted, fontSize: 16, lineHeight: 22 },
+  chipRow: { flexDirection: 'row', gap: 8, marginTop: 4, flexWrap: 'wrap' },
+  chipGood: { backgroundColor: theme.mossSoft, color: theme.moss, fontWeight: '700', fontSize: 13, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden' },
+  chipWarn: { backgroundColor: '#FFF1CF', color: '#8A5A00', fontWeight: '700', fontSize: 13, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden' },
+  rowIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: theme.mossSoft, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, gap: 2 },
-  name: { fontSize: 22, fontWeight: '700', color: theme.ink },
+  name: { fontSize: 26, fontWeight: '800', color: theme.ink },
   handle: { color: theme.moss, fontWeight: '600', fontSize: 15 },
   pick: { color: theme.clay, fontWeight: '700', fontSize: 14 },
   edit: { color: theme.moss, fontWeight: '700', fontSize: 15 },
@@ -302,11 +349,11 @@ const styles = StyleSheet.create({
   mailText: { flex: 1, color: theme.ink, fontWeight: '600', fontSize: 15 },
   mailOff: { color: theme.danger, fontWeight: '700', fontSize: 13 },
   section: { fontSize: 13, fontWeight: '700', color: theme.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 8 },
-  group: { backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, overflow: 'hidden' },
+  group: { backgroundColor: theme.card, borderRadius: 22, borderWidth: 1, borderColor: theme.line, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 14 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: theme.line },
   rowPressed: { backgroundColor: theme.paper },
-  rowLabel: { flex: 1, color: theme.ink, fontSize: 15, fontWeight: '600' },
+  rowLabel: { flex: 1, color: theme.ink, fontSize: 16, fontWeight: '700' },
   rowValue: { color: theme.muted, fontSize: 14, maxWidth: '45%' },
   chevron: { color: theme.muted, fontSize: 20 },
   delete: { alignItems: 'center', paddingVertical: 14 },

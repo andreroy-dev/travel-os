@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Appear } from '@/components/motion';
-import { Button, ErrorNote, Field, serif, theme } from '@/components/ui';
+import { Button, ErrorNote, Field, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   // animated wrapper shrink to its content, so the 100%-wide column overflowed the screen on the left.
   scroll: { flexGrow: 1, padding: 24, justifyContent: 'center' },
   column: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 14 },
-  mark: { fontFamily: serif, fontSize: 42, color: theme.ink },
+  mark: { fontSize: 42, fontWeight: '800', color: theme.ink },
   lead: { color: theme.muted, fontSize: 17, lineHeight: 24, marginBottom: 8 },
   apple: { width: '100%', height: 50 },
   or: { color: theme.muted, textAlign: 'center', marginVertical: 4 },

@@ -27,6 +27,20 @@ export type Preferences = {
   available_time?: string | null;
   provider_priority?: 'home' | 'destination' | null;
   onboarding_complete?: boolean;
+  home_city?: string | null;
+  nearest_airport?: string | null;
+  travelling_party?: 'solo' | 'couple' | 'family' | 'friends' | null;
+  group_size?: number | null;
+  trip_length?: 'weekend' | 'week' | 'two_three_weeks' | 'month_plus' | 'open' | null;
+  date_flexibility?: 'fixed' | 'few_days' | 'flexible_month' | null;
+  nightly_spend?: number | null;
+  stay_priority?: 'price' | 'rating' | 'closeness' | null;
+  flight_stops?: 'direct' | 'one' | 'any' | null;
+  flight_times?: string[];
+  preferred_airlines?: string[];
+  flight_sort?: 'cheapest' | 'fastest' | 'best_match' | null;
+  preferred_providers?: string[];
+  onboarding_step?: number | null;
 };
 
 export type TravelSpace = {
@@ -260,6 +274,9 @@ export type SlotOption = {
   notes: string | null;
   estimated_cost: number | null;
   currency: string | null;
+  provider?: string | null;
+  url?: string | null;
+  price_observed_at?: string | null;
   suggested_by: string | null;
   votes: number;
   leading: boolean;

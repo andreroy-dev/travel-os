@@ -17,7 +17,7 @@
 - Body text: the longest plain-text part, or text converted from HTML if the plain part is under 80 characters, cut at 20,000 characters.
 - Each message goes to the shared ingest pipeline with source gmail and external id `gmail:<id>`:
   1. An existing record is skipped, unless it was ignored or needs review (those are re-read as rules improve). In a trip sync, a record with a booking is refreshed and one without is deleted and re-read.
-  2. The mail is classified as ignored, confirmation, modification or cancellation. Ignored mail is recorded as "Not a booking."
+  2. The mail is classified as ignored, confirmation, modification or cancellation. Ignored mail is recorded as "Not a booking." Marketing is always ignored, even from Booking.com or an airline: subjects such as deals, offers, price alerts, recommendations, review requests, "complete your booking" and newsletters (`is_marketing`). A mail is only a booking when it also shows evidence of a real one: a confirmation number, a labelled reference (booking, reservation, PNR), or the usual total price plus check-in details. Cancellation and change mails from a provider are still detected.
   3. In a trip sync, promotions, mail with no confirmation number, and mail dated outside the trip are skipped.
   4. Mail with no confirmation number, no start date and no mentioned dates is saved as needs review, with a "A message needs a look" notification (not in a trip sync).
   5. Cancellations and changes never edit a booking directly. They create a review, see [Booking reviews](booking-reviews.md).
@@ -59,16 +59,17 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`, `GMAIL_SYNC_LIMIT` (default 100).
 
 ## Tests
-`test_gmail_accounts.py`, `test_sync_sanity.py`, `test_e2e_sanity.py`, `test_v1_connections.py` in `apps/api/tests`.
+`test_marketing_filter.py` (promotions ignored, real confirmations and cancellations kept), `test_gmail_accounts.py`, `test_sync_sanity.py`, `test_e2e_sanity.py`, `test_v1_connections.py` in `apps/api/tests`.
 
 ## History
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
 - 9482baa 2026-11-25 Connect several Gmail inboxes, fix gallery photos in Memories, use the traveller's local date.
 - 2219076 2026-11-29 Catch missed booking emails and let users add unfiled bookings to the itinerary in one tap.
+- (uncommitted) 2026-12-04 Stop promotional mail (for example Booking.com offers) being imported as bookings.
 - 92e6f04 2026-12-02 Add place time zones, the nightly Gmail sync, the cancellation review flow and a forwarding address with sender checks.
 
 ## Related
 [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Email forwarding](email-forwarding.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Trip suggestions](trip-suggestions.md), [Notifications and push](notifications-and-push.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*

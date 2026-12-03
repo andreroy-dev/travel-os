@@ -367,13 +367,22 @@ export default function SpaceDetailScreen() {
                     <View style={styles.rail}>
                       <View style={styles.dot} />
                     </View>
-                    <View style={styles.slotBody}>
+                    <View style={[styles.slotBody, !item.booking_id && item.status === 'planned' && styles.slotPlanned]}>
                       <Text style={styles.itemTitle}>{item.title}</Text>
                       <Muted>
                         {item.kind === 'accommodation' ? 'Check-in' : item.kind.replaceAll('_', ' ')}
-                        {item.status === 'confirmed' ? ' · Confirmed' : item.status === 'planned' ? ' · Planned' : ''}
-                        {item.journey_id || (!item.booking_id && item.status === 'planned') ? ' · tap to remove' : ''}
+                        {item.location_label ? ` · ${item.location_label}` : ''}
                       </Muted>
+                      <View style={styles.tags}>
+                        <View style={[styles.tag, item.booking_id ? styles.tagBooked : item.status === 'confirmed' ? styles.tagConfirmed : styles.tagPlanned]}>
+                          <Text style={[styles.tagLabel, (item.booking_id || item.status === 'confirmed') && styles.tagLabelOn]}>
+                            {item.booking_id ? 'Booked' : item.status === 'confirmed' ? 'Confirmed' : 'Proposed'}
+                          </Text>
+                        </View>
+                        {item.journey_id || (!item.booking_id && item.status === 'planned') ? (
+                          <Text style={styles.tagHint}>Tap to remove</Text>
+                        ) : null}
+                      </View>
                     </View>
                   </PressableScale>
                 ))}
@@ -400,9 +409,27 @@ export default function SpaceDetailScreen() {
                   </View>
                 ) : null}
                 {lastDay && !dayItems.length && !night ? <Muted>Departure day.</Muted> : null}
+                {!lastDay && !dayItems.length && !move ? (
+                  <PressableScale onPress={() => router.push('/(tabs)/companion' as never)} style={styles.openSlot}>
+                    <Text style={styles.openSlotTitle}>Open slot</Text>
+                    <Muted>Nothing planned yet. Ask the assistant to suggest something.</Muted>
+                  </PressableScale>
+                ) : null}
               </View>
             );
           })}
+          {visibleDays.length > 0 ? (
+            <View style={styles.footer}>
+              <PressableScale
+                onPress={() => router.push({ pathname: '/new-booking', params: { space: id } } as never)}
+                style={styles.addItem}>
+                <Text style={styles.addItemLabel}>Add item</Text>
+              </PressableScale>
+              <PressableScale onPress={() => router.push(`/map?space=${id}` as never)} style={styles.viewMap}>
+                <Text style={styles.viewMapLabel}>View on map</Text>
+              </PressableScale>
+            </View>
+          ) : null}
         </FadePanel>
       ) : null}
 
@@ -505,7 +532,7 @@ function NightRow({ night, onOpen, onRemove }: { night: CoverageNight; onOpen: (
 const styles = StyleSheet.create({
   days: { flexDirection: 'row', gap: 8 },
   day: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
-  dayOn: { backgroundColor: theme.ink },
+  dayOn: { backgroundColor: theme.moss },
   dayLabel: { color: theme.ink, fontWeight: '600' },
   dayLabelOn: { color: '#fff' },
   dayCard: { backgroundColor: '#fff', borderRadius: 22, padding: 14, gap: 10, borderWidth: 1, borderColor: theme.line },
@@ -516,17 +543,33 @@ const styles = StyleSheet.create({
   slotTime: { width: 48, color: theme.moss, fontWeight: '700', paddingTop: 12 },
   rail: { width: 12, alignItems: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.moss, marginTop: 16 },
-  slotBody: { flex: 1, backgroundColor: theme.paper, borderRadius: 16, padding: 12, gap: 2 },
+  slotBody: { flex: 1, backgroundColor: '#fff', borderRadius: 18, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line },
+  slotPlanned: { borderStyle: 'dashed', borderColor: theme.clay },
+  tags: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, borderWidth: 1 },
+  tagBooked: { backgroundColor: theme.ink, borderColor: theme.ink },
+  tagConfirmed: { backgroundColor: theme.moss, borderColor: theme.moss },
+  tagPlanned: { backgroundColor: 'transparent', borderColor: theme.line },
+  tagLabel: { fontSize: 12, fontWeight: '700', color: theme.muted },
+  tagLabelOn: { color: '#fff' },
+  tagHint: { fontSize: 12, color: theme.muted },
+  openSlot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.clay, backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 2 },
+  openSlotTitle: { color: theme.ink, fontWeight: '700', fontSize: 15 },
+  footer: { flexDirection: 'row', gap: 10 },
+  addItem: { flex: 1, backgroundColor: theme.moss, borderRadius: 999, minHeight: 50, alignItems: 'center', justifyContent: 'center' },
+  addItemLabel: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  viewMap: { flex: 1, borderRadius: 999, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: theme.moss },
+  viewMapLabel: { color: theme.moss, fontWeight: '700', fontSize: 16 },
   prompt: { backgroundColor: theme.coralSoft, borderRadius: 16, padding: 12, gap: 8 },
   promptActions: { gap: 8 },
   item: { backgroundColor: '#fff', borderRadius: 18, padding: 14, flexDirection: 'row', gap: 8, alignItems: 'center' },
   itemTitle: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   clock: { color: theme.moss, fontWeight: '700' },
-  segment: { flexDirection: 'row', backgroundColor: '#e6ece8', borderRadius: 14, padding: 4 },
-  segmentItem: { flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center' },
+  segment: { flexDirection: 'row', backgroundColor: theme.mossSoft, borderRadius: 999, padding: 4 },
+  segmentItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
   segmentOn: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   segmentLabel: { color: theme.muted, fontWeight: '600', fontSize: 14 },
-  segmentLabelOn: { color: theme.ink },
+  segmentLabelOn: { color: theme.moss },
   note: { backgroundColor: '#fff', borderRadius: 18, padding: 16, gap: 6 },
   group: { gap: 8 },
   move: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line, borderStyle: 'dashed' },

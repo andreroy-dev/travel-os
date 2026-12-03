@@ -79,7 +79,7 @@ Sign-in, profile, preferences, push tokens, health. Source: `routes/account.py`.
 | GET | `/api/v1/users/me/export` | Export all of the user's account data. | Signed-in user | none | JSON object of account data |
 | DELETE | `/api/v1/users/me` | Delete the account and its data. | Signed-in user | none | 204 |
 | GET | `/api/v1/preferences` | Read travel preferences. | Signed-in user | none | `PreferenceOut` |
-| PUT | `/api/v1/preferences` | Replace travel preferences. | Signed-in user | `PreferenceIn`: `home_currency, locale (BCP 47), timezone, timezone_auto?, budget_level? (shoestring/mid/comfort/luxury), travel_style?, interests[], food_preferences[], accommodation_preferences[] (max 20 tags of 40 chars), accessibility_notes?, notifications_enabled, home_country?, residency_country?, passport_nationality? (2-letter), trip_type?, pace?, climate?, available_time?, provider_priority?`. Optional `X-Timezone`. | `PreferenceOut` = the same fields plus `onboarding_complete` (true when home country and passport nationality are set) |
+| PUT | `/api/v1/preferences` | Replace travel preferences. | Signed-in user | `PreferenceIn`: `home_currency, locale (BCP 47), timezone, timezone_auto?, budget_level? (shoestring/mid/comfort/luxury), travel_style?, interests[], food_preferences[], accommodation_preferences[] (max 20 tags of 40 chars), accessibility_notes?, notifications_enabled, home_country?, residency_country?, passport_nationality? (2-letter), trip_type?, pace?, climate?, available_time?, provider_priority?, home_city?, nearest_airport? (3 letters), travelling_party?, group_size? (1-20), trip_length?, date_flexibility?, nightly_spend? (0-50,000,000, in the home currency), stay_priority?, flight_stops?, flight_times[], preferred_airlines[], flight_sort?, preferred_providers[], onboarding_step? (0-40)`. All optional and partial. Optional `X-Timezone`. | `PreferenceOut` = the same fields plus `onboarding_complete` (true when home country and passport nationality are set) |
 | POST | `/api/v1/push-tokens` | Register a push token for this device. | Signed-in user | `{token (8-255 chars), platform = "ios"}` | 204 |
 
 ## travel
@@ -184,7 +184,7 @@ Provider search and saved listings. Travel OS does not book; opening a listing l
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/inventory/search` | Search provider listings. | Signed-in user | query `q = ""`, `category = "accommodation"` | `InventoryOut`: `providers[], listings[]` |
+| GET | `/api/v1/inventory/search` | Search provider listings. | Signed-in user | query `q`, `category` (stay, activity, flight, ground, place, event; `accommodation` still accepted), `country`, `start`, `end`, `guests`, `origin`, `sort` (best, price, rating) | `InventoryOut`: `providers[]`, `listings[]` (ranked, normalised), `cards[]` (link-provider cards with a pre-filled URL and disclosure) |
 | GET | `/api/v1/saved-listings` | List your saved listings. | Signed-in user | none | `SavedListingOut[]`: `id, name, url, category, travel_space_id, notes` |
 | POST | `/api/v1/saved-listings` | Save a listing. | Signed-in user | `SavedListingIn`: `name, url (8-500), category = "accommodation", travel_space_id?, notes? (max 500)` | `SavedListingOut` (201) |
 | POST | `/api/v1/saved-listings/{listing_id}/open` | Log a click and get the provider URL. | Listing owner (or trip member if filed to a trip) | none | `{url, disclosure}` |
@@ -302,7 +302,8 @@ Invites, and shared decisions (slots with options and votes). Source: `routes/sl
 | POST | `/api/v1/invites/{token}/accept` | Join the trip as a viewer. Existing members get their current role back unchanged. | Signed-in user holding the token | none | `AcceptOut`: `travel_space_id, role` |
 | POST | `/api/v1/travel-spaces/{space_id}/slots` | Create a decision slot. | Trip contributor or above | `SlotIn`: `title (1-160), kind = other, day?, deadline?` | `SlotOut` (201) |
 | GET | `/api/v1/travel-spaces/{space_id}/slots` | List slots. | Trip viewer | none | `SlotOut[]`: `id, travel_space_id, title, kind, day, deadline, status, label, options[], my_vote, voters, voted, tie, decided_option_id, booking_id` |
-| POST | `/api/v1/slots/{slot_id}/options` | Suggest an option. | Trip contributor or above | `OptionIn`: `title, notes?, estimated_cost?, currency? (max 3)` | `SlotOut` (201); options carry `id, title, notes, estimated_cost, currency, suggested_by, votes, leading, chosen` |
+| POST | `/api/v1/slots/{slot_id}/options` | Suggest an option. | Trip contributor or above | `OptionIn`: `title, notes?, estimated_cost?, currency? (max 3), provider?, url? (http/https)` | `SlotOut` (201); options carry `id, title, notes, estimated_cost, currency, provider, url, price_observed_at, suggested_by, votes, leading, chosen` |
+| POST | `/api/v1/travel-spaces/{space_id}/suggest` | Put a Discover listing on a trip as an option; reuses an open decision of that kind and title, else opens one. | Trip contributor or above | `SuggestIn`: `OptionIn` plus `kind` (default stay), `slot_id?`, `decision_title?` | `SlotOut` (201) |
 | POST | `/api/v1/slots/{slot_id}/vote` | Vote for an option. | Trip contributor or above | `{option_id}` | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/close` | Close voting, optionally naming the winner (needed to break a tie). | Trip owner | `{option_id?}` | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/reopen` | Reopen a closed slot. | Trip owner | none | `SlotOut` |
@@ -353,4 +354,4 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*

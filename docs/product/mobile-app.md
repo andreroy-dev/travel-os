@@ -37,7 +37,7 @@ Presentation per screen:
 | `new-space`, `new-booking`, `import-confirmation` | modal, slides from bottom |
 | `add-journey`, `add-stay`, `invite/[token]`, `join` | modal |
 | `document/[id]` | full-screen modal, header hidden |
-| `onboarding` | title "About you" |
+| `onboarding` | header hidden (full-screen teal flow) |
 | others | titled headers (Notifications, Expenses, Trip expenses, Bookings, Merge spaces, Living, Booking) |
 
 Tab bar (`app/(tabs)/_layout.tsx`): five tabs. Home (house icon), Discover (magnifier), a centre Companion tab (sparkles in a 56 px clay circle, no title), Trips (briefcase), Profile (person). Active tint is moss green, inactive is muted grey. White bar, 88 high on iOS and 64 elsewhere. Icons are `SymbolView` with a spring scale that respects the reduced-motion setting.
@@ -64,7 +64,7 @@ All API paths below are under `/api/v1`.
 | Route | File | Purpose | Main API calls |
 |---|---|---|---|
 | `/sign-in` | `app/sign-in.tsx` | Sign in: Apple (iOS), Google OAuth, email one-time code, and a Developer sign-in when the API allows it. | `GET /auth/config` (dev-login flag); everything else goes through Supabase |
-| `/onboarding` | `app/onboarding.tsx` | First-run profile: home country, passport nationality (both required), trip type, pace, climate, provider priority, available time. Can be skipped until the app is closed. | `GET`/`PUT /preferences` |
+| `/onboarding` | `app/onboarding.tsx` | 16 animated single-question steps (home country, city and airport are dependent dropdowns; currency comes before nightly spend; teal, coral progress bar, Back, Skip, Continue), each answer saved immediately with the step number for resume; ends with Setting up and You are set screens. Tokens: teal #176B61, coral #FF8A65, cream #F5F5ED. Home country and passport are needed for `onboarding_complete`. Can be skipped until the app is closed. Profile shows a summary card with Edit that reopens it. | `GET`/`PUT /preferences` |
 | `/auth-callback` | `app/auth-callback.tsx` | Landing for `travelos://auth-callback`; redirects to `/`. | none |
 | `/join` | `app/join.tsx` | Paste an invite link or code, then replaces to `/invite/{code}`. | none |
 | `/invite/[token]` | `app/invite/[token].tsx` | Preview and accept an invite. Says the joiner joins as a viewer. 404 and 410 show friendly messages. On accept, goes to `/spaces/{id}`. | `GET /invites/{code}`, `POST /invites/{code}/accept` |
@@ -176,7 +176,7 @@ Fonts: a serif stack for titles (set in `ui.tsx`) and SpaceMono loaded in the ro
 2. With no token it shows the sign-in screen directly.
 3. Sign-in options: Apple (iOS only, `usesAppleSignIn` is on), Google OAuth, email one-time code (all through Supabase, PKCE), and a Developer sign-in. The Developer option appears only when `GET /auth/config` says dev login is enabled; it posts an email to the API's `/auth/dev-login`. When Supabase variables are not set, developer login is the only path.
 4. After sign-in, unless onboarding was skipped this launch, the layout calls `GET /preferences`. If `onboarding_complete === false` it replaces the route with `/onboarding`.
-5. Onboarding requires home country and passport nationality, saves with `PUT /preferences`, and can be skipped; the skip lasts until the app process closes (in-memory flag in `onboarding.ts`).
+5. Onboarding saves each answer with `PUT /preferences` (partial), resumes from `onboarding_step`, needs home country and passport to count as complete, and can be skipped; the skip lasts until the app process closes (in-memory flag in `onboarding.ts`).
 6. The layout then registers for push (`registerForPush`, respecting `notifications_enabled`).
 7. OAuth returns to `travelos://auth-callback`, which immediately redirects to `/`.
 
@@ -265,4 +265,8 @@ Run from `apps/mobile`:
 - No offline write queue (section 10).
 - Developer login is a server-controlled flag (`/auth/config`); confirm it is off in production API settings.
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+**Visual refresh (2026-12-04):** theme tokens in `components/ui.tsx` now follow the wireframe design system (teal #176B61, coral #FF8A65, cream #F5F5ED, bold system sans, 22px cards, 52px buttons). The `serif` export remains but screens no longer use it. Centre tab button is coral with an ink sparkles icon.
+
+Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
+
+*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*

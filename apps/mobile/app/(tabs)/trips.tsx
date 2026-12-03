@@ -120,7 +120,7 @@ export default function TripsScreen() {
     <Screen safeTop onRefresh={load} refreshing={refreshing}>
       <View style={styles.top}>
         <View>
-          <Text style={styles.title}>Travel Spaces</Text>
+          <Text style={styles.title}>Trips</Text>
           <Muted>Trips, stays and journeys — any length</Muted>
         </View>
         <PressableScale style={styles.add} onPress={() => router.push('/new-space')}>
@@ -187,14 +187,14 @@ export default function TripsScreen() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  title: { fontSize: 32, fontWeight: '700', color: theme.ink },
+  title: { fontSize: 32, fontWeight: '800', color: theme.ink },
   add: { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
   addLabel: { color: '#fff', fontSize: 28, lineHeight: 30 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   restore: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   restoreLabel: { color: '#fff', fontWeight: '700' },
-  filter: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  filterOn: { backgroundColor: theme.moss },
+  filter: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: theme.line },
+  filterOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   filterText: { color: theme.ink, textTransform: 'capitalize', fontWeight: '600' },
   filterTextOn: { color: '#fff' },
   card: { backgroundColor: '#fff', borderRadius: 22, padding: 16, gap: 6, borderWidth: 1, borderColor: theme.line },
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   badge: { color: theme.moss, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   badgeOn: { color: theme.clay },
-  cardTitle: { fontSize: 22, fontWeight: '700', color: theme.ink },
+  cardTitle: { fontSize: 22, fontWeight: '800', color: theme.ink },
   meta: { color: theme.muted },
   onDark: { color: '#e7f3ee' },
   track: { height: 6, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 8 },

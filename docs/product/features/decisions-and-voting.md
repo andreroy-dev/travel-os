@@ -6,6 +6,7 @@
 - People suggest options with an optional estimated cost, and vote. One vote each, and you can change it.
 - The screen shows the vote counts and which option leads. A tie is flagged: "Tied. The owner can break it."
 - The owner closes the decision (or picks an option) and everyone is told which one was chosen. It can be reopened. After booking, it can be marked as booked and linked to the booking.
+- From Discover, "Suggest to a trip" on a provider card or listing adds it as an option (with provider name, link and, for priced listings, when the price was seen). It joins an open decision of the same kind, or opens one. Options with a link show "Open".
 - The owner gets reminders for decisions made but not booked, and for ties that need a call.
 
 ## How it works
@@ -33,6 +34,7 @@ All paths are prefixed with `/api/v1`.
 |---|---|---|---|
 | POST | `/travel-spaces/{id}/slots` | Open a decision (title, kind, day, deadline) | Contributor and above |
 | GET | `/travel-spaces/{id}/slots` | List decisions with options, your vote, voters, tie and chosen option | Viewer and above |
+| POST | `/travel-spaces/{id}/suggest` | Suggest a Discover listing as an option | Contributor and above |
 | POST | `/slots/{id}/options` | Suggest an option (201) | Contributor and above |
 | POST | `/slots/{id}/vote` | Vote or change your vote | Contributor and above |
 | POST | `/slots/{id}/close` | Decide (optional `option_id`) | Owner |
@@ -41,15 +43,15 @@ All paths are prefixed with `/api/v1`.
 
 ## Data
 - `Slot` (table `slots`): travel_space_id, title (160), kind (stay, transport, activity, restaurant, other), day, deadline, status, decided_option_id, decided_at, booking_id, created_by_id, created_at.
-- `SlotOption`: slot_id, title, notes, estimated_cost (Numeric 12,2), currency, suggested_by_id.
+- `SlotOption`: slot_id, title, notes, estimated_cost (Numeric 12,2), currency, provider, url, price_observed_at, suggested_by_id.
 - `SlotVote`: unique per (slot, user), option_id, updated_at.
-- Migration `f6c0e4a8b2d5`.
+- Migrations `f6c0e4a8b2d5`, `d2a6f4c8e1b3` (provider fields).
 
 ## Settings
 n/a.
 
 ## Tests
-- `apps/api/tests/test_slots_votes.py`: vote tally and viewer refused; a tie needs the owner's pick and sends a nudge; a solo owner decides without voting; changing a vote after the decision asks the owner; leaving drops votes; a booked label appears after linking a booking.
+- `apps/api/tests/test_slots_votes.py` (includes suggest-from-provider: reuses the open decision, bad link refused, outsider refused): vote tally and viewer refused; a tie needs the owner's pick and sends a nudge; a solo owner decides without voting; changing a vote after the decision asks the owner; leaving drops votes; a booked label appears after linking a booking.
 
 ## History
 - 598ab65 2026-11-29 Add trip invites and shared decisions.

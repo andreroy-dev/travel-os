@@ -1,3 +1,4 @@
+from datetime import date
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -11,7 +12,8 @@ from app.api.ownership import owned
 from app.core.errors import AppError
 from app.models.entities import ListingClick, SavedListing, TravelSpace
 from app.schemas import InventoryOut, ListingOpenOut, SavedListingIn, SavedListingOut
-from app.services.providers import ListingQuery, registry
+from app.services import provider_links  # noqa: F401  (registers link adapters)
+from app.services.providers import CATEGORIES, SORTS, ListingQuery, registry
 
 router = APIRouter()
 
@@ -24,16 +26,35 @@ def _check_url(url: str) -> str:
 
 
 @router.get("/inventory/search", response_model=InventoryOut)
-def search_inventory(user: CurrentUser, q: str = "", category: str = "accommodation") -> InventoryOut:
+def search_inventory(
+    user: CurrentUser,
+    q: str = "",
+    category: str = "stay",
+    country: str | None = None,
+    start: date | None = None,
+    end: date | None = None,
+    guests: int = 1,
+    origin: str | None = None,
+    sort: str = "best",
+) -> InventoryOut:
     _ = user
-    found = registry.search(ListingQuery(category=category, query=q))
+    category = {"accommodation": "stay"}.get(category, category)
+    if category not in CATEGORIES:
+        raise AppError(422, "Unknown category.")
+    if sort not in SORTS:
+        raise AppError(422, "Unknown sort.")
+    query = ListingQuery(
+        category=category, query=q, country=country, destination=q or None, origin=origin,
+        start_date=start, end_date=end, guests=max(1, min(guests, 20)),
+    )
     listings = []
-    for item in found:
+    for item in registry.search(query, sort):
         row = asdict(item)
         row["price_amount"] = None if item.price_amount is None else str(item.price_amount)
         row["last_updated"] = item.last_updated.isoformat()
+        row["expires_at"] = item.expires_at.isoformat() if item.expires_at else None
         listings.append(row)
-    return InventoryOut(providers=registry.names(), listings=listings)
+    return InventoryOut(providers=registry.names(), listings=listings, cards=registry.cards(query))
 
 
 @router.get("/saved-listings", response_model=list[SavedListingOut])

@@ -70,6 +70,30 @@ class PreferenceIn(BaseModel):
     climate: Literal["warm", "mild", "cold", "any"] | None = None
     available_time: str | None = Field(default=None, max_length=32)
     provider_priority: Literal["home", "destination"] | None = None
+    home_city: str | None = Field(default=None, max_length=80)
+    nearest_airport: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$")
+    travelling_party: Literal["solo", "couple", "family", "friends"] | None = None
+    group_size: int | None = Field(default=None, ge=1, le=20)
+    trip_length: Literal["weekend", "week", "two_three_weeks", "month_plus", "open"] | None = None
+    date_flexibility: Literal["fixed", "few_days", "flexible_month"] | None = None
+    nightly_spend: int | None = Field(default=None, ge=0, le=50_000_000)
+    stay_priority: Literal["price", "rating", "closeness"] | None = None
+    flight_stops: Literal["direct", "one", "any"] | None = None
+    flight_times: list[str] | None = None
+    preferred_airlines: list[str] | None = None
+    flight_sort: Literal["cheapest", "fastest", "best_match"] | None = None
+    preferred_providers: list[str] | None = None
+    onboarding_step: int | None = Field(default=None, ge=0, le=40)
+
+    @field_validator("nearest_airport")
+    @classmethod
+    def _iata(cls, value: str | None) -> str | None:
+        return value.upper() if value else value
+
+    @field_validator("home_city")
+    @classmethod
+    def _city(cls, value: str | None) -> str | None:
+        return (" ".join(value.split()) or None) if value else value
 
     @field_validator("home_country", "residency_country", "passport_nationality")
     @classmethod
@@ -85,10 +109,19 @@ class PreferenceIn(BaseModel):
             return language.lower()
         return f"{language.lower()}-{rest.upper() if len(rest) == 2 else rest.title()}"
 
-    @field_validator("interests", "food_preferences", "accommodation_preferences")
+    @field_validator(
+        "interests",
+        "food_preferences",
+        "accommodation_preferences",
+        "flight_times",
+        "preferred_airlines",
+        "preferred_providers",
+    )
     @classmethod
-    def _tags(cls, values: list[str]) -> list[str]:
+    def _tags(cls, values: list[str] | None) -> list[str] | None:
         """Trim, drop blanks and repeats (ignoring case), and cap the list."""
+        if values is None:
+            return None
         seen: set[str] = set()
         tags: list[str] = []
         for raw in values:
@@ -592,6 +625,7 @@ class ListingOpenOut(BaseModel):
 class InventoryOut(BaseModel):
     providers: list[str]
     listings: list[dict]
+    cards: list[dict] = []
 
 
 def reject_large_details(details: dict | None) -> None:

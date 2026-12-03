@@ -7,7 +7,7 @@ import { HomeSituation } from '@/components/HomeSituation';
 import { BookingReviews } from '@/components/BookingReviews';
 import { PendingBookings } from '@/components/PendingBookings';
 import { Appear, PressableScale, SkeletonList } from '@/components/motion';
-import { Muted, Screen, serif, theme } from '@/components/ui';
+import { Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { scheduleReminderNotes } from '@/lib/notify';
@@ -248,6 +248,13 @@ export default function HomeScreen() {
       ) : null}
 
       {loaded ? <ReminderStrip token={token} /> : null}
+
+      {loaded ? (
+        <PressableScale onPress={() => router.push('/(tabs)/companion' as never)} style={styles.banner}>
+          <Text style={styles.bannerTitle}>Ask your travel assistant</Text>
+          <Text style={styles.bannerText}>Get ideas for what to do next, or plan a day.</Text>
+        </PressableScale>
+      ) : null}
     </Screen>
   );
 }
@@ -255,7 +262,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   kicker: { color: theme.muted, fontSize: 15 },
-  heading: { fontFamily: serif, fontSize: 32, color: theme.ink, marginTop: 2 },
+  heading: { fontSize: 32, fontWeight: '800', color: theme.ink, marginTop: 2, letterSpacing: -0.4 },
   bell: {
     width: 42,
     height: 42,
@@ -271,7 +278,7 @@ const styles = StyleSheet.create({
   section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   link: { color: theme.moss, fontWeight: '700' },
-  planRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  planRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: '#fff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: theme.line },
   bar: { width: 3, alignSelf: 'stretch', borderRadius: 2, marginTop: 2 },
   barOn: { backgroundColor: theme.moss },
   barOff: { backgroundColor: '#d7e0da' },
@@ -298,5 +305,8 @@ const styles = StyleSheet.create({
     borderColor: theme.line,
   },
   shortcutLabel: { color: theme.moss, fontWeight: '700', fontSize: 12 },
+  banner: { backgroundColor: theme.clay, borderRadius: 22, padding: 16, gap: 4 },
+  bannerTitle: { color: theme.ink, fontSize: 17, fontWeight: '800' },
+  bannerText: { color: theme.ink, opacity: 0.8 },
   reminder: { backgroundColor: theme.coralSoft, borderRadius: 16, padding: 12, gap: 2 },
 });

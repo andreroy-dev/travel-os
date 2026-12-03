@@ -71,4 +71,6 @@ None specific. The time zone logic uses the user's saved preference (see [Time z
 ## Related
 [Travel spaces](travel-spaces.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Living abroad](living-abroad.md), [Visa day tracking](visa-day-tracking.md), [Memories](memories.md), [Notifications and push](notifications-and-push.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+**Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Behaviour and data are unchanged.
+
+*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*

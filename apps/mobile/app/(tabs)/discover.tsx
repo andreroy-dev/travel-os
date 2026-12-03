@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Sheet } from '@/components/Sheet';
@@ -18,6 +18,18 @@ type SavedListing = {
   notes: string | null;
 };
 
+type ProviderCard = { provider: string; provider_id: string; kind: string; url: string; disclosure: string };
+type Listing = {
+  provider: string;
+  external_id: string;
+  name: string;
+  price_amount: string | null;
+  price_currency: string | null;
+  price_basis: string | null;
+  rating: number | null;
+  booking_url: string | null;
+  last_updated: string;
+};
 type GapRow = { space: string; spaceId: string; start: string; end: string; nights: number };
 
 export default function DiscoverScreen() {
@@ -25,7 +37,6 @@ export default function DiscoverScreen() {
   const router = useRouter();
   const [gaps, setGaps] = useState<GapRow[]>([]);
   const [saved, setSaved] = useState<SavedListing[]>([]);
-  const [providers, setProviders] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [query, setQuery] = useState('');
@@ -33,14 +44,19 @@ export default function DiscoverScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [cards, setCards] = useState<ProviderCard[]>([]);
+  const [spaces, setSpaces] = useState<TravelSpace[]>([]);
+  const [suggesting, setSuggesting] = useState<{ title: string; provider: string; url: string; cost?: number; currency?: string | null } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<string | null>(null);
+  const [live, setLive] = useState<Listing[]>([]);
 
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const [spaces, listings, inventory] = await Promise.all([
+      const [spaces, listings] = await Promise.all([
         api<TravelSpace[]>('/travel-spaces', { token }),
         api<SavedListing[]>('/saved-listings', { token }),
-        api<{ providers: string[]; listings: unknown[] }>('/inventory/search', { token }),
       ]);
       const dated = spaces.filter((space) => space.start_date && space.end_date && space.status !== 'archived');
       const coverage = await Promise.all(
@@ -53,8 +69,9 @@ export default function DiscoverScreen() {
         }
       });
       setGaps(rows);
+      setSpaces(spaces.filter((space) => space.status !== 'archived'));
       setSaved(listings);
-      setProviders(inventory.providers);
+      api<{ nearest_airport: string | null }>('/preferences', { token }).then((p) => setOrigin(p.nearest_airport)).catch(() => {});
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load Discover.');
@@ -62,6 +79,57 @@ export default function DiscoverScreen() {
   }, [token]);
 
   useFocusEffect(useCallback(() => void load(), [load]));
+
+  const searchCategory = category === 'accommodation' || category === 'all' ? 'stay' : category;
+  const searchable = ['stay', 'flight', 'activity'].includes(searchCategory);
+  const first = gaps[0];
+  useEffect(() => {
+    const text = query.trim();
+    if (!token || !text || !searchable) {
+      setCards([]);
+      setLive([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const qs = new URLSearchParams({ q: text, category: searchCategory });
+        if (origin) qs.set('origin', origin);
+        if (first) {
+          qs.set('start', first.start);
+          qs.set('end', first.end);
+        }
+        const out = await api<{ cards: ProviderCard[]; listings: Listing[] }>(`/inventory/search?${qs}`, { token });
+        setCards(out.cards);
+        setLive(out.listings);
+      } catch {
+        setCards([]);
+        setLive([]);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [token, query, searchCategory, searchable, first, origin]);
+
+  async function suggest(space: TravelSpace) {
+    if (!token || !suggesting) return;
+    try {
+      await api(`/travel-spaces/${space.id}/suggest`, {
+        token,
+        body: {
+          kind: searchCategory === 'flight' ? 'transport' : searchCategory === 'activity' ? 'activity' : 'stay',
+          title: suggesting.title,
+          provider: suggesting.provider,
+          url: suggesting.url,
+          estimated_cost: suggesting.cost ?? null,
+          currency: suggesting.currency ?? null,
+        },
+      });
+      setNotice(`Suggested to ${space.title}. Open its Decisions to vote.`);
+      setSuggesting(null);
+    } catch (err) {
+      setSuggesting(null);
+      setError(err instanceof ApiError ? err.message : 'Could not suggest that.');
+    }
+  }
 
   async function save() {
     if (!token) return;
@@ -95,6 +163,7 @@ export default function DiscoverScreen() {
   const filters = [
     ['all', 'All'],
     ['accommodation', 'Stays'],
+    ['flight', 'Flights'],
     ['activity', 'Activities'],
     ['food', 'Food'],
     ['coworking', 'Coworking'],
@@ -110,12 +179,12 @@ export default function DiscoverScreen() {
   return (
     <Screen safeTop onRefresh={load}>
       <Text style={styles.title}>Discover</Text>
-      <Muted>Anything you have saved. Travel and everyday life.</Muted>
+      <Muted>Search a place for stays, flights and activities, or browse what you saved.</Muted>
       <View style={styles.search}>
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search saved links"
+          placeholder="Search a city or your saved links"
           placeholderTextColor="#8b978f"
           style={styles.searchInput}
         />
@@ -128,15 +197,51 @@ export default function DiscoverScreen() {
         ))}
       </View>
       <ErrorNote message={error} />
-      {needle ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Provider search</Text>
-          <Muted>
-            {providers.length === 0
-              ? `No provider feed is connected, so “${query.trim()}” has no listings. Saved links are below.`
-              : `Connected: ${providers.join(', ')}`}
-          </Muted>
-        </View>
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      {needle && searchable ? (
+        <>
+          <Text style={styles.section}>Where to look</Text>
+          {live.map((item) => (
+            <View key={`${item.provider}-${item.external_id}`} style={styles.card}>
+              <Text style={styles.cardTitle}>{item.name}</Text>
+              <Muted>
+                {[item.price_amount ? `${item.price_currency ?? ''} ${item.price_amount}${item.price_basis ? ` ${item.price_basis.replaceAll('_', ' ')}` : ''}` : null, item.rating ? `${item.rating} rating` : null, `via ${item.provider}`, `seen ${prettyDay(item.last_updated.slice(0, 10))}`]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Muted>
+              {item.booking_url ? <Button label="Open on provider" tone="quiet" onPress={() => Linking.openURL(item.booking_url!)} /> : null}
+              {item.booking_url ? (
+                <Button
+                  label="Suggest to a trip"
+                  tone="quiet"
+                  onPress={() =>
+                    setSuggesting({ title: item.name, provider: item.provider, url: item.booking_url!, cost: item.price_amount ? Number(item.price_amount) : undefined, currency: item.price_currency })
+                  }
+                />
+              ) : null}
+            </View>
+          ))}
+          {cards.map((card) => (
+            <View key={card.provider_id} style={styles.card}>
+              <View style={styles.cardRow}>
+                <Text style={styles.cardTitle}>{card.provider}</Text>
+                <Text style={styles.chip}>{card.kind}</Text>
+              </View>
+              <Muted>{card.disclosure}</Muted>
+              <Button label="Search on provider" tone="quiet" onPress={() => Linking.openURL(card.url)} />
+              <Button label="Suggest to a trip" tone="quiet" onPress={() => setSuggesting({ title: `${card.provider}: ${query.trim()}`, provider: card.provider, url: card.url })} />
+            </View>
+          ))}
+          {cards.length === 0 && live.length === 0 ? (
+            <Muted>
+              {searchCategory === 'stay' && !first
+                ? 'Stay links need dates. Add dates to a trip with open nights and they fill in here.'
+                : searchCategory === 'flight'
+                  ? 'Flight links need a departure city. Set your nearest airport in your travel profile.'
+                  : 'Nothing to show for that search yet.'}
+            </Muted>
+          ) : null}
+        </>
       ) : null}
       <Text style={styles.section}>Nights still open</Text>
       {gaps.length === 0 ? <Muted>No open nights in your current spaces.</Muted> : null}
@@ -159,6 +264,13 @@ export default function DiscoverScreen() {
         </View>
       ))}
       <Button label="Save a link" onPress={() => setAdding(true)} />
+      <Sheet visible={suggesting !== null} title="Suggest to which trip?" onClose={() => setSuggesting(null)}>
+        {spaces.length === 0 ? <Muted>Create a trip first.</Muted> : null}
+        {spaces.map((space) => (
+          <Button key={space.id} label={space.title} tone="quiet" onPress={() => void suggest(space)} />
+        ))}
+        <Muted>It becomes an option in that trip's decisions, so everyone can vote. Nothing is booked.</Muted>
+      </Sheet>
       <Sheet visible={adding} title="Save a link" onClose={() => setAdding(false)}>
         <Field label="Name" value={name} onChangeText={setName} placeholder="A place you found" />
         <Field label="Link" value={url} onChangeText={setUrl} placeholder="https://" keyboardType="url" />
@@ -170,15 +282,18 @@ export default function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 32, fontWeight: '700', color: theme.ink },
+  title: { fontSize: 32, fontWeight: '800', color: theme.ink },
   section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 8 },
+  notice: { color: theme.moss, fontWeight: '700' },
+  cardRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  chip: { fontSize: 12, fontWeight: '700', color: theme.moss, backgroundColor: '#E3F1EE', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
   card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 6, borderWidth: 1, borderColor: theme.line },
   cardTitle: { fontSize: 17, fontWeight: '700', color: theme.ink },
   search: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14 },
   searchInput: { height: 48, color: theme.ink, fontSize: 16 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  filter: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  filterOn: { backgroundColor: theme.moss },
+  filter: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
+  filterOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   filterText: { color: theme.ink, fontWeight: '600' },
   filterTextOn: { color: '#fff' },
 });
