@@ -49,6 +49,8 @@ export default function DiscoverScreen() {
   const [suggesting, setSuggesting] = useState<{ title: string; provider: string; url: string; cost?: number; currency?: string | null } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [origin, setOrigin] = useState<string | null>(null);
+  const [country, setCountry] = useState<string | null>(null);
+  const [from, setFrom] = useState('');
   const [live, setLive] = useState<Listing[]>([]);
 
   const load = useCallback(async () => {
@@ -71,7 +73,7 @@ export default function DiscoverScreen() {
       setGaps(rows);
       setSpaces(spaces.filter((space) => space.status !== 'archived'));
       setSaved(listings);
-      api<{ nearest_airport: string | null }>('/preferences', { token }).then((p) => setOrigin(p.nearest_airport)).catch(() => {});
+      api<{ nearest_airport: string | null; home_country: string | null }>('/preferences', { token }).then((p) => { setOrigin(p.nearest_airport); setCountry(p.home_country); }).catch(() => {});
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load Discover.');
@@ -81,7 +83,7 @@ export default function DiscoverScreen() {
   useFocusEffect(useCallback(() => void load(), [load]));
 
   const searchCategory = category === 'accommodation' || category === 'all' ? 'stay' : category;
-  const searchable = ['stay', 'flight', 'activity'].includes(searchCategory);
+  const searchable = ['stay', 'flight', 'activity', 'ground'].includes(searchCategory);
   const first = gaps[0];
   useEffect(() => {
     const text = query.trim();
@@ -93,7 +95,10 @@ export default function DiscoverScreen() {
     const timer = setTimeout(async () => {
       try {
         const qs = new URLSearchParams({ q: text, category: searchCategory });
-        if (origin) qs.set('origin', origin);
+        if (searchCategory === 'ground') {
+          if (from.trim()) qs.set('origin', from.trim());
+        } else if (origin) qs.set('origin', origin);
+        if (country) qs.set('country', country);
         if (first) {
           qs.set('start', first.start);
           qs.set('end', first.end);
@@ -107,7 +112,7 @@ export default function DiscoverScreen() {
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [token, query, searchCategory, searchable, first, origin]);
+  }, [token, query, searchCategory, searchable, first, origin, country, from]);
 
   async function suggest(space: TravelSpace) {
     if (!token || !suggesting) return;
@@ -115,7 +120,7 @@ export default function DiscoverScreen() {
       await api(`/travel-spaces/${space.id}/suggest`, {
         token,
         body: {
-          kind: searchCategory === 'flight' ? 'transport' : searchCategory === 'activity' ? 'activity' : 'stay',
+          kind: searchCategory === 'flight' || searchCategory === 'ground' ? 'transport' : searchCategory === 'activity' ? 'activity' : 'stay',
           title: suggesting.title,
           provider: suggesting.provider,
           url: suggesting.url,
@@ -164,6 +169,7 @@ export default function DiscoverScreen() {
     ['all', 'All'],
     ['accommodation', 'Stays'],
     ['flight', 'Flights'],
+    ['ground', 'Trains & buses'],
     ['activity', 'Activities'],
     ['food', 'Food'],
     ['coworking', 'Coworking'],
@@ -196,6 +202,11 @@ export default function DiscoverScreen() {
           </Pressable>
         ))}
       </View>
+      {category === 'ground' ? (
+        <View style={styles.search}>
+          <TextInput value={from} onChangeText={setFrom} placeholder="Travelling from (city)" placeholderTextColor="#8b978f" style={styles.searchInput} />
+        </View>
+      ) : null}
       <ErrorNote message={error} />
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
       {needle && searchable ? (

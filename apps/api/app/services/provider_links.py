@@ -99,3 +99,72 @@ for _i, (_id, _name, _kind) in enumerate(
 registry.register(_SearchLink(ProviderRecord(id="google_flights", name="Google Flights", category="flight"), "compare fares", _flight_url))
 registry.register(_SearchLink(ProviderRecord(id="viator", name="Viator", category="activity"), "tours and activities", _activity_url))
 registry.register(_SearchLink(ProviderRecord(id="getyourguide", name="GetYourGuide", category="activity"), "tours and activities", _gyg_url))
+
+
+# --- More link providers (PRD v4 A4). Plain search URLs: no price, no availability. -------
+# Affiliate wrapping (Travelpayouts, INRDeals, Cuelinks) is added per provider once the
+# account exists; nothing here is verified as tracking until then.
+
+
+def _place(q: ListingQuery) -> str:
+    return (q.destination or q.query).strip()
+
+
+def _agoda(q: ListingQuery) -> str | None:
+    if not (_place(q) and q.start_date and q.end_date):
+        return None
+    return "https://www.agoda.com/search?" + urlencode(
+        {"city": _place(q), "checkIn": q.start_date.isoformat(), "checkOut": q.end_date.isoformat(), "adults": q.guests, "rooms": 1}
+    )
+
+
+def _trip_com(q: ListingQuery) -> str | None:
+    return "https://www.trip.com/hotels/list?" + urlencode({"cityName": _place(q), **({"checkin": q.start_date.isoformat(), "checkout": q.end_date.isoformat()} if q.start_date and q.end_date else {})}) if _place(q) else None
+
+
+def _hostelworld(q: ListingQuery) -> str | None:
+    return f"https://www.hostelworld.com/s?{urlencode({'q': _place(q)})}" if _place(q) else None
+
+
+def _omio(q: ListingQuery) -> str | None:
+    if not (q.origin and q.destination):
+        return None
+    params = {"departureCity": q.origin, "arrivalCity": q.destination}
+    if q.start_date:
+        params["outboundDate"] = q.start_date.isoformat()
+    return "https://www.omio.com/search?" + urlencode(params)
+
+
+def _twelve_go(q: ListingQuery) -> str | None:
+    if not (q.origin and q.destination):
+        return None
+    return f"https://12go.asia/en/travel/{quote(q.origin.lower())}/{quote(q.destination.lower())}"
+
+
+def _skyscanner(q: ListingQuery) -> str | None:
+    if not (q.origin and q.destination):
+        return None
+    when = q.start_date.strftime("%y%m%d") if q.start_date else ""
+    return f"https://www.skyscanner.com/transport/flights/{quote(q.origin.lower())}/{quote(q.destination.lower())}/{when}"
+
+
+def _makemytrip(q: ListingQuery) -> str | None:
+    return "https://www.makemytrip.com/hotels/hotel-listing/?" + urlencode({"city": _place(q)}) if _place(q) else None
+
+
+def _cleartrip(q: ListingQuery) -> str | None:
+    return "https://www.cleartrip.com/hotels/results?" + urlencode({"q": _place(q)}) if _place(q) else None
+
+
+IN = ("IN",)
+for _id, _name, _cat, _kind, _build, _regions in [
+    ("agoda", "Agoda", "stay", "hotels, strong in Asia", _agoda, ()),
+    ("trip_com", "Trip.com", "stay", "hotels and apartments", _trip_com, ()),
+    ("hostelworld", "Hostelworld", "stay", "hostels", _hostelworld, ()),
+    ("makemytrip", "MakeMyTrip", "stay", "hotels in India", _makemytrip, IN),
+    ("cleartrip", "Cleartrip", "stay", "hotels in India", _cleartrip, IN),
+    ("skyscanner", "Skyscanner", "flight", "compare fares", _skyscanner, ()),
+    ("omio", "Omio", "ground", "trains, buses and flights in Europe and the US", _omio, ()),
+    ("12go", "12Go", "ground", "trains, buses and ferries in Asia", _twelve_go, ()),
+]:
+    registry.register(_SearchLink(ProviderRecord(id=_id, name=_name, category=_cat, regions=_regions), _kind, _build))

@@ -79,6 +79,19 @@ def test_link_cards_endpoint(client_factory=None):
     from app.services.providers import registry
     import app.services.provider_links  # noqa: F401
     cards = registry.cards(ListingQuery(category="stay", query="Rome", destination="Rome", start_date=date(2027, 1, 1), end_date=date(2027, 1, 4)))
-    assert {c["provider"] for c in cards} == {"Booking.com", "Airbnb", "Google Hotels"}
+    assert {"Booking.com", "Airbnb", "Google Hotels"} <= {c["provider"] for c in cards}
     assert all(c["url"].startswith("https://") and "doesn't make the booking" in c["disclosure"] for c in cards)
     assert registry.cards(ListingQuery(category="stay", query="")) == []
+
+
+def test_more_link_providers_and_region_gates():
+    import app.services.provider_links  # noqa: F401
+    from app.services.providers import registry
+    stay = ListingQuery(category="stay", destination="Goa", query="Goa", country="IN", start_date=date(2027, 1, 1), end_date=date(2027, 1, 4))
+    names = {c["provider"] for c in registry.cards(stay)}
+    assert {"Agoda", "Trip.com", "Hostelworld", "MakeMyTrip", "Cleartrip"} <= names
+    assert "MakeMyTrip" not in {c["provider"] for c in registry.cards(ListingQuery(**{**stay.__dict__, "country": "US"}))}
+    ground = ListingQuery(category="ground", origin="Vienna", destination="Prague", start_date=date(2027, 1, 1))
+    assert {c["provider"] for c in registry.cards(ground)} == {"Omio", "12Go"}
+    assert {"Skyscanner", "Google Flights"} <= {c["provider"] for c in registry.cards(ListingQuery(category="flight", origin="VIE", destination="PRG"))}
+    assert registry.cards(ListingQuery(category="ground", destination="Prague")) == []
