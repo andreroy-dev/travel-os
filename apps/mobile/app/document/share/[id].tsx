@@ -1,7 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { PressableScale } from '@/components/motion';
 import { Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';

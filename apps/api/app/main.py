@@ -10,6 +10,7 @@ from app.api.v1.router import router
 from app.core.config import get_settings
 from app.core.database import get_engine
 from app.core.errors import AppError
+from app.core.observability import init_error_tracking
 from app.models import Base
 
 
@@ -17,6 +18,7 @@ from app.models import Base
 async def lifespan(app: FastAPI):
     settings = get_settings()
     settings.ensure_production_safe()
+    init_error_tracking()
     if settings.database_url.startswith("sqlite") and os.environ.get("TRAVEL_OS_AUTO_CREATE", "1") != "0":
         Base.metadata.create_all(get_engine())
     yield

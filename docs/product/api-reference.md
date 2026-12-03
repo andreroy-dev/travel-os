@@ -151,7 +151,8 @@ Email and document import, Gmail integration, reminders, notifications. Source: 
 |---|---|---|---|---|---|
 | POST | `/api/v1/emails/import` | Parse a forwarded email text into a booking or review. | Signed-in user | `{external_id, subject = "", body = "", received_at?}` | `IngestOut` |
 | POST | `/api/v1/emails/inbound` | Mail provider webhook for private forwarding addresses. Returns 404 if forwarding is not set up, 401 on a wrong secret, 404 for an unknown address. | Webhook secret (`X-Inbound-Secret`, compared in constant time) | `InboundMailIn`: parsed `to, from, subject, text, html, message_id, headers, spf, dkim, dmarc, attachments[]` or a base64 `raw` message | `InboundResultOut`: `status, classification, booking_id, detail, parts[]` |
-| POST | `/api/v1/documents` | Upload a PDF, TXT or EML to read bookings from. Other file types are recorded for review with a message. | Signed-in user; trip editor if `travel_space_id` is set | multipart: `file`, `travel_space_id?` | `IngestOut` |
+| POST | `/api/v1/documents` | Upload a PDF, TXT, EML or Apple Wallet `.pkpass` to read bookings from (a pass is read by code, including its boarding-pass barcode). Other file types are recorded for review with a message. | Signed-in user; trip editor if `travel_space_id` is set | multipart: `file`, `travel_space_id?` | `IngestOut` |
+| POST | `/api/v1/documents/barcode` | Read a pasted boarding-pass barcode (IATA text) and file it as a booking for review, same dedupe as mail. 422 if it is not a readable barcode. | Signed-in user; trip editor if `travel_space_id` is set | `{text, travel_space_id?}` | `IngestOut` |
 | GET | `/api/v1/integrations/gmail` | Status of linked Gmail inboxes. | Signed-in user | none | `IntegrationOut`: `provider, status, scopes[], last_synced_at, accounts[]` (`id, email, status, last_synced_at`) |
 | POST | `/api/v1/integrations/gmail/connect` | Start Gmail OAuth. | Signed-in user | `{return_to?}` | `{authorization_url}` |
 | GET | `/api/v1/integrations/gmail/callback` | OAuth redirect target; returns a small HTML page. | Public, but needs the signed `state` token from the connect call | query `state, code?, error?` | HTML |
@@ -180,6 +181,7 @@ Source: `routes/assistant.py`.
 | POST | `/api/v1/ai/chat` | Trip companion chat. A change is only proposed, never written, until the traveller confirms. | Signed-in user | `{message (1-4000), travel_space_id?, conversation_id?}` | `ChatOut`: `conversation_id, reply, used_model, proposal?` (`ActionProposal`: `kind, title, travel_space_id, start_date?, end_date?, starts_on?`) |
 | POST | `/api/v1/planner/brief` | Turn a request into a validated trip brief. Writes nothing. | Signed-in user (contributor if a trip is given) | `{request (3-1000), travel_space_id?}` | `{brief{destination, start_date, end_date, travellers, budget_level, pace, interests}, used_model}` |
 | POST | `/api/v1/travel-spaces/{id}/planner/draft` | Save a brief as open decisions with sourced options (max 14 days). Nothing booked. | Contributor+ | `{brief}` | `{created, skipped, brief}` (201) |
+| POST | `/api/v1/client-errors` | The phone app reports a crash or caught error. Logged and forwarded to Sentry when on; nothing stored. | Signed-in user | `{message (1-500), stack? (8000), app_version?}` | `{ok}` (202) |
 
 ## inventory
 

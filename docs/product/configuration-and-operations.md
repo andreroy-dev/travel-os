@@ -34,6 +34,7 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `AI_DAILY_REQUEST_LIMIT` | Model calls allowed per user per day. Default 30. | Optional | Environment only |
 | `AI_MONTHLY_REQUEST_LIMIT` | Model calls per user per calendar month (UTC). Default 600. | Optional | Environment only |
 | `AI_MONTHLY_SPEND_CAP_USD` | Hard monthly spend cap per user, in US dollars, from logged token cost. Default 5. | Optional | Environment only |
+| `SENTRY_DSN` | Turns on error tracking in Sentry (no personal data sent, request bodies and headers dropped). Empty means errors are only logged. | Optional | Render dashboard |
 | `AI_KILL_SWITCH` | `true` stops every model call; the companion answers from saved records. Change in Render and redeploy. | Optional | Render dashboard |
 | `AI_FALLBACK_MODEL` | Model tried when the main one errors. | Optional | Environment only |
 | `AI_PRICE_INPUT_PER_M`, `AI_PRICE_OUTPUT_PER_M` | Dollar price per million tokens for a model not in the built-in table (unknown models are costed high). | Optional | Environment only |

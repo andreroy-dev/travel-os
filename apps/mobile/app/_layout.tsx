@@ -12,6 +12,7 @@ import { theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { onboardingWasSkipped } from '@/lib/onboarding';
 import { registerForPush } from '@/lib/push';
+import { setReportingToken } from '@/lib/report';
 import { useSession, SessionProvider } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
 
@@ -54,6 +55,10 @@ export default function RootLayout() {
 function RootNavigator() {
   const { ready, token } = useSession();
   const router = useRouter();
+
+  useEffect(() => {
+    setReportingToken(token);
+  }, [token]);
 
   // New accounts answer a few profile questions first (skippable per launch).
   useEffect(() => {

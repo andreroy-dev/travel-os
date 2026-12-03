@@ -43,14 +43,20 @@ export async function uploadWalletFile(
   if (fields.title?.trim()) body.append('title', fields.title.trim());
   if (fields.expires_on) body.append('expires_on', fields.expires_on);
   if (fields.travel_space_id) body.append('travel_space_id', fields.travel_space_id);
-  const response = await fetch(apiUrl('/wallet/documents/upload'), {
-    method: 'POST',
-    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-    body,
-  });
+  let response: Response;
+  try {
+    response = await fetch(apiUrl('/wallet/documents/upload'), {
+      method: 'POST',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      body,
+    });
+  } catch {
+    throw new ApiError(0, 'Could not reach Travel OS to upload that file. Check your connection and try again.');
+  }
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(response.status, typeof payload?.detail === 'string' ? payload.detail : 'Could not upload that file.');
+    const detail = typeof payload?.detail === 'string' ? payload.detail : `Could not upload that file (error ${response.status}).`;
+    throw new ApiError(response.status, detail);
   }
   return payload as WalletDocument;
 }

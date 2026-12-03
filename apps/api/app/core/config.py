@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     ai_monthly_request_limit: int = 600
     ai_monthly_spend_cap_usd: float = 5.0
     ai_kill_switch: bool = False
+    sentry_dsn: str | None = None
     ai_fallback_model: str | None = None
     ai_price_input_per_m: float | None = None
     ai_price_output_per_m: float | None = None

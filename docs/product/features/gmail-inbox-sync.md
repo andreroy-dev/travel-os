@@ -8,6 +8,7 @@
 - Inside a trip you can sync for that trip only. The search then looks further back and uses the trip's dates.
 - Each inbox can be reconnected if Google access was removed, or disconnected.
 - Mail the app cannot use is kept for review rather than dropped silently.
+- Passes: import an Apple Wallet `.pkpass` file from the import screen, or paste a boarding-pass barcode. Both are read by code (no model), turned into a booking for review, and deduplicated against mail and each other by provider, confirmation reference, surname and date. Known airline codes give the airline name; the six-character booking reference is now recognised. Outlook, calendar read and a share extension are not built (they need provider credentials or a native build).
 
 ## How it works
 - Connecting uses Google OAuth with read-only Gmail access. Refresh tokens are stored encrypted (Fernet, key from `TOKEN_ENCRYPTION_KEY`). An inbox has a status: pending, connected, error or disconnected.
@@ -62,6 +63,7 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 `test_marketing_filter.py` (promotions ignored, real confirmations and cancellations kept), `test_gmail_accounts.py`, `test_sync_sanity.py`, `test_e2e_sanity.py`, `test_v1_connections.py` in `apps/api/tests`.
 
 ## History
+- (uncommitted) 2026-12-04 Boarding-pass barcode and .pkpass ingestion (`services/passes.py`, `POST /documents/barcode`); tests in `test_passes.py`.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
 - 9482baa 2026-11-25 Connect several Gmail inboxes, fix gallery photos in Memories, use the traveller's local date.
@@ -72,4 +74,4 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 ## Related
 [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Email forwarding](email-forwarding.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Trip suggestions](trip-suggestions.md), [Notifications and push](notifications-and-push.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 49f3b49 + uncommitted.*

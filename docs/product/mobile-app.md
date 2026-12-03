@@ -84,6 +84,7 @@ All API paths below are under `/api/v1`.
 | `/memories/[id]` | `app/memories/[id].tsx` | Trip photos and day notes, with gallery sync. | `GET /memories?travel_space_id=`, `POST /memories/notes`, `POST /memories/photos` (via `syncTripPhotos`), `DELETE /memories/photos/{id}`, `GET /travel-spaces/{id}` |
 | `/people/[id]` | `app/people/[id].tsx` | Members, roles, invites, leave the trip. Shares an invite with the system share sheet. | `GET /travel-spaces/{id}/members`, `GET`/`POST /travel-spaces/{id}/invites`, `DELETE /travel-spaces/{id}/invites/{id}`, `PATCH`/`DELETE /travel-spaces/{id}/members/{userId}`, leave under `/travel-spaces/{id}/leave` (method **not verified**) |
 | `/planner/[id]` | `app/planner/[id].tsx` | Plan with AI: request, check the brief, draft proposals. | `POST /planner/brief`, `POST /travel-spaces/{id}/planner/draft` |
+| (none) | `lib/report.ts` | Global error handler reports uncaught errors (max 5 a session) once signed in. | `POST /client-errors` |
 | `/decisions/[id]` | `app/decisions/[id].tsx` | Decision slots with options and votes (suggest, vote, book, close). | `GET /travel-spaces/{id}/slots`, `GET /travel-spaces/{id}/members`, plus POST mutations under slots (exact paths **not verified**) |
 | `/activity/[id]` | `app/activity/[id].tsx` | Activity feed for a trip. | `GET /travel-spaces/{id}/activity` |
 | `/map` | `app/map.tsx` | Native map of bookings, saved places and photos, with a list. Opens Google Maps for directions. | `GET /map/points`, `GET /travel-spaces`, `PATCH /bookings/{id}`, `PATCH /saved-places/{id}/location` |

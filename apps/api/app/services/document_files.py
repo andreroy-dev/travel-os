@@ -6,6 +6,7 @@ Files are encrypted per user (services/doc_crypto.py) before they are stored, an
   (hosted servers lose local disk on every deploy, so production must use this).
 """
 
+import logging
 import shutil
 import uuid
 from pathlib import Path
@@ -15,6 +16,8 @@ import httpx
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.services import doc_crypto
+
+log = logging.getLogger(__name__)
 
 MAX_BYTES = 15 * 1024 * 1024
 ALLOWED = {
@@ -61,6 +64,40 @@ def _headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {key}", "apikey": key}
 
 
+def _ensure_bucket() -> None:
+    """Create the private bucket when the project does not have it yet."""
+    cfg = get_settings()
+    try:
+        r = httpx.post(
+            f"{cfg.supabase_url.rstrip('/')}/storage/v1/bucket",
+            json={"id": cfg.storage_bucket, "name": cfg.storage_bucket, "public": False},
+            headers=_headers(),
+            timeout=30,
+        )
+        log.warning("storage bucket create: %s", r.status_code)
+    except httpx.HTTPError as exc:
+        log.warning("storage bucket create failed: %s", exc)
+
+
+def _put(key: str, raw: bytes) -> None:
+    def send() -> httpx.Response:
+        return httpx.post(
+            _object_url(key), content=raw, headers={**_headers(), "Content-Type": "application/octet-stream"}, timeout=30
+        )
+
+    try:
+        response = send()
+        if response.status_code in (400, 404) and "not found" in response.text.lower():
+            _ensure_bucket()
+            response = send()
+    except httpx.HTTPError as exc:
+        log.error("storage upload failed: %s", exc)
+        raise AppError(502, "File storage is unavailable (upload). Try again shortly.") from exc
+    if response.status_code >= 400:
+        log.error("storage upload rejected: %s %s", response.status_code, response.text[:300])
+    _check(response, "upload")
+
+
 def _check(response: httpx.Response, action: str) -> None:
     if response.status_code >= 400:
         raise AppError(502, f"File storage is unavailable ({action}). Try again shortly.")
@@ -76,10 +113,7 @@ def save(user_id: uuid.UUID, raw: bytes, declared: str | None, name: str) -> tup
     raw = doc_crypto.encrypt_bytes(user_id, raw)
     key = f"{user_id.hex}/{uuid.uuid4().hex}{ALLOWED[content_type]}"
     if _remote():
-        _check(
-            httpx.post(_object_url(key), content=raw, headers={**_headers(), "Content-Type": "application/octet-stream"}, timeout=30),
-            "upload",
-        )
+        _put(key, raw)
     else:
         (_root() / user_id.hex).mkdir(parents=True, exist_ok=True)
         (_root() / key).write_bytes(raw)

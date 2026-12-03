@@ -3,14 +3,11 @@ import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-import httpx
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.entities import (
-    AiUsage,
     Booking,
     BookingStatus,
     Conversation,
@@ -42,7 +39,6 @@ def reply(
             raise AppError(404, "Travel Space not found.")
     conversation = _conversation(session, user.id, travel_space_id, conversation_id)
     context = _context(session, user, travel_space_id)
-    settings = get_settings()
     override, proposal = command_reply(message, context)
     used_model = False
     if override is not None:
