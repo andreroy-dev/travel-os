@@ -81,7 +81,7 @@ All API paths below are under `/api/v1`.
 | `/expenses` | `app/expenses.tsx` | Private spending, exchange totals and a trip summary. | `GET`/`POST`/`DELETE /living/expenses`, `GET /living/exchange`, `GET /travel-spaces`, `GET /travel-spaces/{id}/summary`, `GET /preferences` (cached as `expenses:<space>:<scope>:<token>`) |
 | `/ledger/[id]` | `app/ledger/[id].tsx` | Shared trip expenses, Splitwise style, with settle and undo. | `/travel-spaces/{id}/ledger` and other mutation paths under it, plus `/members`. **Not verified:** exact mutation paths and methods. |
 | `/living/[id]` | `app/living/[id].tsx` | Living-abroad space: budget, recurring costs, events, services, neighbourhoods, expenses, visa logs. | `/living/summary`, `/living/budget`, `/living/events`, `/living/expenses`, `/living/neighbourhoods`, `/living/recurring`, `/living/services`, `/living/visa-logs` and `/living/visa-logs/{id}/spans`, `GET /bookings`, `GET /travel-spaces/{id}` |
-| `/memories/[id]` | `app/memories/[id].tsx` | Trip photos and day notes, with gallery sync. | `GET /memories?travel_space_id=`, `POST /memories/notes`, `POST /memories/photos` (via `syncTripPhotos`), `DELETE /memories/photos/{id}`, `GET /travel-spaces/{id}` |
+| `/memories/[id]` | `app/memories/[id].tsx` | Shared trip photos (share all or choose, save originals to phone) and day notes. | `GET /memories?travel_space_id=`, `GET /memories/storage`, `POST /memories/photos/upload`, `GET /memories/photos/{id}/file`, `DELETE /memories/photos/{id}`, `POST /memories/notes`, `GET /travel-spaces/{id}` |
 | `/people/[id]` | `app/people/[id].tsx` | Members, roles, invites, leave the trip. Shares an invite with the system share sheet. | `GET /travel-spaces/{id}/members`, `GET`/`POST /travel-spaces/{id}/invites`, `DELETE /travel-spaces/{id}/invites/{id}`, `PATCH`/`DELETE /travel-spaces/{id}/members/{userId}`, leave under `/travel-spaces/{id}/leave` (method **not verified**) |
 | `/planner/[id]` | `app/planner/[id].tsx` | Plan with AI: request, check the brief, draft proposals. | `POST /planner/brief`, `POST /travel-spaces/{id}/planner/draft` |
 | (none) | `lib/report.ts` | Global error handler reports uncaught errors (max 5 a session) once signed in. | `POST /client-errors` |
@@ -137,7 +137,9 @@ The file names above follow the route names; the `File` column gives the expecte
 | `invite.ts` | `inviteMessage(code, name)`: builds the share text with `Linking.createURL('invite/<code>')` and repeats the code for the Join screen. |
 | `onboarding.ts` | In-memory "skipped this launch" flag. |
 | `gmail.ts` | `loadGmail`, `connectGmail` (`POST /integrations/gmail/connect` with a return link from `Linking.createURL('/gmail')`, then `WebBrowser.openAuthSessionAsync`), `accountName`. |
-| `photoSync.ts` | Adds gallery photos to a trip's memories (section 10). |
+| `photoSync.ts` | Photo window, permission and place names; home's quiet metadata sync (section 10). |
+| `photoShare.ts` | Lists trip gallery photos, uploads originals with a preview, saves originals to the phone (see [Memories](features/memories.md)). |
+| `leaveTrip.ts` | Confirm, then offer to take your shared photos when leaving a trip. |
 | `photoMeta.ts` | Turns EXIF data into photo fields. |
 | `walletFiles.ts` | Document kinds, `uploadWalletFile` (`POST /wallet/documents/upload`), `localCopy` (downloads once to the app document directory under `wallet/<id>.<ext>` for offline use), `forgetLocalCopy`. |
 | `confirm.ts` | `confirmAction`: `Alert` on native, `window.confirm` on web. |

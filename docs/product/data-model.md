@@ -125,7 +125,7 @@ erDiagram
 
 | Table | Purpose | Key columns |
 |---|---|---|
-| `memory_photos` | Photos tied to a trip. | `asset_key` (unique per user), `filename`, `taken_on`, coordinates, `place_label`, `caption`, `album`. |
+| `memory_photos` | Photos tied to a trip. | `asset_key` (unique per user), `filename`, `taken_on`, coordinates, `place_label`, `caption`, `album`, and for shared files `file_key`, `thumb_key`, `content_type`, `file_size`, `sha256` (indexed). |
 | `journal_notes` | A dated journal entry. | `on_date`, `body`. |
 
 ## Wallet and tools (`models/wallet.py`, `models/tools.py`)
@@ -199,3 +199,4 @@ Two points about how the schema is created:
 - [Configuration and operations](configuration-and-operations.md)
 
 *Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*
+| 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |

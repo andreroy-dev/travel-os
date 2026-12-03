@@ -2,58 +2,68 @@
 > Trip photos from your own gallery, sorted by place and day, plus a short journal for each trip.
 
 ## What it does (for users)
-- The Memories screen of a trip collects the photos you took from the day before the trip starts to the day after it ends, with their date and place.
-- Photos can be viewed **by place** or **by day**, opened full size, removed from the trip, and shown on the trip map.
-- You can write a dated journal note ("Today's note").
-- The image file stays in your phone's gallery. Travel OS saves only a reference, the date, the coordinates, a place name and an optional caption or album.
-- Nothing is analysed. The AI companion can use captions and notes in a recap, but it does not look at the pictures.
+- The Memories screen of a trip is a shared album. Each member shares photos from their own gallery; everyone on the trip can see and save them.
+- **Share photos** asks how: "Share everything from the trip dates" (from the day before the trip starts to the day after it ends) or "Choose photos" (a picker, so private photos stay on the phone). Nothing is uploaded until the person chooses.
+- The **original file** is uploaded and stored byte for byte. A person saving it to their phone gets an identical file (same quality, same bytes). A small preview is used only for the grid.
+- Photos can be viewed **by place** or **by day**, opened full size (with who shared it and the file size), saved to the phone ("Save to my phone" for one, **Select** then "Save N to phone" or "Save all to phone" for many) and shown on the trip map.
+- A photo can be removed by the person who shared it or the trip owner. Removing deletes it for everyone; the person's own gallery copy is untouched.
+- Each person has a storage allowance for what they share (default 2 GB); the screen shows used and total. Over it, sharing stops with a message.
+- Members can **leave** a trip (button on the trip page and on People) and choose whether to take the photos they shared with them.
+- You can write a dated journal note ("Today's note"). Nothing is analysed; the AI companion can use captions and notes, not the pictures.
+- See [Storage and costs](../../STORAGE_AND_COSTS.md) for how files are stored and what they cost.
 
 ## How it works
-- **Gallery sync** (`apps/mobile/lib/photoSync.ts`). The window runs from midnight the day before `start_date` to the end of the day after `end_date` (never later than now). A trip with no start date has no window ("outside_trip"). Photos are read with `expo-media-library` in pages of 50, at most 400 per run, and each new one is posted to `POST /memories/photos` with its `asset_key` (the gallery asset id), file name, local date, coordinates and a place name.
-- **Place names** come from on-device reverse geocoding (`expo-location`), cached per 2-decimal coordinate. On Android it is skipped unless location permission is already granted; the app never asks for it here.
-- **Permission.** Photo access is asked only when the user presses "Allow photo access" or "Check gallery for new photos". The automatic run when the screen opens never prompts, and only runs if access was already granted and at least 30 minutes passed since the last run for that trip. On web nothing syncs.
-- **Local URIs.** The map from asset id to the photo's on-device address is kept in local storage (`memory-asset-uris`), so a photo synced from another phone shows "On another phone" instead of an image. Older photos that were copied into the app are still shown from a legacy key.
-- **Duplicates.** `asset_key` is unique per user; saving the same one twice returns 409 "That photo is already saved on this account." The app treats 409 as already saved.
-- **Validation.** Latitude must be -90 to 90 and longitude -180 to 180, else 422. Text fields are trimmed. Notes are 1 to 4000 characters.
-- **Permissions.** Creating, listing and deleting all check Travel Space access. Photos and notes belong to a trip, so every member of the trip can list them and, through the trip-membership rules, delete them. Each row also records who added it.
-- **Listing** (`GET /memories`) returns `photos` (by date, then creation), `notes` (by date), `located` (the photos that have both coordinates) and a `map_note`: "A map provider is not connected, so photos with coordinates are listed rather than drawn on a map."
-- **Other readers.** The AI companion receives the caller's own photo captions, places, albums and notes for the trip (`services/memories.py`). `GET /map/points` returns the caller's own photos with coordinates (see [Map](map.md)). Home counts the caller's photos for the trip. Account export includes both tables.
-- `apps/mobile/lib/photoMeta.ts` (`fieldsFromExif`) builds the same fields from EXIF data of a photo (date from `DateTimeOriginal`, signed GPS from the reference letters S and W).
+- **Choosing photos** (`apps/mobile/lib/photoShare.ts`, `tripGalleryAssets`): lists gallery photos in the window (day before start to day after end, never later than now), newest first, in pages of 100, at most 600. Needs photo permission, asked when the person taps Share.
+- **Uploading** (`sharePhotos`): one at a time. For each, the original is read with `getAssetInfoAsync(..., shouldDownloadFromNetwork: true)` (so iCloud originals are fetched), a 480 px JPEG preview is made with `expo-image-manipulator`, and both go to `POST /memories/photos/upload` as multipart with the asset id, file name, date and coordinates. 409 (already shared) is skipped; a storage-full 413 stops the run; other failures are counted and the run continues.
+- **Server storage** (`apps/api/app/services/photo_files.py`): file type is checked from the bytes (JPEG, PNG, HEIC or WebP, else 415); the original goes to key `photos/<trip>/<uuid>.<ext>` in the same private bucket as wallet files (Supabase Storage when `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are set, else local disk); SHA-256, size and content type are recorded. These files are **not** per-user encrypted (unlike wallet files) because trip members all read them; access is only through the API.
+- **Limits.** Duplicate content in the same trip, or the same gallery asset by the same person, returns 409. Over `PHOTO_QUOTA_BYTES` or `PHOTO_MAX_BYTES` returns 413. Contributors and above may share; viewers get 403.
+- **Viewing and downloading** (`GET /memories/photos/{id}/file`): any trip member; `size=thumb` returns the preview, `size=original` the stored file, `download=true` adds an attachment header. The app loads images with the sign-in token in a header (`photoSource`) and saves with `FileSystem.downloadAsync` then `MediaLibrary.saveToLibraryAsync` (write-only permission).
+- **Older photos.** Photos added before this change are metadata only (no `has_file`); they still show from this phone's gallery by asset id, and show "Not shared yet" elsewhere. They can be shared again from the picker, which upgrades the existing record.
+- **Place names** come from on-device reverse geocoding (`expo-location`, `lib/photoSync.ts`), cached per 2-decimal coordinate; on Android skipped unless location permission is already granted.
+- **Listing** (`GET /memories`) returns `photos` (with `has_file`, `content_type`, `file_size`, `uploaded_by`, `mine`), `notes`, `located` and a `map_note`.
+- **Deleting** a photo is allowed for its sharer or the trip owner (403 otherwise), writes an audit entry and deletes both files. Leaving a trip with `remove_my_photos=true` deletes the leaver's photos and files. Deleting an account removes the person's photo files and those in trips they own.
+- **Other readers.** The AI companion receives the caller's own captions, places, albums and notes. `GET /map/points` returns the caller's own photos with coordinates (see [Map](map.md)). Account export includes both tables (file keys are never exported).
+- `apps/mobile/lib/photoSync.ts` still holds the window, permission and place-name helpers and the home screen's quiet metadata sync; `photoMeta.ts` (`fieldsFromExif`) is unused.
 
 Known gaps:
-- `fieldsFromExif` is not imported anywhere in the mobile app, so the EXIF route is unused; the gallery sync is the only way photos are added.
-- The mobile app has no way to edit a caption or album, although the API accepts both and the assistant reads them.
-- `GET /memories` lists everyone's photos in the trip, but the AI context, Home count and map points use only the caller's own, so numbers can differ in a trip with several members.
-- Notes can only be written for today in the app; the API takes any date.
-- Photos taken during the trip window but added to the gallery later are found by creation time, not the photo's EXIF date.
+- The home screen still runs a metadata-only sync (no files) when access was already granted; it never uploads photos.
+- No caption or album editing in the app; notes only for today.
+- Not built: retention after a trip ends, premium storage tiers, videos, bulk "download as zip", resumable uploads.
+- Not yet tried on a phone: iCloud-only originals, large HEIC files and the Save flow need a real-device check.
 
 ## Screens and components
-- `apps/mobile/app/memories/[id].tsx`: Memories screen. Stats row, gallery permission card, "Check gallery for new photos", By place / By day switch, photo groups, full-screen viewer with "Remove from trip", "See them on the map", Journal list and "Write today's note" sheet.
-- `apps/mobile/lib/photoSync.ts` and `photoMeta.ts`: described above.
+- `apps/mobile/app/memories/[id].tsx`: stats, "Share photos" sheet, photo picker, upload progress, storage used, By place / By day, Select and save to phone, full-screen viewer (original, who shared, Save to my phone, Remove for sharer or owner), map link, journal.
+- `apps/mobile/lib/photoShare.ts`, `lib/leaveTrip.ts`, `lib/photoSync.ts`.
+- `apps/mobile/app/spaces/[id].tsx` and `app/people/[id].tsx`: "Leave this trip" (non-owners).
 - `apps/mobile/app/map.tsx`: photo points open this screen.
-- App config `apps/mobile/app.json`: the `expo-media-library` plugin carries the photo-access explanation shown by the system.
+- App config `apps/mobile/app.json`: the `expo-media-library` plugin carries the photo-access explanation.
 
 ## API
 All paths are under `/api/v1`.
 
 | Method | Path | Purpose | Who may call |
 |---|---|---|---|
-| GET | `/memories?travel_space_id` | Photos, notes, located photos and map note for a trip | Trip member |
-| POST | `/memories/photos` | Save a photo reference (409 if already saved) | Trip member |
-| DELETE | `/memories/photos/{photo_id}` | Remove a photo from the trip (the gallery file is untouched) | Trip member |
-| POST | `/memories/notes` | Add a dated journal note | Trip member |
-| DELETE | `/memories/notes/{note_id}` | Delete a note | Trip member |
+| GET | `/memories?travel_space_id` | Photos, notes, located photos and map note | Trip member |
+| GET | `/memories/storage` | `used_bytes`, `limit_bytes`, `remaining_bytes` for the caller | Signed-in user |
+| POST | `/memories/photos/upload` | Share a photo (multipart original and optional preview) | Contributor and above |
+| GET | `/memories/photos/{id}/file?size=thumb\|original&download=true` | The preview or the identical original | Trip member |
+| POST | `/memories/photos` | Save a metadata-only reference (legacy) | Trip editor |
+| DELETE | `/memories/photos/{id}` | Remove a photo and its files | Sharer or trip owner |
+| POST | `/memories/notes` | Add a dated journal note | Trip editor |
+| DELETE | `/memories/notes/{id}` | Delete a note | Trip editor |
+| POST | `/travel-spaces/{id}/leave?remove_my_photos=` | Leave, optionally removing own shared photos | Member except owner |
 
 ## Data
-`apps/api/app/models/memories.py`, created in migration `f2fb84cb8af7_long_stay_money_memories_wallet_tools.py`:
-- `memory_photos`: user_id, travel_space_id, asset_key (unique with user_id), filename, taken_on, latitude, longitude, place_label, caption, album.
+`apps/api/app/models/memories.py`:
+- `memory_photos`: user_id, travel_space_id, asset_key (unique with user_id), filename, taken_on, latitude, longitude, place_label, caption, album; since migration `b3d7f1a9c5e2`: `file_key`, `thumb_key`, `content_type`, `file_size`, `sha256` (indexed).
 - `journal_notes`: user_id, travel_space_id, on_date, body.
-Both cascade when the user or trip is deleted. Schemas are in `apps/api/app/memory_schemas.py`.
+Both cascade when the user or trip is deleted (files are deleted by code). Schemas are in `apps/api/app/memory_schemas.py`.
 
 ## Settings
-None on the server. On the phone: the photo-library permission configured in `app.json`, and optional location permission on Android for place names.
+`PHOTO_QUOTA_BYTES` (per person, default 2 GB), `PHOTO_MAX_BYTES` (per file, default 40 MB), and the shared storage settings `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `STORAGE_BUCKET`. On the phone: photo-library permission (read to share, write-only to save) and optional location permission on Android for place names.
 
 ## Tests
+- `apps/api/tests/test_shared_photos.py`: members share, view and download byte-identical originals and previews; a stranger is blocked; a viewer cannot upload; duplicates 409; delete permissions; quota and file-type limits with usage numbers; leaving with and without removing own photos.
 - `apps/api/tests/test_memories.py`: a photo is saved as metadata only, the same asset is refused with 409, `located` and `map_note` are returned, and the AI recap uses the caption and journal note without inventing landmarks.
 
 ## History
@@ -64,4 +74,4 @@ None on the server. On the phone: the photo-library permission configured in `ap
 ## Related
 [Map](map.md), [AI companion](ai-companion.md), [Home dashboard](home-dashboard.md), [Travel spaces](travel-spaces.md), [Trip members and roles](trip-members-and-roles.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit 3448be6 plus uncommitted shared-photo changes.*

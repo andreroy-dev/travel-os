@@ -33,6 +33,11 @@ class PhotoOut(BaseModel):
     place_label: str | None
     caption: str | None
     album: str | None
+    has_file: bool = False
+    content_type: str | None = None
+    file_size: int = 0
+    uploaded_by: str | None = None
+    mine: bool = False
 
 
 class JournalOut(BaseModel):

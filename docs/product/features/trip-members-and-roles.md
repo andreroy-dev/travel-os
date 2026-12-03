@@ -18,6 +18,7 @@
 - **Known gaps:** there is no way to transfer ownership.
 
 ## Screens and components
+- Leaving also asks whether to take the photos you shared; "Leave this trip" is on the trip page and on People for non-owners.
 - `apps/mobile/app/people/[id].tsx`: member list with role chip and role choices, remove with confirm, "Leave this trip", invite creation ("Create their link and share", "Make an open link instead") and the list of active invites with revoke.
 
 ## API

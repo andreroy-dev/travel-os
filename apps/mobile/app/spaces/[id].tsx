@@ -16,6 +16,7 @@ import { bookingSections } from '@/lib/bookingFields';
 import { confirmAction } from '@/lib/confirm';
 import { clock, localDay, prettyDay, weekday } from '@/lib/dates';
 import { success, tap } from '@/lib/haptics';
+import { leaveTrip } from '@/lib/leaveTrip';
 import { useSession } from '@/lib/session';
 import type {
   Booking,
@@ -87,6 +88,27 @@ export default function SpaceDetailScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [suggestKey, setSuggestKey] = useState(0);
+  const [canLeave, setCanLeave] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  useEffect(() => {
+    if (!token || !id) return;
+    api<{ role: string; is_you: boolean }[]>(`/travel-spaces/${id}/members`, { token })
+      .then((m) => setCanLeave(m.some((x) => x.is_you && x.role !== 'owner')))
+      .catch(() => setCanLeave(false));
+  }, [id, token]);
+
+  async function leave() {
+    if (!token || !id) return;
+    setLeaving(true);
+    try {
+      if (await leaveTrip(token, String(id))) router.replace('/(tabs)/trips' as never);
+    } catch {
+      setError('Could not leave this trip. Try again.');
+    } finally {
+      setLeaving(false);
+    }
+  }
 
   useEffect(() => {
     if (!notice) return;
@@ -500,6 +522,7 @@ export default function SpaceDetailScreen() {
       {loaded && tab === 'Calendar' && !(space?.start_date && space.end_date) ? (
         <Muted>Add start and end dates to this space to see a calendar.</Muted>
       ) : null}
+      {canLeave ? <Button label="Leave this trip" tone="quiet" busy={leaving} onPress={() => void leave()} /> : null}
     </Screen>
   );
 }

@@ -7,6 +7,7 @@ import { Button, Card, Chip, ErrorNote, Muted, Screen, Title, theme } from '@/co
 import { inviteMessage } from '@/lib/invite';
 import { api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
+import { leaveTrip } from '@/lib/leaveTrip';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { Invite, Member, MemberRole } from '@/lib/types';
@@ -94,11 +95,11 @@ export default function PeopleScreen() {
   }
 
   async function leave() {
-    if (!(await confirmAction('Leave trip', 'You will lose access to this trip.', 'Leave'))) return;
+    if (!token) return;
     setBusy('leave');
     try {
-      await api(`/travel-spaces/${id}/leave`, { method: 'POST', token });
-      router.replace('/(tabs)/trips' as never);
+      if (await leaveTrip(token, String(id))) router.replace('/(tabs)/trips' as never);
+      else setBusy(null);
     } catch {
       setError('Could not leave. Owners must hand over the trip first.');
       setBusy(null);

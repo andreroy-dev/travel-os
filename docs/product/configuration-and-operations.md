@@ -22,6 +22,8 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `SUPABASE_JWT_SECRET` | Legacy shared secret for verifying Supabase HS256 tokens. Not needed for projects on signing keys. | Optional | Environment only (not in `render.yaml`) |
 | `SUPABASE_SERVICE_KEY` | Service key the API uses to write to Supabase Storage. Production refuses to start without it. | Required in production | Render dashboard; `.env` locally |
 | `STORAGE_BUCKET` | Storage bucket name for uploaded documents. Default `documents`. The bucket must exist and be private. | Optional | `render.yaml` (`documents`) |
+| `PHOTO_QUOTA_BYTES` | Shared-photo storage allowed per person. Default 2147483648 (2 GB). | Optional | Environment only |
+| `PHOTO_MAX_BYTES` | Largest single shared photo. Default 41943040 (40 MB). | Optional | Environment only |
 | `UPLOAD_DIR` | Where uploads go on disk when Supabase Storage is not configured (local development). | Optional | Environment only |
 | `DEV_LOGIN_ENABLED` | Allows email-only dev login. Default true, but it only works when `ENVIRONMENT=development`. | Optional | `.env` locally |
 | `GOOGLE_CLIENT_ID` | Google OAuth client for the Gmail connection. | Required for Gmail | Render dashboard; `.env` locally |

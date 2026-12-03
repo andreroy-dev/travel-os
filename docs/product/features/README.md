@@ -21,7 +21,7 @@ One page per feature. Copy an existing page for the template (summary, What it d
 | [Journeys and Stays](journeys-and-stays.md) | Add a place you are sleeping or a trip between two places in a few taps, without needing a booking confirmation. |
 | [Living Abroad](living-abroad.md) | Run a months-long stay from one place: monthly costs and budget, the places you use, notes on your area, local events and your stay-day count. |
 | [Map](map.md) | Every booking, saved place and trip photo that has a location, pinned on one native map. |
-| [Memories](memories.md) | Trip photos from your own gallery, sorted by place and day, plus a short journal for each trip. |
+| [Memories](memories.md) | A shared trip album: members share chosen photos at original quality, everyone can save them, plus a short journal. |
 | [Nightly sync and morning summary](nightly-sync-and-morning-summary.md) | Each night your Gmail is checked for new bookings, and a single morning note tells you what changed. |
 | [Notifications and push](notifications-and-push.md) | An in-app inbox plus phone pushes for bookings, reviews, reminders and the morning summary. |
 | [Onboarding and travel profile](onboarding-and-travel-profile.md) | Tell the app how you like to travel once, and it uses that for suggestions, the home screen and time zones. |

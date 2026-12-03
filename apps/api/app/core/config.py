@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     # Private Supabase Storage bucket for wallet files. Set both to store files off-server.
     supabase_service_key: str | None = None
     storage_bucket: str = "documents"
+    # Shared trip photos: bytes each person may keep stored (originals plus previews), and the largest single photo.
+    photo_quota_bytes: int = 2 * 1024**3
+    photo_max_bytes: int = 40 * 1024 * 1024
     gmail_sync_limit: int = 100
     # Nightly sync trigger: a scheduled GitHub Actions workflow in this repository
     # ("owner/name") calls POST /api/v1/jobs/daily-sync with its GitHub OIDC token.

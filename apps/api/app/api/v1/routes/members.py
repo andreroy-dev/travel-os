@@ -17,7 +17,9 @@ from app.api.permissions import Role, require_space, role_in_space
 from app.core.errors import AppError
 from app.models import Booking, TravelSpace, TripMember, User
 from app.models.entities import AuditLog
+from app.api.v1.routes.memories import remove_photo_files
 from app.models.living import Expense, ExpenseSplit
+from app.models.memories import MemoryPhoto
 from app.services.audit import record_audit
 from app.services.slots import drop_votes
 
@@ -138,13 +140,18 @@ def remove_member(space_id: UUID, member_id: UUID, user: CurrentUser, session: D
 
 
 @router.post("/travel-spaces/{space_id}/leave", status_code=204)
-def leave_trip(space_id: UUID, user: CurrentUser, session: DbSession) -> Response:
+def leave_trip(space_id: UUID, user: CurrentUser, session: DbSession, remove_my_photos: bool = False) -> Response:
+    """Leave a trip you were added to. It disappears from your app. Your shared photos stay for the
+    group unless `remove_my_photos` is set, which deletes them (and their files) from the trip."""
     space = require_space(session, space_id, user.id, Role.viewer)
     if role_in_space(session, space, user.id) == Role.owner:
         raise AppError(400, "The owner cannot leave the trip. Delete or archive it instead.")
     member = _member(session, space, user.id)
     keep_personal_copies(session, space, user.id)
     drop_votes(session, space.id, user.id)
+    if remove_my_photos:
+        for photo in session.scalars(select(MemoryPhoto).where(MemoryPhoto.travel_space_id == space.id, MemoryPhoto.user_id == user.id)).all():
+            remove_photo_files(session, photo)
     record_audit(session, user.id, "member", user.id, "left", travel_space_id=space.id, summary="Left the trip")
     session.delete(member)
     session.commit()

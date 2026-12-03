@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image } from 'expo-image';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Appear, PressableScale } from '@/components/motion';
@@ -12,7 +12,8 @@ import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { prettyDay, weekday } from '@/lib/dates';
 import { success, tap } from '@/lib/haptics';
-import { assetUris, galleryPermission, syncTripPhotos, syncWindow } from '@/lib/photoSync';
+import { assetUris, galleryPermission, syncWindow } from '@/lib/photoSync';
+import { type GalleryAsset, type ShareProgress, photoSource, saveToPhone, sharePhotos, tripGalleryAssets } from '@/lib/photoShare';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
 
@@ -26,7 +27,13 @@ type Photo = {
   place_label: string | null;
   caption: string | null;
   album: string | null;
+  has_file?: boolean;
+  file_size?: number;
+  uploaded_by?: string | null;
+  mine?: boolean;
 };
+type Storage = { used_bytes: number; limit_bytes: number; remaining_bytes: number };
+type Member = { role: string; is_you: boolean };
 type Note = { id: string; on_date: string; body: string };
 type Bundle = { photos: Photo[]; notes: Note[]; located: Photo[] };
 
@@ -35,6 +42,10 @@ const legacyFilesKey = 'memory-files';
 function today() {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function mb(bytes: number) {
+  return bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(0.1, bytes / 1024 ** 2).toFixed(1)} MB`;
 }
 
 function group(photos: Photo[], by: 'place' | 'day') {
@@ -61,6 +72,15 @@ export default function MemoriesScreen() {
   const [view, setView] = useState<'place' | 'day'>('place');
   const [open, setOpen] = useState<Photo | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [storage, setStorage] = useState<Storage | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [picking, setPicking] = useState<GalleryAsset[] | null>(null);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [progress, setProgress] = useState<ShareProgress | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -68,12 +88,16 @@ export default function MemoriesScreen() {
 
   const load = useCallback(async () => {
     if (!token || !id) return;
-    const [trip, next, gallery, legacy] = await Promise.all([
+    const [trip, next, gallery, legacy, members, usage] = await Promise.all([
       api<TravelSpace>(`/travel-spaces/${id}`, { token }),
       api<Bundle>(`/memories?travel_space_id=${id}`, { token }),
       assetUris(),
       AsyncStorage.getItem(legacyFilesKey).catch(() => null),
+      api<Member[]>(`/travel-spaces/${id}/members`, { token }).catch(() => [] as Member[]),
+      api<Storage>('/memories/storage', { token }).catch(() => null),
     ]);
+    setIsOwner(members.find((m) => m.is_you)?.role === 'owner');
+    setStorage(usage);
     // Older photos were copied into the app; keep showing them by their saved id.
     const copied = legacy ? (JSON.parse(legacy) as Record<string, string>) : {};
     setSpace(trip);
@@ -83,50 +107,83 @@ export default function MemoriesScreen() {
     return trip;
   }, [id, token]);
 
-  const sync = useCallback(
-    async (interactive: boolean, trip?: TravelSpace | null) => {
-      const target = trip ?? space;
-      if (!token || !target) return;
-      setSyncing(interactive);
-      setError(null);
-      try {
-        const result = await syncTripPhotos(token, target, interactive);
-        if (result.status === 'needs_permission') {
-          setAllowed(false);
-          if (interactive) setError('Allow photo access in Settings so Travel OS can add your trip photos.');
-          return;
-        }
-        if (result.status === 'outside_trip' && interactive) {
-          setNotice('Photos are collected from the day before the trip starts. Add trip dates to begin.');
-          return;
-        }
-        setAllowed(true);
-        if (result.added > 0) {
-          success();
-          setNotice(`Added ${result.added} ${result.added === 1 ? 'photo' : 'photos'} from your gallery.`);
-        } else if (interactive) {
-          setNotice('Up to date. No new photos from the trip dates.');
-        }
-        setBundle(await api<Bundle>(`/memories?travel_space_id=${target.id}`, { token }));
-        setUris(await assetUris());
-      } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Could not read your gallery.');
-      } finally {
-        setSyncing(false);
-      }
-    },
-    [space, token],
-  );
-
   useFocusEffect(
     useCallback(() => {
-      load()
-        // Automatic, silent sync: only when access was already granted and the trip window has started.
-        .then((trip) => (trip ? sync(false, trip) : undefined))
-        .catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load photos.'));
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      load().catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load photos.'));
     }, [load]),
   );
+
+  async function startShare(mode: 'all' | 'choose') {
+    if (!space) return;
+    setShareOpen(false);
+    setError(null);
+    setNotice(null);
+    try {
+      const assets = await tripGalleryAssets(space);
+      if (assets === 'needs_permission') {
+        setAllowed(false);
+        setError('Allow photo access in Settings so you can share trip photos.');
+        return;
+      }
+      if (assets === 'outside_trip') {
+        setNotice('Add trip dates first. Photos from the day before the trip onward can be shared.');
+        return;
+      }
+      setAllowed(true);
+      if (assets.length === 0) {
+        setNotice('No photos on this phone from the trip dates.');
+        return;
+      }
+      if (mode === 'choose') {
+        setChosen(new Set());
+        setPicking(assets);
+      } else {
+        await upload(assets);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not read your gallery.');
+    }
+  }
+
+  async function upload(assets: GalleryAsset[]) {
+    if (!token || !id) return;
+    setPicking(null);
+    setProgress({ done: 0, total: assets.length, skipped: 0, failed: 0 });
+    try {
+      const result = await sharePhotos(token, id, assets, setProgress);
+      success();
+      const parts = [`Shared ${result.done} ${result.done === 1 ? 'photo' : 'photos'} at full quality.`];
+      if (result.skipped) parts.push(`${result.skipped} already shared.`);
+      if (result.failed) parts.push(`${result.failed} could not be shared.`);
+      if (result.stopped === 'quota') parts.push('Your photo storage is full; the rest were not shared.');
+      setNotice(parts.join(' '));
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Sharing stopped. Try again.');
+    } finally {
+      setProgress(null);
+    }
+  }
+
+  async function saveSome(list: Photo[]) {
+    if (!token || list.length === 0) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await saveToPhone(token, list.map((p) => ({ id: p.id, filename: p.filename })));
+      if (result.saved) success();
+      setNotice(
+        `Saved ${result.saved} ${result.saved === 1 ? 'photo' : 'photos'} to your phone, identical to the original.` +
+          (result.failed ? ` ${result.failed} could not be saved.` : ''),
+      );
+      setSelecting(false);
+      setPicked(new Set());
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save to your phone.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function addNote() {
     if (!token || !id || !note.trim()) return;
@@ -142,7 +199,7 @@ export default function MemoriesScreen() {
 
   async function removePhoto(photo: Photo) {
     if (!token) return;
-    const ok = await confirmAction('Remove from this trip?', 'The photo stays in your gallery. It just won’t be part of this trip.', 'Remove');
+    const ok = await confirmAction('Remove from this trip?', 'It is removed for everyone on the trip. The photo stays in your own gallery.', 'Remove');
     if (!ok) return;
     try {
       await api(`/memories/photos/${photo.id}`, { method: 'DELETE', token });
@@ -159,13 +216,9 @@ export default function MemoriesScreen() {
   const window = space ? syncWindow(space) : null;
 
   return (
-    <Screen onRefresh={() => void sync(true)} refreshing={syncing}>
+    <Screen onRefresh={() => void load()} refreshing={syncing}>
       <Text style={styles.heading}>Memories</Text>
-      <Muted>
-        {space?.start_date
-          ? `Photos you take from ${prettyDay(space.start_date)} (and the day before) are added automatically. They stay in your gallery.`
-          : 'Add trip dates and the photos you take on the trip are added automatically.'}
-      </Muted>
+      <Muted>Share the photos you choose with everyone on the trip. Originals are kept exactly as taken, so anyone can save them at full quality.</Muted>
 
       <View style={styles.stats}>
         {[
@@ -181,15 +234,16 @@ export default function MemoriesScreen() {
         ))}
       </View>
 
-      {allowed === false ? (
-        <View style={styles.permission}>
-          <Text style={styles.title}>Connect your photo gallery</Text>
-          <Muted>Travel OS reads the photos taken during this trip and sorts them by place and day. Nothing is uploaded or changed.</Muted>
-          <Button label="Allow photo access" onPress={() => void sync(true)} busy={syncing} />
+      <Button label="Share photos" onPress={() => setShareOpen(true)} busy={progress !== null} />
+      {progress ? (
+        <View style={styles.progress}>
+          <ActivityIndicator />
+          <Muted>{`Sharing ${progress.done + progress.skipped + progress.failed} of ${progress.total}…`}</Muted>
         </View>
-      ) : (
-        <Button label={syncing ? 'Checking your gallery…' : 'Check gallery for new photos'} tone="quiet" onPress={() => void sync(true)} busy={syncing} />
-      )}
+      ) : null}
+      {storage ? (
+        <Muted>{`Photo storage: ${mb(storage.used_bytes)} of ${mb(storage.limit_bytes)} used.`}</Muted>
+      ) : null}
       {notice ? <Muted>{notice}</Muted> : null}
       <ErrorNote message={error} />
 
@@ -208,7 +262,27 @@ export default function MemoriesScreen() {
           ))}
         </View>
       ) : window ? (
-        <Muted>No photos from the trip dates yet. New ones appear here as you take them.</Muted>
+        <Muted>No photos shared yet. Tap Share photos to add yours.</Muted>
+      ) : null}
+
+      {photos.some((p) => p.has_file) ? (
+        <View style={styles.saveRow}>
+          <Button
+            label={selecting ? 'Cancel' : 'Select'}
+            tone="quiet"
+            onPress={() => {
+              setSelecting(!selecting);
+              setPicked(new Set());
+            }}
+          />
+          {selecting ? (
+            <Button
+              label={picked.size ? `Save ${picked.size} to phone` : 'Save all to phone'}
+              busy={saving}
+              onPress={() => void saveSome(picked.size ? photos.filter((p) => picked.has(p.id)) : photos.filter((p) => p.has_file))}
+            />
+          ) : null}
+        </View>
       ) : null}
 
       {groups.map(([key, items], index) => (
@@ -222,14 +296,27 @@ export default function MemoriesScreen() {
             </View>
             <View style={styles.grid}>
               {items.map((photo) => (
-                <Pressable key={photo.id} onPress={() => setOpen(photo)} style={styles.cell}>
-                  {uris[photo.asset_key] ? (
+                <Pressable
+                  key={photo.id}
+                  onPress={() => {
+                    if (!selecting) return setOpen(photo);
+                    if (!photo.has_file) return;
+                    const next = new Set(picked);
+                    if (next.has(photo.id)) next.delete(photo.id);
+                    else next.add(photo.id);
+                    setPicked(next);
+                  }}
+                  style={styles.cell}>
+                  {photo.has_file && token ? (
+                    <Image source={photoSource(token, photo.id, 'thumb')} style={styles.thumb} contentFit="cover" recyclingKey={photo.id} transition={150} />
+                  ) : uris[photo.asset_key] ? (
                     <Image source={{ uri: uris[photo.asset_key] }} style={styles.thumb} contentFit="cover" recyclingKey={photo.id} transition={150} />
                   ) : (
                     <View style={[styles.thumb, styles.missing]}>
-                      <Text style={styles.missingText}>On another phone</Text>
+                      <Text style={styles.missingText}>Not shared yet</Text>
                     </View>
                   )}
+                  {selecting && picked.has(photo.id) ? <View style={styles.tick}><Text style={styles.tickText}>✓</Text></View> : null}
                 </Pressable>
               ))}
             </View>
@@ -261,19 +348,64 @@ export default function MemoriesScreen() {
         <Button label="Save note" onPress={addNote} />
       </Sheet>
 
+      <Sheet visible={shareOpen} title="Share photos" onClose={() => setShareOpen(false)}>
+        <Muted>Only photos you pick or confirm are shared. Private ones stay on your phone.</Muted>
+        <Button label="Share everything from the trip dates" onPress={() => void startShare('all')} />
+        <Button label="Choose photos" tone="quiet" onPress={() => void startShare('choose')} />
+      </Sheet>
+
+      <Modal visible={picking !== null} animationType="slide" onRequestClose={() => setPicking(null)}>
+        <View style={[styles.picker, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]}>
+          <View style={styles.viewerTop}>
+            <Pressable onPress={() => setPicking(null)} hitSlop={12}>
+              <Text style={styles.pickerLink}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setChosen(chosen.size === (picking?.length ?? 0) ? new Set() : new Set((picking ?? []).map((a) => a.id)))}
+              hitSlop={12}>
+              <Text style={styles.pickerLink}>{chosen.size === (picking?.length ?? 0) ? 'Clear' : 'Select all'}</Text>
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={styles.grid}>
+            {(picking ?? []).map((asset) => (
+              <Pressable
+                key={asset.id}
+                style={styles.cell}
+                onPress={() => {
+                  const next = new Set(chosen);
+                  if (next.has(asset.id)) next.delete(asset.id);
+                  else next.add(asset.id);
+                  setChosen(next);
+                }}>
+                <Image source={{ uri: asset.uri }} style={styles.thumb} contentFit="cover" recyclingKey={asset.id} />
+                {chosen.has(asset.id) ? <View style={styles.tick}><Text style={styles.tickText}>✓</Text></View> : null}
+              </Pressable>
+            ))}
+          </ScrollView>
+          <View style={{ paddingHorizontal: 20 }}>
+            <Button
+              label={chosen.size ? `Share ${chosen.size} ${chosen.size === 1 ? 'photo' : 'photos'}` : 'Pick photos to share'}
+              onPress={() => (picking && chosen.size ? void upload(picking.filter((a) => chosen.has(a.id))) : undefined)}
+            />
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={open !== null} animationType="fade" onRequestClose={() => setOpen(null)}>
         <View style={[styles.viewer, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.viewerTop}>
             <Pressable onPress={() => setOpen(null)} hitSlop={12}>
               <Text style={styles.viewerClose}>Done</Text>
             </Pressable>
-            {open ? (
+            {open && (open.mine || isOwner) ? (
               <Pressable onPress={() => void removePhoto(open)} hitSlop={12}>
                 <Text style={styles.viewerRemove}>Remove from trip</Text>
               </Pressable>
             ) : null}
           </View>
-          {open && uris[open.asset_key] ? (
+          {open && open.has_file && token ? (
+            <Image source={photoSource(token, open.id, 'original')} placeholder={photoSource(token, open.id, 'thumb')} style={styles.full} contentFit="contain" transition={150} />
+          ) : open && uris[open.asset_key] ? (
             <Image source={{ uri: uris[open.asset_key] }} style={styles.full} contentFit="contain" transition={150} />
           ) : (
             <View style={styles.full} />
@@ -281,7 +413,12 @@ export default function MemoriesScreen() {
           {open ? (
             <View style={{ gap: 2, paddingHorizontal: 20 }}>
               <Text style={styles.viewerTitle}>{open.place_label ?? 'Place not recorded'}</Text>
-              <Text style={styles.viewerMeta}>{open.taken_on ? `${weekday(open.taken_on)} ${prettyDay(open.taken_on)}` : 'Date not recorded'}</Text>
+              <Text style={styles.viewerMeta}>
+                {[open.taken_on ? `${weekday(open.taken_on)} ${prettyDay(open.taken_on)}` : 'Date not recorded', open.uploaded_by ? `shared by ${open.mine ? 'you' : open.uploaded_by}` : null, open.file_size ? mb(open.file_size) : null].filter(Boolean).join(' · ')}
+              </Text>
+              {open.has_file ? (
+                <Button label={saving ? 'Saving…' : 'Save to my phone'} busy={saving} onPress={() => void saveSome([open])} />
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -313,6 +450,12 @@ const styles = StyleSheet.create({
   missingText: { color: theme.muted, fontSize: 10, textAlign: 'center' },
   mapLink: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 4, borderWidth: 1, borderColor: theme.line },
   note: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line },
+  progress: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  saveRow: { flexDirection: 'row', gap: 8 },
+  tick: { position: 'absolute', right: 8, top: 8, width: 22, height: 22, borderRadius: 11, backgroundColor: theme.moss, alignItems: 'center', justifyContent: 'center' },
+  tickText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  picker: { flex: 1, backgroundColor: theme.cream ?? '#fff', gap: 12 },
+  pickerLink: { color: theme.ink, fontWeight: '700', fontSize: 16 },
   viewer: { flex: 1, backgroundColor: '#000', gap: 12 },
   viewerTop: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
   viewerClose: { color: '#fff', fontWeight: '700', fontSize: 16 },

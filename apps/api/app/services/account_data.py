@@ -28,7 +28,7 @@ from app.models.memories import JournalNote, MemoryPhoto
 from app.models.tools import PackingItem, TripBudget
 from app.models.wallet import EmergencyContact, TravelDocument
 from app.services import doc_crypto
-from app.services import document_files
+from app.services import document_files, photo_files
 from app.services.gmail import revoke_google_access
 
 # Never leave the server, even in the user's own export.
@@ -123,9 +123,21 @@ def delete_account(session: Session, user: User) -> None:
         select(Location).where(Location.created_by_user_id == user.id)
     ).all()
     user_id = user.id
+    # Shared photo files: the user's own, and everyone's in trips the user owns (those trips go with the account).
+    photo_keys = [
+        key
+        for row in session.execute(
+            select(MemoryPhoto.file_key, MemoryPhoto.thumb_key)
+            .outerjoin(TravelSpace, TravelSpace.id == MemoryPhoto.travel_space_id)
+            .where((MemoryPhoto.user_id == user_id) | (TravelSpace.user_id == user_id))
+        ).all()
+        for key in row
+        if key
+    ]
     session.delete(user)
     session.flush()
     for location in owned_locations:
         session.delete(location)
     session.commit()
     document_files.delete_all(user_id)
+    photo_files.delete(*photo_keys)

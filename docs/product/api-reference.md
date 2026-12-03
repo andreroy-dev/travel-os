@@ -48,7 +48,7 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | assistant | 1 |
 | inventory | 5 |
 | living | 22 |
-| memories | 5 |
+| memories | 8 |
 | map | 1 |
 | wallet | 16 |
 | tools | 8 |
@@ -231,8 +231,11 @@ Photos and journal notes on a trip. Source: `routes/memories.py`; schemas in `me
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
 | GET | `/api/v1/memories` | Photos and notes for a trip. | Trip viewer | query `travel_space_id` | JSON object with photos and notes |
-| POST | `/api/v1/memories/photos` | Add a photo record. | Trip editor | `PhotoIn`: `travel_space_id, asset_key, filename, taken_on?, latitude?, longitude?, place_label?, caption?, album?` | `PhotoOut` (201): `id, asset_key, filename, taken_on, latitude, longitude, place_label, caption, album` |
-| DELETE | `/api/v1/memories/photos/{photo_id}` | Delete a photo record. | Trip editor (or creator if no trip) | none | 204 |
+| POST | `/api/v1/memories/photos` | Add a photo record. | Trip editor | `PhotoIn`: `travel_space_id, asset_key, filename, taken_on?, latitude?, longitude?, place_label?, caption?, album?` | `PhotoOut` (201): `id, asset_key, filename, taken_on, latitude, longitude, place_label, caption, album, has_file, content_type, file_size, uploaded_by, mine` |
+| DELETE | `/api/v1/memories/photos/{photo_id}` | Delete a photo and its stored files. | Sharer or trip owner (403 otherwise) | none | 204 |
+| GET | `/api/v1/memories/storage` | The caller's shared-photo storage. | Signed-in user | none | `used_bytes, limit_bytes, remaining_bytes` |
+| POST | `/api/v1/memories/photos/upload` | Share a photo: stores the original byte for byte and an optional preview. 409 duplicate, 413 over quota or file cap, 415 not a photo. | Trip contributor and above | multipart `file`, `thumb?`, `travel_space_id`, `asset_key?`, `filename?`, `taken_on?`, `latitude?`, `longitude?`, `place_label?` | `PhotoOut` (201) |
+| GET | `/api/v1/memories/photos/{photo_id}/file` | The preview or the identical original. | Trip member | query `size=thumb\|original`, `download=true` | image bytes (`Cache-Control: private`) |
 | POST | `/api/v1/memories/notes` | Add a journal note. | Trip editor | `JournalIn`: `travel_space_id, on_date, body (1-4000)` | `JournalOut` (201): `id, on_date, body` |
 | DELETE | `/api/v1/memories/notes/{note_id}` | Delete a journal note. | Trip editor (or creator if no trip) | none | 204 |
 
@@ -291,7 +294,7 @@ People on a trip and the activity log. Source: `routes/members.py`. Roles you ca
 | GET | `/api/v1/travel-spaces/{space_id}/members` | List members, owner first. | Trip viewer | none | `MemberOut[]`: `user_id, display_name, username, email, role, is_you` |
 | PATCH | `/api/v1/travel-spaces/{space_id}/members/{member_id}` | Change a member's role. | Trip owner | `{role}` | `MemberOut` |
 | DELETE | `/api/v1/travel-spaces/{space_id}/members/{member_id}` | Remove a member; their personal copies are kept and votes dropped. | Trip owner | none | 204 |
-| POST | `/api/v1/travel-spaces/{space_id}/leave` | Leave a trip. The owner cannot (400). | Trip member | none | 204 |
+| POST | `/api/v1/travel-spaces/{space_id}/leave` | Leave a trip. The owner cannot (400). `remove_my_photos=true` also deletes the leaver's shared photos and files. | Trip member | query `remove_my_photos?` | 204 |
 | GET | `/api/v1/travel-spaces/{space_id}/activity` | Who changed what, newest first. | Trip viewer | query `limit = 50` (clamped 1-200) | `ActivityOut[]`: `id, actor_id, actor_name, entity_type, action, summary, created_at, involved` |
 
 ## slots
