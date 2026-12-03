@@ -29,6 +29,7 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `GOOGLE_REDIRECT_URI` | Where Google sends people back after connecting Gmail (`/api/v1/integrations/gmail/callback` on the API's public URL). Must also be listed under Authorized redirect URIs in Google Cloud Console. | Required for Gmail | Render dashboard; `.env` locally; set automatically by `scripts/dev-remote.sh` |
 | `GMAIL_SYNC_LIMIT` | Maximum messages read per inbox per sync. Default 100. | Optional | Environment only |
 | `OPENAI_API_KEY` | Key for the assistant and email extraction. | Required for the assistant | Render dashboard; `.env` locally |
+| `VIATOR_API_KEY` | Viator Partner API (affiliate) key. Turns on live activity listings; empty keeps Viator as a link card only. `VIATOR_BASE_URL` overrides the API address. | Optional | Render dashboard |
 | `OPENAI_MODEL` | Model name. Default `gpt-4o-mini`. | Optional | Environment only |
 | `AI_DAILY_REQUEST_LIMIT` | Assistant requests allowed per user per day. Default 30. | Optional | Environment only |
 | `INBOUND_EMAIL_DOMAIN` | Domain of the forwarding addresses (for example `<code>@domain`). Forwarding is off without it. | Required for forwarding | Render dashboard; `.env` locally |

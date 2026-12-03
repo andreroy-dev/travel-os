@@ -12,7 +12,7 @@ from app.api.ownership import owned
 from app.core.errors import AppError
 from app.models.entities import ListingClick, SavedListing, TravelSpace
 from app.schemas import InventoryOut, ListingOpenOut, SavedListingIn, SavedListingOut
-from app.services import provider_links  # noqa: F401  (registers link adapters)
+from app.services import provider_links, viator  # noqa: F401  (register link and live adapters)
 from app.services.providers import CATEGORIES, SORTS, ListingQuery, registry
 
 router = APIRouter()

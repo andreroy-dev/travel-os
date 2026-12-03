@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     google_client_secret: str | None = None
     google_redirect_uri: str = "http://localhost:8000/api/v1/integrations/gmail/callback"
 
+    # Viator Partner API key (affiliate). The live activity provider stays off while empty.
+    viator_api_key: str | None = None
+    viator_base_url: str = "https://api.viator.com/partner"
+
     openai_api_key: str | None = None
     openai_model: str = "gpt-4o-mini"
     ai_daily_request_limit: int = 30

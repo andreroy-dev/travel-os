@@ -95,3 +95,34 @@ def test_more_link_providers_and_region_gates():
     assert {c["provider"] for c in registry.cards(ground)} == {"Omio", "12Go"}
     assert {"Skyscanner", "Google Flights"} <= {c["provider"] for c in registry.cards(ListingQuery(category="flight", origin="VIE", destination="PRG"))}
     assert registry.cards(ListingQuery(category="ground", destination="Prague")) == []
+
+
+def test_viator_live_normalizes_and_is_off_without_key(monkeypatch):
+    import httpx
+    from app.services import viator
+    from app.services.providers import ProviderRegistry
+
+    payload = {"products": {"results": [
+        {"productCode": "P1", "title": "Colosseum tour", "productUrl": "https://www.viator.com/tours/Rome/x/d1-P1",
+         "reviews": {"combinedAverageRating": 4.6, "totalReviews": 820},
+         "pricing": {"summary": {"fromPrice": 59.5}},
+         "images": [{"variants": [{"url": "https://img/s.jpg", "width": 200}, {"url": "https://img/l.jpg", "width": 800}]}]},
+        {"title": "no code"},
+    ]}}
+    calls = []
+
+    def fake_post(url, json, headers, timeout):
+        calls.append((url, json, headers))
+        return httpx.Response(200, json=payload, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(viator.httpx, "post", fake_post)
+    q = ListingQuery(category="activity", query="Rome", destination="Rome", country="IT")
+    reg = ProviderRegistry()
+    reg.register(viator.ViatorLive())
+    monkeypatch.setattr(get_settings(), "viator_api_key", None, raising=False)
+    assert reg.search(q) == [] and not calls  # disabled without a key
+    monkeypatch.setattr(get_settings(), "viator_api_key", "test-key", raising=False)
+    out = reg.search(q)
+    assert len(out) == 1 and out[0].price_amount == Decimal("59.5") and out[0].price_currency == "USD"
+    assert out[0].images == ("https://img/l.jpg",) and out[0].review_count == 820
+    assert calls[0][2]["exp-api-key"] == "test-key" and calls[0][1]["searchTerm"] == "Rome"
