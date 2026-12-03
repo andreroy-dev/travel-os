@@ -1,0 +1,114 @@
+import os
+import tempfile
+
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/test.db")
+
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import create_app  # noqa: E402
+from app.core.config import get_settings
+from app.core.errors import AppError
+from app.models.entities import AiUsage, User
+from app.services import gateway
+
+
+def _user(session):
+    import uuid
+    u = User(email=f"g-{uuid.uuid4().hex[:8]}@example.com", display_name="G")
+    session.add(u)
+    session.flush()
+    return u
+
+
+@pytest.fixture
+def db():
+    from sqlalchemy.orm import Session
+
+    from app.core.database import get_engine
+    with TestClient(create_app()):  # creates the tables
+        with Session(get_engine(), expire_on_commit=False) as s:
+            yield s
+
+
+def _fake(monkeypatch, usage=None, fail_models=()):
+    calls = []
+
+    def post(url, headers, json, timeout):
+        calls.append(json["model"])
+        if json["model"] in fail_models:
+            raise httpx.ConnectError("down")
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "choices": [{"message": {"content": " hi "}}],
+            "usage": usage or {"prompt_tokens": 1000, "completion_tokens": 500}})
+
+    monkeypatch.setattr(gateway.httpx, "post", post)
+    return calls
+
+
+def _settings(monkeypatch, **kw):
+    s = get_settings()
+    for k, v in {"openai_api_key": "k", "ai_kill_switch": False, **kw}.items():
+        monkeypatch.setattr(s, k, v, raising=False)
+
+
+def test_off_without_key_or_with_kill_switch(db, monkeypatch):
+    calls = _fake(monkeypatch)
+    u = _user(db)
+    _settings(monkeypatch, openai_api_key=None)
+    assert gateway.complete(db, u.id, "t", []) is None
+    _settings(monkeypatch, ai_kill_switch=True)
+    assert gateway.complete(db, u.id, "t", []) is None and not calls
+
+
+def test_logs_tokens_and_cost(db, monkeypatch):
+    _fake(monkeypatch)
+    _settings(monkeypatch, openai_model="gpt-4o-mini", ai_price_input_per_m=None, ai_price_output_per_m=None)
+    u = _user(db)
+    out = gateway.complete(db, u.id, "planner", [])
+    assert out.text == "hi" and out.cost_micro_usd == 450  # 1000*0.15 + 500*0.60
+    row = db.query(AiUsage).one()
+    assert (row.task, row.status, row.cost_micro_usd) == ("planner", "ok", 450)
+
+
+def test_daily_monthly_and_spend_caps(db, monkeypatch):
+    _fake(monkeypatch)
+    u = _user(db)
+    _settings(monkeypatch, ai_daily_request_limit=1, ai_monthly_request_limit=600, ai_monthly_spend_cap_usd=5.0)
+    assert gateway.complete(db, u.id, "t", [])
+    with pytest.raises(AppError, match="Daily"):
+        gateway.complete(db, u.id, "t", [])
+    _settings(monkeypatch, ai_daily_request_limit=99, ai_monthly_request_limit=1)
+    with pytest.raises(AppError, match="Monthly AI limit"):
+        gateway.complete(db, u.id, "t", [])
+    _settings(monkeypatch, ai_monthly_request_limit=600, ai_monthly_spend_cap_usd=0.0004)
+    with pytest.raises(AppError, match="budget"):
+        gateway.complete(db, u.id, "t", [])
+
+
+def test_fallback_model_and_errors_not_counted(db, monkeypatch):
+    calls = _fake(monkeypatch, fail_models=("primary",))
+    u = _user(db)
+    _settings(monkeypatch, openai_model="primary", ai_fallback_model="gpt-4o-mini", ai_daily_request_limit=1)
+    out = gateway.complete(db, u.id, "t", [])
+    assert out.model == "gpt-4o-mini" and calls == ["primary", "gpt-4o-mini"]
+    assert gateway.usage_summary(db, u.id)["today_requests"] == 1  # the failed attempt is logged but not counted
+    assert db.query(AiUsage).filter_by(status="error").count() == 1
+
+
+def test_all_models_failing_returns_none(db, monkeypatch):
+    _fake(monkeypatch, fail_models=("gpt-4o-mini",))
+    _settings(monkeypatch, openai_model="gpt-4o-mini", ai_fallback_model=None)
+    assert gateway.complete(db, _user(db).id, "t", []) is None
+
+
+def test_usage_endpoint_and_companion_falls_back(monkeypatch):
+    _settings(monkeypatch, ai_kill_switch=True)
+    with TestClient(create_app()) as client:
+        tok = client.post("/api/v1/auth/dev-login", json={"email": "gw@travelos.test", "display_name": "gw"}).json()["access_token"]
+        h = {"Authorization": f"Bearer {tok}"}
+        r = client.get("/api/v1/ai/usage", headers=h)
+        assert r.status_code == 200 and r.json()["enabled"] is False
+        chat = client.post("/api/v1/ai/chat", json={"message": "What is my next flight?"}, headers=h)
+        assert chat.status_code == 200 and chat.json()["used_model"] is False

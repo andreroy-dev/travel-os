@@ -176,6 +176,7 @@ Source: `routes/assistant.py`.
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
+| GET | `/api/v1/ai/usage` | The caller's own AI use against the caps (no prompts). | Signed-in user | none | `enabled, today_requests, daily_limit, month_requests, monthly_limit, month_spend_usd, monthly_spend_cap_usd` |
 | POST | `/api/v1/ai/chat` | Trip companion chat. A change is only proposed, never written, until the traveller confirms. | Signed-in user | `{message (1-4000), travel_space_id?, conversation_id?}` | `ChatOut`: `conversation_id, reply, used_model, proposal?` (`ActionProposal`: `kind, title, travel_space_id, start_date?, end_date?, starts_on?`) |
 
 ## inventory

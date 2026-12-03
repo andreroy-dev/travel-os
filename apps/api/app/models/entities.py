@@ -626,6 +626,9 @@ class AiUsage(Base):
     model: Mapped[str] = mapped_column(String(80))
     prompt_tokens: Mapped[int] = mapped_column(default=0)
     completion_tokens: Mapped[int] = mapped_column(default=0)
+    task: Mapped[str] = mapped_column(String(40), default="companion")
+    status: Mapped[str] = mapped_column(String(16), default="ok")  # ok or error
+    cost_micro_usd: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

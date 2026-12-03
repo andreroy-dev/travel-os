@@ -40,6 +40,15 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     openai_model: str = "gpt-4o-mini"
     ai_daily_request_limit: int = 30
+    # Model gateway (PRD v4 A8): per-user monthly request cap, per-user monthly spend cap
+    # in US dollars, a global kill switch, an optional fallback model, and price overrides
+    # (US dollars per million tokens) for models missing from the built-in table.
+    ai_monthly_request_limit: int = 600
+    ai_monthly_spend_cap_usd: float = 5.0
+    ai_kill_switch: bool = False
+    ai_fallback_model: str | None = None
+    ai_price_input_per_m: float | None = None
+    ai_price_output_per_m: float | None = None
 
     upload_dir: str = "./var/uploads"
     # Private Supabase Storage bucket for wallet files. Set both to store files off-server.

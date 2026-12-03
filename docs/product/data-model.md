@@ -64,7 +64,7 @@ erDiagram
 | `forward_senders` | Addresses allowed to forward mail to a user's private address. | `email`, `status` (default pending), `held` (JSON of mail waiting for the sender to be verified), `held_at`, `verified_at`. Unique per user and email. |
 | `notifications` | In-app notices, and pushes still owed. | `kind`, `title`, `body`, `read_at`, `push_at` (when a push should go out; null once sent or not wanted). |
 | `push_tokens` | Device tokens for Expo push. | `token`, `platform` (default ios). Unique per user and token. |
-| `ai_usages` | One row per assistant call, for the daily limit. | `model`, `prompt_tokens`, `completion_tokens`. |
+| `ai_usages` | One row per model call through the gateway: feeds the daily and monthly caps and the spend cap. | `model`, `task`, `status` (ok or error; only ok counts), `prompt_tokens`, `completion_tokens`, `cost_micro_usd`. |
 | `audit_logs` | Trail of changes on trips. | `actor_id` (set null on user delete), `travel_space_id` (no foreign key, so history outlives a trip), `entity_type`, `entity_id`, `action`, `summary`, `changes` (JSON). Indexed on actor, trip and time. |
 
 ## Core: trips and sharing
@@ -184,7 +184,9 @@ Alembic revisions in `apps/api/migrations/versions`, in the order they apply (ea
 
 | 24 | `e4b8c2d6a9f1` return loop | 2026-12-04 | Adds nullable opened_by_id, opened_at and prompt_dismissed_at to slot_options. |
 
-The current head is `e4b8c2d6a9f1`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
+| 25 | `a9c3e5b7d1f2` model gateway | 2026-12-04 | Adds task, status and cost_micro_usd to ai_usages. |
+
+The current head is `a9c3e5b7d1f2`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
 
 Two points about how the schema is created:
 

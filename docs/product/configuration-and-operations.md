@@ -31,7 +31,12 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `OPENAI_API_KEY` | Key for the assistant and email extraction. | Required for the assistant | Render dashboard; `.env` locally |
 | `VIATOR_API_KEY` | Viator Partner API (affiliate) key. Turns on live activity listings; empty keeps Viator as a link card only. `VIATOR_BASE_URL` overrides the API address. | Optional | Render dashboard |
 | `OPENAI_MODEL` | Model name. Default `gpt-4o-mini`. | Optional | Environment only |
-| `AI_DAILY_REQUEST_LIMIT` | Assistant requests allowed per user per day. Default 30. | Optional | Environment only |
+| `AI_DAILY_REQUEST_LIMIT` | Model calls allowed per user per day. Default 30. | Optional | Environment only |
+| `AI_MONTHLY_REQUEST_LIMIT` | Model calls per user per calendar month (UTC). Default 600. | Optional | Environment only |
+| `AI_MONTHLY_SPEND_CAP_USD` | Hard monthly spend cap per user, in US dollars, from logged token cost. Default 5. | Optional | Environment only |
+| `AI_KILL_SWITCH` | `true` stops every model call; the companion answers from saved records. Change in Render and redeploy. | Optional | Render dashboard |
+| `AI_FALLBACK_MODEL` | Model tried when the main one errors. | Optional | Environment only |
+| `AI_PRICE_INPUT_PER_M`, `AI_PRICE_OUTPUT_PER_M` | Dollar price per million tokens for a model not in the built-in table (unknown models are costed high). | Optional | Environment only |
 | `INBOUND_EMAIL_DOMAIN` | Domain of the forwarding addresses (for example `<code>@domain`). Forwarding is off without it. | Required for forwarding | Render dashboard; `.env` locally |
 | `INBOUND_EMAIL_SECRET` | Shared secret the inbound provider sends in an `X-Inbound-Secret` header to `/api/v1/emails/inbound`. | Required for forwarding | Render dashboard; `.env` locally |
 | `INBOUND_AUTHSERV_ID` | The mail server identity whose SPF, DKIM and DMARC results the API trusts on forwarded mail. | Optional | Environment only |
