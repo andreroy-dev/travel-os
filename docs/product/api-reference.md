@@ -178,6 +178,8 @@ Source: `routes/assistant.py`.
 |---|---|---|---|---|---|
 | GET | `/api/v1/ai/usage` | The caller's own AI use against the caps (no prompts). | Signed-in user | none | `enabled, today_requests, daily_limit, month_requests, monthly_limit, month_spend_usd, monthly_spend_cap_usd` |
 | POST | `/api/v1/ai/chat` | Trip companion chat. A change is only proposed, never written, until the traveller confirms. | Signed-in user | `{message (1-4000), travel_space_id?, conversation_id?}` | `ChatOut`: `conversation_id, reply, used_model, proposal?` (`ActionProposal`: `kind, title, travel_space_id, start_date?, end_date?, starts_on?`) |
+| POST | `/api/v1/planner/brief` | Turn a request into a validated trip brief. Writes nothing. | Signed-in user (contributor if a trip is given) | `{request (3-1000), travel_space_id?}` | `{brief{destination, start_date, end_date, travellers, budget_level, pace, interests}, used_model}` |
+| POST | `/api/v1/travel-spaces/{id}/planner/draft` | Save a brief as open decisions with sourced options (max 14 days). Nothing booked. | Contributor+ | `{brief}` | `{created, skipped, brief}` (201) |
 
 ## inventory
 

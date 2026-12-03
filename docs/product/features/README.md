@@ -5,6 +5,7 @@ One page per feature. Copy an existing page for the template (summary, What it d
 | Feature | Summary |
 |---|---|
 | [Activity Feed](activity-feed.md) | A per-trip log of who changed what, so a group always knows what happened while they were away. |
+| [AI planner](ai-planner.md) | Describe a trip in your own words and get a draft of stays and days to vote on, built from real listings. Nothing is booked. |
 | [AI Companion](ai-companion.md) | Ask about your trips in plain words and get answers taken only from what you saved, with changes made only after you confirm. |
 | [Booking reviews](booking-reviews.md) | When an email says a booking was cancelled or changed, the app asks you before touching anything. |
 | [Bookings](bookings.md) | Every flight, stay, activity and ride in one place, whether it came from email, a file or your own typing. |
