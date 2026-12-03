@@ -33,7 +33,7 @@ The `AI_*` and `OPENAI_API_KEY` settings, see [AI companion](ai-companion.md). L
 `apps/api/tests/test_planner.py` (brief validation, proposals-only and repeatable draft, dates and role checks, firewall prompt check).
 
 ## History
-- (this commit) 2026-12-04 Planner brief and draft (PRD v4 A9).
+- 0b16c83 2026-12-04 Planner brief and draft (PRD v4 A9).
 
 ## Related
 [Decisions and voting](decisions-and-voting.md), [Discover and providers](discover-and-providers.md), [AI companion](ai-companion.md)
