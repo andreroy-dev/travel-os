@@ -8,6 +8,8 @@
 - "Settle up" opens an amount field filled with the full balance; change it to pay part. You then record "I paid" or "they paid me". Payments are visible only to the two people involved, and can be undone.
 - The Activity tab lists your payments and a timeline of everything that happened.
 
+- **Date and category:** the new-expense form has a Category picker and a Date picker (default today). Both were already accepted by the API (`category`, `spent_on`); the form used to send today and "other" only.
+
 ## How it works
 - **Currencies:** every expense stays in the currency it was paid in. Balances are kept per currency, so EUR 200 and ZAR 2,009 owed to the same person are two separate debts. Nothing is converted.
 - **Adding** (editor or owner): payer must be on the trip (422). Equal split defaults to all members. Split people must be on the trip, at most 30 (`MAX_SHARES`). For percent, exact and shares modes, people with 0 or no value are left out and negatives are refused. Exact amounts allow 2 decimals and must add up to the amount ("The amounts add up to X, not Y."). Percent must total 100 within 0.01. Percent and shares use largest-remainder rounding and equal split gives the extra cents to the first shares, so cents never go missing (`services/money.py`).
@@ -71,4 +73,4 @@ n/a. `MAX_SHARES = 30` is a constant in code.
 - [Travel Spaces](travel-spaces.md)
 - [Booking reviews](booking-reviews.md)
 
-*Last reviewed: 2026-12-04 against commit 90da4b3 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 2445c96 + uncommitted.*

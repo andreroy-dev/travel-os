@@ -2,7 +2,8 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { CurrencyPicker } from '@/components/Pickers';
+import { DateField, dateFromIso, isoDate } from '@/components/DateField';
+import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
 import { Button, Card, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { enqueue, newKey } from '@/lib/outbox';
@@ -63,6 +64,8 @@ export default function LedgerScreen() {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('EUR');
+  const [spentOn, setSpentOn] = useState<Date | null>(null); // null = today
+  const [category, setCategory] = useState('other');
   const [payer, setPayer] = useState<string | null>(null);
   const [shared, setShared] = useState<string[] | null>(null); // null = everyone
   const [mode, setMode] = useState<SplitMode>('equal');
@@ -140,7 +143,8 @@ export default function LedgerScreen() {
       name: name.trim(),
       amount: value.toFixed(2),
       currency,
-      spent_on: today(),
+      spent_on: spentOn ? isoDate(spentOn) : today(),
+      category,
       paid_by_user_id: payer ?? undefined,
       split_member_ids: mode === 'equal' ? (shared ?? undefined) : undefined,
       split_mode: mode,
@@ -153,6 +157,8 @@ export default function LedgerScreen() {
       setMode('equal');
       setValues({});
       setPayer(null);
+      setSpentOn(null);
+      setCategory('other');
       setAdding(false);
     }
   }
@@ -269,6 +275,27 @@ export default function LedgerScreen() {
             <Field label="What for" value={name} onChangeText={setName} placeholder="Dinner" />
             <Field label="Amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
             <CurrencyPicker value={currency} onChange={setCurrency} />
+            <ChoicePicker
+              label="Category"
+              value={category}
+              options={[
+                { value: 'groceries', label: 'Food' },
+                { value: 'transport', label: 'Transport' },
+                { value: 'rent', label: 'Stay' },
+                { value: 'entertainment', label: 'Activities' },
+                { value: 'utilities', label: 'Bills' },
+                { value: 'fitness', label: 'Fitness' },
+                { value: 'other', label: 'Other' },
+              ]}
+              onChange={setCategory}
+            />
+            <DateField
+              label="Date"
+              value={spentOn ?? dateFromIso(today())}
+              onChange={(d) => setSpentOn(d)}
+              placeholder="Today"
+              clearable={false}
+            />
             <Text style={styles.label}>Paid by</Text>
             <View style={styles.chips}>
               {everyone.map((m) => {

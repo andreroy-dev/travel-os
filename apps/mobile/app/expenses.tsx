@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 
+import { DateField, dateFromIso, isoDate } from '@/components/DateField';
 import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
 import { MoneyRow } from '@/components/MoneyRow';
 import { Sheet } from '@/components/Sheet';
@@ -79,6 +80,7 @@ export default function ExpensesScreen() {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('EUR');
+  const [spentOn, setSpentOn] = useState<Date>(() => dateFromIso(today()) as Date);
   const [people, setPeople] = useState('');
   const [adding, setAdding] = useState(false);
   const [receiptNote, setReceiptNote] = useState<string | null>(null);
@@ -154,13 +156,14 @@ export default function ExpensesScreen() {
           amount,
           currency,
           category,
-          spent_on: today(),
+          spent_on: isoDate(spentOn),
           split_with: people.split(',').map((item) => item.trim()).filter(Boolean),
         },
       });
       setName('');
       setAmount('');
       setPeople('');
+      setSpentOn(dateFromIso(today()) as Date);
       setReceiptNote(null);
       setAdding(false);
       await load();
@@ -386,6 +389,7 @@ export default function ExpensesScreen() {
           options={categories.map(([value, label]) => ({ value, label }))}
           onChange={(value) => setCategory(value as (typeof categories)[number][0])}
         />
+        <DateField label="Date" value={spentOn} onChange={(d) => d && setSpentOn(d)} placeholder="Today" clearable={false} />
         <Field label="Split with" value={people} onChangeText={setPeople} placeholder="Names, including you" />
         <Button label="Save expense" onPress={add} busy={busy} />
       </Sheet>

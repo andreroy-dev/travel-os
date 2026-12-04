@@ -10,6 +10,8 @@
 - **Budget progress (trip view):** if the trip has a budget (`GET /trip-budgets`), the hero shows a progress bar, "of <budget>", the daily average so far against the daily target, and days left (`lib/budget.ts`, computed from trip dates). Over budget turns the bar coral. Only spend in the budget's currency counts.
 - **Group balance (group trips):** a card from the shared ledger shows who owes whom and a "Record settlement" button that opens the trip ledger. It says payment happens outside the app and nothing moves money.
 
+- **Date:** the Add expense sheet has a Date picker (default today), so past spending can be logged on the right day and month.
+
 ## How it works
 - **Totals add what you entered.** `GET /living/summary` returns month totals per currency (expenses, recurring costs, combined, budget, remaining) with the note "Totals add the amounts you entered. Nothing is converted or estimated."
 - **Conversion** (`GET /living/exchange`) is for display only. It converts each currency into `UserPreference.home_currency` (default USD) with the latest rates; `scope=trip` can add booked costs from non-cancelled bookings (`include_bookings`). A missing rate shows no total rather than a guess.
@@ -65,4 +67,4 @@ n/a. The rate source URL and the one-hour cache time are constants in `services/
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 2445c96 + uncommitted.*
