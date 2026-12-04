@@ -14,6 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| (this commit) | App icon, Android adaptive layers, splash and favicon redrawn as the compass with the AI spark, with a generator script (K3). | `mobile-app.md` |
 | 4860f12 | Motion tokens and curves from the K2 spec; reduced-motion cross-fade; slower linear skeleton shimmer. | `mobile-app.md` |
 | e3507be | Colour tokens aligned to design system v2 and ink labels on coral buttons for contrast (K1). | `mobile-app.md` |
 | 709da64 | Compare options screen with scored ranking and option details (free cancellation, breakfast, rating); expenses hero gains budget progress, daily pace and a group balance card with Record settlement (J13, J14). | `features/decisions-and-voting.md`, `features/personal-expenses.md`, `api-reference.md`, `data-model.md`, `mobile-app.md` |
