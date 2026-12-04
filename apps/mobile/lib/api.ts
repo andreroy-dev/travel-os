@@ -37,6 +37,7 @@ type Options = {
   method?: string;
   token?: string | null;
   body?: unknown;
+  headers?: Record<string, string>;
 };
 
 /** The phone's time zone, so "today" on the server is the traveller's today, not UTC's. */
@@ -54,6 +55,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
+  if (options.headers) Object.assign(headers, options.headers);
   if (options.token) {
     headers.Authorization = `Bearer ${options.token}`;
   }

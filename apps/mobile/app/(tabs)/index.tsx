@@ -7,6 +7,7 @@ import { HomeSituation } from '@/components/HomeSituation';
 import { BookingReviews } from '@/components/BookingReviews';
 import { PendingBookings } from '@/components/PendingBookings';
 import { ReturnLoop } from '@/components/ReturnLoop';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { Appear, PressableScale, SkeletonList } from '@/components/motion';
 import { Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -151,6 +152,7 @@ export default function HomeScreen() {
         </PressableScale>
       </View>
       {error ? <Muted>{error}</Muted> : null}
+      <OfflineBanner />
       {!loaded ? <SkeletonList count={4} /> : null}
       {loaded && space ? (
         <View style={styles.pill}>

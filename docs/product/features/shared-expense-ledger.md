@@ -57,6 +57,12 @@ n/a. `MAX_SHARES = 30` is a constant in code.
 - d6f6ada 2026-12-02 Make invite links personal and single-use, and have everyone join as a viewer until the owner sets their role.
 - 662e5b6 2026-12-02 Fix the 2 December test findings: sync sanity checks, expense splits, place on home, usernames and a cleaner profile.
 
+## Offline and safe retries
+
+- Adding an expense with no connection saves it on the phone and shows "Saved on this phone, it will sync". It sends when the phone is back online (see the Sync screen from the Home banner).
+- Every ledger write carries an `Idempotency-Key`. The server stores the first answer in `idempotency_keys` (same transaction as the write) and replays it for a repeat, so a retry after a lost reply never adds the expense or payment twice. Reusing a key for a different kind of change returns 409.
+- Not queued: deleting, settling up and other screens; they need a connection.
+
 ## Related
 - [Personal expenses](personal-expenses.md)
 - [Trip members and roles](trip-members-and-roles.md)
@@ -65,4 +71,4 @@ n/a. `MAX_SHARES = 30` is a constant in code.
 - [Travel Spaces](travel-spaces.md)
 - [Booking reviews](booking-reviews.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit 90da4b3 + uncommitted.*

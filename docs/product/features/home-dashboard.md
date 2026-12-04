@@ -68,9 +68,13 @@ None specific. The time zone logic uses the user's saved preference (see [Time z
 - `92e6f04 2026-12-02 Add place time zones, the nightly Gmail sync, the cancellation review flow and a forwarding address with sender checks.`
 - `662e5b6 2026-12-02 Fix the 2 December test findings: sync sanity checks, expense splits, place on home, usernames and a cleaner profile.`
 
+## Offline banner
+
+When the phone is offline, or changes are waiting to sync, Home shows a banner ("You are offline. Your saved plan still works" / "N changes wait to sync") that opens the Sync screen. While loading, Home, Trips and the trip hub show shimmer skeletons (a still tint with reduced motion).
+
 ## Related
 [Travel spaces](travel-spaces.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Living abroad](living-abroad.md), [Visa day tracking](visa-day-tracking.md), [Memories](memories.md), [Notifications and push](notifications-and-push.md), [Time zones](time-zones.md)
 
 **Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 90da4b3 + uncommitted.*

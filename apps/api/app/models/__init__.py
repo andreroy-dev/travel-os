@@ -1,6 +1,6 @@
 from app.models.base import Base
 from app.models.fx import FxSnapshot
-from app.models.tools import PackingItem, TripBudget
+from app.models.tools import IdempotencyKey, PackingItem, TripBudget
 from app.models.entities import (
     AiUsage,
     Booking,
@@ -69,6 +69,7 @@ __all__ = [
     "Location",
     "MemoryPhoto",
     "MonthlyBudget",
+    "IdempotencyKey",
     "NeighbourhoodNote",
     "Notification",
     "PackingItem",

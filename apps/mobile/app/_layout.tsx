@@ -10,6 +10,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import SignInScreen from '@/app/sign-in';
 import { theme } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useOnline } from '@/lib/online';
+import { flushOutbox } from '@/lib/outbox';
 import { onboardingWasSkipped } from '@/lib/onboarding';
 import { registerForPush } from '@/lib/push';
 import { setReportingToken } from '@/lib/report';
@@ -55,6 +57,12 @@ export default function RootLayout() {
 function RootNavigator() {
   const { ready, token } = useSession();
   const router = useRouter();
+  const online = useOnline();
+
+  // Back online: send what was queued while the phone had no connection.
+  useEffect(() => {
+    if (online && token) void flushOutbox(token);
+  }, [online, token]);
 
   useEffect(() => {
     setReportingToken(token);
@@ -147,6 +155,7 @@ function RootNavigator() {
         <Stack.Screen name="privacy/accounts" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="privacy/data" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="privacy/log" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="sync" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="tools" options={{ title: '', headerBackTitle: 'Back' }} />
       </Stack>
   );

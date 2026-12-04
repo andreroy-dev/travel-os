@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Appear, PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
-import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { prettyDay, weekday } from '@/lib/dates';
@@ -262,7 +262,7 @@ export default function MemoriesScreen() {
           ))}
         </View>
       ) : window ? (
-        <Muted>No photos shared yet. Tap Share photos to add yours.</Muted>
+        <Empty icon="photo.on.rectangle" title="No memories yet" body="Share photos from this trip and they gather here, by day." />
       ) : null}
 
       {photos.some((p) => p.has_file) ? (

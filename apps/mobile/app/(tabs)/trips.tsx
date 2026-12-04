@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Appear, PressableScale, SharedTitle, SkeletonList } from '@/components/motion';
 import { TripSuggestions } from '@/components/TripSuggestions';
-import { Button, Muted, Screen, theme } from '@/components/ui';
+import { Button, Empty, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { confirmAction } from '@/lib/confirm';
@@ -193,7 +193,13 @@ export default function TripsScreen() {
           })
         : null}
       {visible.length === 0 ? (
-        <Muted>{filter === 'archived' ? 'Nothing is archived.' : 'No trips in this view.'}</Muted>
+        <Empty
+          icon={filter === 'archived' ? 'archivebox' : 'airplane'}
+          title={filter === 'archived' ? 'Nothing is archived' : filter === 'all' ? 'No trips yet' : 'No trips in this view'}
+          body={filter === 'archived' ? 'Trips you archive wait here until you want them back.' : 'Start a trip with a place and a rough time. Dates can come later.'}
+          action={filter === 'archived' ? undefined : 'Start a trip'}
+          onAction={() => router.push('/new-space' as never)}
+        />
       ) : null}
     </Screen>
   );

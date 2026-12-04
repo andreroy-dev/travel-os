@@ -13,7 +13,10 @@ from typing import Literal
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Header
+from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -23,6 +26,7 @@ from app.core.errors import AppError
 from app.models import Booking, TravelSpace, TripMember, User
 from app.models.living import CostCategory, Expense, ExpenseSplit, LedgerPayment
 from app.services.audit import record_audit
+from app.services.idempotency import remember, replayed
 from app.services.money import even_split, money_text, weighted_split
 from app.services.validation import ensure_currency
 
@@ -229,7 +233,12 @@ def _split(payload: LedgerExpenseIn, names: dict[UUID, str]) -> list[tuple[UUID,
 
 
 @router.post("/travel-spaces/{space_id}/ledger/expenses", status_code=201)
-def add_expense(space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, session: DbSession) -> dict:
+def add_expense(
+    space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, session: DbSession,
+    idempotency_key: Annotated[str | None, Header()] = None,
+) -> dict:
+    if (again := replayed(session, user.id, idempotency_key, "expense")) is not None:
+        return again
     space = require_space(session, space_id, user.id, Role.editor)
     names = _member_names(session, space)
     currency = ensure_currency(payload.currency)
@@ -259,8 +268,10 @@ def add_expense(space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, ses
         ))
     record_audit(session, user.id, "expense", row.id, "created", travel_space_id=space.id,
                  summary=f"Added {row.name} ({money_text(payload.amount)} {currency})")
+    view = jsonable_encoder(_view(session, space, user.id))
+    remember(session, user.id, idempotency_key, "expense", view)
     session.commit()
-    return _view(session, space, user.id)
+    return view
 
 
 @router.delete("/travel-spaces/{space_id}/ledger/expenses/{expense_id}")
@@ -278,7 +289,12 @@ def delete_expense(space_id: UUID, expense_id: UUID, user: CurrentUser, session:
 
 
 @router.post("/travel-spaces/{space_id}/ledger/payments", status_code=201)
-def add_payment(space_id: UUID, payload: PaymentIn, user: CurrentUser, session: DbSession) -> dict:
+def add_payment(
+    space_id: UUID, payload: PaymentIn, user: CurrentUser, session: DbSession,
+    idempotency_key: Annotated[str | None, Header()] = None,
+) -> dict:
+    if (again := replayed(session, user.id, idempotency_key, "payment")) is not None:
+        return again
     space = require_space(session, space_id, user.id, Role.viewer)
     names = _member_names(session, space)
     currency = ensure_currency(payload.currency)
@@ -299,8 +315,10 @@ def add_payment(space_id: UUID, payload: PaymentIn, user: CurrentUser, session: 
     session.flush()
     record_audit(session, user.id, "ledger_payment", row.id, "created", travel_space_id=space.id,
                  summary=f"{names[row.from_user_id]} paid {names[row.to_user_id]} {money_text(row.amount)} {currency}")
+    view = jsonable_encoder(_view(session, space, user.id))
+    remember(session, user.id, idempotency_key, "payment", view)
     session.commit()
-    return _view(session, space, user.id)
+    return view
 
 
 @router.delete("/travel-spaces/{space_id}/ledger/payments/{payment_id}")

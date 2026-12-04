@@ -1,3 +1,4 @@
+import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
@@ -175,12 +176,30 @@ export function Chip({ label }: { label: string }) {
   );
 }
 
-export function Empty({ title, body }: { title: string; body: string }) {
+export function Empty({
+  title,
+  body,
+  icon,
+  action,
+  onAction,
+}: {
+  title: string;
+  body: string;
+  icon?: SFSymbol;
+  action?: string;
+  onAction?: () => void;
+}) {
   return (
     <Appear>
       <Card>
+        {icon ? (
+          <View style={styles.emptyTile}>
+            <SymbolView name={icon} tintColor={theme.moss} size={22} />
+          </View>
+        ) : null}
         <Text style={styles.cardTitle}>{title}</Text>
         <Muted>{body}</Muted>
+        {action && onAction ? <Button label={action} onPress={onAction} /> : null}
       </Card>
     </Appear>
   );
@@ -212,6 +231,15 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 3 },
     elevation: 1,
+  },
+  emptyTile: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: theme.mossSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   cardTitle: { fontSize: 19, fontWeight: '700', color: theme.ink },
   field: { gap: 6 },

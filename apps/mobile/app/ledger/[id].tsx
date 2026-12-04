@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CurrencyPicker } from '@/components/Pickers';
 import { Button, Card, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { enqueue, newKey } from '@/lib/outbox';
 import { confirmAction } from '@/lib/confirm';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
@@ -89,14 +90,21 @@ export default function LedgerScreen() {
     }, [base, token]),
   );
 
-  async function call(method: string, path: string, body?: unknown) {
+  async function call(method: string, path: string, body?: unknown, queue?: string) {
     if (!token) return false;
     setBusy(true);
     setError(null);
+    const key = newKey();
     try {
-      setLedger(await api<Ledger>(`${base}${path}`, { method, token, body }));
+      setLedger(await api<Ledger>(`${base}${path}`, { method, token, body, headers: { 'Idempotency-Key': key } }));
       return true;
     } catch (e) {
+      if (queue && e instanceof ApiError && e.status === 0) {
+        // Offline: keep it on the phone and send it when the connection returns.
+        await enqueue({ key, method, path: `${base}${path}`, body, label: queue });
+        setError('You are offline. Saved on this phone, it will sync when you are back online.');
+        return true;
+      }
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
       return false;
     } finally {
@@ -137,7 +145,7 @@ export default function LedgerScreen() {
       split_member_ids: mode === 'equal' ? (shared ?? undefined) : undefined,
       split_mode: mode,
       split_values: split,
-    });
+    }, `${name.trim()} · ${value.toFixed(2)} ${currency}`);
     if (ok) {
       setName('');
       setAmount('');

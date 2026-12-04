@@ -379,7 +379,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-04 against commit ad376ce + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 90da4b3 + uncommitted.*
 
 ## Booking return loop
 

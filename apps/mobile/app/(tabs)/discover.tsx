@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Sheet } from '@/components/Sheet';
-import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
@@ -266,7 +266,7 @@ export default function DiscoverScreen() {
         </View>
       ))}
       <Text style={styles.section}>Saved by you</Text>
-      {visible.length === 0 ? <Muted>No saved links in this view. A link is not a booking and has no verified price.</Muted> : null}
+      {visible.length === 0 ? <Empty icon="bookmark" title="Nothing saved yet" body="Save a stay or activity link to compare later. A saved link is not a booking and has no verified price." /> : null}
       {visible.map((listing) => (
         <View key={listing.id} style={styles.card}>
           <Text style={styles.cardTitle}>{listing.name}</Text>

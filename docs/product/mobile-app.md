@@ -73,6 +73,7 @@ All API paths below are under `/api/v1`.
 | `/join` | `app/join.tsx` | Paste an invite link or code, then replaces to `/invite/{code}`. | none |
 | `/invite/[token]` | `app/invite/[token].tsx` | Preview and accept an invite. Says the joiner joins as a viewer. 404 and 410 show friendly messages. On accept, goes to `/spaces/{id}`. | `GET /invites/{code}`, `POST /invites/{code}/accept` |
 | `/new-space` | `app/new-space.tsx` | Create a trip in three steps (Where are you starting, Where and when with fixed, flexible or open-ended dates and a trip currency, Name it and invite with an optional invite link), or edit one in a single form. | `GET /travel-spaces/preview`, `GET /travel-spaces/{id}`, `POST /travel-spaces` (create), `POST /travel-spaces/{id}/invites`, `/travel-spaces/{id}` (edit; method inferred as PATCH, not verified) |
+| `/sync` | `app/sync.tsx` | "Sync paused" / "Waiting to sync": the queue of changes made offline, Try again, Remove, and a no-duplicates note. | none directly (replays queued writes) |
 | `/spaces/[id]` | `app/spaces/[id].tsx` | Space hub: calendar, bookings by section, itinerary, coverage gaps, Gmail sync, archive/restore, dismiss prompts. Uses BookingReviews, TripSuggestions, SpaceCalendar, SpaceHub, SpacePlaces, StaySearchSheet. | `GET /travel-spaces/{id}`, `/coverage`, `/summary` (cached as `space:<id>:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological`, `GET /integrations/gmail`, `POST /integrations/gmail/sync?travel_space_id=`, `POST /travel-spaces/{id}/archive`, `/restore`, `/prompts/dismiss`, `DELETE /itinerary/plans/{id}`, `/journeys/{id}`, `/stays/{id}` |
 | `/new-booking` | `app/new-booking.tsx` | Add or edit a booking. | `POST`/`PATCH /bookings`, `GET /bookings/{id}`, `GET /travel-spaces` |
 | `/bookings/[id]` | `app/bookings/[id].tsx` | Booking detail with its sources. | `GET`/`DELETE /bookings/{id}` |
@@ -108,7 +109,7 @@ The file names above follow the route names; the `File` column gives the expecte
 
 | Component | What it does |
 |---|---|
-| `ui.tsx` | The theme object, serif font stack and primitives: `Screen` (scroll view with keyboard handling, pull-to-refresh, optional safe top), `Title`, `Muted`, `Card`, `Field`, `Button` (tones, busy state), `ErrorNote`, `Chip`, `Empty`, `labelize`. |
+| `ui.tsx` | The theme object, serif font stack and primitives: `Screen` (scroll view with keyboard handling, pull-to-refresh, optional safe top), `Title`, `Muted`, `Card`, `Field`, `Button` (tones, busy state), `ErrorNote`, `Chip`, `Empty` (optional icon tile and one action button), `labelize`. |
 | `motion.tsx` | `useReducedMotion`, `PressableScale`, `Appear`, `FadePanel`, `SkeletonBlock`, `SkeletonList`, `SharedTitle`, `ShakeNote`, `Toast`. |
 | `Sheet.tsx` | Modal bottom sheet. |
 | `Pickers.tsx` | `CurrencyPicker`, `ChoicePicker`, `TimeZonePicker`. |
@@ -118,6 +119,7 @@ The file names above follow the route names; the `File` column gives the expecte
 | `ReturnLoop.tsx` | "Did you book?" and "This is the booking for X" cards (Home and Decisions): `GET /return-loop`, `POST /slots/{id}/confirm-booking`, `/options/{id}/not-booked`. |
 | `BookingReviews.tsx` | Cancellation and change reviews: `GET /reviews`, `POST /reviews/{id}/apply`, `/match`, `/keep`, `GET /bookings`. |
 | `PendingBookings.tsx` | Bookings waiting for review: `GET /bookings/pending`. |
+| `OfflineBanner.tsx` | Home banner when the phone is offline or changes are queued; opens `/sync`. |
 | `TripSuggestions.tsx` | Trips suggested from email: `GET /trips/suggestions`, `POST /integrations/gmail/sync`, `POST /trips/suggestions/accept`. |
 | `ForwardingCard.tsx` | Personal forwarding address: `GET /users/me/forwarding`, `POST /users/me/forwarding/rotate`, approve or block senders at `/users/me/forwarding/senders/{id}/{verdict}`, delete senders. |
 | `HomeSituation.tsx` | Situation cards on Home: at home, planning, on holiday, living abroad, paused, just back. |
@@ -222,7 +224,8 @@ Fonts: a serif stack for titles (set in `ui.tsx`) and SpaceMono loaded in the ro
   - Reads up to 400 assets per run, 50 at a time. Reverse geocoding gives place names (Android needs location permission, which is never prompted).
   - Checks `GET /memories?travel_space_id=`, then `POST /memories/photos`; a 409 means already added. The photo stays in the gallery; only the reference, date, coordinates and place are saved.
   - AsyncStorage keys: `memory-asset-uris` and `photo-sync:<spaceId>`.
-- Not covered: there is no write queue. **Unclear:** edits made offline appear to fail with the "unreachable" message rather than sync later.
+- Offline queue (`lib/outbox.ts`): shared-ledger expenses added with no connection are saved on the phone (AsyncStorage key `outbox:v1`) with an `Idempotency-Key` and sent oldest-first when `expo-network` reports a connection (flushed from the root layout). A server refusal (4xx) marks the item "Refused" and it stays until retried or removed; a 5xx or no connection leaves it waiting. Other screens still fail with the "unreachable" message when offline.
+- Connectivity: `lib/online.ts` `useOnline()` wraps `expo-network`'s `useNetworkState`; unknown counts as online.
 
 ## 11. Notification routing
 
@@ -284,4 +287,4 @@ Run from `apps/mobile`:
 
 Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
 
-*Last reviewed: 2026-12-04 against commit ad376ce + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 90da4b3 + uncommitted.*

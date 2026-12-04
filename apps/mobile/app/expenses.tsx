@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
 import { MoneyRow } from '@/components/MoneyRow';
 import { Sheet } from '@/components/Sheet';
-import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { currencyByCode } from '@/lib/currencies';
@@ -261,7 +261,7 @@ export default function ExpensesScreen() {
             </View>
           );
         })}
-        {shown.length === 0 ? <Muted>No expenses in this view yet.</Muted> : null}
+        {shown.length === 0 ? <Empty icon="creditcard" title="No expenses yet" body="Add what you spend and it shows up here, by day and category." /> : null}
       </View>
       <View style={styles.card}>
         <View style={styles.listHead}>
@@ -287,7 +287,7 @@ export default function ExpensesScreen() {
             onDelete={() => removeExpense(expense.id)}
           />
         ))}
-        {shown.length === 0 ? <Muted>Nothing logged yet.</Muted> : null}
+        {shown.length === 0 ? <Empty icon="creditcard" title="Nothing logged yet" body="Add an expense to start tracking this trip." /> : null}
       </View>
       {others.length > 0 ? (
         <View style={styles.share}>
