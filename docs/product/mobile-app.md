@@ -73,6 +73,7 @@ All API paths below are under `/api/v1`.
 | `/join` | `app/join.tsx` | Paste an invite link or code, then replaces to `/invite/{code}`. | none |
 | `/invite/[token]` | `app/invite/[token].tsx` | Preview and accept an invite. Says the joiner joins as a viewer. 404 and 410 show friendly messages. On accept, goes to `/spaces/{id}`. | `GET /invites/{code}`, `POST /invites/{code}/accept` |
 | `/new-space` | `app/new-space.tsx` | Create a trip in three steps (Where are you starting, Where and when with fixed, flexible or open-ended dates and a trip currency, Name it and invite with an optional invite link), or edit one in a single form. | `GET /travel-spaces/preview`, `GET /travel-spaces/{id}`, `POST /travel-spaces` (create), `POST /travel-spaces/{id}/invites`, `/travel-spaces/{id}` (edit; method inferred as PATCH, not verified) |
+| `/compare/[id]` | `app/compare/[id].tsx` | Compare a decision's options: sort chips, score, tags, Vote for this. | `GET /slots/{id}/compare`, `POST /slots/{id}/vote` |
 | `/sync` | `app/sync.tsx` | "Sync paused" / "Waiting to sync": the queue of changes made offline, Try again, Remove, and a no-duplicates note. | none directly (replays queued writes) |
 | `/spaces/[id]` | `app/spaces/[id].tsx` | Space hub: calendar, bookings by section, itinerary, coverage gaps, Gmail sync, archive/restore, dismiss prompts. Uses BookingReviews, TripSuggestions, SpaceCalendar, SpaceHub, SpacePlaces, StaySearchSheet. | `GET /travel-spaces/{id}`, `/coverage`, `/summary` (cached as `space:<id>:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological`, `GET /integrations/gmail`, `POST /integrations/gmail/sync?travel_space_id=`, `POST /travel-spaces/{id}/archive`, `/restore`, `/prompts/dismiss`, `DELETE /itinerary/plans/{id}`, `/journeys/{id}`, `/stays/{id}` |
 | `/new-booking` | `app/new-booking.tsx` | Add or edit a booking. | `POST`/`PATCH /bookings`, `GET /bookings/{id}`, `GET /travel-spaces` |
@@ -287,4 +288,4 @@ Run from `apps/mobile`:
 
 Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
 
-*Last reviewed: 2026-12-04 against commit 90da4b3 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*

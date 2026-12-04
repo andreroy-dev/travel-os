@@ -326,8 +326,9 @@ Invites, and shared decisions (slots with options and votes). Source: `routes/sl
 | POST | `/api/v1/invites/{token}/accept` | Join the trip as a viewer. Existing members get their current role back unchanged. | Signed-in user holding the token | none | `AcceptOut`: `travel_space_id, role` |
 | POST | `/api/v1/travel-spaces/{space_id}/slots` | Create a decision slot. | Trip contributor or above | `SlotIn`: `title (1-160), kind = other, day?, deadline?` | `SlotOut` (201) |
 | GET | `/api/v1/travel-spaces/{space_id}/slots` | List slots. | Trip viewer | none | `SlotOut[]`: `id, travel_space_id, title, kind, day, deadline, status, label, options[], my_vote, voters, voted, tie, decided_option_id, booking_id` |
-| POST | `/api/v1/slots/{slot_id}/options` | Suggest an option. | Trip contributor or above | `OptionIn`: `title, notes?, estimated_cost?, currency? (max 3), provider?, url? (http/https)` | `SlotOut` (201); options carry `id, title, notes, estimated_cost, currency, provider, url, price_observed_at, suggested_by, votes, leading, chosen` |
+| POST | `/api/v1/slots/{slot_id}/options` | Suggest an option. | Trip contributor or above | `OptionIn`: `title, notes?, estimated_cost?, currency? (max 3), free_cancellation?, breakfast_included?, rating? (0-10), provider?, url? (http/https)` | `SlotOut` (201); options carry `id, title, notes, estimated_cost, currency, provider, url, price_observed_at, suggested_by, votes, leading, chosen` |
 | POST | `/api/v1/travel-spaces/{space_id}/suggest` | Put a Discover listing on a trip as an option; reuses an open decision of that kind and title, else opens one. | Trip contributor or above | `SuggestIn`: `OptionIn` plus `kind` (default stay), `slot_id?`, `decision_title?` | `SlotOut` (201) |
+| GET | `/api/v1/slots/{slot_id}/compare?sort=best\|price\|cancellation` | Options ranked with a 0-100 score. | Trip viewer | none | `CompareOut`: `slot_id, sort, options[] (with score), explanation, disclosure` |
 | POST | `/api/v1/slots/{slot_id}/vote` | Vote for an option. | Trip contributor or above | `{option_id}` | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/close` | Close voting, optionally naming the winner (needed to break a tie). | Trip owner | `{option_id?}` | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/reopen` | Reopen a closed slot. | Trip owner | none | `SlotOut` |
@@ -379,7 +380,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-04 against commit 90da4b3 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*
 
 ## Booking return loop
 

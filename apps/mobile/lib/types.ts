@@ -290,6 +290,10 @@ export type SlotOption = {
   provider?: string | null;
   url?: string | null;
   price_observed_at?: string | null;
+  free_cancellation?: boolean | null;
+  breakfast_included?: boolean | null;
+  rating?: number | string | null;
+  score?: number | null;
   suggested_by: string | null;
   votes: number;
   leading: boolean;

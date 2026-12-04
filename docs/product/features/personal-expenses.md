@@ -7,6 +7,8 @@
 - "Booked in advance" shows what the trip's bookings already cost. "By category" breaks spending into Food, Transport, Stay, Activities, Bills, Fitness and Other.
 - Add an expense with what, amount, currency (defaults to your home currency), category and an optional "split with" list of names. The split is a note for you; it does not link to people.
 - The Monthly view shows your budget ("Budget X · Y left") and recurring costs.
+- **Budget progress (trip view):** if the trip has a budget (`GET /trip-budgets`), the hero shows a progress bar, "of <budget>", the daily average so far against the daily target, and days left (`lib/budget.ts`, computed from trip dates). Over budget turns the bar coral. Only spend in the budget's currency counts.
+- **Group balance (group trips):** a card from the shared ledger shows who owes whom and a "Record settlement" button that opens the trip ledger. It says payment happens outside the app and nothing moves money.
 
 ## How it works
 - **Totals add what you entered.** `GET /living/summary` returns month totals per currency (expenses, recurring costs, combined, budget, remaining) with the note "Totals add the amounts you entered. Nothing is converted or estimated."
@@ -63,4 +65,4 @@ n/a. The rate source URL and the one-hour cache time are constants in `services/
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*

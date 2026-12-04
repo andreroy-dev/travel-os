@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
@@ -18,6 +18,7 @@ const KINDS = ['stay', 'transport', 'activity', 'restaurant', 'other'];
 export default function DecisionsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
+  const router = useRouter();
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [role, setRole] = useState<string>('viewer');
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +28,9 @@ export default function DecisionsScreen() {
   const [adding, setAdding] = useState<string | null>(null); // slot id adding option
   const [optTitle, setOptTitle] = useState('');
   const [optCost, setOptCost] = useState('');
+  const [optCancel, setOptCancel] = useState(false);
+  const [optBreakfast, setOptBreakfast] = useState(false);
+  const [optRating, setOptRating] = useState('');
 
   const isOwner = role === 'owner';
   const canVote = role !== 'viewer';
@@ -85,13 +89,22 @@ export default function DecisionsScreen() {
     const ok = await run(
       `o${slot.id}`,
       `/slots/${slot.id}/options`,
-      { title: optTitle.trim(), estimated_cost: Number.isFinite(cost) ? cost : null },
+      {
+        title: optTitle.trim(),
+        estimated_cost: Number.isFinite(cost) ? cost : null,
+        free_cancellation: optCancel || null,
+        breakfast_included: optBreakfast || null,
+        rating: Number.isFinite(Number.parseFloat(optRating)) ? Number.parseFloat(optRating) : null,
+      },
       'Could not add that option.',
     );
     if (ok) {
       setAdding(null);
       setOptTitle('');
       setOptCost('');
+      setOptCancel(false);
+      setOptBreakfast(false);
+      setOptRating('');
     }
   }
 
@@ -163,11 +176,20 @@ export default function DecisionsScreen() {
             );
           })}
 
+          {slot.options.length > 1 ? (
+            <Button label="Compare options" tone="quiet" onPress={() => router.push(`/compare/${slot.id}` as never)} />
+          ) : null}
+
           {slot.status === 'open' && canVote ? (
             adding === slot.id ? (
               <View style={{ gap: 8 }}>
                 <Field label="Option" value={optTitle} onChangeText={setOptTitle} placeholder="Hotel name, restaurant…" />
                 <Field label="Estimated cost (optional)" value={optCost} onChangeText={setOptCost} keyboardType="decimal-pad" />
+                <Field label="Rating out of 10 (optional)" value={optRating} onChangeText={setOptRating} keyboardType="decimal-pad" />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Text style={[styles.toggle, optCancel && styles.toggleOn]} onPress={() => setOptCancel(!optCancel)}>Free cancellation</Text>
+                  <Text style={[styles.toggle, optBreakfast && styles.toggleOn]} onPress={() => setOptBreakfast(!optBreakfast)}>Breakfast</Text>
+                </View>
                 <Button label="Add option" busy={busy === `o${slot.id}`} onPress={() => void addOption(slot)} />
               </View>
             ) : (
@@ -223,6 +245,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   name: { color: theme.ink, fontSize: 17, fontWeight: '700', flexShrink: 1 },
   warn: { color: theme.danger, fontWeight: '600' },
+  toggle: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, color: theme.ink, fontWeight: '600', overflow: 'hidden' },
+  toggleOn: { backgroundColor: theme.mossSoft, borderColor: theme.moss, color: theme.mossDeep },
   option: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: theme.line, borderRadius: 14, padding: 12 },
   mine: { borderColor: theme.moss, backgroundColor: theme.mossSoft },
   chosen: { borderColor: theme.mossDeep, borderWidth: 2 },

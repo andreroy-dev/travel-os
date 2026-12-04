@@ -26,6 +26,8 @@ from app.models import (
     User,
 )
 from app.services.audit import record_audit
+from app.services.compare import EXPLANATION, SORTS, rank
+from app.services.provider_links import DISCLOSURE
 from app.services.slots import LABELS, decide, leaders, notify_members, voter_ids
 from app.services.notify import notify
 
@@ -208,6 +210,9 @@ class OptionIn(BaseModel):
     currency: str | None = Field(default=None, max_length=3)
     provider: str | None = Field(default=None, max_length=64)
     url: str | None = Field(default=None, max_length=1000)
+    free_cancellation: bool | None = None
+    breakfast_included: bool | None = None
+    rating: Decimal | None = Field(default=None, ge=0, le=10)
 
 
 class SuggestIn(OptionIn):
@@ -237,6 +242,10 @@ class OptionOut(BaseModel):
     provider: str | None = None
     url: str | None = None
     price_observed_at: datetime | None = None
+    free_cancellation: bool | None = None
+    breakfast_included: bool | None = None
+    rating: Decimal | None = None
+    score: float | None = None
     suggested_by: str | None
     votes: int
     leading: bool
@@ -283,7 +292,8 @@ def _slot_out(session, space: TravelSpace, slot: Slot, user_id: UUID) -> SlotOut
             OptionOut(
                 id=o.id, title=o.title, notes=o.notes, estimated_cost=o.estimated_cost,
                 currency=o.currency, provider=o.provider, url=o.url,
-                price_observed_at=o.price_observed_at, suggested_by=names.get(o.suggested_by_id),
+                price_observed_at=o.price_observed_at, free_cancellation=o.free_cancellation,
+                breakfast_included=o.breakfast_included, rating=o.rating, suggested_by=names.get(o.suggested_by_id),
                 votes=sum(1 for v in counted if v.option_id == o.id),
                 leading=o.id in top, chosen=o.id == slot.decided_option_id,
             )
@@ -348,7 +358,8 @@ def _new_option(session, slot: Slot, space: TravelSpace, body: OptionIn, user) -
         estimated_cost=body.estimated_cost, currency=(body.currency or "").upper() or None,
         provider=(body.provider or "").strip() or None, url=_check_link(body.url),
         price_observed_at=datetime.now(UTC) if body.estimated_cost is not None and body.provider else None,
-        suggested_by_id=user.id,
+        free_cancellation=body.free_cancellation, breakfast_included=body.breakfast_included,
+        rating=body.rating, suggested_by_id=user.id,
     )
     session.add(option)
     session.flush()
@@ -391,6 +402,31 @@ def suggest_to_trip(space_id: UUID, body: SuggestIn, session: DbSession, user: C
     _new_option(session, slot, space, body, user)
     session.commit()
     return _slot_out(session, space, slot, user.id)
+
+
+class CompareOut(BaseModel):
+    slot_id: UUID
+    title: str
+    sort: str
+    explanation: str
+    disclosure: str
+    options: list[OptionOut]
+
+
+@router.get("/slots/{slot_id}/compare", response_model=CompareOut)
+def compare_options(slot_id: UUID, session: DbSession, user: CurrentUser, sort: str = "best"):
+    """The options on a decision ranked by best match, lowest price or free cancellation."""
+    if sort not in SORTS:
+        raise AppError(422, "Sort by best, price or cancellation.")
+    slot, space = _slot(session, slot_id, user.id, Role.viewer)
+    out = _slot_out(session, space, slot, user.id)
+    by_id = {o.id: o for o in out.options}
+    rows = session.scalars(select(SlotOption).where(SlotOption.slot_id == slot.id)).all()
+    ranked = rank(list(rows), {o.id: o.votes for o in out.options}, sort)
+    return CompareOut(
+        slot_id=slot.id, title=slot.title, sort=sort, explanation=EXPLANATION, disclosure=DISCLOSURE,
+        options=[by_id[o.id].model_copy(update={"score": score}) for o, score in ranked],
+    )
 
 
 @router.post("/slots/{slot_id}/vote", response_model=SlotOut)

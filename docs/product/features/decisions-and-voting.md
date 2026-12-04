@@ -9,8 +9,10 @@
 - From Discover, "Suggest to a trip" on a provider card or listing adds it as an option (with provider name, link and, for priced listings, when the price was seen). It joins an open decision of the same kind, or opens one. Options with a link show "Open".
 - Following an option's link is remembered; see [Booking return loop](booking-return-loop.md) for "Did you book?" and one-tap matching of the confirmation.
 - The owner gets reminders for decisions made but not booked, and for ties that need a call.
+- **Compare options:** a "Compare options" button opens `/compare/[id]`. Options can carry free cancellation, breakfast included and a 0-10 rating (noted by the person suggesting; no provider feed). Sort by Best match, Price or Cancellation. Each option shows a 0-100 score and "Vote for this". Provider links keep the affiliate disclosure.
 
 ## How it works
+- **Compare score** (`services/compare.py`): 0.35 price (cheapest ÷ cost within the most common currency), 0.30 rating ÷ 10, 0.20 free cancellation, 0.05 breakfast, 0.10 vote share. Price sort puts unpriced options last; cancellation sort puts free-cancellation first. No distance data is used.
 - **Status:** open (shown as "Suggested"), decided ("Decided, not booked"), booked ("Booked").
 - **Who votes:** the owner and every non-viewer member. Viewers can look but their votes are not counted.
 - **Leaders:** the options sharing the top vote count (none if nobody voted).
@@ -66,4 +68,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-04 against commit ad376ce + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*

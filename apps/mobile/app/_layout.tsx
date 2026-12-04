@@ -155,6 +155,7 @@ function RootNavigator() {
         <Stack.Screen name="privacy/accounts" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="privacy/data" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="privacy/log" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="compare/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="sync" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="tools" options={{ title: '', headerBackTitle: 'Back' }} />
       </Stack>

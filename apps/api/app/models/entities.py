@@ -773,6 +773,10 @@ class SlotOption(Base):
     provider: Mapped[str | None] = mapped_column(String(64))
     url: Mapped[str | None] = mapped_column(String(1000))
     price_observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the traveller noted about the listing; None means not known.
+    free_cancellation: Mapped[bool | None] = mapped_column(Boolean)
+    breakfast_included: Mapped[bool | None] = mapped_column(Boolean)
+    rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 1))
     # Return loop: who last followed the provider link, when, and whether they said "not yet".
     opened_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

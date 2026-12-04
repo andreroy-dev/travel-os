@@ -202,8 +202,9 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-04 against commit 90da4b3 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
+| 30 | `e5f9a3b7c1d6` option details | 2026-12-04 | Adds `free_cancellation`, `breakfast_included`, `rating` to `slot_options`. |
 | 29 | `d4e8f2a6b0c5` idempotency keys | 2026-12-04 | Adds `idempotency_keys` (user_id, key, route, response JSON; unique per user and key). |
 | 28 | `c3d7e1f5a9b4` trip start mode and currency | 2026-12-04 | Adds nullable `start_mode` and `currency` to travel_spaces. |
 | 27 | `b2c6d0e4f8a3` residence permits | 2026-12-04 | Adds `residence_permits`. |

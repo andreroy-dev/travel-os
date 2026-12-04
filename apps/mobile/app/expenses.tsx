@@ -8,6 +8,7 @@ import { MoneyRow } from '@/components/MoneyRow';
 import { Sheet } from '@/components/Sheet';
 import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { budgetPace } from '@/lib/budget';
 import { loadCached } from '@/lib/cache';
 import { currencyByCode } from '@/lib/currencies';
 import { addAmounts, categoryLabel, inMonth, money, monthName } from '@/lib/display';
@@ -31,6 +32,11 @@ type Quote = {
   fetched_at: string | null;
   stale: boolean;
   note: string;
+};
+type LedgerBalance = {
+  currency: string;
+  net: string;
+  people: { user_id: string; name: string; amount: string }[];
 };
 type Split = { name: string; amount: string };
 type Expense = {
@@ -79,6 +85,8 @@ export default function ExpensesScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [tripBudget, setTripBudget] = useState<{ amount: string | null; currency: string | null }>({ amount: null, currency: null });
+  const [balances, setBalances] = useState<LedgerBalance[]>([]);
   const [booked, setBooked] = useState<{ currency: string; amount: string; count: number }[]>([]);
 
   const load = useCallback(async () => {
@@ -94,7 +102,7 @@ export default function ExpensesScreen() {
       return;
     }
     const now = new Date();
-    const [summary, history, preferences, exchange, tripSummary] = await loadCached(`expenses:${chosen}:${scope}:${token}`, () => Promise.all([
+    const [summary, history, preferences, exchange, tripSummary, budgetRow, ledger] = await loadCached(`expenses:${chosen}:${scope}:${token}`, () => Promise.all([
       api<{ currencies: MoneyData[] }>(
         `/living/summary?travel_space_id=${chosen}&year=${now.getFullYear()}&month=${now.getMonth() + 1}`,
         { token },
@@ -103,7 +111,13 @@ export default function ExpensesScreen() {
       api<{ home_currency: string }>('/preferences', { token }),
       api<Quote>(`/living/exchange?travel_space_id=${chosen}&scope=${scope}`, { token }),
       api<{ booked_costs?: { currency: string; amount: string; count: number }[] }>(`/travel-spaces/${chosen}/summary`, { token }),
+      api<{ amount: string | null; currency: string | null }>(`/trip-budgets?travel_space_id=${chosen}`, { token }).catch(() => ({ amount: null, currency: null })),
+      trips.find((t) => t.id === chosen)?.is_group
+        ? api<{ balances: LedgerBalance[] }>(`/travel-spaces/${chosen}/ledger`, { token }).catch(() => ({ balances: [] }))
+        : Promise.resolve({ balances: [] as LedgerBalance[] }),
     ]));
+    setTripBudget(budgetRow);
+    setBalances(ledger.balances);
     setBooked(tripSummary.booked_costs ?? []);
     setRows(summary.currencies);
     setExpenses(history);
@@ -185,6 +199,12 @@ export default function ExpensesScreen() {
   }
   const you = user?.display_name ?? '';
   const others = [...shares.entries()].filter(([key]) => !key.toLowerCase().startsWith(`${you.toLowerCase()} `));
+  const budgetSpent = byCurrency.find((row) => row.code === tripBudget.currency)?.amount;
+  const pace =
+    scope === 'trip' && tripBudget.amount && budgetSpent !== undefined
+      ? budgetPace(Number(budgetSpent), Number(tripBudget.amount), trip?.start_date ?? null, trip?.end_date ?? null, today())
+      : null;
+  const owedNow = balances.filter((b) => Number(b.net) !== 0);
   const home = currencyByCode(quote?.home_currency ?? currency);
 
   return (
@@ -218,12 +238,48 @@ export default function ExpensesScreen() {
         <Text style={styles.heroMeta}>
           {home ? `Tap for the total in ${home.name}` : 'Tap for the total in your currency'}
         </Text>
+        {pace && tripBudget.currency ? (
+          <View style={{ gap: 6 }}>
+            <View style={styles.track}>
+              <View style={[pace.over ? styles.fill : styles.fillQuiet, { width: `${Math.round(pace.fraction * 100)}%`, backgroundColor: pace.over ? theme.coral : theme.cream }]} />
+            </View>
+            <Text style={styles.heroMeta}>
+              of {tripBudget.currency} {money(tripBudget.amount)}{pace.over ? ' · over budget' : ''}
+            </Text>
+            {pace.dailyAverage ? (
+              <Text style={styles.heroMeta}>
+                {tripBudget.currency} {pace.dailyAverage} a day so far · target {pace.dailyTarget}
+                {pace.daysLeft !== null ? ` · ${pace.daysLeft} ${pace.daysLeft === 1 ? 'day' : 'days'} left` : ''}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
         {monthBudgets.map((row) => (
           <Text key={row.currency} style={styles.heroMeta}>
             Budget {row.currency} {money(row.budget)} · {money(row.remaining)} left
           </Text>
         ))}
       </Pressable>
+      {scope === 'trip' && trip?.is_group ? (
+        <View style={styles.card}>
+          <Text style={styles.section}>Group balance</Text>
+          {owedNow.length === 0 ? <Muted>Everyone is settled up.</Muted> : null}
+          {owedNow.map((b) =>
+            b.people.map((p) => (
+              <View key={`${b.currency}${p.user_id}`} style={styles.bookedRow}>
+                <Text style={styles.bookedName}>
+                  {Number(p.amount) > 0 ? `${p.name} owes you` : `You owe ${p.name}`}
+                </Text>
+                <Text style={styles.bookedAmount}>
+                  {b.currency} {money(String(Math.abs(Number(p.amount))))}
+                </Text>
+              </View>
+            )),
+          )}
+          <Button label="Record settlement" tone="quiet" onPress={() => router.push(`/ledger/${spaceId}` as never)} />
+          <Text style={styles.bookedNote}>Payment happens outside the app. This records that it was paid. No money moves here.</Text>
+        </View>
+      ) : null}
       {scope === 'trip' && booked.length > 0 ? (
         <Pressable onPress={() => spaceId && router.push(`/spaces/${spaceId}`)} style={styles.card}>
           <Text style={styles.section}>Booked in advance</Text>
