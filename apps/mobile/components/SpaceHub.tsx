@@ -37,6 +37,10 @@ function Progress({ value }: { value: number }) {
  * import one), the core modules as tiles and the rest behind "More tools".
  * Less frequent actions (add travel, Gmail sync, edit, invite, merge, archive) live behind •••.
  */
+type MenuRow = readonly [string, string, () => void];
+
+const isDanger = (label: string) => label.startsWith('Archive') || label.startsWith('Leave');
+
 export function SpaceHub({
   space,
   summary,
@@ -45,6 +49,8 @@ export function SpaceHub({
   onSync,
   onArchive,
   onRestore,
+  canLeave = false,
+  onLeave,
 }: {
   space: TravelSpace;
   summary: SpaceSummary | null;
@@ -53,6 +59,9 @@ export function SpaceHub({
   onSync: () => void;
   onArchive: () => void;
   onRestore: () => void;
+  /** True for a member who is not the owner: they get "Leave trip" instead of owner-only actions. */
+  canLeave?: boolean;
+  onLeave?: () => void;
 }) {
   const router = useRouter();
   const [more, setMore] = useState(false);
@@ -206,9 +215,13 @@ export function SpaceHub({
         <View style={styles.archived}>
           <Text style={styles.tileLabel}>This space is archived</Text>
           <Muted>Hidden from your trips. Everything inside it is kept.</Muted>
-          <PressableScale onPress={onRestore} style={styles.restore}>
-            <Text style={styles.restoreText}>Restore to active</Text>
-          </PressableScale>
+          {canLeave ? (
+            <Muted>Only the trip owner can restore it.</Muted>
+          ) : (
+            <PressableScale onPress={onRestore} style={styles.restore}>
+              <Text style={styles.restoreText}>Restore to active</Text>
+            </PressableScale>
+          )}
         </View>
       ) : null}
 
@@ -261,11 +274,16 @@ export function SpaceHub({
             [gmailLabel, 'envelope.fill', () => (gmail === 'connected' ? (syncing ? undefined : onSync()) : go('/gmail'))],
             ['Edit name, dates and destination', 'pencil', () => go(`/new-space?id=${id}`)],
             [isGroup ? 'Invite people' : 'Make it a group trip and invite people', 'person.badge.plus', () => go(`/people/${id}`)],
-            ['Merge another space into this one', 'arrow.triangle.merge', () => go(`/merge-space?id=${id}`)],
-            ...(archived
-              ? ([['Restore to active', 'arrow.uturn.backward', onRestore]] as const)
-              : ([['Archive space', 'archivebox', onArchive]] as const)),
-          ] as const
+            // Merging, archiving and restoring are the owner's; anyone else can leave the trip.
+            ...(canLeave
+              ? [['Leave trip', 'rectangle.portrait.and.arrow.right', () => onLeave?.()] as MenuRow]
+              : [
+                  ['Merge another space into this one', 'arrow.triangle.merge', () => go(`/merge-space?id=${id}`)] as MenuRow,
+                  (archived
+                    ? ['Restore to active', 'arrow.uturn.backward', onRestore]
+                    : ['Archive space', 'archivebox', onArchive]) as MenuRow,
+                ]),
+          ] as MenuRow[]
         ).map(([label, icon, action]) => (
           <PressableScale
             key={label}
@@ -274,8 +292,8 @@ export function SpaceHub({
               action();
             }}
             style={styles.sheetRow}>
-            <Icon name={icon as SFSymbol} color={label.startsWith('Archive') ? theme.danger : theme.ink} />
-            <Text style={[styles.sheetLabel, label.startsWith('Archive') && { color: theme.danger }]}>{label}</Text>
+            <Icon name={icon as SFSymbol} color={isDanger(label) ? theme.danger : theme.ink} />
+            <Text style={[styles.sheetLabel, isDanger(label) && { color: theme.danger }]}>{label}</Text>
           </PressableScale>
         ))}
       </Sheet>

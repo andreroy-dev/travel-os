@@ -34,7 +34,7 @@ Known gaps:
 ## Screens and components
 - `apps/mobile/app/memories/[id].tsx`: stats, "Share photos" sheet, photo picker, upload progress, storage used, By place / By day, Select and save to phone, full-screen viewer (original, who shared, Save to my phone, Remove for sharer or owner), map link, journal.
 - `apps/mobile/lib/photoShare.ts`, `lib/leaveTrip.ts`, `lib/photoSync.ts`.
-- `apps/mobile/app/spaces/[id].tsx` and `app/people/[id].tsx`: "Leave this trip" (non-owners).
+- `apps/mobile/app/spaces/[id].tsx` and `app/people/[id].tsx`: "Leave this trip" (non-owners); `components/SpaceHub.tsx` also puts "Leave trip" in the trip's ••• menu for non-owners.
 - `apps/mobile/app/map.tsx`: photo points open this screen.
 - App config `apps/mobile/app.json`: the `expo-media-library` plugin carries the photo-access explanation.
 
@@ -74,4 +74,4 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 ## Related
 [Map](map.md), [AI companion](ai-companion.md), [Home dashboard](home-dashboard.md), [Travel spaces](travel-spaces.md), [Trip members and roles](trip-members-and-roles.md)
 
-*Last reviewed: 2026-12-04 against commit bcb1750 + uncommitted.*
+*Last reviewed: 2026-12-05 against commit HASH.*

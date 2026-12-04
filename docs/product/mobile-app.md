@@ -87,7 +87,7 @@ All API paths below are under `/api/v1`.
 | `/new-space` | `app/new-space.tsx` | Create a trip in three steps (Where are you starting, Where and when with fixed, flexible or open-ended dates and a trip currency, Name it and invite with an optional invite link), or edit one in a single form. | `GET /travel-spaces/preview`, `GET /travel-spaces/{id}`, `POST /travel-spaces` (create), `POST /travel-spaces/{id}/invites`, `/travel-spaces/{id}` (edit; method inferred as PATCH, not verified) |
 | `/compare/[id]` | `app/compare/[id].tsx` | Compare a decision's options: sort chips, score, tags, Vote for this. | `GET /slots/{id}/compare`, `POST /slots/{id}/vote` |
 | `/sync` | `app/sync.tsx` | "Sync paused" / "Waiting to sync": the queue of changes made offline, Try again, Remove, and a no-duplicates note. | none directly (replays queued writes) |
-| `/spaces/[id]` | `app/spaces/[id].tsx` | Space hub: calendar, bookings by section, itinerary (tapping a plan or journey row opens a detail sheet with Show on map and a Remove button), coverage gaps, Gmail sync, archive/restore, dismiss prompts. Uses BookingReviews, TripSuggestions, SpaceCalendar, SpaceHub, SpacePlaces, StaySearchSheet. | `GET /travel-spaces/{id}`, `/coverage`, `/summary` (cached as `space:<id>:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological`, `GET /integrations/gmail`, `POST /integrations/gmail/sync?travel_space_id=`, `POST /travel-spaces/{id}/archive`, `/restore`, `/prompts/dismiss`, `DELETE /itinerary/plans/{id}`, `/journeys/{id}`, `/stays/{id}` |
+| `/spaces/[id]` | `app/spaces/[id].tsx` | Space hub: calendar, bookings by section, itinerary (tapping a plan or journey row opens a detail sheet with Show on map and a Remove button), coverage gaps, Gmail sync, archive/restore (owner) or leave (non-owners), dismiss prompts. Uses BookingReviews, TripSuggestions, SpaceCalendar, SpaceHub, SpacePlaces, StaySearchSheet. | `GET /travel-spaces/{id}`, `/coverage`, `/summary` (cached as `space:<id>:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological`, `GET /integrations/gmail`, `POST /integrations/gmail/sync?travel_space_id=`, `POST /travel-spaces/{id}/archive`, `/restore`, `/leave`, `/prompts/dismiss`, `GET /travel-spaces/{id}/members`, `DELETE /itinerary/plans/{id}`, `/journeys/{id}`, `/stays/{id}` |
 | `/new-booking` | `app/new-booking.tsx` | Add or edit a booking. | `POST`/`PATCH /bookings`, `GET /bookings/{id}`, `GET /travel-spaces` |
 | `/bookings/[id]` | `app/bookings/[id].tsx` | Booking detail with its sources. | `GET`/`DELETE /bookings/{id}` |
 | `/trip-bookings` | `app/trip-bookings.tsx` | All bookings of one category, optionally for one trip. | `GET /bookings` (optional `travel_space_id`) |
@@ -138,7 +138,7 @@ The file names above follow the route names; the `File` column gives the expecte
 | `HomeSituation.tsx` | Situation cards on Home: at home, planning, on holiday, living abroad, paused, just back. |
 | `FixDates.tsx` | "Trip dates look off" card with a one-tap fix, shown on the trip page to the owner. |
 | `BookingPicker.tsx` | List of the trip's bookings to link to a decision (replaces pasting an id). |
-| `SpaceHub.tsx` | Space shortcuts, decluttered: two main buttons, with the rest (Expenses, Trip expenses, People, Decisions, Activity) behind a "More tools" toggle; Gmail and travel tools live in the ••• sheet. The planner tile is hidden when AI is off. Exports `SpaceSummary`. |
+| `SpaceHub.tsx` | Space shortcuts, decluttered: two main buttons, with the rest (Expenses, Trip expenses, People, Decisions, Activity) behind a "More tools" toggle; Gmail and travel tools live in the ••• sheet. The sheet shows Merge and Archive/Restore to the owner only; other members get "Leave trip" instead (`canLeave`, `onLeave` props). The planner tile is hidden when AI is off. Exports `SpaceSummary`. |
 | `SpaceCalendar.tsx` | Calendar of a space. |
 | `SpacePlaces.tsx` | Saved places and plans: `GET`/`POST`/`DELETE /saved-places`, `POST /itinerary/plans`. |
 | `StaySearchSheet.tsx` | Stay search for a space: `GET /travel-spaces/{id}/stay-search`; opens provider links. |
@@ -305,4 +305,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-05 against commit 4d3d46f.*
+*Last reviewed: 2026-12-05 against commit HASH.*

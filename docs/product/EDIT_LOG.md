@@ -14,6 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| HASH | Invited members (non-owners) get "Leave trip" in the trip's ••• menu; owner-only Merge, Archive and Restore are hidden from them, and an archived trip tells them only the owner can restore it. | features/trip-members-and-roles.md, features/memories.md, mobile-app.md |
 | 4d3d46f | PRD v4 launch work: live LiteAPI (stays), Aviasales (flights) and Google Places adapters; Travelpayouts affiliate links; home-currency search with provider errors and the search query; options sent to a trip keep their listing and are price-watched (`price_changed`, `option_unavailable`, refresh-price endpoint, migration `a7c3e9f1b5d2`); vote deadline reminders; Companion open to every trip member; push data carries the trip id so price, deadline and decision pushes open the trip's Decisions; mobile cleanup (button-style delete, decluttered trip space, grouped activity feed, live price and Refresh price on options, Discover freshness and provider errors, AI hidden when off, no placeholder paywall prices). Launch plan written. | `launch-plan.md`, `README.md`, `api-reference.md`, `data-model.md`, `configuration-and-operations.md`, `mobile-app.md`, `features/discover-and-providers.md`, `features/decisions-and-voting.md`, `features/notifications-and-push.md`, `features/nightly-sync-and-morning-summary.md`, `features/ai-companion.md`, `features/ai-planner.md` |
 
 ## 2026-12-04

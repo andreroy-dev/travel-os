@@ -18,7 +18,7 @@
 - **Known gaps:** there is no way to transfer ownership.
 
 ## Screens and components
-- Leaving also asks whether to take the photos you shared; "Leave this trip" is on the trip page and on People for non-owners.
+- Leaving also asks whether to take the photos you shared; "Leave this trip" is on the trip page and on People for non-owners. For non-owners the trip's ••• menu also shows "Leave trip" in place of the owner-only Merge, Archive and Restore; on an archived trip they see "Only the trip owner can restore it." instead of the Restore button.
 - `apps/mobile/app/people/[id].tsx`: member list with role chip and role choices, remove with confirm, "Leave this trip", invite creation ("Create their link and share", "Make an open link instead") and the list of active invites with revoke.
 
 ## API
@@ -60,4 +60,4 @@ n/a. Role rules are in `apps/api/app/api/permissions.py`.
 - [Usernames](usernames.md)
 - [Bookings](bookings.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-05 against commit HASH.*

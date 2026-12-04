@@ -288,6 +288,8 @@ export default function SpaceDetailScreen() {
           onSync={() => void syncMail()}
           onArchive={() => void archive()}
           onRestore={() => void restore()}
+          canLeave={canLeave}
+          onLeave={() => void leave()}
         />
       ) : (
         <SkeletonList count={2} />
