@@ -198,6 +198,8 @@ class TravelSpaceIn(BaseModel):
     summary: str | None = None
     approx_month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     is_group: bool = False
+    start_mode: Literal["booked", "planning", "both"] | None = None
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
 
 
 class TravelSpacePatch(BaseModel):
@@ -211,6 +213,8 @@ class TravelSpacePatch(BaseModel):
     summary: str | None = None
     approx_month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     is_group: bool | None = None
+    start_mode: Literal["booked", "planning", "both"] | None = None
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
 
 
 class MergeIn(BaseModel):
@@ -229,6 +233,9 @@ class TravelSpaceOut(BaseModel):
     summary: str | None
     approx_month: str | None = None
     is_group: bool = False
+    start_mode: str | None = None
+    currency: str | None = None
+    date_mode: str = "open_ended"  # fixed (dates), flexible (a month) or open_ended (neither)
 
 
 class StayIn(BaseModel):

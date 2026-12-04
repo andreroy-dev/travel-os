@@ -64,6 +64,9 @@ export type TravelSpace = {
   summary: string | null;
   /** True when several people are on the trip; solo trips hide split costs, people, decisions and activity. */
   is_group?: boolean;
+  start_mode?: 'booked' | 'planning' | 'both' | null;
+  currency?: string | null;
+  date_mode?: 'fixed' | 'flexible' | 'open_ended';
 };
 
 export type Stay = {

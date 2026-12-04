@@ -43,6 +43,7 @@ from app.schemas import (
 )
 from app.services import plans
 from app.services.catalog import find_or_create_destination
+from app.services.countries import currency_for, is_schengen
 from app.services.dashboard_situation import booked_costs, build_situation
 from app.services.itinerary_sync import sync_journey_itinerary, sync_stay_itinerary
 from app.services.provider_links import DISCLOSURE, stay_search_links
@@ -67,6 +68,9 @@ def _space_out(space: TravelSpace) -> TravelSpaceOut:
         summary=space.summary,
         approx_month=space.approx_month,
         is_group=bool(space.is_group),
+        start_mode=space.start_mode,
+        currency=space.currency,
+        date_mode="fixed" if space.start_date else "flexible" if space.approx_month else "open_ended",
     )
 
 
@@ -100,22 +104,52 @@ def list_spaces(
     return [_space_out(space) for space in spaces]
 
 
+@router.get("/travel-spaces/preview")
+def preview_space(
+    user: CurrentUser,
+    today: Today,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    country_code: str | None = None,
+) -> dict:
+    """What a new trip would start as, for the new-trip wizard: status from its dates, length,
+    whether Schengen rules apply and the local currency to suggest."""
+    ensure_date_order(start_date, end_date)
+    status = status_from_dates(start_date, end_date, today)
+    nights = (end_date - start_date).days if start_date and end_date else None
+    return {
+        "status": status.value,
+        "nights": nights,
+        "days": nights + 1 if nights is not None else None,
+        "schengen": is_schengen(country_code),
+        "currency": currency_for(country_code),
+    }
+
+
 @router.post("/travel-spaces", response_model=TravelSpaceOut, status_code=201)
-def create_space(payload: TravelSpaceIn, user: CurrentUser, session: DbSession) -> TravelSpaceOut:
+def create_space(
+    payload: TravelSpaceIn, user: CurrentUser, session: DbSession, today: Today
+) -> TravelSpaceOut:
     plans.check_can_create_space(session, user)
     ensure_date_order(payload.start_date, payload.end_date)
+    status = payload.status
+    if status == TravelSpaceStatus.planning and payload.start_date is not None:
+        status = status_from_dates(payload.start_date, payload.end_date, today)
+    currency = (payload.currency or currency_for(payload.country_code) or "").upper() or None
     destination = find_or_create_destination(session, payload.destination_name, payload.country_code)
     space = TravelSpace(
         user_id=user.id,
         title=payload.title.strip(),
         kind=payload.kind,
-        status=payload.status,
+        status=status,
         start_date=payload.start_date,
         end_date=payload.end_date,
         destination_id=destination.id if destination else None,
         summary=payload.summary,
         approx_month=payload.approx_month if payload.start_date is None else None,
         is_group=payload.is_group,
+        start_mode=payload.start_mode,
+        currency=currency,
     )
     session.add(space)
     session.flush()
@@ -148,6 +182,10 @@ def update_space(
         ) > 1:
             raise AppError(409, "This trip already has other people on it.")
         space.is_group = payload.is_group
+    if "start_mode" in sent:
+        space.start_mode = payload.start_mode
+    if "currency" in sent:
+        space.currency = payload.currency.upper() if payload.currency else None
     for name in ("kind", "status", "start_date", "end_date", "summary", "approx_month"):
         if name in sent:
             setattr(space, name, getattr(payload, name))

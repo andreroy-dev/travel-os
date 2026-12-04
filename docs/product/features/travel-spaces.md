@@ -50,6 +50,9 @@ All paths are prefixed with `/api/v1`.
 - `TripMember` links people to a trip (see Trip members and roles). The creator is always treated as owner even without a member row.
 - Migrations in `apps/api/migrations/versions`: `c767c642008b` (initial), `a7d1f5b9c3e6` (approx_month), `e9c3b7a5d1f2` (is_group), `b8e2a6c4d0f7` (ledger_currency).
 
+## New-trip wizard
+Creating a trip is three steps: how you are starting (booked, planning or both, stored as `start_mode`), where and when (destination, Fixed dates, Flexible month or Open-ended, and a trip currency that defaults to the destination's), then name it and optionally create a personal invite link. `GET /travel-spaces/preview` tells the screen what the trip will start as (Upcoming, Active or Completed from its dates, Planning without), the length in days, whether Schengen applies and the suggested currency (`services/countries.py`). The server applies the same rule on create. Editing a trip keeps the single form. Migration `c3d7e1f5a9b4`; tests in `apps/api/tests/test_trip_wizard.py`.
+
 ## Settings
 n/a. No environment variables are specific to this feature.
 
@@ -80,4 +83,4 @@ n/a. No environment variables are specific to this feature.
 - [Trip suggestions](trip-suggestions.md)
 - [Map](map.md)
 
-*Last reviewed: 2026-12-04 against commit ad376ce + uncommitted.*
+*Last reviewed: 2026-12-04 against commit c4cb94e + uncommitted.*

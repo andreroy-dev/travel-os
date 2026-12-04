@@ -90,9 +90,10 @@ Trips ("travel spaces"), stays, journeys, destinations, saved places. Source: `r
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
 | GET | `/api/v1/travel-spaces` | List trips you own or joined. Rolls statuses forward by date. | Signed-in user | query `archived=false` (true lists only archived) | `TravelSpaceOut[]` |
-| POST | `/api/v1/travel-spaces` | Create a trip; you become owner. | Signed-in user | `TravelSpaceIn`: `title, kind = holiday, status = planning, start_date?, end_date?, destination_name?, country_code?, summary?, approx_month? (YYYY-MM), is_group = false` | `TravelSpaceOut` (201) |
+| POST | `/api/v1/travel-spaces` | Create a trip; you become owner. | Signed-in user | `TravelSpaceIn`: `title, kind = holiday, status = planning, start_date?, end_date?, destination_name?, country_code?, summary?, approx_month? (YYYY-MM), is_group = false, start_mode? (booked, planning, both), currency?` | `TravelSpaceOut` (201). A trip with a start date and the default status starts Upcoming, Active or Completed by its dates; currency defaults to the destination country's. |
+| GET | `/api/v1/travel-spaces/preview` | What a new trip would start as, for the wizard. | Signed-in user | query `start_date?, end_date?, country_code?` | `{status, nights, days, schengen, currency}`; 422 if the end is before the start |
 | GET | `/api/v1/travel-spaces/{space_id}` | Read one trip. | Trip viewer | none | `TravelSpaceOut` |
-| PATCH | `/api/v1/travel-spaces/{space_id}` | Edit a trip. | Trip editor | `TravelSpacePatch` (same fields as create, all optional) | `TravelSpaceOut` |
+| PATCH | `/api/v1/travel-spaces/{space_id}` | Edit a trip. | Trip editor | `TravelSpacePatch` (same fields as create, all optional) | `TravelSpaceOut` (adds `start_mode`, `currency`, `date_mode` = fixed, flexible or open_ended) |
 | POST | `/api/v1/travel-spaces/{space_id}/merge` | Merge another trip into this one. | Trip owner on both trips | `{from_space_id}` | `TravelSpaceOut` |
 | DELETE | `/api/v1/travel-spaces/{space_id}` | Archive the trip (same handler as the archive route; nothing is deleted). | Trip owner | none | 204 |
 | POST | `/api/v1/travel-spaces/{space_id}/archive` | Archive the trip. | Trip owner | none | 204 |

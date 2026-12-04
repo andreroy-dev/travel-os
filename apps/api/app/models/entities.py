@@ -257,6 +257,8 @@ class TravelSpace(Base):
     approx_month: Mapped[str | None] = mapped_column(String(7))  # "YYYY-MM" while dates are undecided
     ledger_currency: Mapped[str | None] = mapped_column(String(3))  # legacy: shared costs are now settled per currency
     is_group: Mapped[bool] = mapped_column(Boolean, default=False, server_default=expression.false())
+    start_mode: Mapped[str | None] = mapped_column(String(16))  # booked, planning or both: how the trip was started
+    currency: Mapped[str | None] = mapped_column(String(3))  # trip currency: default for new shared expenses
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
