@@ -218,3 +218,24 @@ export function Toast({ message }: { message: string | null }) {
     </Appear>
   );
 }
+
+/** Vote tally bar (K2): grows with the standard curve; the leader is coral, the rest teal. */
+export function TallyBar({ fraction, leading }: { fraction: number; leading: boolean }) {
+  const reduced = useReducedMotion();
+  const width = useSharedValue(0);
+  const lead = useSharedValue(leading ? 1 : 0);
+  useEffect(() => {
+    const ms = reduced ? duration.reduced : duration.base;
+    width.value = withTiming(Math.max(0, Math.min(fraction, 1)), { duration: ms, easing: curve.standard });
+    lead.value = withTiming(leading ? 1 : 0, { duration: ms });
+  }, [fraction, leading, reduced, width, lead]);
+  const fill = useAnimatedStyle(() => ({
+    width: `${width.value * 100}%`,
+    backgroundColor: lead.value > 0.5 ? '#FF8A65' : '#176B61',
+  }));
+  return (
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: '#E3E3D6', overflow: 'hidden' }}>
+      <Animated.View style={[{ height: 6, borderRadius: 3 }, fill]} />
+    </View>
+  );
+}

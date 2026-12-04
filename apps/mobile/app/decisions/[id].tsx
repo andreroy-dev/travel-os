@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { BookingPicker, type Bookable } from '@/components/BookingPicker';
-import { PressableScale } from '@/components/motion';
+import { PressableScale, TallyBar } from '@/components/motion';
 import { ReturnLoop } from '@/components/ReturnLoop';
 import { Button, Card, Chip, Empty, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -164,6 +164,9 @@ export default function DecisionsScreen() {
                         .filter(Boolean)
                         .join(' · ')}
                     </Muted>
+                    <View style={{ marginTop: 6 }}>
+                      <TallyBar fraction={slot.voters ? opt.votes / slot.voters : 0} leading={!!opt.leading} />
+                    </View>
                   </View>
                   {opt.url ? (
                     <Text style={styles.link} onPress={() => void openProvider(slot.id, opt.id, opt.url!)}>

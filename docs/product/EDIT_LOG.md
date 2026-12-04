@@ -14,6 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| (this commit) | Animated vote tally bars on decisions (K2). | `mobile-app.md`, `features/decisions-and-voting.md` |
 | 2d0749b | Date and category pickers on the shared ledger form; date picker on personal expenses. | `features/shared-expense-ledger.md`, `features/personal-expenses.md` |
 | 2445c96 | App icon, Android adaptive layers, splash and favicon redrawn as the compass with the AI spark, with a generator script (K3). | `mobile-app.md` |
 | 4860f12 | Motion tokens and curves from the K2 spec; reduced-motion cross-fade; slower linear skeleton shimmer. | `mobile-app.md` |

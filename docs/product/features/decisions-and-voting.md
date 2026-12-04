@@ -11,6 +11,8 @@
 - The owner gets reminders for decisions made but not booked, and for ties that need a call.
 - **Compare options:** a "Compare options" button opens `/compare/[id]`. Options can carry free cancellation, breakfast included and a 0-10 rating (noted by the person suggesting; no provider feed). Sort by Best match, Price or Cancellation. Each option shows a 0-100 score and "Vote for this". Provider links keep the affiliate disclosure.
 
+- Each option shows an animated vote bar (share of voters); the leader's bar is coral.
+
 ## How it works
 - **Compare score** (`services/compare.py`): 0.35 price (cheapest ÷ cost within the most common currency), 0.30 rating ÷ 10, 0.20 free cancellation, 0.05 breakfast, 0.10 vote share. Price sort puts unpriced options last; cancellation sort puts free-cancellation first. No distance data is used.
 - **Status:** open (shown as "Suggested"), decided ("Decided, not booked"), booked ("Booked").
@@ -68,4 +70,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 2d0749b + uncommitted.*
