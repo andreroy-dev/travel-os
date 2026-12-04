@@ -305,4 +305,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-05 against commit HASH.*
+*Last reviewed: 2026-12-05 against commit d4fa775.*

@@ -60,4 +60,4 @@ n/a. Role rules are in `apps/api/app/api/permissions.py`.
 - [Usernames](usernames.md)
 - [Bookings](bookings.md)
 
-*Last reviewed: 2026-12-05 against commit HASH.*
+*Last reviewed: 2026-12-05 against commit d4fa775.*

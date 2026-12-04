@@ -74,4 +74,4 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 ## Related
 [Map](map.md), [AI companion](ai-companion.md), [Home dashboard](home-dashboard.md), [Travel spaces](travel-spaces.md), [Trip members and roles](trip-members-and-roles.md)
 
-*Last reviewed: 2026-12-05 against commit HASH.*
+*Last reviewed: 2026-12-05 against commit d4fa775.*
