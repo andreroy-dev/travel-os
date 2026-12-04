@@ -10,9 +10,11 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DbSession
 from app.api.ownership import owned
 from app.core.errors import AppError
-from app.models.entities import ListingClick, SavedListing, TravelSpace
+from app.models.entities import ListingClick, SavedListing, TravelSpace, UserPreference
 from app.schemas import InventoryOut, ListingOpenOut, SavedListingIn, SavedListingOut
-from app.services import provider_links, viator  # noqa: F401  (register link and live adapters)
+from app.core.config import get_settings
+from app.services import aviasales, google_places, liteapi, provider_links, viator  # noqa: F401  (register adapters)
+from app.services.price_watch import query_to_json
 from app.services.providers import CATEGORIES, SORTS, ListingQuery, registry
 
 router = APIRouter()
@@ -28,6 +30,7 @@ def _check_url(url: str) -> str:
 @router.get("/inventory/search", response_model=InventoryOut)
 def search_inventory(
     user: CurrentUser,
+    session: DbSession,
     q: str = "",
     category: str = "stay",
     country: str | None = None,
@@ -36,8 +39,8 @@ def search_inventory(
     guests: int = 1,
     origin: str | None = None,
     sort: str = "best",
+    currency: str | None = None,
 ) -> InventoryOut:
-    _ = user
     category = {"accommodation": "stay"}.get(category, category)
     if category not in CATEGORIES:
         raise AppError(422, "Unknown category.")
@@ -46,15 +49,29 @@ def search_inventory(
     query = ListingQuery(
         category=category, query=q, country=country, destination=q or None, origin=origin,
         start_date=start, end_date=end, guests=max(1, min(guests, 20)),
+        preferences={"currency": (currency or _home_currency(session, user.id) or "USD").upper()[:3]},
     )
-    listings = []
-    for item in registry.search(query, sort):
-        row = asdict(item)
-        row["price_amount"] = None if item.price_amount is None else str(item.price_amount)
-        row["last_updated"] = item.last_updated.isoformat()
-        row["expires_at"] = item.expires_at.isoformat() if item.expires_at else None
-        listings.append(row)
-    return InventoryOut(providers=registry.names(), listings=listings, cards=registry.cards(query))
+    registry.timeout = get_settings().provider_timeout_seconds
+    listings = [listing_row(item) for item in registry.search(query, sort)]
+    return InventoryOut(
+        providers=registry.names(), listings=listings, cards=registry.cards(query),
+        errors=dict(registry.last_errors), searched=list(registry.last_searched),
+        query=query_to_json(query),
+    )
+
+
+def _home_currency(session, user_id) -> str | None:
+    pref = session.get(UserPreference, user_id)
+    return pref.home_currency if pref else None
+
+
+def listing_row(item) -> dict:
+    row = asdict(item)
+    row["price_amount"] = None if item.price_amount is None else str(item.price_amount)
+    for key in ("last_updated", "expires_at", "start_at", "end_at"):
+        value = getattr(item, key, None)
+        row[key] = value.isoformat() if value else None
+    return row
 
 
 @router.get("/saved-listings", response_model=list[SavedListingOut])

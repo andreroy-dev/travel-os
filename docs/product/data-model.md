@@ -109,7 +109,7 @@ erDiagram
 | Table | Purpose | Key columns and notes |
 |---|---|---|
 | `slots` | A decision the group still has to make (where to stay, what to do on a day). | `title`, `kind` (stay, transport, activity, restaurant, other), `day`, `deadline`, `status` (open, decided, booked), `decided_option_id`, `decided_at`, `booking_id` (set when the choice is booked). |
-| `slot_options` | A choice a member suggests for a slot. | `title`, `notes`, `estimated_cost`, `currency`, `provider`, `url`, `price_observed_at`, `opened_by_id`, `opened_at`, `prompt_dismissed_at`, `suggested_by_id`. |
+| `slot_options` | A choice a member suggests for a slot. | `title`, `notes`, `estimated_cost`, `currency`, `provider`, `url`, `price_observed_at`, `opened_by_id`, `opened_at`, `prompt_dismissed_at`, `suggested_by_id`, `free_cancellation`, `breakfast_included`, `rating`, and for live listings `provider_id`, `external_id`, `listing_query` (JSON), `details` (JSON), `price_previous`, `price_checked_at`, `availability` (`available`/`unavailable`). |
 | `slot_votes` | One vote per member per slot. | `slot_id`, `option_id`, `user_id`. Unique per slot and user. |
 
 ## Living abroad (`models/living.py`)
@@ -202,8 +202,9 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*
+*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
+| 31 | `a7c3e9f1b5d2` option live price | 2026-12-05 | Adds nullable `provider_id`, `external_id`, `listing_query`, `details`, `price_previous`, `price_checked_at`, `availability` to `slot_options`, for the price watch. |
 | 30 | `e5f9a3b7c1d6` option details | 2026-12-04 | Adds `free_cancellation`, `breakfast_included`, `rating` to `slot_options`. |
 | 29 | `d4e8f2a6b0c5` idempotency keys | 2026-12-04 | Adds `idempotency_keys` (user_id, key, route, response JSON; unique per user and key). |
 | 28 | `c3d7e1f5a9b4` trip start mode and currency | 2026-12-04 | Adds nullable `start_mode` and `currency` to travel_spaces. |

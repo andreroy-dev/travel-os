@@ -5,11 +5,16 @@ Two adapter kinds sit behind one registry:
 - a link adapter returns a provider card with a pre-filled URL and the disclosure.
 
 A provider is disabled when its key is missing, so the app never invents results.
-No live provider ships yet; link providers are the first. Ranking is plain code.
+Live providers run side by side with a time limit each; one failing or slow provider is
+reported in `last_errors` and never blocks the others. Ranking is plain code.
+
+`lookup()` re-reads one listing by its provider and id so a price saved to a trip can be
+checked again later (see app/services/price_watch.py).
 """
 
 import math
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timezone
@@ -34,6 +39,10 @@ class ProviderRecord:
     attribution: str | None = None
     bookable_in_app: bool = False
     booking_mode: str = "handoff"  # handoff or embedded
+    tier: int = 1  # 1 = launch, 2 = later, 3 = phase B
+    scope: str = "global"  # global or regional
+    image_policy: str = "hotlink"  # hotlink, none (never store provider images)
+    price_label: str | None = None  # e.g. "Recent price, check live" for cached fares
 
 
 @dataclass(frozen=True)
@@ -81,12 +90,21 @@ class NormalizedListing:
     availability: str = "unverified"
     last_updated: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     expires_at: datetime | None = None
+    start_at: datetime | None = None  # flights: departure; events: start
+    end_at: datetime | None = None
+    duration_minutes: int | None = None
+    stops: int | None = None
+    price_level: int | None = None  # places: 0-4
+    price_label: str | None = None
+    details: dict = field(default_factory=dict)
 
 
 class LiveAdapter(Protocol):
     record: ProviderRecord
 
     def search(self, query: ListingQuery) -> list[NormalizedListing]: ...
+
+    # Optional: def lookup(self, external_id: str, query: ListingQuery) -> NormalizedListing | None
 
 
 class LinkAdapter(Protocol):
@@ -131,21 +149,29 @@ def dedupe(listings: list[NormalizedListing]) -> list[NormalizedListing]:
 
 
 class ProviderRegistry:
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, clock: Callable[[], float] = time.monotonic, timeout: float = 10.0) -> None:
         self._live: list[LiveAdapter] = []
         self._links: list[LinkAdapter] = []
         self._cache: dict[tuple, tuple[float, list[NormalizedListing]]] = {}
         self._clock = clock
+        self.timeout = timeout
         self.errors: dict[str, str] = {}
+        self.last_errors: dict[str, str] = {}  # failures in the most recent search only
+        self.last_searched: list[str] = []  # live providers asked in the most recent search
 
     def register(self, adapter: LiveAdapter | LinkAdapter) -> None:
-        (self._live if hasattr(adapter, "search") else self._links).append(adapter)
+        target = self._live if hasattr(adapter, "search") else self._links
+        # Re-registering the same id (module reloads in tests) replaces the old adapter.
+        target[:] = [a for a in target if a.record.id != adapter.record.id]
+        target.append(adapter)
 
     def clear(self) -> None:
         self._live.clear()
         self._links.clear()
         self._cache.clear()
         self.errors.clear()
+        self.last_errors.clear()
+        self.last_searched.clear()
 
     @staticmethod
     def enabled(record: ProviderRecord) -> bool:
@@ -163,24 +189,56 @@ class ProviderRegistry:
             if a.record.category == query.category and self.enabled(a.record) and self.covers(a.record, query.country)
         ]
 
+    def live_adapter(self, provider_id: str) -> LiveAdapter | None:
+        return next((a for a in self._live if a.record.id == provider_id), None)
+
     def search(self, query: ListingQuery, sort: str = "best") -> list[NormalizedListing]:
         listings: list[NormalizedListing] = []
         now = self._clock()
-        for adapter in self._active(self._live, query):
+        self.last_errors = {}
+        active = self._active(self._live, query)
+        self.last_searched = [a.record.id for a in active]
+        due = []
+        for adapter in active:
             key = (adapter.record.id, *query.cache_key())
             hit = self._cache.get(key)
             if hit and hit[0] > now:
                 listings.extend(hit[1])
-                continue
-            try:
-                found = adapter.search(query)
-            except Exception as exc:  # one provider failing must not break the others
-                self.errors[adapter.record.id] = type(exc).__name__
-                continue
-            self.errors.pop(adapter.record.id, None)
-            self._cache[key] = (now + adapter.record.cache_ttl, found)
-            listings.extend(found)
+            else:
+                due.append((adapter, key))
+        if due:
+            pool = ThreadPoolExecutor(max_workers=min(8, len(due)))
+            futures = {pool.submit(a.search, query): (a, key) for a, key in due}
+            done, pending = wait(futures, timeout=self.timeout)
+            for fut in pending:  # slow provider: report it, never wait on it
+                adapter, _ = futures[fut]
+                self.errors[adapter.record.id] = self.last_errors[adapter.record.id] = "Timeout"
+            for fut in done:
+                adapter, key = futures[fut]
+                try:
+                    found = fut.result()
+                except Exception as exc:  # one provider failing must not break the others
+                    self.errors[adapter.record.id] = self.last_errors[adapter.record.id] = type(exc).__name__
+                    continue
+                self.errors.pop(adapter.record.id, None)
+                self._cache[key] = (now + adapter.record.cache_ttl, found)
+                listings.extend(found)
+            pool.shutdown(wait=False, cancel_futures=True)
         return rank(dedupe(listings), sort, query.preferences)
+
+    def lookup(self, provider_id: str, external_id: str, query: ListingQuery) -> NormalizedListing | None:
+        """Read one listing again, fresh. None when the provider no longer offers it.
+
+        Raises LookupError when the provider is unknown or switched off, so a caller can
+        tell "gone" from "could not check".
+        """
+        adapter = self.live_adapter(provider_id)
+        if adapter is None or not self.enabled(adapter.record):
+            raise LookupError(provider_id)
+        own = getattr(adapter, "lookup", None)
+        if own is not None:
+            return own(external_id, query)
+        return next((x for x in adapter.search(query) if x.external_id == external_id), None)
 
     def cards(self, query: ListingQuery) -> list[dict]:
         out = []

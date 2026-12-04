@@ -28,6 +28,9 @@ from app.models import (
 from app.services.audit import record_audit
 from app.services.compare import EXPLANATION, SORTS, rank
 from app.services.provider_links import DISCLOSURE
+from app.services import price_watch
+from app.services.price_watch import is_watched, query_from_json, query_to_json
+from app.services.providers import registry
 from app.services.slots import LABELS, decide, leaders, notify_members, voter_ids
 from app.services.notify import notify
 
@@ -213,6 +216,12 @@ class OptionIn(BaseModel):
     free_cancellation: bool | None = None
     breakfast_included: bool | None = None
     rating: Decimal | None = Field(default=None, ge=0, le=10)
+    # From a live listing (Discover): lets the price be checked again and the group told
+    # when it changes. `listing_query` is the `query` the search response returned.
+    provider_id: str | None = Field(default=None, max_length=64)
+    external_id: str | None = Field(default=None, max_length=255)
+    listing_query: dict | None = None
+    details: dict | None = None
 
 
 class SuggestIn(OptionIn):
@@ -246,6 +255,15 @@ class OptionOut(BaseModel):
     breakfast_included: bool | None = None
     rating: Decimal | None = None
     score: float | None = None
+    provider_id: str | None = None
+    details: dict | None = None
+    price_previous: Decimal | None = None
+    price_checked_at: datetime | None = None
+    availability: str | None = None
+    # True when the price is re-checked with the provider (a live listing).
+    live_price: bool = False
+    # How to read the price, e.g. "Recent price, check live" for cached flight fares.
+    price_label: str | None = None
     suggested_by: str | None
     votes: int
     leading: bool
@@ -294,6 +312,9 @@ def _slot_out(session, space: TravelSpace, slot: Slot, user_id: UUID) -> SlotOut
                 currency=o.currency, provider=o.provider, url=o.url,
                 price_observed_at=o.price_observed_at, free_cancellation=o.free_cancellation,
                 breakfast_included=o.breakfast_included, rating=o.rating, suggested_by=names.get(o.suggested_by_id),
+                provider_id=o.provider_id, details=o.details, price_previous=o.price_previous,
+                price_checked_at=o.price_checked_at, availability=o.availability,
+                live_price=is_watched(o), price_label=_price_label(o.provider_id),
                 votes=sum(1 for v in counted if v.option_id == o.id),
                 leading=o.id in top, chosen=o.id == slot.decided_option_id,
             )
@@ -302,6 +323,11 @@ def _slot_out(session, space: TravelSpace, slot: Slot, user_id: UUID) -> SlotOut
         my_vote=mine, voters=len(voters), voted=len(counted), tie=len(top) > 1,
         decided_option_id=slot.decided_option_id, booking_id=slot.booking_id,
     )
+
+
+def _price_label(provider_id: str | None) -> str | None:
+    adapter = registry.live_adapter(provider_id) if provider_id else None
+    return getattr(adapter.record, "price_label", None) if adapter else None
 
 
 def _slot(session, slot_id: UUID, user_id: UUID, need: Role) -> tuple[Slot, TravelSpace]:
@@ -350,6 +376,30 @@ def _check_link(url: str | None) -> str | None:
     return url.strip()
 
 
+_DETAIL_KEYS = {
+    "start_at", "end_at", "duration_minutes", "stops", "price_level", "price_basis", "image_url",
+    "address", "city", "country", "category", "airline", "flight_number", "origin", "destination",
+    "room", "board", "review_count", "booking_mode", "availability",
+}
+
+
+def _clean_details(details: dict | None) -> dict | None:
+    """Keep the listing facts the trip shows (times, stops, room...), small scalars only."""
+    if not details:
+        return None
+    out = {k: v for k, v in details.items() if k in _DETAIL_KEYS and (v is None or isinstance(v, (str, int, float, bool)))}
+    return {k: (v[:200] if isinstance(v, str) else v) for k, v in out.items()} or None
+
+
+def _clean_query(query: dict | None) -> dict | None:
+    if not query:
+        return None
+    try:
+        return query_to_json(query_from_json(query))
+    except (TypeError, ValueError) as exc:
+        raise AppError(422, "The listing search could not be read.") from exc
+
+
 def _new_option(session, slot: Slot, space: TravelSpace, body: OptionIn, user) -> SlotOption:
     if slot.status != SlotStatus.open:
         raise AppError(409, "This decision is closed. Reopen it to add options.")
@@ -360,7 +410,14 @@ def _new_option(session, slot: Slot, space: TravelSpace, body: OptionIn, user) -
         price_observed_at=datetime.now(UTC) if body.estimated_cost is not None and body.provider else None,
         free_cancellation=body.free_cancellation, breakfast_included=body.breakfast_included,
         rating=body.rating, suggested_by_id=user.id,
+        provider_id=(body.provider_id or "").strip() or None,
+        external_id=(body.external_id or "").strip() or None,
+        listing_query=_clean_query(body.listing_query),
+        details=_clean_details(body.details),
     )
+    if option.provider_id and option.external_id and option.estimated_cost is not None:
+        option.price_checked_at = datetime.now(UTC)
+        option.availability = "available"
     session.add(option)
     session.flush()
     record_audit(
@@ -399,6 +456,14 @@ def suggest_to_trip(space_id: UUID, body: SuggestIn, session: DbSession, user: C
             slot = Slot(travel_space_id=space.id, title=title, kind=body.kind, created_by_id=user.id)
             session.add(slot)
             session.flush()
+            record_audit(
+                session, user.id, "slot", slot.id, "created", travel_space_id=space.id,
+                summary=f"Opened a decision: {slot.title}",
+            )
+            notify_members(
+                session, space, user.id, "slot_new", "New decision to weigh in on",
+                f"{user.display_name} opened \"{slot.title}\" on {space.title} with {body.title.strip()}.",
+            )
     _new_option(session, slot, space, body, user)
     session.commit()
     return _slot_out(session, space, slot, user.id)
@@ -493,6 +558,10 @@ def reopen_slot(slot_id: UUID, session: DbSession, user: CurrentUser):
         session, user.id, "slot", slot.id, "reopened", travel_space_id=space.id,
         summary=f"Reopened {slot.title}",
     )
+    notify_members(
+        session, space, user.id, "slot_reopened", "Decision reopened",
+        f"{user.display_name} reopened \"{slot.title}\" on {space.title}. Votes count again.",
+    )
     session.commit()
     return _slot_out(session, space, slot, user.id)
 
@@ -547,5 +616,39 @@ def mark_booked(slot_id: UUID, body: BookIn, session: DbSession, user: CurrentUs
         session, user.id, "slot", slot.id, "booked", travel_space_id=space.id,
         summary=f"Booked {slot.title}",
     )
+    chosen = session.get(SlotOption, slot.decided_option_id) if slot.decided_option_id else None
+    notify_members(
+        session, space, user.id, "slot_booked", "Booked",
+        f"{chosen.title if chosen else slot.title} for {slot.title} on {space.title} is booked.",
+    )
+    session.commit()
+    return _slot_out(session, space, slot, user.id)
+
+
+REFRESH_MIN_SECONDS = 120
+
+
+@router.post("/slot-options/{option_id}/refresh-price", response_model=SlotOut)
+def refresh_price(option_id: UUID, session: DbSession, user: CurrentUser):
+    """Check a saved listing's price with its provider now. Anyone on the trip may ask;
+    a check in the last two minutes is reused rather than repeated."""
+    option = session.get(SlotOption, option_id)
+    if option is None:
+        raise AppError(404, "Not found.")
+    slot, space = _slot(session, option.slot_id, user.id, Role.viewer)
+    if not is_watched(option):
+        raise AppError(409, "This option was added by hand, so its price can't be checked automatically.")
+    if slot.status == SlotStatus.booked:
+        raise AppError(409, "This is already booked.")
+    checked = option.price_checked_at
+    if checked is not None and (datetime.now(UTC) - _aware(checked)).total_seconds() < REFRESH_MIN_SECONDS:
+        return _slot_out(session, space, slot, user.id)
+    try:
+        price_watch.check_option(session, option)
+    except LookupError as exc:
+        raise AppError(503, f"{option.provider or 'This provider'} isn't available right now.") from exc
+    except Exception as exc:  # noqa: BLE001  provider down or slow
+        session.rollback()
+        raise AppError(502, "Couldn't reach the provider. Try again in a moment.") from exc
     session.commit()
     return _slot_out(session, space, slot, user.id)

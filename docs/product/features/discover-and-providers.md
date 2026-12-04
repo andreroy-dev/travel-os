@@ -5,6 +5,7 @@
 - The **Discover** tab is a personal shelf of saved links (stays, activities, food, coworking, gyms) plus a list of **nights still open** in your trips.
 - Save a link with a name and a web address. Filter by type and search by name. "Open on provider" takes you to the provider's own site.
 - From a trip's open nights, "Find a place to book" builds search links for those exact dates at Booking.com, Airbnb and Google Hotels. Travel OS does not make the booking, shows no prices or availability, and says so. Once you book, forward or import the confirmation and it fills the gap.
+- **Live prices (2026-12-05).** Once their keys are set, Discover shows live results from four providers: LiteAPI hotel rates for stays, Aviasales fares for flights (cached fares, labelled "Recent price, check live"), Viator tours for activities and Google Places for places. Each result names its provider and says when the price was seen. Results only come from providers that serve the destination's country, and prices are asked for in your home currency. If a provider fails or times out, the screen says which one and shows the rest.
 - Typing a city under the Stays, Flights, Activities (or All, which searches stays) pills shows provider cards: Booking.com, Airbnb and Google Hotels (stay links need dates, taken from your first open night), Google Flights (needs your nearest airport) and Viator and GetYourGuide for activities. Each card says it opens the provider's site and that Travel OS does not make the booking or see prices. For activities, Viator also returns live tours with a from-price, rating and review count once its API key is set (see Settings); until then only the cards appear.
 
 ## How it works
@@ -12,21 +13,22 @@
 - **Opening a link** (`POST /saved-listings/{id}/open`) records a click row and returns the URL plus a disclosure. The app then opens it with the phone's link handler.
 - **Permissions.** A saved link with no trip is private to its creator. If `travel_space_id` is set the caller must be able to use that trip, and later open and delete follow trip membership. The app never sets a trip.
 - **Provider framework** (`services/providers.py`, added 2026-12-04, PRD v4 A3). A `ProviderRecord` (id, name, category stay/activity/flight/ground/place/event, kind link or live, regions, `needs_key` setting, cache TTL, attribution, `bookable_in_app` false, `booking_mode` handoff) describes each provider. Two adapter kinds share one `ProviderRegistry`: a live adapter returns `NormalizedListing`s (price, basis, rating, review count, images, refundable, expiry and more); a link adapter returns a card with a pre-filled URL and the disclosure. A provider is skipped when its `needs_key` setting is empty or its regions exclude the query country. Live results are cached in memory per provider and query for the record's TTL (not yet a database table), de-duplicated by name and place, and ranked in code (`rank`: price, rating damped by review count, the user's stay priority; sort best, price or rating). One provider raising an error is recorded and the others still answer.
-- **Inventory search.** `GET /inventory/search` returns `providers`, ranked `listings` and `cards`. `listings` is empty unless a live adapter is enabled (Viator for activities, needs `VIATOR_API_KEY`); nothing is invented. Unknown category or sort gives 422.
-- **Link adapters** (`services/provider_links.py`): stays (Booking.com, Airbnb, Google Hotels, Agoda, Trip.com, Hostelworld, plus MakeMyTrip and Cleartrip only when the home country is India), flights (Google Flights, Skyscanner), ground transport (Omio, 12Go; need a from and a to city) and activities (Viator, GetYourGuide). A card is only returned when the query has what the link needs. Links are plain search URLs with no affiliate tracking yet; affiliate accounts are still to be set up.
+- **Inventory search.** `GET /inventory/search` returns `providers`, ranked `listings`, `cards`, `errors` (live provider id to reason, for failures and timeouts), `searched` (live providers asked) and `query` (the search as run, to send back when a listing is suggested to a trip so its price can be re-checked). `currency` defaults to the caller's home currency, else USD. Each provider has `PROVIDER_TIMEOUT_SECONDS`. `listings` is empty unless a live adapter is enabled; nothing is invented. Unknown category or sort gives 422.
+- **Live adapters:** `services/liteapi.py` (stays; hotel rates, booking hands off to LiteAPI's hosted page or `LITEAPI_BOOKING_DOMAIN`), `services/aviasales.py` (flights; Travelpayouts Data API cached fares, `price_label` "Recent price, check live"), `services/viator.py` (activities) and `services/google_places.py` (places, Places API New; no price). Each is off while its key is empty. Request and response field names follow the providers' public docs and have not yet been run against real keys.
+- **Link adapters** (`services/provider_links.py`): stays (Booking.com, Airbnb, Google Hotels, Agoda, Trip.com, Hostelworld, plus MakeMyTrip and Cleartrip only when the home country is India), flights (Google Flights, Skyscanner), ground transport (Omio, 12Go; need a from and a to city) and activities (Viator, GetYourGuide). A card is only returned when the query has what the link needs. When `TRAVELPAYOUTS_MARKER` and a partner's `TP_PROGRAM_*` id are set, the link is wrapped as a Travelpayouts affiliate link; otherwise it stays a plain search URL. MakeMyTrip and Cleartrip are plain (INRDeals or Cuelinks not built yet).
 - **Discover** has a Trains & buses pill with a Travelling from field, and sends the home country so region-limited providers show only where they apply.
 - **Stay search links** (`services/provider_links.py`, route `GET /travel-spaces/{space_id}/stay-search`). Needs `start` and `end` dates with end after start (else 422 "The check-out date must be after check-in."), and a city: the `city` query value, else the trip's destination name, else 422 "Add the city you want to stay in." Returns three links (Booking.com, Airbnb, Google Hotels) built with one guest and one room, and a disclosure. If an affiliate ID is configured it is added to the Booking.com link only.
 - **Open nights** on the Discover tab use trip coverage (see [Itinerary and stay gaps](itinerary-and-stay-gaps.md)): the app asks for coverage of each dated, non-archived trip and lists the gaps.
 - **Known-provider email parsing** (`services/provider_parse.py`) is a separate part: it reads Booking.com, Agoda and SmartBuy/Cleartrip-style confirmation emails after extraction, to fill stay dates, times, price and PIN. It runs inside the booking import, see [Pending bookings](pending-bookings.md) and [Bookings](bookings.md).
 - `services/catalog.py` has `find_or_create_destination`, which finds or creates a destination (name, country, kind) used when trips and bookings are created.
 
-- **Suggest to a trip** (2026-12-04): each provider card and live listing has a button that asks which trip, then calls `POST /travel-spaces/{id}/suggest`; the result is a decision option, see [Decisions and voting](decisions-and-voting.md). Nothing is booked.
+- **Suggest to a trip** (2026-12-04): each provider card and live listing has a button that asks which trip, then calls `POST /travel-spaces/{id}/suggest`; the result is a decision option, see [Decisions and voting](decisions-and-voting.md). Nothing is booked. A live listing also sends `provider_id`, `external_id`, `listing_query` and `details`, so the [price watch](decisions-and-voting.md) can keep its price current.
 
 Known gaps:
-- Viator is the only live provider, and only for activities; it is off until `VIATOR_API_KEY` is set. Its request and response field names (`services/viator.py`, free-text search) were written from memory of Viator's v2 docs and have not been tested against a real response; check them when the key arrives. No stay, flight or ground prices yet. The cache is in memory and resets on restart. 
+- The live adapters are off until their keys are set and have not been tested against real responses; check them when the keys arrive. No ground-transport prices (Omio and 12Go are links). The cache is in memory and resets on restart.
 - Saved links cannot be edited; only added, opened and deleted via the API (the app has no delete button).
 - The app never shows the notes field and the trip field of a saved link.
-- Affiliate tagging covers Booking.com only; the Airbnb and Google links are plain.
+- Airbnb and Google links are never affiliate-tagged; the Travelpayouts partners are tagged only once their programme ids are set.
 - Currency symbol parsing in provider emails handles euro, pound, dollar and rupee only.
 
 ## Screens and components
@@ -38,7 +40,7 @@ All paths are under `/api/v1`.
 
 | Method | Path | Purpose | Who may call |
 |---|---|---|---|
-| GET | `/inventory/search?q=&category=&country=&start=&end=&guests=&origin=&sort=` | Ranked listings and link cards | Signed-in user |
+| GET | `/inventory/search?q=&category=&country=&start=&end=&guests=&origin=&sort=&currency=` | Ranked listings and link cards | Signed-in user |
 | GET | `/saved-listings` | List the caller's saved links | Signed-in user |
 | POST | `/saved-listings` | Save a link | Signed-in user (trip editor if a trip is given) |
 | POST | `/saved-listings/{listing_id}/open` | Record a click and return the URL | Owner (or trip member) |
@@ -52,7 +54,7 @@ All paths are under `/api/v1`.
 Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memories_wallet_tools.py`.
 
 ## Settings
-`BOOKING_AFFILIATE_ID` (optional; added as the `aid` parameter on Booking.com links).
+`BOOKING_AFFILIATE_ID` (optional; added as the `aid` parameter on Booking.com links); `LITEAPI_API_KEY`, `LITEAPI_BOOKING_DOMAIN`; `TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER`, `TRAVELPAYOUTS_TRS`, `TP_PROGRAM_BOOKING`, `TP_PROGRAM_AGODA`, `TP_PROGRAM_TRIP_COM`, `TP_PROGRAM_HOSTELWORLD`, `TP_PROGRAM_OMIO`, `TP_PROGRAM_12GO`, `TP_PROGRAM_GETYOURGUIDE`; `VIATOR_API_KEY`; `GOOGLE_PLACES_API_KEY`; `PROVIDER_TIMEOUT_SECONDS` (default 10).
 
 ## Tests
 - `apps/api/tests/test_v1_connections.py`: a saved link is not a booking and a click is recorded; inventory search returns no listings.
@@ -68,11 +70,12 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 - `d719058 2026-11-24 Fix bugs found in a full sanity pass and add an end-to-end test of every module.`
 
 - (uncommitted) 2026-12-04 Provider framework, flight and activity link cards, Discover restyle.
+- (uncommitted) 2026-12-05 LiteAPI, Aviasales and Google Places live adapters, Travelpayouts affiliate links, home-currency prices, provider errors and the search query in the response.
 
 ## Related
 [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Travel spaces](travel-spaces.md), [Home dashboard](home-dashboard.md)
 
-*Last reviewed: 2026-12-04 against commit 34d577f + uncommitted.*
+*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

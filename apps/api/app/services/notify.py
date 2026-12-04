@@ -25,4 +25,4 @@ def notify(
         session.add(note)
         return
     session.add(note)
-    queue_push(session, user_id, title, body, kind)
+    queue_push(session, user_id, title, body, kind, travel_space_id)

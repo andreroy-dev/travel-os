@@ -22,6 +22,7 @@ from app.models.entities import (
 from app.services import gateway
 from app.services.dashboard import determine_dashboard
 from app.services.living_summary import assistant_context
+from app.api.permissions import role_in_space
 from app.services.memories import memory_context
 from app.services.stay_coverage import compute_coverage
 
@@ -35,7 +36,8 @@ def reply(
 ) -> dict:
     if travel_space_id is not None:
         space = session.get(TravelSpace, travel_space_id)
-        if space is None or space.user_id != user.id:
+        # Anyone on the trip may ask; the context still shows only their own bookings and stays.
+        if space is None or role_in_space(session, space, user.id) is None:
             raise AppError(404, "Travel Space not found.")
     conversation = _conversation(session, user.id, travel_space_id, conversation_id)
     context = _context(session, user, travel_space_id)

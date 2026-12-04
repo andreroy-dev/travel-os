@@ -15,7 +15,7 @@
 - A per-inbox lock (Postgres advisory lock; always granted on SQLite) stops two runs syncing the same inbox. A run that does not get the lock counts as skipped.
 - Each sync reads from the inbox's last sync date. Individual booking pushes are held during the run, and one summary notification per person is saved instead.
 - Push timing: now if the local hour is 8 to 21; otherwise 08:00 local (today if before 8, tomorrow if 22 or later). Owed pushes are sent on later runs when `push_at` is due and the notification is still unread.
-- After syncing, the job sends owed pushes and purges held forwarded text older than 7 days (see [Email forwarding](email-forwarding.md)).
+- After syncing, the job sends deadline reminders for decisions that close tomorrow (`vote_deadline_reminders`, once per voter who has not voted), runs the price watch on live decision options (`price_watch.run`, see [Decisions and voting](decisions-and-voting.md)), then sends owed pushes and purges held forwarded text older than 7 days (see [Email forwarding](email-forwarding.md)).
 - Run by hand: `uv run python -m app.jobs.daily_sync [--all]`.
 - A one-off repair, `uv run python -m app.jobs.backfill_timezones [--dry-run]`, re-reads imported bookings with no time zone and turns their clock times into real instants.
 - Known gaps:
@@ -32,20 +32,21 @@ No screen of its own. Results show in the notifications list (`apps/mobile/app/n
 Under `/api/v1`, in `apps/api/app/api/v1/routes/jobs.py`.
 
 ## Data
-`integrations.last_synced_at`, `notifications` (kinds `nightly_summary`, `gmail_reconnect`; `push_at`). Migration `a7d2e9c4f1b3_notification_push_at`.
+`integrations.last_synced_at`, `notifications` (kinds `nightly_summary`, `gmail_reconnect`, `deadline`, `price_changed`, `option_unavailable`; `push_at`), `slot_options` price fields. Migration `a7d2e9c4f1b3_notification_push_at`.
 
 ## Settings
-`DAILY_SYNC_REPOSITORY` (API); repository variable `API_URL` (GitHub); `PUSH_ENABLED`; plus the Gmail settings in [Gmail inbox sync](gmail-inbox-sync.md).
+`DAILY_SYNC_REPOSITORY` (API); repository variable `API_URL` (GitHub); `PUSH_ENABLED`; `PRICE_WATCH_MINUTES`, `PRICE_WATCH_MIN_CHANGE_PCT` and the provider keys; plus the Gmail settings in [Gmail inbox sync](gmail-inbox-sync.md).
 
 ## Tests
-`test_daily_sync.py`, `test_jobs_trigger.py`, `test_sync_sanity.py`, `test_timezones.py` in `apps/api/tests`.
+`test_daily_sync.py`, `test_price_watch.py`, `test_jobs_trigger.py`, `test_sync_sanity.py`, `test_timezones.py` in `apps/api/tests`.
 
 ## History
 - 92e6f04 2026-12-02 Add place time zones, the nightly Gmail sync, the cancellation review flow and a forwarding address with sender checks.
 - d1fc5f1 2026-12-02 Run the nightly sync from a free GitHub Actions schedule instead of a paid Render cron.
 - 662e5b6 2026-12-02 Fix the 2 December test findings: sync sanity checks, expense splits, place on home, usernames and a cleaner profile.
+- (uncommitted) 2026-12-05 The run also sends vote deadline reminders and checks live option prices; `RunStats` gained `deadline_reminders`.
 
 ## Related
 [Gmail inbox sync](gmail-inbox-sync.md), [Notifications and push](notifications-and-push.md), [Email forwarding](email-forwarding.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*

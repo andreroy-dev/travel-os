@@ -777,6 +777,16 @@ class SlotOption(Base):
     free_cancellation: Mapped[bool | None] = mapped_column(Boolean)
     breakfast_included: Mapped[bool | None] = mapped_column(Boolean)
     rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 1))
+    # Live price tracking (PRD v4 6.4): set when the option came from a live provider listing.
+    # The price watch looks the listing up again with listing_query and records the change.
+    provider_id: Mapped[str | None] = mapped_column(String(64))
+    external_id: Mapped[str | None] = mapped_column(String(255))
+    listing_query: Mapped[dict | None] = mapped_column(JSON)
+    details: Mapped[dict | None] = mapped_column(JSON)
+    price_previous: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    price_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # "available", "unavailable" or "unverified"; None for options typed in by hand.
+    availability: Mapped[str | None] = mapped_column(String(16))
     # Return loop: who last followed the provider link, when, and whether they said "not yet".
     opened_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

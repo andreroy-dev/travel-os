@@ -165,6 +165,97 @@ export function Button({
   );
 }
 
+/** A destructive action (delete, remove, leave). Outlined in red so it reads as a button, not text. */
+export function DangerButton({
+  label,
+  onPress,
+  busy,
+  compact,
+  accessibilityLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  busy?: boolean;
+  compact?: boolean;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <PressableScale
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      disabled={busy}
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={[styles.dangerButton, compact && styles.compactButton, busy && styles.busy]}>
+      <View style={styles.buttonRow}>
+        {busy ? <ActivityIndicator color={theme.danger} /> : null}
+        <Text style={styles.dangerLabel}>{label}</Text>
+      </View>
+    </PressableScale>
+  );
+}
+
+/** A secondary action that sits inline (Undo, Refresh price). Text-styled, but a 44pt touch target. */
+export function LinkButton({
+  label,
+  onPress,
+  busy,
+  tone = 'moss',
+  accessibilityLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  busy?: boolean;
+  tone?: 'moss' | 'danger';
+  accessibilityLabel?: string;
+}) {
+  return (
+    <PressableScale
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      disabled={busy}
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={[styles.linkButton, busy && styles.busy]}>
+      <View style={styles.buttonRow}>
+        {busy ? <ActivityIndicator size="small" color={tone === 'danger' ? theme.danger : theme.moss} /> : null}
+        <Text style={[styles.linkLabel, tone === 'danger' && { color: theme.danger }]}>{label}</Text>
+      </View>
+    </PressableScale>
+  );
+}
+
+/** A small coloured label: Unavailable, Booked, a provider name. */
+export function Badge({ label, tone = 'moss' }: { label: string; tone?: 'moss' | 'danger' | 'clay' | 'muted' }) {
+  const palette = {
+    moss: [theme.mossSoft, theme.moss],
+    danger: [theme.coralSoft, theme.danger],
+    clay: [theme.coralSoft, '#A5482B'],
+    muted: [theme.paper, theme.muted],
+  }[tone];
+  return (
+    <View style={[styles.chip, { backgroundColor: palette[0] }]}>
+      <Text style={[styles.badgeLabel, { color: palette[1] }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago". */
+export function timeAgo(iso: string | null | undefined, now: number = Date.now()): string | null {
+  if (!iso) return null;
+  const then = new Date(iso.endsWith('Z') || /[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`).getTime();
+  if (Number.isNaN(then)) return null;
+  const minutes = Math.max(0, Math.round((now - then) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
+}
+
 export function ErrorNote({ message }: { message: string | null }) {
   if (!message) return null;
   return <ShakeNote message={message} />;
@@ -281,6 +372,21 @@ const styles = StyleSheet.create({
   buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   buttonLabel: { color: '#fffdf8', fontSize: 16, fontWeight: '700' },
   quietLabel: { color: theme.ink },
+  dangerButton: {
+    backgroundColor: theme.card,
+    borderWidth: 1.5,
+    borderColor: theme.danger,
+    borderRadius: 999,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
+  compactButton: { minHeight: 44, paddingHorizontal: 14, alignSelf: 'flex-start' },
+  dangerLabel: { color: theme.danger, fontSize: 15, fontWeight: '700' },
+  linkButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, alignSelf: 'flex-start' },
+  linkLabel: { color: theme.moss, fontSize: 15, fontWeight: '700' },
+  badgeLabel: { fontSize: 12, fontWeight: '700' },
   chip: {
     alignSelf: 'flex-start',
     backgroundColor: theme.mossSoft,

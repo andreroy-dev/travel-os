@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import { useReducedMotion } from '@/components/motion';
 import { theme } from '@/components/ui';
+import { useAiEnabled } from '@/lib/aiEnabled';
 
 function icon(name: SFSymbol) {
   const TabBarIcon = ({ focused }: { focused: boolean }) => <TabIcon name={name} focused={focused} />;
@@ -28,6 +29,8 @@ function TabIcon({ name, focused }: { name: SFSymbol; focused: boolean }) {
 }
 
 export default function TabLayout() {
+  // With AI turned off in Privacy, the assistant tab disappears.
+  const aiOn = useAiEnabled();
   return (
     <Tabs
       screenOptions={{
@@ -47,6 +50,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="companion"
         options={{
+          href: aiOn ? undefined : null,
           title: '',
           tabBarIcon: () => (
             <View

@@ -51,6 +51,37 @@ def stay_search_links(city: str, check_in: date, check_out: date, guests: int = 
 from app.services.providers import ListingQuery, ProviderRecord, registry  # noqa: E402
 
 
+# --- Affiliate wrapping (PRD v4 6.6 phase 1: Travelpayouts) ----------------------------
+# A partner link is wrapped in a tp.media redirect when the marker, the project id (trs)
+# and that partner's programme id are all set. Otherwise the plain link is returned, so a
+# missing account never breaks a link. The card says whether the link is an affiliate link.
+
+TP_PROGRAM_SETTING = {
+    "booking": "tp_program_booking",
+    "agoda": "tp_program_agoda",
+    "trip_com": "tp_program_trip_com",
+    "hostelworld": "tp_program_hostelworld",
+    "omio": "tp_program_omio",
+    "12go": "tp_program_12go",
+    "getyourguide": "tp_program_getyourguide",
+}
+
+
+def affiliate(provider_id: str, url: str) -> tuple[str, bool]:
+    s = get_settings()
+    program = getattr(s, TP_PROGRAM_SETTING.get(provider_id, ""), None) if provider_id in TP_PROGRAM_SETTING else None
+    if not (s.travelpayouts_marker and s.travelpayouts_trs and program):
+        tagged = provider_id == "booking" and bool(s.booking_affiliate_id)
+        return url, tagged
+    params = {"marker": s.travelpayouts_marker, "trs": s.travelpayouts_trs, "p": program, "u": url, "campaign_id": program}
+    return "https://tp.media/r?" + urlencode(params), True
+
+
+def _card(provider_id: str, kind: str, url: str) -> dict:
+    link, tagged = affiliate(provider_id, url)
+    return {"kind": kind, "url": link, "disclosure": DISCLOSURE, "affiliate": tagged}
+
+
 class _StayLink:
     def __init__(self, index: int, record: ProviderRecord) -> None:
         self.index = index
@@ -61,7 +92,7 @@ class _StayLink:
         if not place.strip() or not query.start_date or not query.end_date:
             return None
         link = stay_search_links(place, query.start_date, query.end_date, query.guests)[self.index]
-        return {"kind": link["kind"], "url": link["url"], "disclosure": DISCLOSURE}
+        return _card(self.record.id, link["kind"], link["url"])
 
 
 class _SearchLink:
@@ -72,7 +103,7 @@ class _SearchLink:
 
     def card(self, query: ListingQuery) -> dict | None:
         url = self.build(query)
-        return {"kind": self.kind, "url": url, "disclosure": DISCLOSURE} if url else None
+        return _card(self.record.id, self.kind, url) if url else None
 
 
 def _flight_url(q: ListingQuery) -> str | None:
@@ -92,6 +123,14 @@ def _gyg_url(q: ListingQuery) -> str | None:
     return f"https://www.getyourguide.com/s/?{urlencode({'q': place})}" if place else None
 
 
+class _AviasalesLink(_SearchLink):
+    def card(self, query: ListingQuery) -> dict | None:
+        url = self.build(query)
+        if not url:
+            return None
+        return {"kind": self.kind, "url": url, "disclosure": DISCLOSURE, "affiliate": bool(get_settings().travelpayouts_marker)}
+
+
 for _i, (_id, _name, _kind) in enumerate(
     [("booking", "Booking.com", "hotels and apartments"), ("airbnb", "Airbnb", "homes"), ("google_hotels", "Google Hotels", "compare across sites")]
 ):
@@ -102,8 +141,8 @@ registry.register(_SearchLink(ProviderRecord(id="getyourguide", name="GetYourGui
 
 
 # --- More link providers (PRD v4 A4). Plain search URLs: no price, no availability. -------
-# Affiliate wrapping (Travelpayouts, INRDeals, Cuelinks) is added per provider once the
-# account exists; nothing here is verified as tracking until then.
+# Travelpayouts partners are wrapped by `affiliate()` above once their programme id is set.
+# India partners (MakeMyTrip, Cleartrip) need INRDeals or Cuelinks, which is not wired yet.
 
 
 def _place(q: ListingQuery) -> str:
@@ -141,6 +180,21 @@ def _twelve_go(q: ListingQuery) -> str | None:
     return f"https://12go.asia/en/travel/{quote(q.origin.lower())}/{quote(q.destination.lower())}"
 
 
+def _aviasales(q: ListingQuery) -> str | None:
+    """Aviasales search link; the marker is the affiliate tag (no tp.media wrapper needed)."""
+    if not (q.origin and q.destination):
+        return None
+    params = {"origin": q.origin, "destination": q.destination}
+    if q.start_date:
+        params["depart_date"] = q.start_date.isoformat()
+    if q.end_date:
+        params["return_date"] = q.end_date.isoformat()
+    marker = get_settings().travelpayouts_marker
+    if marker:
+        params["marker"] = marker
+    return "https://www.aviasales.com/search?" + urlencode(params)
+
+
 def _skyscanner(q: ListingQuery) -> str | None:
     if not (q.origin and q.destination):
         return None
@@ -163,8 +217,10 @@ for _id, _name, _cat, _kind, _build, _regions in [
     ("hostelworld", "Hostelworld", "stay", "hostels", _hostelworld, ()),
     ("makemytrip", "MakeMyTrip", "stay", "hotels in India", _makemytrip, IN),
     ("cleartrip", "Cleartrip", "stay", "hotels in India", _cleartrip, IN),
+    ("aviasales", "Aviasales", "flight", "compare fares", _aviasales, ()),
     ("skyscanner", "Skyscanner", "flight", "compare fares", _skyscanner, ()),
     ("omio", "Omio", "ground", "trains, buses and flights in Europe and the US", _omio, ()),
     ("12go", "12Go", "ground", "trains, buses and ferries in Asia", _twelve_go, ()),
 ]:
-    registry.register(_SearchLink(ProviderRecord(id=_id, name=_name, category=_cat, regions=_regions), _kind, _build))
+    _cls = _AviasalesLink if _id == "aviasales" else _SearchLink
+    registry.register(_cls(ProviderRecord(id=_id, name=_name, category=_cat, regions=_regions, scope="regional" if _regions else "global"), _kind, _build))

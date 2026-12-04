@@ -5,7 +5,7 @@ import { SymbolView, type SFSymbol } from 'expo-symbols';
 
 import { PressableScale } from '@/components/motion';
 import { Button, Muted, Screen, theme } from '@/components/ui';
-import { loadPlan, prices, type PlanInfo } from '@/lib/plan';
+import { loadPlan, storePrices, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 
 const perks: [SFSymbol, string, string][] = [
@@ -35,7 +35,8 @@ export default function PaywallScreen() {
     }, [token, router]),
   );
 
-  const price = yearly ? prices.yearly : prices.monthly;
+  const store = storePrices();
+  const price = yearly ? store.yearly : store.monthly;
   return (
     <Screen>
       <Text style={styles.title}>Plan more, together</Text>
@@ -54,7 +55,7 @@ export default function PaywallScreen() {
         ))}
       </View>
       <View style={styles.toggle}>
-        {([[false, 'Monthly'], [true, 'Yearly · save 38%']] as const).map(([value, label]) => (
+        {([[false, 'Monthly'], [true, 'Yearly']] as const).map(([value, label]) => (
           <PressableScale key={label} onPress={() => setYearly(value)} style={[styles.seg, yearly === value && styles.segOn]}>
             <Text style={yearly === value ? styles.segTextOn : styles.segText}>{label}</Text>
           </PressableScale>
@@ -62,8 +63,12 @@ export default function PaywallScreen() {
       </View>
       <View style={styles.price}>
         <Text style={styles.perkTitle}>{yearly ? 'Yearly' : 'Monthly'}</Text>
-        <Text style={styles.big}>{`$${price}`}<Text style={styles.per}>{yearly ? ' / year' : ' / month'}</Text></Text>
-        <Muted>{yearly ? `About $${(prices.yearly / 12).toFixed(2)} a month. Placeholder price.` : 'Placeholder price.'}</Muted>
+        {price ? (
+          <Text style={styles.big}>{price}<Text style={styles.per}>{yearly ? ' / year' : ' / month'}</Text></Text>
+        ) : (
+          <Text style={styles.checkout}>Price shown at checkout</Text>
+        )}
+        <Muted>{price ? 'Charged by the App Store or Google Play in your local currency.' : 'The App Store or Google Play shows the price in your currency before you confirm.'}</Muted>
       </View>
       <Button
         label="Continue"
@@ -72,7 +77,7 @@ export default function PaywallScreen() {
         }
       />
       {note ? <Muted>{note}</Muted> : null}
-      <Muted>Cancel any time in your App Store settings. Prices shown are placeholders under test.</Muted>
+      <Muted>Cancel any time in your App Store or Google Play settings.</Muted>
       <Button label="Free or Premium" tone="quiet" onPress={() => router.push('/premium/compare' as never)} />
     </Screen>
   );
@@ -93,4 +98,5 @@ const styles = StyleSheet.create({
   price: { backgroundColor: '#fff', borderRadius: 24, padding: 16, gap: 4, borderWidth: 2, borderColor: theme.teal },
   big: { color: theme.ink, fontSize: 40, fontWeight: '800' },
   per: { color: theme.muted, fontSize: 16, fontWeight: '500' },
+  checkout: { color: theme.ink, fontSize: 22, fontWeight: '800' },
 });

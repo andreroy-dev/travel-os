@@ -52,7 +52,7 @@ Presentation per screen:
 | `onboarding` | header hidden (full-screen teal flow) |
 | others | titled headers (Notifications, Expenses, Trip expenses, Bookings, Merge spaces, Living, Booking) |
 
-Tab bar (`app/(tabs)/_layout.tsx`): five tabs. Home (house icon), Discover (magnifier), a centre Companion tab (sparkles in a 56 px clay circle, no title), Trips (briefcase), Profile (person). Active tint is moss green, inactive is muted grey. White bar, 88 high on iOS and 64 elsewhere. Icons are `SymbolView` with a spring scale that respects the reduced-motion setting.
+Tab bar (`app/(tabs)/_layout.tsx`): five tabs. Home (house icon), Discover (magnifier), a centre Companion tab (sparkles in a 56 px clay circle, no title), Trips (briefcase), Profile (person). Active tint is moss green, inactive is muted grey. White bar, 88 high on iOS and 64 elsewhere. Icons are `SymbolView` with a spring scale that respects the reduced-motion setting. The Companion tab is hidden when AI is off (`useAiEnabled()` from `lib/aiEnabled.ts`).
 
 Other app-level files:
 
@@ -66,8 +66,8 @@ All API paths below are under `/api/v1`.
 | Route | File | Purpose | Main API calls |
 |---|---|---|---|
 | `/` (Home) | `app/(tabs)/index.tsx` | Dashboard: situation panel, reminders strip, bell to notifications, shortcuts, current trip, booking categories that open `/trip-bookings`. Also schedules local reminder notifications and runs a throttled background photo sync for the current trip. | `GET /dashboard` (cached as `home:<token>`), `GET /reminders`, `GET /preferences` |
-| `/discover` | `app/(tabs)/discover.tsx` | Stay-gap finder, saved listings, provider inventory search, "Save a link". | `GET /travel-spaces`, `GET /saved-listings`, `GET /inventory/search`, `GET /travel-spaces/{id}/coverage`, `POST /saved-listings` (inferred from the save flow), `POST /saved-listings/{id}/open` |
-| `/companion` | `app/(tabs)/companion.tsx` | AI Travel Companion chat. The assistant proposes an action (add stay, add plan, save place); the user confirms and the app writes it. | `POST /ai/chat` (sends message, `conversation_id`, `travel_space_id`; returns reply and optional proposal), `GET /travel-spaces`, then on confirm `POST /stays`, `POST /itinerary/plans`, `POST /saved-places` |
+| `/discover` | `app/(tabs)/discover.tsx` | Stay-gap finder, saved listings, provider inventory search, "Save a link". Live results show a provider badge, how long ago the price was updated ("Price on the provider" when there is none) and the provider's live-price caveat. A provider that fails gets a line "{Provider} didn't respond, try again." "No results yet" shows only after a search finishes. "Send to trip" opens "Send to which trip?" and passes the provider ids, search query and listing details so the option is price-watched; it confirms "Sent to {trip}". | `GET /travel-spaces`, `GET /saved-listings`, `GET /inventory/search`, `GET /travel-spaces/{id}/coverage`, `POST /saved-listings` (inferred from the save flow), `POST /saved-listings/{id}/open` |
+| `/companion` | `app/(tabs)/companion.tsx` | AI Travel Companion chat. The assistant proposes an action (add stay, add plan, save place); the user confirms and the app writes it. When AI is off it shows "AI is turned off" with an Open Privacy button. | `POST /ai/chat` (sends message, `conversation_id`, `travel_space_id`; returns reply and optional proposal), `GET /travel-spaces`, then on confirm `POST /stays`, `POST /itinerary/plans`, `POST /saved-places` |
 | `/trips` | `app/(tabs)/trips.tsx` | List of Travel Spaces (active and archived), restore, Connect Gmail, "Join a trip with an invite link" (opens `/join`). | `GET /travel-spaces`, `GET /travel-spaces?archived=true` (cached as `trips:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological&travel_space_id=`, `POST /travel-spaces/{id}/restore` |
 | `/profile` | `app/(tabs)/profile.tsx` | Account, travel profile, notifications toggle, Gmail, forwarding address, import, wallet, tools, data export, account delete (double confirmation). | `GET`/`DELETE /users/me`, `GET /users/me/forwarding`, `GET /integrations/gmail`, `GET`/`PUT /preferences`, `GET /users/me/export` (shared through the share sheet) |
 
@@ -77,7 +77,7 @@ All API paths below are under `/api/v1`.
 |---|---|---|---|
 | `/sign-in` | `app/sign-in.tsx` | Sign in: Apple (iOS), Google OAuth, email one-time code, and a Developer sign-in when the API allows it. | `GET /auth/config` (dev-login flag); everything else goes through Supabase |
 | `/onboarding` | `app/onboarding.tsx` | 16 animated single-question steps (home country, city and airport are dependent dropdowns; currency comes before nightly spend; teal, coral progress bar, Back, Skip, Continue), each answer saved immediately with the step number for resume; ends with Setting up and You are set screens. Tokens: teal #176B61, coral #FF8A65, cream #F5F5ED. Home country and passport are needed for `onboarding_complete`. Can be skipped until the app is closed. Profile shows a summary card with Edit that reopens it. | `GET`/`PUT /preferences` |
-| `/premium` | `app/premium/index.tsx` | Paywall: perks, monthly/yearly toggle (placeholder prices), Continue (no purchase until billing is connected). Redirects to welcome when already Premium. | `GET /plan` |
+| `/premium` | `app/premium/index.tsx` | Paywall: perks, monthly/yearly toggle, Continue (no purchase until billing is connected). Shows the store price from `storePrices()` in `lib/plan.ts` when there is one, otherwise "Price shown at checkout"; no made-up prices or savings label. Footer: cancel any time in App Store or Google Play settings. Redirects to welcome when already Premium. | `GET /plan` |
 | `/premium/compare` | `app/premium/compare.tsx` | Free vs Premium table with real limits. | `GET /plan` |
 | `/premium/welcome` | `app/premium/welcome.tsx` | Welcome to Premium. | none |
 | `/plan` | `app/plan.tsx` | Plan and usage: meters for AI today and this month, shared photo storage and active trips against the plan's limits, a Premium card with Raise my limits, and for Premium users a Subscription card (Redeem a code, Open App Store settings). Linked from the Profile tab's Plan group. | `GET /plan` |
@@ -87,7 +87,7 @@ All API paths below are under `/api/v1`.
 | `/new-space` | `app/new-space.tsx` | Create a trip in three steps (Where are you starting, Where and when with fixed, flexible or open-ended dates and a trip currency, Name it and invite with an optional invite link), or edit one in a single form. | `GET /travel-spaces/preview`, `GET /travel-spaces/{id}`, `POST /travel-spaces` (create), `POST /travel-spaces/{id}/invites`, `/travel-spaces/{id}` (edit; method inferred as PATCH, not verified) |
 | `/compare/[id]` | `app/compare/[id].tsx` | Compare a decision's options: sort chips, score, tags, Vote for this. | `GET /slots/{id}/compare`, `POST /slots/{id}/vote` |
 | `/sync` | `app/sync.tsx` | "Sync paused" / "Waiting to sync": the queue of changes made offline, Try again, Remove, and a no-duplicates note. | none directly (replays queued writes) |
-| `/spaces/[id]` | `app/spaces/[id].tsx` | Space hub: calendar, bookings by section, itinerary, coverage gaps, Gmail sync, archive/restore, dismiss prompts. Uses BookingReviews, TripSuggestions, SpaceCalendar, SpaceHub, SpacePlaces, StaySearchSheet. | `GET /travel-spaces/{id}`, `/coverage`, `/summary` (cached as `space:<id>:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological`, `GET /integrations/gmail`, `POST /integrations/gmail/sync?travel_space_id=`, `POST /travel-spaces/{id}/archive`, `/restore`, `/prompts/dismiss`, `DELETE /itinerary/plans/{id}`, `/journeys/{id}`, `/stays/{id}` |
+| `/spaces/[id]` | `app/spaces/[id].tsx` | Space hub: calendar, bookings by section, itinerary (tapping a plan or journey row opens a detail sheet with Show on map and a Remove button), coverage gaps, Gmail sync, archive/restore, dismiss prompts. Uses BookingReviews, TripSuggestions, SpaceCalendar, SpaceHub, SpacePlaces, StaySearchSheet. | `GET /travel-spaces/{id}`, `/coverage`, `/summary` (cached as `space:<id>:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological`, `GET /integrations/gmail`, `POST /integrations/gmail/sync?travel_space_id=`, `POST /travel-spaces/{id}/archive`, `/restore`, `/prompts/dismiss`, `DELETE /itinerary/plans/{id}`, `/journeys/{id}`, `/stays/{id}` |
 | `/new-booking` | `app/new-booking.tsx` | Add or edit a booking. | `POST`/`PATCH /bookings`, `GET /bookings/{id}`, `GET /travel-spaces` |
 | `/bookings/[id]` | `app/bookings/[id].tsx` | Booking detail with its sources. | `GET`/`DELETE /bookings/{id}` |
 | `/trip-bookings` | `app/trip-bookings.tsx` | All bookings of one category, optionally for one trip. | `GET /bookings` (optional `travel_space_id`) |
@@ -96,15 +96,15 @@ All API paths below are under `/api/v1`.
 | `/add-journey` | `app/add-journey.tsx` | Add a flight, train or similar journey. | `POST /journeys` |
 | `/add-stay` | `app/add-stay.tsx` | Add a stay. | `POST /stays` |
 | `/merge-space` | `app/merge-space.tsx` | Merge one trip into another. | `GET /travel-spaces` (including archived), `GET /travel-spaces/{id}`, `POST /travel-spaces/{id}/merge` |
-| `/expenses` | `app/expenses.tsx` | Private spending, exchange totals and a trip summary. | `GET`/`POST`/`DELETE /living/expenses`, `GET /living/exchange`, `GET /travel-spaces`, `GET /travel-spaces/{id}/summary`, `GET /preferences` (cached as `expenses:<space>:<scope>:<token>`) |
-| `/ledger/[id]` | `app/ledger/[id].tsx` | Shared trip expenses, Splitwise style, with settle and undo. | `/travel-spaces/{id}/ledger` and other mutation paths under it, plus `/members`. **Not verified:** exact mutation paths and methods. |
+| `/expenses` | `app/expenses.tsx` | Private spending, exchange totals and a trip summary. With no expenses only the list shows "Nothing logged yet"; the By category card shows a muted line. | `GET`/`POST`/`DELETE /living/expenses`, `GET /living/exchange`, `GET /travel-spaces`, `GET /travel-spaces/{id}/summary`, `GET /preferences` (cached as `expenses:<space>:<scope>:<token>`) |
+| `/ledger/[id]` | `app/ledger/[id].tsx` | Shared trip expenses, Splitwise style, with settle and undo. Delete is a `DangerButton` and Undo a `LinkButton`. | `/travel-spaces/{id}/ledger` and other mutation paths under it, plus `/members`. **Not verified:** exact mutation paths and methods. |
 | `/living/[id]` | `app/living/[id].tsx` | Living-abroad space: residence permit, budget, recurring costs, events, services, neighbourhoods, expenses, visa logs. | `/living/summary`, `/living/budget`, `/living/events`, `/living/expenses`, `/living/neighbourhoods`, `/living/recurring`, `/living/services`, `/living/permit`, `/living/visa-logs` and `/living/visa-logs/{id}/spans`, `GET /bookings`, `GET /travel-spaces/{id}` |
 | `/memories/[id]` | `app/memories/[id].tsx` | Shared trip photos (share all or choose, save originals to phone) and day notes. | `GET /memories?travel_space_id=`, `GET /memories/storage`, `POST /memories/photos/upload`, `GET /memories/photos/{id}/file`, `DELETE /memories/photos/{id}`, `POST /memories/notes`, `GET /travel-spaces/{id}` |
 | `/people/[id]` | `app/people/[id].tsx` | Members, roles, invites, leave the trip. Shares an invite with the system share sheet. | `GET /travel-spaces/{id}/members`, `GET`/`POST /travel-spaces/{id}/invites`, `DELETE /travel-spaces/{id}/invites/{id}`, `PATCH`/`DELETE /travel-spaces/{id}/members/{userId}`, leave under `/travel-spaces/{id}/leave` (method **not verified**) |
-| `/planner/[id]` | `app/planner/[id].tsx` | Plan with AI: request, check the brief, draft proposals. | `POST /planner/brief`, `POST /travel-spaces/{id}/planner/draft` |
+| `/planner/[id]` | `app/planner/[id].tsx` | Plan with AI: request, check the brief, draft proposals. When AI is off it shows "AI is turned off" with an Open Privacy button. | `POST /planner/brief`, `POST /travel-spaces/{id}/planner/draft` |
 | (none) | `lib/report.ts` | Global error handler reports uncaught errors (max 5 a session) once signed in. | `POST /client-errors` |
-| `/decisions/[id]` | `app/decisions/[id].tsx` | Decision slots with options and votes (suggest, vote, book, close). | `GET /travel-spaces/{id}/slots`, `GET /travel-spaces/{id}/members`, plus POST mutations under slots (exact paths **not verified**) |
-| `/activity/[id]` | `app/activity/[id].tsx` | Activity feed for a trip. | `GET /travel-spaces/{id}/activity` |
+| `/decisions/[id]` | `app/decisions/[id].tsx` | Decision slots with options and votes (suggest, vote, book, close). Price-watched options show the live price, "was X" and "checked N min ago", an Unavailable badge when the provider no longer has it, and a Refresh price action with plain messages for 409 (not a live option or already booked), 502 (provider unreachable) and 503 (provider off). | `GET /travel-spaces/{id}/slots`, `GET /travel-spaces/{id}/members`, `POST /slot-options/{id}/refresh-price`, plus POST mutations under slots (exact paths **not verified**) |
+| `/activity/[id]` | `app/activity/[id].tsx` | Activity feed for a trip, grouped under day headers (Today, Yesterday, then dates) with compact rows. | `GET /travel-spaces/{id}/activity` |
 | `/map` | `app/map.tsx` | Native map of bookings, saved places and photos, with a list. Opens Google Maps for directions. | `GET /map/points`, `GET /travel-spaces`, `PATCH /bookings/{id}`, `PATCH /saved-places/{id}/location` |
 | `/wallet` | `app/wallet.tsx` | Emergency wallet, locked until Face ID/passcode, 60 s unlocked window: documents, contacts, visa logs. | `GET`/`POST /wallet/documents`, `GET`/`POST /wallet/contacts`, `GET /living/visa-logs`, `POST /wallet/documents/upload` (via `uploadWalletFile`); cached as `wallet:<token>` |
 | `/privacy`, `/privacy/retention`, `/privacy/accounts`, `/privacy/data`, `/privacy/log` | `app/privacy/*.tsx` | Privacy and data hub, retention and delete-all, connected accounts, export and delete, access log. | `GET`/`PUT /preferences`, `GET`/`PUT /wallet/retention`, `DELETE /wallet/documents`, `GET /users/me/access-log`, `GET /users/me/forwarding`, `/integrations/gmail`, `GET /users/me/export`, `DELETE /users/me` |
@@ -122,7 +122,7 @@ The file names above follow the route names; the `File` column gives the expecte
 
 | Component | What it does |
 |---|---|
-| `ui.tsx` | The theme object, serif font stack and primitives: `Screen` (scroll view with keyboard handling, pull-to-refresh, optional safe top), `Title`, `Muted`, `Card`, `Field`, `Button` (tones, busy state), `ErrorNote`, `Chip`, `Empty` (optional icon tile and one action button), `labelize`. |
+| `ui.tsx` | The theme object, serif font stack and primitives: `Screen` (scroll view with keyboard handling, pull-to-refresh, optional safe top), `Title`, `Muted`, `Card`, `Field`, `Button` (tones, busy state), `ErrorNote`, `Chip`, `Empty` (optional icon tile and one action button), `DangerButton` (destructive actions), `LinkButton` (text-only), `Badge` (moss, danger, clay or muted), `timeAgo(iso)` ("5 min ago"), `labelize`. |
 | `motion.tsx` | `useReducedMotion`, `PressableScale`, `Appear`, `FadePanel`, `SkeletonBlock`, `SkeletonList`, `SharedTitle`, `ShakeNote`, `Toast`. |
 | `Sheet.tsx` | Modal bottom sheet. |
 | `Pickers.tsx` | `CurrencyPicker`, `ChoicePicker`, `TimeZonePicker`. |
@@ -138,13 +138,13 @@ The file names above follow the route names; the `File` column gives the expecte
 | `HomeSituation.tsx` | Situation cards on Home: at home, planning, on holiday, living abroad, paused, just back. |
 | `FixDates.tsx` | "Trip dates look off" card with a one-tap fix, shown on the trip page to the owner. |
 | `BookingPicker.tsx` | List of the trip's bookings to link to a decision (replaces pasting an id). |
-| `SpaceHub.tsx` | Shortcut grid for a space (Add booking, Import, Add travel, Expenses, Trip expenses, People, Decisions, Activity). Exports `SpaceSummary`. |
+| `SpaceHub.tsx` | Space shortcuts, decluttered: two main buttons, with the rest (Expenses, Trip expenses, People, Decisions, Activity) behind a "More tools" toggle; Gmail and travel tools live in the ••• sheet. The planner tile is hidden when AI is off. Exports `SpaceSummary`. |
 | `SpaceCalendar.tsx` | Calendar of a space. |
 | `SpacePlaces.tsx` | Saved places and plans: `GET`/`POST`/`DELETE /saved-places`, `POST /itinerary/plans`. |
 | `StaySearchSheet.tsx` | Stay search for a space: `GET /travel-spaces/{id}/stay-search`; opens provider links. |
 | `FlightCard.tsx` | Boarding-pass style flight card. |
 | `StayCard.tsx` | Stay card. |
-| `MoneyRow.tsx` | Money line with confirm-to-delete. |
+| `MoneyRow.tsx` | Money line with confirm-to-delete; the delete control is a 44×44 trash button with an accessibility label. |
 | `TripMap.tsx` | `react-native-maps` map. Exports `MapPoint`, `TripMapHandle`, `pinColor`. |
 | `TripMap.web.tsx` | Web placeholder: "The map opens in the iPhone and Android app." |
 | `Themed.tsx`, `useColorScheme.ts`, `useColorScheme.web.ts` (always `light`), `constants/Colors.ts` | Leftover Expo template files with the template palette. **Not verified** whether anything in the app still imports them; `+not-found.tsx` does use `Themed`. |
@@ -174,7 +174,10 @@ The file names above follow the route names; the `File` column gives the expecte
 | `display.ts` | Money display helpers. |
 | `bookingFields.ts` | Category labels, sections and form fields. |
 | `countries.ts`, `currencies.ts` | Static lists. |
-| `types.ts` | API response types. |
+| `types.ts` | API response types, including the live-price fields on slot options. |
+| `aiEnabled.ts` | Stores the AI on/off preference; `useAiEnabled()` hides AI entry points (Companion tab, planner tile, planner and companion screens). Updated by the Privacy switch. |
+| `pushTarget.ts` | Where a tapped push opens (section 11). |
+| `plan.ts` | Plan helpers; `storePrices()` returns no prices until a billing SDK is connected. |
 
 How they fit: screens call `api()` with the token from `useSession()`. Read-heavy screens wrap that call in `loadCached()` so they still render offline. `session.tsx` uses `supabase.ts` when configured and `api.ts` for `/users/me`. The root layout uses `push.ts` after sign-in. Home uses `notify.ts` and `photoSync.ts`. Sharing uses `invite.ts`. Imports and Gmail use `gmail.ts` and `uploadDocument`.
 
@@ -243,7 +246,7 @@ Fonts: a serif stack for titles (set in `ui.tsx`) and SpaceMono loaded in the ro
 ## 11. Notification routing
 
 - Push token registered at `POST /push-tokens`; foreground notifications show as banner and list entry (no sound or badge).
-- Tapping any notification (the response listener in the root layout) calls `router.push('/notifications')`.
+- Tapping a push (the response listener in the root layout) goes to `pushTarget(data)`: `price_changed`, `option_unavailable`, `deadline` and `slot_*` pushes that carry a `travel_space_id` open `/decisions/{travel_space_id}`; everything else opens `/notifications`. The API puts `kind` and, when there is one, `travel_space_id` in the push data.
 - In the inbox, an item marks read (`POST /notifications/{id}/read`) and routes by type:
   - `booking_pending`, `import_needs_review`: `/(tabs)`
   - `booking_import`, `slot_new`, `slot_option`, `slot_decided`, `slot_vote_changed`, `slot_tie`, `slot_not_booked`, `member_joined`: `/(tabs)/trips`
@@ -300,4 +303,6 @@ Run from `apps/mobile`:
 
 Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
 
-*Last reviewed: 2026-12-04 against commit 2d0749b + uncommitted.*
+**PRD v4 cleanup (2026-12-05, uncommitted):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
+
+*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*

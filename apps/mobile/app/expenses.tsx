@@ -320,7 +320,7 @@ export default function ExpensesScreen() {
             </View>
           );
         })}
-        {shown.length === 0 ? <Empty icon="creditcard" title="No expenses yet" body="Add what you spend and it shows up here, by day and category." /> : null}
+        {shown.length === 0 ? <Muted>Categories fill in as you log expenses.</Muted> : null}
       </View>
       <View style={styles.card}>
         <View style={styles.listHead}>

@@ -2,7 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Button, Card, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
+import { Button, Card, Empty, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
+import { useAiEnabled } from '@/lib/aiEnabled';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
@@ -19,6 +20,7 @@ type Brief = {
 export default function PlannerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
+  const aiOn = useAiEnabled();
   const [request, setRequest] = useState('');
   const [brief, setBrief] = useState<Brief | null>(null);
   const [busy, setBusy] = useState<'brief' | 'draft' | null>(null);
@@ -76,6 +78,16 @@ export default function PlannerScreen() {
         ['Interests', brief.interests.join(', ') || 'Not set'],
       ]
     : [];
+
+  if (!aiOn) {
+    return (
+      <Screen>
+        <Title>Plan with AI</Title>
+        <Empty icon="sparkles" title="AI is turned off" body="AI is turned off in Privacy. Turn it on there to use the planner." />
+        <Button label="Open Privacy" tone="quiet" onPress={() => router.push('/privacy')} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>

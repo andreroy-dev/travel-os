@@ -11,7 +11,16 @@ export type PlanInfo = {
 
 export const loadPlan = (token: string) => api<PlanInfo>('/plan', { token });
 
-/** Placeholder prices shown on the paywall until the billing provider is chosen. */
-export const prices = { yearly: 59, monthly: 7.99 } as const;
+/** Localized prices from the App Store or Google Play, already formatted (e.g. "$4.99"). */
+export type StorePrices = { monthly: string | null; yearly: string | null };
+
+/**
+ * Store prices for the paywall. No billing SDK is connected yet, so there are none and the
+ * paywall says "Price shown at checkout" instead of inventing a number. When a billing
+ * provider is added, return its localized product prices here.
+ */
+export function storePrices(): StorePrices {
+  return { monthly: null, yearly: null };
+}
 
 export const gb = (bytes: number) => `${Math.round((bytes / 1024 ** 3) * 10) / 10} GB`;

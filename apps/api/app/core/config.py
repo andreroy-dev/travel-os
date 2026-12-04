@@ -36,6 +36,33 @@ class Settings(BaseSettings):
     # Viator Partner API key (affiliate). The live activity provider stays off while empty.
     viator_api_key: str | None = None
     viator_base_url: str = "https://api.viator.com/partner"
+    # LiteAPI (stays, live rates; booking hands off to the hosted page). Off while empty.
+    liteapi_api_key: str | None = None
+    liteapi_base_url: str = "https://api.liteapi.travel/v3.0"
+    # Optional white-label booking domain from the LiteAPI dashboard, e.g. "trips.example.com".
+    liteapi_booking_domain: str | None = None
+    # Travelpayouts: the API token turns on Aviasales flight prices (cached fares, shown as
+    # "Recent price, check live"); the marker tags every affiliate link. TRS is the project id.
+    travelpayouts_token: str | None = None
+    travelpayouts_marker: str | None = None
+    travelpayouts_trs: str | None = None
+    # Travelpayouts programme ids (the "p" value in a tp.media link), one per partner.
+    # A partner whose id is empty keeps its plain link.
+    tp_program_booking: str | None = None
+    tp_program_agoda: str | None = None
+    tp_program_trip_com: str | None = None
+    tp_program_hostelworld: str | None = None
+    tp_program_omio: str | None = None
+    tp_program_12go: str | None = None
+    tp_program_getyourguide: str | None = None
+    # Google Places API (New) for places and restaurants. Off while empty.
+    google_places_api_key: str | None = None
+    # Price watch: how often (minutes) a price saved on a trip is checked again, and the
+    # smallest change (percent) that is worth telling the group about.
+    price_watch_minutes: int = 60
+    price_watch_min_change_pct: float = 1.0
+    # Per-provider time limit for one search, in seconds.
+    provider_timeout_seconds: float = 10.0
 
     openai_api_key: str | None = None
     openai_model: str = "gpt-4o-mini"

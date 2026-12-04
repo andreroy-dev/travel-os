@@ -44,7 +44,7 @@ def _prefs(session: Session, user_id: uuid.UUID) -> dict:
     return {
         "home_country": row.home_country, "budget_level": row.budget_level, "pace": row.pace,
         "interests": list(row.interests or [])[:8], "travelling_party": row.travelling_party,
-        "group_size": row.group_size,
+        "group_size": row.group_size, "home_currency": row.home_currency,
     }
 
 
@@ -174,6 +174,21 @@ def _slot(session, space, user, title, kind, day, options) -> bool:
     return True
 
 
+def destination_country(session: Session, name: str) -> str | None:
+    """The ISO country of a destination by name, from the destinations table. None when
+    unknown, which lets every provider answer rather than guessing a wrong region."""
+    from sqlalchemy import func, select
+
+    from app.models.entities import Destination
+
+    key = (name or "").split(",")[0].strip().lower()
+    if not key:
+        return None
+    return session.scalar(
+        select(Destination.country_code).where(func.lower(Destination.name) == key, Destination.country_code.is_not(None)).limit(1)
+    )
+
+
 def build_draft(session: Session, user: User, space: TravelSpace, brief_in: dict) -> dict:
     prefs = _prefs(session, user.id)
     brief = validate_brief(brief_in, prefs)
@@ -183,9 +198,11 @@ def build_draft(session: Session, user: User, space: TravelSpace, brief_in: dict
     days = (end - start).days + 1
     currency = None
     created = skipped = 0
+    # Providers are chosen by where the trip goes, never by where the traveller lives.
+    country = destination_country(session, brief["destination"])
     stay_q = ListingQuery(category="stay", query=brief["destination"], destination=brief["destination"],
                           start_date=start, end_date=end, guests=brief["travellers"],
-                          country=prefs.get("home_country"), preferences={"stay_priority": None})
+                          country=country, preferences={"stay_priority": None, "currency": prefs.get("home_currency")})
     if _slot(session, space, user, f"Where to stay in {brief['destination']}", SlotKind.stay, start, _options(stay_q, currency)):
         created += 1
     else:
@@ -193,7 +210,7 @@ def build_draft(session: Session, user: User, space: TravelSpace, brief_in: dict
     for i, theme in enumerate(_themes(session, user.id, brief, days)):
         day = start + timedelta(days=i)
         q = ListingQuery(category="activity", query=brief["destination"], destination=brief["destination"],
-                         start_date=day, end_date=day, guests=brief["travellers"], country=prefs.get("home_country"))
+                         start_date=day, end_date=day, guests=brief["travellers"], country=country)
         title = f"Day {i + 1} ({day.isoformat()}): {theme}"
         if _slot(session, space, user, title, SlotKind.activity, day, _options(q, currency)):
             created += 1

@@ -58,6 +58,9 @@ class RunStats:
     skipped: int = 0
     pushed: int = 0
     purged: int = 0
+    prices_checked: int = 0
+    prices_changed: int = 0
+    deadline_reminders: int = 0
     imported: dict[uuid.UUID, int] = field(default_factory=lambda: defaultdict(int))
     review: dict[uuid.UUID, int] = field(default_factory=lambda: defaultdict(int))
 
@@ -211,7 +214,7 @@ def send_owed_pushes(session: Session, now: datetime) -> int:
     sent = 0
     for note in owed:
         if note.read_at is None:
-            queue_push(session, note.user_id, note.title, note.body, note.kind)
+            queue_push(session, note.user_id, note.title, note.body, note.kind, note.travel_space_id)
             sent += 1
         note.push_at = None
     session.commit()
@@ -223,6 +226,22 @@ def run(session: Session, now: datetime | None = None, everyone: bool = False) -
     stats = sync_due(session, now, everyone)
     stats.pushed = send_owed_pushes(session, now)
     stats.purged = purge_held(session, now)
+    try:
+        from app.services.slots import vote_deadline_reminders
+
+        stats.deadline_reminders = vote_deadline_reminders(session, now.date())
+    except Exception:  # noqa: BLE001
+        log.exception("vote deadline reminders failed")
+        session.rollback()
+    # Keep prices saved on trips current; a failure here never stops the inbox sync.
+    try:
+        from app.services import price_watch
+
+        watch = price_watch.run(session, now)
+        stats.prices_checked, stats.prices_changed = watch.checked, watch.changed
+    except Exception:  # noqa: BLE001
+        log.exception("price watch failed")
+        session.rollback()
     return stats
 
 

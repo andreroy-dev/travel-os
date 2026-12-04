@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
@@ -33,8 +34,8 @@ export function MoneyRow({
         {detail ? <Muted>{detail}</Muted> : null}
       </View>
       <Text style={styles.amount}>{amount}</Text>
-      <PressableScale onPress={remove} style={styles.delete} accessibilityLabel={`Delete ${title}`}>
-        <Text style={styles.deleteLabel}>✕</Text>
+      <PressableScale onPress={remove} style={styles.delete} accessibilityLabel={`Delete ${kind} ${title}`}>
+        <SymbolView name="trash" size={18} tintColor={theme.danger} fallback={<Text style={styles.deleteLabel}>Delete</Text>} />
       </PressableScale>
     </View>
   );
@@ -44,6 +45,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.line },
   title: { color: theme.ink, fontWeight: '600', fontSize: 15 },
   amount: { color: theme.ink, fontWeight: '700' },
-  delete: { width: 32, height: 32, borderRadius: 16, backgroundColor: theme.coralSoft, alignItems: 'center', justifyContent: 'center' },
+  delete: { minWidth: 44, height: 44, paddingHorizontal: 10, borderRadius: 22, borderWidth: 1, borderColor: '#F3C9B8', backgroundColor: theme.coralSoft, alignItems: 'center', justifyContent: 'center' },
   deleteLabel: { color: theme.danger, fontWeight: '800', fontSize: 13 },
 });

@@ -5,6 +5,7 @@ What the app does and how it is built, kept in step with the code.
 - [Architecture](architecture.md), [Data model](data-model.md), [API reference](api-reference.md), [Mobile app](mobile-app.md), [Configuration and operations](configuration-and-operations.md)
 - [Feature pages](features/README.md): one page per feature, usable as source for content
 - [Edit log](EDIT_LOG.md): every change, newest first
+- [Launch plan](launch-plan.md): user journey, AI, gaps against PRD v4, launch phases, AI test plan and the owner's to-do list
 
 ## Keeping the docs current
 Every change updates the affected feature and reference pages, adds a row at the top of the edit log, moves its "Logged through commit" line and refreshes `Last reviewed`. The rule is in the repo's `CLAUDE.md`; run `/travel-os-docs` to catch up on commits not yet logged.

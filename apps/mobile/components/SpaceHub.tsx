@@ -6,7 +6,8 @@ import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 
 import { Appear, PressableScale, SharedTitle } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
-import { Muted, theme } from '@/components/ui';
+import { Button, Muted, theme } from '@/components/ui';
+import { useAiEnabled } from '@/lib/aiEnabled';
 import { prettyDay } from '@/lib/dates';
 import { tap } from '@/lib/haptics';
 import type { Situation, TravelSpace } from '@/lib/types';
@@ -32,9 +33,9 @@ function Progress({ value }: { value: number }) {
 }
 
 /**
- * Top of a Travel Space: who/where/when, live progress, the main actions,
- * and every module of the trip as a tile with its own live count.
- * Rare or destructive actions (edit, merge, archive) live behind the ••• button.
+ * Top of a Travel Space: who/where/when, live progress, two primary actions (add a booking,
+ * import one), the core modules as tiles and the rest behind "More tools".
+ * Less frequent actions (add travel, Gmail sync, edit, invite, merge, archive) live behind •••.
  */
 export function SpaceHub({
   space,
@@ -55,6 +56,8 @@ export function SpaceHub({
 }) {
   const router = useRouter();
   const [more, setMore] = useState(false);
+  const [allTools, setAllTools] = useState(false);
+  const aiOn = useAiEnabled();
   const id = space.id;
   const s = summary ?? {};
   const nights = s.nights;
@@ -81,18 +84,6 @@ export function SpaceHub({
   const spentRow = s.money?.[0];
   const booked = s.booked_costs?.[0];
   const openNights = (nights?.gaps ?? []).reduce((sum, gap) => sum + gap.nights, 0);
-
-  const actions: { label: string; icon: SFSymbol; onPress: () => void; busy?: boolean }[] = [
-    { label: 'Add booking', icon: 'plus', onPress: () => go(`/new-booking?space=${id}`) },
-    { label: 'Import', icon: 'tray.and.arrow.down', onPress: () => go(`/import-confirmation?space=${id}`) },
-    { label: 'Add travel', icon: 'tram.fill', onPress: () => go(`/add-journey?spaceId=${id}`) },
-    {
-      label: syncing ? 'Syncing…' : gmail === 'connected' ? 'Sync Gmail' : 'Gmail',
-      icon: 'envelope.fill',
-      onPress: () => (gmail === 'connected' ? onSync() : go('/gmail')),
-      busy: syncing,
-    },
-  ];
 
   const isGroup = Boolean(space.is_group);
   const groupOnly = ['ledger', 'people', 'decisions', 'activity'];
@@ -148,7 +139,13 @@ export function SpaceHub({
       onPress: () => router.push({ pathname: '/living/[id]', params: { id } }),
     },
   ];
-  const tiles = allTiles.filter((t) => isGroup || !groupOnly.includes(t.key));
+  // The core of a trip first; the rest stays one tap away so the screen is not a wall of tiles.
+  const core = ['decisions', 'money', 'ledger', 'planner', 'map', 'docs'];
+  const available = allTiles.filter((t) => (isGroup || !groupOnly.includes(t.key)) && (aiOn || t.key !== 'planner'));
+  const primaryTiles = available.filter((t) => core.includes(t.key)).sort((a, b) => core.indexOf(a.key) - core.indexOf(b.key));
+  const extraTiles = available.filter((t) => !core.includes(t.key));
+  const tiles = allTools ? [...primaryTiles, ...extraTiles] : primaryTiles;
+  const gmailLabel = syncing ? 'Syncing Gmail…' : gmail === 'connected' ? 'Sync Gmail now' : 'Connect Gmail';
 
   return (
     <View style={{ gap: 16 }}>
@@ -215,18 +212,16 @@ export function SpaceHub({
         </View>
       ) : null}
 
-      <View style={styles.actions}>
-        {actions.map((action) => (
-          <PressableScale key={action.label} onPress={action.onPress} disabled={action.busy} style={styles.action}>
-            <View style={styles.actionIcon}>
-              <Icon name={action.icon} color={theme.moss} />
-            </View>
-            <Text style={styles.actionLabel} numberOfLines={1}>
-              {action.label}
-            </Text>
-          </PressableScale>
-        ))}
-      </View>
+      {!archived ? (
+        <View style={styles.actions}>
+          <View style={{ flex: 1 }}>
+            <Button label="Add booking" onPress={() => go(`/new-booking?space=${id}`)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button label="Import" tone="quiet" onPress={() => go(`/import-confirmation?space=${id}`)} />
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.grid}>
         {tiles.map((tile, index) => (
@@ -245,10 +240,25 @@ export function SpaceHub({
           </View>
         ))}
       </View>
+      {extraTiles.length ? (
+        <PressableScale
+          onPress={() => {
+            tap();
+            setAllTools((v) => !v);
+          }}
+          style={styles.moreTools}
+          accessibilityLabel={allTools ? 'Show fewer tools' : 'Show more tools'}>
+          <Text style={styles.moreToolsText}>
+            {allTools ? 'Fewer tools' : `More tools · ${extraTiles.map((t) => t.label).join(', ')}`}
+          </Text>
+        </PressableScale>
+      ) : null}
 
       <Sheet visible={more} title={space.title} onClose={() => setMore(false)}>
         {(
           [
+            ['Add travel between places', 'tram.fill', () => go(`/add-journey?spaceId=${id}`)],
+            [gmailLabel, 'envelope.fill', () => (gmail === 'connected' ? (syncing ? undefined : onSync()) : go('/gmail'))],
             ['Edit name, dates and destination', 'pencil', () => go(`/new-space?id=${id}`)],
             [isGroup ? 'Invite people' : 'Make it a group trip and invite people', 'person.badge.plus', () => go(`/people/${id}`)],
             ['Merge another space into this one', 'arrow.triangle.merge', () => go(`/merge-space?id=${id}`)],
@@ -303,10 +313,9 @@ const styles = StyleSheet.create({
   archived: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 6 },
   restore: { alignSelf: 'flex-start', backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 4 },
   restoreText: { color: '#fff', fontWeight: '700' },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  action: { flex: 1, alignItems: 'center', gap: 6 },
-  actionIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.line },
-  actionLabel: { color: theme.ink, fontSize: 12, fontWeight: '600' },
+  actions: { flexDirection: 'row', gap: 10 },
+  moreTools: { minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center', backgroundColor: '#fff' },
+  moreToolsText: { color: theme.moss, fontSize: 14, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
   cell: { width: '50%', padding: 5 },
   tile: { backgroundColor: '#fff', borderRadius: 20, padding: 14, gap: 6, minHeight: 116, borderWidth: 1, borderColor: theme.line },

@@ -294,6 +294,18 @@ export type SlotOption = {
   breakfast_included?: boolean | null;
   rating?: number | string | null;
   score?: number | null;
+  provider_id?: string | null;
+  details?: Record<string, unknown> | null;
+  /** The price before the last change the price watch saw (only set when it differs). */
+  price_previous?: number | string | null;
+  /** When the price watch last checked this option with its provider. */
+  price_checked_at?: string | null;
+  /** "available" or "unavailable" once checked; null for hand-added options. */
+  availability?: string | null;
+  /** True when the price is re-checked with the provider (a live listing). */
+  live_price?: boolean;
+  /** How to read the price, e.g. "Recent price, check live" for cached fares. */
+  price_label?: string | null;
   suggested_by: string | null;
   votes: number;
   leading: boolean;

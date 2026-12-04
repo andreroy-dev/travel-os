@@ -9,7 +9,7 @@
 
 ## How it works
 1. `POST /ai/chat` takes `message` (1 to 4000 characters), optional `travel_space_id` and `conversation_id`.
-2. If a trip is given, the caller must be its owner (otherwise 404 "Travel Space not found."). Trip members who are not the owner cannot chat about a trip.
+2. If a trip is given, the caller must be a member of it with any role (`role_in_space`; otherwise 404 "Travel Space not found."). Since 2026-12-05 every trip member can use the Companion, not only the owner. Bookings in context stay limited to the caller's own.
 3. A conversation is reused if `conversation_id` is given (it must belong to the caller, else 404 "Conversation not found."), otherwise a new one is created. Both messages are stored with each turn.
 4. **Context** is built from the caller's records: today (UTC date), the dashboard mode, trip title, status, kind and dates, open stay gaps, saved places, home currency and travel profile (language, budget level, interests, food, stays, accessibility notes), bookings, itinerary items, this month's logged spend by currency, local services, memory photo captions and journal notes. Without a trip, the focus trip is the one the dashboard picks; money, services, photos and notes are empty unless a trip is in focus.
 5. **Command handling** (`command_reply`) runs first, without a model. It recognizes stay phrases ("add a stay", "I'm staying", "staying with", "fill the gap"), "save place" / "remember place", and "add" / "plan" with a date (`YYYY-MM-DD` or "tomorrow"). It returns a reply and a `proposal` of kind `add_stay`, `save_place` or `add_plan`. A date outside the trip's dates gets "That date is outside this trip, so I didn't add it." with no proposal. Stay proposals use the first open gap.
@@ -19,7 +19,7 @@
 9. **Confirming** is done by the app, not by the chat endpoint: it calls `POST /stays`, `POST /itinerary/plans` or `POST /saved-places` with the proposal's values. Those routes apply the normal trip role rules.
 
 Known gaps:
-- The context and the chat are owner-only; a trip member cannot use the Companion on a shared trip, and bookings in context are filtered by the caller's own user id.
+- Bookings in context are filtered by the caller's own user id, so a member sees answers about their own bookings, not other members' private ones.
 - "Today" in the context is the UTC date, not the user's time zone, so "today" and "tomorrow" can be a day off near midnight for users far from UTC (see [Time zones](time-zones.md)).
 - A stay proposal always targets the first open gap. The conversation history is stored but not sent back to the model, so each question is answered alone.
 - Chat history is not shown again when the app is reopened (the screen keeps turns in memory only).
@@ -28,14 +28,14 @@ Known gaps:
 - There is no usage screen in the app yet (`GET /ai/usage` exists). The spend cap is per user, not per account across users, and uses built-in prices that may drift from the vendor's. Only OpenAI is wired; the cheap model is the default and there is no per-task model choice yet.
 
 ## Screens and components
-- `apps/mobile/app/(tabs)/companion.tsx`: chat screen with trip chips, three suggestion chips, the confirm card and the message box.
+- `apps/mobile/app/(tabs)/companion.tsx`: chat screen with trip chips, three suggestion chips, the confirm card and the message box. Hidden when AI is off (`lib/aiEnabled.ts`).
 
 ## API
 All paths are under `/api/v1`.
 
 | Method | Path | Purpose | Who may call |
 |---|---|---|---|
-| POST | `/ai/chat` | Ask a question or request a proposed change | Signed-in user (trip owner for a trip) |
+| POST | `/ai/chat` | Ask a question or request a proposed change | Signed-in user (any member for a trip) |
 | POST | `/stays`, `/itinerary/plans`, `/saved-places` | Used by the app to save a confirmed proposal | Trip editors and owner |
 
 ## Data
@@ -55,6 +55,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 - `apps/api/tests/test_gateway.py`: kill switch and missing key, token and cost logging, daily, monthly and spend caps, fallback model, errors not counted, usage endpoint.
 
 ## History
+- (uncommitted) 2026-12-05 Open to every trip member, not only the owner.
 - 2026-12-04 Model gateway (PRD v4 A8): all model calls go through `services/gateway.py` with usage logging, monthly and spend caps, kill switch and fallback (migration a9c3e5b7d1f2).
 - `0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.`
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
@@ -63,4 +64,4 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-04 against commit 0d2b7e0 + uncommitted.*
+*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*

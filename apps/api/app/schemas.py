@@ -688,6 +688,12 @@ class InventoryOut(BaseModel):
     providers: list[str]
     listings: list[dict]
     cards: list[dict] = []
+    # Live providers that failed or timed out in this search (id -> reason), and those asked.
+    errors: dict[str, str] = {}
+    searched: list[str] = []
+    # The search as the server ran it; send it back with a listing saved to a trip so the
+    # price can be checked again later.
+    query: dict = {}
 
 
 def reject_large_details(details: dict | None) -> None:

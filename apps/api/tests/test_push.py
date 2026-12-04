@@ -44,3 +44,20 @@ def test_push_failure_never_raises(monkeypatch):
 
     monkeypatch.setattr(push.httpx, "post", boom)
     push.send_messages([{"to": "ExponentPushToken[x]", "title": "t", "body": "b"}])
+
+
+def test_push_data_carries_trip_id(monkeypatch):
+    import uuid
+
+    client, headers = _setup("pushtrip@example.com")
+    client.post("/api/v1/push-tokens", json={"token": "ExponentPushToken[trip]", "platform": "ios"}, headers=headers)
+    sent = []
+    monkeypatch.setattr(push, "send_messages", lambda messages: sent.extend(messages))
+    space = uuid.uuid4()
+    with Session(get_engine()) as s:
+        uid = s.scalar(select(User.id).where(User.email == "pushtrip@example.com"))
+        push.queue_push(s, uid, "Price dropped", "Now 120", "price_changed", space)
+        push.queue_push(s, uid, "Imported", "A stay", "booking_import")
+        s.commit()
+    assert sent[0]["data"] == {"kind": "price_changed", "travel_space_id": str(space)}
+    assert sent[1]["data"] == {"kind": "booking_import"}

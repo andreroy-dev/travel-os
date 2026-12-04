@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/motion';
-import { Button, ErrorNote, Muted, Screen, theme } from '@/components/ui';
+import { Button, DangerButton, ErrorNote, Muted, Screen, theme } from '@/components/ui';
+import { Sheet } from '@/components/Sheet';
 import { FixDates } from '@/components/FixDates';
 import { BookingReviews } from '@/components/BookingReviews';
 import { TripSuggestions } from '@/components/TripSuggestions';
@@ -82,6 +83,8 @@ export default function SpaceDetailScreen() {
   const [day, setDay] = useState<string | null>(null);
   const [month, setMonth] = useState<string | null>(null);
   const [searchGap, setSearchGap] = useState<StayGap | null>(null);
+  // The itinerary row whose details are open (plans and journeys; bookings open their own screen).
+  const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [gmail, setGmail] = useState<string>('disconnected');
@@ -382,9 +385,9 @@ export default function SpaceDetailScreen() {
                     key={item.id}
                     onPress={() => {
                       if (item.booking_id) router.push({ pathname: '/bookings/[id]', params: { id: item.booking_id } });
-                      else if (item.journey_id) void removeJourney(item);
-                      else void removePlan(item);
+                      else setOpenItem(item);
                     }}
+                    accessibilityLabel={`${item.title}, open details`}
                     style={styles.slot}>
                     <Text style={styles.slotTime}>{clockLabel(item.starts_at, item.timezone) || '—'}</Text>
                     <View style={styles.rail}>
@@ -402,9 +405,7 @@ export default function SpaceDetailScreen() {
                             {item.booking_id ? 'Booked' : item.status === 'confirmed' ? 'Confirmed' : 'Proposed'}
                           </Text>
                         </View>
-                        {item.journey_id || (!item.booking_id && item.status === 'planned') ? (
-                          <Text style={styles.tagHint}>Tap to remove</Text>
-                        ) : null}
+                        <Text style={styles.tagHint}>{item.booking_id ? 'Open booking ›' : 'Details ›'}</Text>
                       </View>
                     </View>
                   </PressableScale>
@@ -521,6 +522,45 @@ export default function SpaceDetailScreen() {
           onClose={() => setSearchGap(null)}
         />
       ) : null}
+      <Sheet visible={openItem != null} title={openItem?.title ?? ''} onClose={() => setOpenItem(null)}>
+        {openItem ? (
+          <View style={{ gap: 10 }}>
+            <Muted>
+              {[
+                openItem.kind === 'accommodation' ? 'Check-in' : openItem.kind.replaceAll('_', ' '),
+                openItem.starts_on ? prettyDay(openItem.starts_on) : null,
+                clockLabel(openItem.starts_at, openItem.timezone) || null,
+                openItem.location_label,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Muted>
+            <Muted>
+              {openItem.journey_id
+                ? 'Travel you added between two places. No booking is attached.'
+                : openItem.status === 'confirmed'
+                  ? 'Confirmed plan. No booking is attached.'
+                  : 'Proposed plan. Nothing is booked yet.'}
+            </Muted>
+            {openItem.location_label ? (
+              <Button label="Show on map" tone="quiet" onPress={() => {
+                setOpenItem(null);
+                router.push(`/map?space=${id}` as '/map');
+              }} />
+            ) : null}
+            <DangerButton
+              label={openItem.journey_id ? 'Remove journey' : 'Remove plan'}
+              accessibilityLabel={`Remove ${openItem.title} from the itinerary`}
+              onPress={() => {
+                const item = openItem;
+                setOpenItem(null);
+                if (item.journey_id) void removeJourney(item);
+                else void removePlan(item);
+              }}
+            />
+          </View>
+        ) : null}
+      </Sheet>
       {loaded && tab === 'Calendar' && !(space?.start_date && space.end_date) ? (
         <Muted>Add start and end dates to this space to see a calendar.</Muted>
       ) : null}

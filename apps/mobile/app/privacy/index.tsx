@@ -4,6 +4,7 @@ import { Linking, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
+import { setAiEnabled } from '@/lib/aiEnabled';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
@@ -20,7 +21,10 @@ export default function PrivacyScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!token) return;
-      api<Preferences>('/preferences', { token }).then((p) => setAi(p.ai_enabled !== false)).catch(() => undefined);
+      api<Preferences>('/preferences', { token }).then((p) => {
+        setAi(p.ai_enabled !== false);
+        setAiEnabled(p.ai_enabled !== false);
+      }).catch(() => undefined);
     }, [token]),
   );
 
@@ -29,6 +33,7 @@ export default function PrivacyScreen() {
     setAi(next);
     try {
       await api('/preferences', { method: 'PUT', token, body: { ai_enabled: next } });
+      setAiEnabled(next);
     } catch (err) {
       setAi(!next);
       setError(err instanceof ApiError ? err.message : 'That did not save.');

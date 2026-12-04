@@ -1,8 +1,9 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Card, ErrorNote, Muted, Screen, theme } from '@/components/ui';
+import { Button, Card, Empty, ErrorNote, Muted, Screen, theme } from '@/components/ui';
+import { useAiEnabled } from '@/lib/aiEnabled';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
@@ -20,6 +21,7 @@ type Turn = { role: 'user' | 'assistant'; content: string; proposal?: Proposal |
 
 export default function CompanionScreen() {
   const { token } = useSession();
+  const aiOn = useAiEnabled();
   const [draft, setDraft] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -107,6 +109,16 @@ export default function CompanionScreen() {
   }
 
   const space = spaces.find((item) => item.id === spaceId);
+
+  if (!aiOn) {
+    return (
+      <Screen safeTop>
+        <Text style={styles.heading}>Travel Companion</Text>
+        <Empty icon="sparkles" title="AI is turned off" body="AI is turned off in Privacy. Turn it on there to chat with the companion." />
+        <Button label="Open Privacy" tone="quiet" onPress={() => router.push('/privacy')} />
+      </Screen>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

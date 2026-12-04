@@ -99,6 +99,35 @@ def notify_members(
             notify(session, uid, kind, title, body, space.id)
 
 
+def vote_deadline_reminders(session: Session, today: date) -> int:
+    """The day before a vote closes, nudge each voter who has not voted yet. Sent once."""
+    from datetime import timedelta
+
+    from app.models.entities import Notification
+
+    sent = 0
+    due = session.scalars(
+        select(Slot).where(Slot.status == SlotStatus.open, Slot.deadline == today + timedelta(days=1))
+    ).all()
+    for slot in due:
+        space = session.get(TravelSpace, slot.travel_space_id)
+        if space is None:
+            continue
+        voted = {v.user_id for v in session.scalars(select(SlotVote).where(SlotVote.slot_id == slot.id))}
+        body = f"{space.title}: voting on {slot.title} closes tomorrow."
+        for uid in voter_ids(session, space) - voted:
+            already = session.scalar(
+                select(Notification.id).where(
+                    Notification.user_id == uid, Notification.kind == "deadline", Notification.body == body
+                )
+            )
+            if already is None:
+                notify(session, uid, "deadline", "Vote closes tomorrow", body, space.id)
+                sent += 1
+    session.commit()
+    return sent
+
+
 def slot_reminders(session: Session, user_id: UUID, today: date) -> list[dict]:
     """Owner nudges: decided slots still not booked, and ties waiting on the owner."""
     notes: list[dict] = []

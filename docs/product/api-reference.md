@@ -201,7 +201,7 @@ Provider search and saved listings. Travel OS does not book; opening a listing l
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/inventory/search` | Search provider listings. | Signed-in user | query `q`, `category` (stay, activity, flight, ground, place, event; `accommodation` still accepted), `country`, `start`, `end`, `guests`, `origin`, `sort` (best, price, rating) | `InventoryOut`: `providers[]`, `listings[]` (ranked, normalised), `cards[]` (link-provider cards with a pre-filled URL and disclosure) |
+| GET | `/api/v1/inventory/search` | Search provider listings. | Signed-in user | query `q`, `category` (stay, activity, flight, ground, place, event; `accommodation` still accepted), `country`, `start`, `end`, `guests`, `origin`, `sort` (best, price, rating), `currency` (defaults to the caller's home currency, else USD) | `InventoryOut`: `providers[]`, `listings[]` (ranked, normalised), `cards[]` (link-provider cards with a pre-filled URL and disclosure), `errors{}` (live provider id to reason), `searched[]` (live providers asked), `query` (the search as run; send back as `listing_query` when suggesting) |
 | GET | `/api/v1/saved-listings` | List your saved listings. | Signed-in user | none | `SavedListingOut[]`: `id, name, url, category, travel_space_id, notes` |
 | POST | `/api/v1/saved-listings` | Save a listing. | Signed-in user | `SavedListingIn`: `name, url (8-500), category = "accommodation", travel_space_id?, notes? (max 500)` | `SavedListingOut` (201) |
 | POST | `/api/v1/saved-listings/{listing_id}/open` | Log a click and get the provider URL. | Listing owner (or trip member if filed to a trip) | none | `{url, disclosure}` |
@@ -326,7 +326,7 @@ Invites, and shared decisions (slots with options and votes). Source: `routes/sl
 | POST | `/api/v1/invites/{token}/accept` | Join the trip as a viewer. Existing members get their current role back unchanged. | Signed-in user holding the token | none | `AcceptOut`: `travel_space_id, role` |
 | POST | `/api/v1/travel-spaces/{space_id}/slots` | Create a decision slot. | Trip contributor or above | `SlotIn`: `title (1-160), kind = other, day?, deadline?` | `SlotOut` (201) |
 | GET | `/api/v1/travel-spaces/{space_id}/slots` | List slots. | Trip viewer | none | `SlotOut[]`: `id, travel_space_id, title, kind, day, deadline, status, label, options[], my_vote, voters, voted, tie, decided_option_id, booking_id` |
-| POST | `/api/v1/slots/{slot_id}/options` | Suggest an option. | Trip contributor or above | `OptionIn`: `title, notes?, estimated_cost?, currency? (max 3), free_cancellation?, breakfast_included?, rating? (0-10), provider?, url? (http/https)` | `SlotOut` (201); options carry `id, title, notes, estimated_cost, currency, provider, url, price_observed_at, suggested_by, votes, leading, chosen` |
+| POST | `/api/v1/slots/{slot_id}/options` | Suggest an option. | Trip contributor or above | `OptionIn`: `title, notes?, estimated_cost?, currency? (max 3), free_cancellation?, breakfast_included?, rating? (0-10), provider?, url? (http/https), provider_id?, external_id?, listing_query?, details?` | `SlotOut` (201); options carry `id, title, notes, estimated_cost, currency, provider, url, price_observed_at, suggested_by, votes, leading, chosen, provider_id, details, price_previous, price_checked_at, availability, live_price, price_label` |
 | POST | `/api/v1/travel-spaces/{space_id}/suggest` | Put a Discover listing on a trip as an option; reuses an open decision of that kind and title, else opens one. | Trip contributor or above | `SuggestIn`: `OptionIn` plus `kind` (default stay), `slot_id?`, `decision_title?` | `SlotOut` (201) |
 | GET | `/api/v1/slots/{slot_id}/compare?sort=best\|price\|cancellation` | Options ranked with a 0-100 score. | Trip viewer | none | `CompareOut`: `slot_id, sort, options[] (with score), explanation, disclosure` |
 | POST | `/api/v1/slots/{slot_id}/vote` | Vote for an option. | Trip contributor or above | `{option_id}` | `SlotOut` |
@@ -334,6 +334,7 @@ Invites, and shared decisions (slots with options and votes). Source: `routes/sl
 | POST | `/api/v1/slots/{slot_id}/reopen` | Reopen a closed slot. | Trip owner | none | `SlotOut` |
 | GET | `/api/v1/slots/{slot_id}/bookable` | The trip's bookings that can be linked to this decision (not cancelled, not linked to another decision), likely matches by kind first. | Trip editor or above | none | list of `{id, category, provider, confirmation_reference, starts_at, ends_at, location_label, price_amount, price_currency, likely}` |
 | POST | `/api/v1/slots/{slot_id}/book` | Link the decided slot to a booking. | Trip editor or above | `{booking_id}` | `SlotOut` |
+| POST | `/api/v1/slot-options/{option_id}/refresh-price` | Re-check a live option's price now (a check in the last 120 s is reused). 409 for a hand-added option or a booked decision, 503 provider off, 502 provider unreachable. | Trip viewer or above | none | `SlotOut` |
 
 ## ledger
 
@@ -380,7 +381,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*
+*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*
 
 ## Booking return loop
 

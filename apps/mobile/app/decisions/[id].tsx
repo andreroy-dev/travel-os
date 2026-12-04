@@ -5,15 +5,37 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { BookingPicker, type Bookable } from '@/components/BookingPicker';
 import { PressableScale, TallyBar } from '@/components/motion';
 import { ReturnLoop } from '@/components/ReturnLoop';
-import { Button, Card, Chip, Empty, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
-import { api } from '@/lib/api';
+import { Badge, Button, Card, Chip, Empty, ErrorNote, Field, LinkButton, Muted, Screen, Title, theme, timeAgo } from '@/components/ui';
+import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
-import { tap } from '@/lib/haptics';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
-import type { Member, Slot } from '@/lib/types';
+import type { Member, Slot, SlotOption } from '@/lib/types';
 
 const KINDS = ['stay', 'transport', 'activity', 'restaurant', 'other'];
+
+function money(amount: number | string | null | undefined, currency: string | null | undefined): string | null {
+  if (amount == null || amount === '') return null;
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return null;
+  const text = n.toLocaleString(undefined, { maximumFractionDigits: n % 1 === 0 ? 0 : 2 });
+  return currency ? `${currency} ${text}` : text;
+}
+
+/** "was EUR 120 · checked 5 min ago" when the price moved; "checked 5 min ago" otherwise. */
+function priceHistory(opt: SlotOption): string | null {
+  const checked = timeAgo(opt.price_checked_at);
+  const was = money(opt.price_previous, opt.currency);
+  const moved = was != null && Number(opt.price_previous) !== Number(opt.estimated_cost);
+  const parts = [moved ? `was ${was}` : null, checked ? `checked ${checked}` : null].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+const REFRESH_ERRORS: Record<number, string> = {
+  409: "This price can't be checked automatically.",
+  502: "Couldn't reach the provider. Try again in a moment.",
+  503: "The provider isn't available right now. Try again later.",
+};
 
 export default function DecisionsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -73,6 +95,20 @@ export default function DecisionsScreen() {
     } catch {
       setError(fail);
       return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function refreshPrice(opt: SlotOption) {
+    setBusy(`p${opt.id}`);
+    setError(null);
+    try {
+      await api(`/slot-options/${opt.id}/refresh-price`, { method: 'POST', token, body: {} });
+      await load();
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : 0;
+      setError(status === 409 && e instanceof ApiError && e.message ? e.message : (REFRESH_ERRORS[status] ?? 'Could not refresh the price.'));
     } finally {
       setBusy(null);
     }
@@ -139,43 +175,55 @@ export default function DecisionsScreen() {
 
           {slot.options.map((opt) => {
             const mine = slot.my_vote === opt.id;
+            const price = money(opt.estimated_cost, opt.currency);
+            const history = priceHistory(opt);
+            const unavailable = opt.availability === 'unavailable';
+            const voteOpen = canVote && slot.status === 'open';
             return (
-              <PressableScale
-                key={opt.id}
-                onPress={() => {
-                  if (!canVote || slot.status === 'booked') return;
-                  tap();
-                  void run(`v${opt.id}`, `/slots/${slot.id}/vote`, { option_id: opt.id }, 'Could not record your vote.');
-                }}>
-                <View style={[styles.option, mine && styles.mine, opt.chosen && styles.chosen]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.optName}>
-                      {opt.title}
-                      {opt.chosen ? ' ✓' : opt.leading ? ' · leading' : ''}
-                    </Text>
-                    <Muted>
-                      {[
-                        opt.estimated_cost != null ? `${opt.currency ?? ''} ${opt.estimated_cost}`.trim() : null,
-                        opt.provider ? `via ${opt.provider}` : null,
-                        opt.price_observed_at ? `price seen ${prettyDay(opt.price_observed_at.slice(0, 10))}` : null,
-                        opt.suggested_by ? `by ${opt.suggested_by}` : null,
-                        mine ? 'your vote' : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Muted>
-                    <View style={{ marginTop: 6 }}>
-                      <TallyBar fraction={slot.voters ? opt.votes / slot.voters : 0} leading={!!opt.leading} />
-                    </View>
-                  </View>
-                  {opt.url ? (
-                    <Text style={styles.link} onPress={() => void openProvider(slot.id, opt.id, opt.url!)}>
-                      Open
-                    </Text>
-                  ) : null}
-                  <Text style={styles.count}>{opt.votes}</Text>
+              <View key={opt.id} style={[styles.option, mine && styles.mine, opt.chosen && styles.chosen, unavailable && styles.unavailable]}>
+                <View style={styles.optHead}>
+                  <Text style={[styles.optName, { flex: 1 }]}>
+                    {opt.title}
+                    {opt.chosen ? ' ✓' : opt.leading ? ' · leading' : ''}
+                  </Text>
+                  {unavailable ? <Badge label="Unavailable" tone="danger" /> : null}
+                  <Text style={styles.count} accessibilityLabel={`${opt.votes} vote${opt.votes === 1 ? '' : 's'}`}>{opt.votes}</Text>
                 </View>
-              </PressableScale>
+                {price ? (
+                  <Text style={styles.price}>
+                    {price}
+                    {opt.price_label ? <Text style={styles.priceLabel}>{`  ${opt.price_label}`}</Text> : null}
+                  </Text>
+                ) : null}
+                {history ? <Text style={styles.history}>{history}</Text> : null}
+                <Muted>
+                  {[
+                    opt.provider ? `via ${opt.provider}` : null,
+                    !opt.price_checked_at && opt.price_observed_at ? `price seen ${prettyDay(opt.price_observed_at.slice(0, 10))}` : null,
+                    opt.suggested_by ? `by ${opt.suggested_by}` : null,
+                    mine ? 'your vote' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Muted>
+                <TallyBar fraction={slot.voters ? opt.votes / slot.voters : 0} leading={!!opt.leading} />
+                <View style={styles.optActions}>
+                  {voteOpen ? (
+                    <Button
+                      label={mine ? 'Your vote' : 'Vote'}
+                      tone={mine ? 'primary' : 'quiet'}
+                      busy={busy === `v${opt.id}`}
+                      onPress={() => void run(`v${opt.id}`, `/slots/${slot.id}/vote`, { option_id: opt.id }, 'Could not record your vote.')}
+                    />
+                  ) : null}
+                  {opt.url ? (
+                    <LinkButton label={`Open ${opt.provider ?? 'link'}`} onPress={() => void openProvider(slot.id, opt.id, opt.url!)} />
+                  ) : null}
+                  {opt.live_price && slot.status !== 'booked' ? (
+                    <LinkButton label="Refresh price" busy={busy === `p${opt.id}`} onPress={() => void refreshPrice(opt)} />
+                  ) : null}
+                </View>
+              </View>
             );
           })}
 
@@ -190,8 +238,12 @@ export default function DecisionsScreen() {
                 <Field label="Estimated cost (optional)" value={optCost} onChangeText={setOptCost} keyboardType="decimal-pad" />
                 <Field label="Rating out of 10 (optional)" value={optRating} onChangeText={setOptRating} keyboardType="decimal-pad" />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Text style={[styles.toggle, optCancel && styles.toggleOn]} onPress={() => setOptCancel(!optCancel)}>Free cancellation</Text>
-                  <Text style={[styles.toggle, optBreakfast && styles.toggleOn]} onPress={() => setOptBreakfast(!optBreakfast)}>Breakfast</Text>
+                  <PressableScale onPress={() => setOptCancel(!optCancel)} accessibilityLabel="Free cancellation" style={[styles.toggle, optCancel && styles.toggleOn]}>
+                    <Text style={[styles.toggleText, optCancel && styles.toggleTextOn]}>Free cancellation</Text>
+                  </PressableScale>
+                  <PressableScale onPress={() => setOptBreakfast(!optBreakfast)} accessibilityLabel="Breakfast included" style={[styles.toggle, optBreakfast && styles.toggleOn]}>
+                    <Text style={[styles.toggleText, optBreakfast && styles.toggleTextOn]}>Breakfast</Text>
+                  </PressableScale>
                 </View>
                 <Button label="Add option" busy={busy === `o${slot.id}`} onPress={() => void addOption(slot)} />
               </View>
@@ -229,7 +281,7 @@ export default function DecisionsScreen() {
           <Field label="What needs deciding?" value={title} onChangeText={setTitle} placeholder="Where do we stay in Lisbon?" />
           <View style={styles.kinds}>
             {KINDS.map((k) => (
-              <PressableScale key={k} onPress={() => setKind(k)}>
+              <PressableScale key={k} onPress={() => setKind(k)} accessibilityLabel={`Kind: ${k}`}>
                 <View style={[styles.pick, kind === k && styles.picked]}>
                   <Text style={[styles.pickText, kind === k && { color: '#fff' }]}>{k}</Text>
                 </View>
@@ -244,19 +296,26 @@ export default function DecisionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  link: { color: theme.moss, fontWeight: '700', marginRight: 12 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   name: { color: theme.ink, fontSize: 17, fontWeight: '700', flexShrink: 1 },
   warn: { color: theme.danger, fontWeight: '600' },
-  toggle: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, color: theme.ink, fontWeight: '600', overflow: 'hidden' },
-  toggleOn: { backgroundColor: theme.mossSoft, borderColor: theme.moss, color: theme.mossDeep },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: theme.line, borderRadius: 14, padding: 12 },
+  toggle: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
+  toggleOn: { backgroundColor: theme.mossSoft, borderColor: theme.moss },
+  toggleText: { color: theme.ink, fontWeight: '600' },
+  toggleTextOn: { color: theme.mossDeep },
+  option: { gap: 6, borderWidth: 1, borderColor: theme.line, borderRadius: 14, padding: 12 },
+  optHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  optActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 4 },
+  unavailable: { opacity: 0.7 },
+  price: { color: theme.ink, fontSize: 17, fontWeight: '700' },
+  priceLabel: { color: theme.muted, fontSize: 13, fontWeight: '600' },
+  history: { color: theme.muted, fontSize: 13 },
   mine: { borderColor: theme.moss, backgroundColor: theme.mossSoft },
   chosen: { borderColor: theme.mossDeep, borderWidth: 2 },
   optName: { color: theme.ink, fontWeight: '700' },
   count: { color: theme.ink, fontSize: 20, fontWeight: '700' },
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pick: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  pick: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
   picked: { backgroundColor: theme.moss, borderColor: theme.moss },
   pickText: { color: theme.ink, fontWeight: '600', textTransform: 'capitalize' },
 });

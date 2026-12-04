@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { DateField, dateFromIso, isoDate } from '@/components/DateField';
 import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
-import { Button, Card, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { Button, Card, DangerButton, Empty, ErrorNote, Field, LinkButton, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { enqueue, newKey } from '@/lib/outbox';
 import { confirmAction } from '@/lib/confirm';
@@ -396,12 +396,14 @@ export default function LedgerScreen() {
                 <Text style={styles.notIn}>You have not been added to this expense. You don&apos;t need to split it, but it still shows for you.</Text>
               )}
               {e.can_delete ? (
-                <Pressable
+                <DangerButton
+                  compact
+                  label="Delete expense"
+                  accessibilityLabel={`Delete expense ${e.name}`}
                   onPress={async () => {
                     if (await confirmAction('Delete expense', `Remove ${e.name}?`, 'Delete')) await call('DELETE', `/ledger/expenses/${e.id}`);
-                  }}>
-                  <Text style={styles.link}>Delete</Text>
-                </Pressable>
+                  }}
+                />
               ) : null}
             </View>
           ))}
@@ -423,13 +425,14 @@ export default function LedgerScreen() {
                   </View>
                   <Muted>{prettyDay(p.paid_on)}</Muted>
                   {p.can_delete ? (
-                    <Pressable
+                    <LinkButton
+                      label="Undo payment"
+                      tone="danger"
                       onPress={async () => {
                         if (await confirmAction('Undo payment', 'Remove this payment? The balance comes back.', 'Remove'))
                           await call('DELETE', `/ledger/payments/${p.id}`);
-                      }}>
-                      <Text style={styles.link}>Undo</Text>
-                    </Pressable>
+                      }}
+                    />
                   ) : null}
                 </View>
               ))}

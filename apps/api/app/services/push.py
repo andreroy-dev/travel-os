@@ -21,15 +21,23 @@ _QUEUE_KEY = "pending_push"
 HOLD_KEY = "hold_push"
 
 
-def queue_push(session: Session, user_id: uuid.UUID, title: str, body: str, kind: str) -> None:
-    """Queue a push for after commit. Skipped while the session holds pushes (nightly sync)."""
+def queue_push(
+    session: Session, user_id: uuid.UUID, title: str, body: str, kind: str, travel_space_id: uuid.UUID | None = None
+) -> None:
+    """Queue a push for after commit. Skipped while the session holds pushes (nightly sync).
+
+    The push data carries the kind and, when there is one, the trip id, so the app can open the right screen.
+    """
     if not get_settings().push_enabled or session.info.get(HOLD_KEY):
         return
     tokens = session.scalars(select(PushToken.token).where(PushToken.user_id == user_id)).all()
     queue = session.info.setdefault(_QUEUE_KEY, [])
+    data = {"kind": kind}
+    if travel_space_id is not None:
+        data["travel_space_id"] = str(travel_space_id)
     for token in tokens:
         if token.startswith(("ExponentPushToken[", "ExpoPushToken[")):
-            queue.append({"to": token, "title": title, "body": body, "sound": "default", "data": {"kind": kind}})
+            queue.append({"to": token, "title": title, "body": body, "sound": "default", "data": data})
 
 
 def send_messages(messages: list[dict]) -> None:

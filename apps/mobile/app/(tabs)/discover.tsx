@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Sheet } from '@/components/Sheet';
-import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { Badge, Button, Empty, ErrorNote, Field, Muted, Screen, theme, timeAgo } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
@@ -29,6 +29,26 @@ type Listing = {
   rating: number | null;
   booking_url: string | null;
   last_updated: string;
+  provider_id?: string | null;
+  price_label?: string | null;
+  details?: Record<string, unknown> | null;
+};
+type SearchOut = {
+  cards: ProviderCard[];
+  listings: Listing[];
+  errors?: Record<string, string>;
+  searched?: string[];
+  query?: Record<string, unknown>;
+};
+type Suggestion = {
+  title: string;
+  provider: string;
+  url: string;
+  cost?: number;
+  currency?: string | null;
+  provider_id?: string | null;
+  external_id?: string | null;
+  details?: Record<string, unknown> | null;
 };
 type GapRow = { space: string; spaceId: string; start: string; end: string; nights: number };
 
@@ -46,12 +66,15 @@ export default function DiscoverScreen() {
   const [adding, setAdding] = useState(false);
   const [cards, setCards] = useState<ProviderCard[]>([]);
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
-  const [suggesting, setSuggesting] = useState<{ title: string; provider: string; url: string; cost?: number; currency?: string | null } | null>(null);
+  const [suggesting, setSuggesting] = useState<Suggestion | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [origin, setOrigin] = useState<string | null>(null);
   const [country, setCountry] = useState<string | null>(null);
   const [from, setFrom] = useState('');
   const [live, setLive] = useState<Listing[]>([]);
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  const [listingQuery, setListingQuery] = useState<Record<string, unknown> | null>(null);
+  const [searching, setSearching] = useState(false);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -90,9 +113,12 @@ export default function DiscoverScreen() {
     if (!token || !text || !searchable) {
       setCards([]);
       setLive([]);
+      setFailed({});
+      setListingQuery(null);
       return;
     }
     const timer = setTimeout(async () => {
+      setSearching(true);
       try {
         const qs = new URLSearchParams({ q: text, category: searchCategory });
         if (searchCategory === 'ground') {
@@ -103,12 +129,18 @@ export default function DiscoverScreen() {
           qs.set('start', first.start);
           qs.set('end', first.end);
         }
-        const out = await api<{ cards: ProviderCard[]; listings: Listing[] }>(`/inventory/search?${qs}`, { token });
+        const out = await api<SearchOut>(`/inventory/search?${qs}`, { token });
         setCards(out.cards);
         setLive(out.listings);
+        setFailed(out.errors ?? {});
+        setListingQuery(out.query ?? null);
       } catch {
         setCards([]);
         setLive([]);
+        setFailed({});
+        setListingQuery(null);
+      } finally {
+        setSearching(false);
       }
     }, 350);
     return () => clearTimeout(timer);
@@ -126,13 +158,22 @@ export default function DiscoverScreen() {
           url: suggesting.url,
           estimated_cost: suggesting.cost ?? null,
           currency: suggesting.currency ?? null,
+          // Live listings carry what the server needs to check the price again later.
+          ...(suggesting.provider_id && suggesting.external_id
+            ? {
+                provider_id: suggesting.provider_id,
+                external_id: suggesting.external_id,
+                listing_query: listingQuery,
+                details: suggesting.details ?? null,
+              }
+            : {}),
         },
       });
-      setNotice(`Suggested to ${space.title}. Open its Decisions to vote.`);
+      setNotice(`Sent to ${space.title}. Open its Decisions to vote.`);
       setSuggesting(null);
     } catch (err) {
       setSuggesting(null);
-      setError(err instanceof ApiError ? err.message : 'Could not suggest that.');
+      setError(err instanceof ApiError ? err.message : 'Could not send that to the trip.');
     }
   }
 
@@ -212,26 +253,49 @@ export default function DiscoverScreen() {
       {needle && searchable ? (
         <>
           <Text style={styles.section}>Where to look</Text>
-          {live.map((item) => (
-            <View key={`${item.provider}-${item.external_id}`} style={styles.card}>
-              <Text style={styles.cardTitle}>{item.name}</Text>
-              <Muted>
-                {[item.price_amount ? `${item.price_currency ?? ''} ${item.price_amount}${item.price_basis ? ` ${item.price_basis.replaceAll('_', ' ')}` : ''}` : null, item.rating ? `${item.rating} rating` : null, `via ${item.provider}`, `seen ${prettyDay(item.last_updated.slice(0, 10))}`]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Muted>
-              {item.booking_url ? <Button label="Open on provider" tone="quiet" onPress={() => Linking.openURL(item.booking_url!)} /> : null}
-              {item.booking_url ? (
-                <Button
-                  label="Suggest to a trip"
-                  tone="quiet"
-                  onPress={() =>
-                    setSuggesting({ title: item.name, provider: item.provider, url: item.booking_url!, cost: item.price_amount ? Number(item.price_amount) : undefined, currency: item.price_currency })
-                  }
-                />
-              ) : null}
-            </View>
+          {Object.keys(failed).map((provider) => (
+            <Text key={provider} style={styles.providerError} accessibilityRole="alert">
+              {providerName(provider)} didn&apos;t respond, try again.
+            </Text>
           ))}
+          {live.map((item) => {
+            const updated = timeAgo(item.last_updated);
+            const caveat = item.price_label && /check live/i.test(item.price_label) ? item.price_label : null;
+            return (
+              <View key={`${item.provider}-${item.external_id}`} style={styles.card}>
+                <View style={styles.cardRow}>
+                  <Badge label={item.provider} tone="muted" />
+                  {updated ? <Text style={styles.fresh}>Updated {updated}</Text> : null}
+                </View>
+                <Text style={styles.cardTitle}>{item.name}</Text>
+                <Muted>
+                  {[item.price_amount ? `${item.price_currency ?? ''} ${item.price_amount}${item.price_basis ? ` ${item.price_basis.replaceAll('_', ' ')}` : ''}` : null, item.rating ? `${item.rating} rating` : null]
+                    .filter(Boolean)
+                    .join(' · ') || 'Price on the provider'}
+                </Muted>
+                {caveat ? <Text style={styles.caveat}>{caveat}</Text> : null}
+                {item.booking_url ? <Button label="Open on provider" tone="quiet" onPress={() => Linking.openURL(item.booking_url!)} /> : null}
+                {item.booking_url ? (
+                  <Button
+                    label="Send to trip"
+                    tone="quiet"
+                    onPress={() =>
+                      setSuggesting({
+                        title: item.name,
+                        provider: item.provider,
+                        url: item.booking_url!,
+                        cost: item.price_amount ? Number(item.price_amount) : undefined,
+                        currency: item.price_currency,
+                        provider_id: item.provider_id ?? null,
+                        external_id: item.external_id,
+                        details: item.details ?? null,
+                      })
+                    }
+                  />
+                ) : null}
+              </View>
+            );
+          })}
           {cards.map((card) => (
             <View key={card.provider_id} style={styles.card}>
               <View style={styles.cardRow}>
@@ -240,17 +304,19 @@ export default function DiscoverScreen() {
               </View>
               <Muted>{card.disclosure}</Muted>
               <Button label="Search on provider" tone="quiet" onPress={() => Linking.openURL(card.url)} />
-              <Button label="Suggest to a trip" tone="quiet" onPress={() => setSuggesting({ title: `${card.provider}: ${query.trim()}`, provider: card.provider, url: card.url })} />
+              <Button label="Send to trip" tone="quiet" onPress={() => setSuggesting({ title: `${card.provider}: ${query.trim()}`, provider: card.provider, url: card.url })} />
             </View>
           ))}
-          {cards.length === 0 && live.length === 0 ? (
-            <Muted>
-              {searchCategory === 'stay' && !first
+          {cards.length === 0 && live.length === 0 && !searching ? (
+            <Empty
+              icon="magnifyingglass"
+              title="No results yet"
+              body={searchCategory === 'stay' && !first
                 ? 'Stay links need dates. Add dates to a trip with open nights and they fill in here.'
                 : searchCategory === 'flight'
                   ? 'Flight links need a departure city. Set your nearest airport in your travel profile.'
-                  : 'Nothing to show for that search yet.'}
-            </Muted>
+                  : 'Nothing matched that search. Try another place or category.'}
+            />
           ) : null}
         </>
       ) : null}
@@ -275,7 +341,7 @@ export default function DiscoverScreen() {
         </View>
       ))}
       <Button label="Save a link" onPress={() => setAdding(true)} />
-      <Sheet visible={suggesting !== null} title="Suggest to which trip?" onClose={() => setSuggesting(null)}>
+      <Sheet visible={suggesting !== null} title="Send to which trip?" onClose={() => setSuggesting(null)}>
         {spaces.length === 0 ? <Muted>Create a trip first.</Muted> : null}
         {spaces.map((space) => (
           <Button key={space.id} label={space.title} tone="quiet" onPress={() => void suggest(space)} />
@@ -294,6 +360,9 @@ export default function DiscoverScreen() {
 
 const styles = StyleSheet.create({
   title: { fontSize: 32, fontWeight: '800', color: theme.ink },
+  fresh: { fontSize: 12, color: theme.muted },
+  caveat: { fontSize: 13, fontWeight: '600', color: '#A5482B' },
+  providerError: { color: theme.danger, fontWeight: '600' },
   section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 8 },
   notice: { color: theme.moss, fontWeight: '700' },
   cardRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -308,3 +377,7 @@ const styles = StyleSheet.create({
   filterText: { color: theme.ink, fontWeight: '600' },
   filterTextOn: { color: '#fff' },
 });
+
+function providerName(id: string): string {
+  return id.replaceAll('_', ' ').replace(/^\w/, (c) => c.toUpperCase());
+}

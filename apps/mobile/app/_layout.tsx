@@ -17,6 +17,7 @@ import { registerForPush } from '@/lib/push';
 import { setReportingToken } from '@/lib/report';
 import { useSession, SessionProvider } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
+import { pushTarget } from '@/lib/pushTarget';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -93,9 +94,11 @@ function RootNavigator() {
       .catch(() => undefined);
   }, [ready, token]);
 
-  // Tapping a push opens the inbox.
+  // Tapping a push opens the trip's Decisions for decision and price pushes, otherwise the inbox.
   useEffect(() => {
-    const sub = Notifications.addNotificationResponseReceivedListener(() => router.push('/notifications' as never));
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      router.push(pushTarget(response.notification.request.content.data) as never);
+    });
     return () => sub.remove();
   }, [router]);
 
