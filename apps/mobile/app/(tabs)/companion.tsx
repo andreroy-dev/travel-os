@@ -216,5 +216,5 @@ const styles = StyleSheet.create({
   cancel: { flex: 1, backgroundColor: '#fff', borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
   cancelText: { color: theme.ink, fontWeight: '700' },
   confirmButton: { flex: 1, backgroundColor: theme.clay, borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
-  confirmText: { color: '#fff', fontWeight: '700' },
+  confirmText: { color: theme.ink, fontWeight: '700' },
 });

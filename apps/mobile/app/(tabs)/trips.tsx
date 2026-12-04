@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   title: { fontSize: 32, fontWeight: '800', color: theme.ink },
   add: { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
-  addLabel: { color: '#fff', fontSize: 28, lineHeight: 30 },
+  addLabel: { color: theme.ink, fontSize: 28, lineHeight: 30 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   restore: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   restoreLabel: { color: '#fff', fontWeight: '700' },

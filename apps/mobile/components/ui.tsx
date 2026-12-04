@@ -19,19 +19,21 @@ import { tap } from '@/lib/haptics';
 export const theme = {
   paper: '#F5F5ED',
   card: '#ffffff',
-  ink: '#14211c',
-  muted: '#5f6b66',
-  line: '#e4e6dc',
+  ink: '#1C342F',
+  muted: '#566962',
+  line: '#E3E3D6',
   clay: '#FF8A65',
   moss: '#176B61',
   mossDeep: '#0F5249',
-  mossSoft: '#e2efec',
-  danger: '#c2412d',
-  coralSoft: '#FFF0E9',
+  mossSoft: '#DFEAE3',
+  danger: '#B8391A',
+  coralSoft: '#FFF0EA',
   /** Wireframe K1 names for the same colours. */
   teal: '#176B61',
   coral: '#FF8A65',
   cream: '#F5F5ED',
+  forest: '#243B36',
+  sage: '#90B9A5',
 };
 
 export const serif = Platform.select({

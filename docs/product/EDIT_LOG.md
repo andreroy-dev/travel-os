@@ -14,6 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| (this commit) | Colour tokens aligned to design system v2 and ink labels on coral buttons for contrast (K1). | `mobile-app.md` |
 | 709da64 | Compare options screen with scored ranking and option details (free cancellation, breakfast, rating); expenses hero gains budget progress, daily pace and a group balance card with Record settlement (J13, J14). | `features/decisions-and-voting.md`, `features/personal-expenses.md`, `api-reference.md`, `data-model.md`, `mobile-app.md` |
 | 6d96790 | Empty states with an icon tile and an action for Trips, Saved, Expenses and Memories (J9); skeleton loading confirmed on Home, Trips and the hub (J10); offline banner, Sync screen and an offline queue for shared expenses with server-side `Idempotency-Key` replay and migration `d4e8f2a6b0c5` (J11). | features/shared-expense-ledger.md, features/home-dashboard.md, api-reference.md, data-model.md, mobile-app.md |
 | (this commit) | New-trip wizard (wireframes J5-J7): three steps (how you are starting, where and when with fixed, flexible or open-ended dates and a trip currency, name it and invite). New `GET /travel-spaces/preview` gives the starting status, length, Schengen flag and suggested currency; trips with dates now start Upcoming, Active or Completed. Migration c3d7e1f5a9b4. Not yet tried on a phone. | features/travel-spaces.md, api-reference.md, data-model.md, mobile-app.md |

@@ -150,7 +150,7 @@ export function SpacePlaces({
                 setPlanning(place);
               }}
               style={[styles.pill, styles.planPill]}>
-              <Text style={[styles.pillText, { color: '#fff' }]}>Plan a day</Text>
+              <Text style={[styles.pillText, { color: theme.ink }]}>Plan a day</Text>
             </Pressable>
           </View>
         </View>

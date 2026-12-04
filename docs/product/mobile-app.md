@@ -2,6 +2,10 @@
 
 This page describes the Expo / React Native app in `apps/mobile`, based only on the code at the commit named at the bottom. Where the code did not settle a detail, it is marked **Unclear** or **Not verified**. No secrets or IDs are recorded here; settings are named, not valued.
 
+## Design tokens
+
+`components/ui.tsx` `theme` follows the design system v2 (K1): ink `#1C342F`, muted `#566962`, line `#E3E3D6`, mint `#DFEAE3`, coral `#FF8A65`, coral deep `#B8391A` (danger), blush `#FFF0EA`, forest `#243B36`, sage `#90B9A5`. White on coral fails AA (about 2.3:1), so labels on coral use ink (Plan a day, Confirm, the new-trip plus).
+
 ## 1. Overview
 
 - Framework: Expo SDK 58 (`expo ~58.0.26`), React 19.3, React Native 0.88, `expo-router ~58.0.32` with typed routes on, TypeScript ~6.0 in strict mode. Path alias `@/*` maps to the `apps/mobile` root.
@@ -288,4 +292,4 @@ Run from `apps/mobile`:
 
 Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
 
-*Last reviewed: 2026-12-04 against commit 1523dd2 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit 709da64 + uncommitted.*
