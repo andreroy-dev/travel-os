@@ -54,6 +54,9 @@ def read_me(user: CurrentUser) -> User:
 @router.patch("/users/me", response_model=UserOut)
 def update_me(payload: UserUpdate, user: CurrentUser, session: DbSession) -> User:
     changes = payload.model_dump(exclude_unset=True)
+    if changes.get("username_visibility") is not None:
+        user.username_visibility = changes["username_visibility"]
+    changes.pop("username_visibility", None)
     if "username" in changes:
         raw = changes.pop("username")
         if raw is None or not raw.strip():
@@ -176,8 +179,12 @@ def update_preferences(
     sent = payload.model_dump(exclude_unset=True)
     if sent.get("timezone_auto") is None:
         sent.pop("timezone_auto", None)
-    if sent.get("ai_enabled") is None:
-        sent.pop("ai_enabled", None)
+    for required in ("ai_enabled", "distance_unit", "appearance"):
+        if sent.get(required) is None:
+            sent.pop(required, None)
+    # Quiet hours are a window: both ends, or neither.
+    if ("quiet_start" in sent or "quiet_end" in sent) and bool(sent.get("quiet_start")) != bool(sent.get("quiet_end")):
+        raise AppError(422, "Set both the start and the end of quiet hours, or neither.")
     # Picking a different zone by hand stops the app following the phone's zone.
     # (Profile echoes the whole preference back, so a changed zone wins over the echoed flag.)
     if "timezone" in sent and sent["timezone"] != preference.timezone:

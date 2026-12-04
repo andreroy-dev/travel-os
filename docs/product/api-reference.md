@@ -80,7 +80,7 @@ Sign-in, profile, preferences, push tokens, health. Source: `routes/account.py`.
 | GET | `/api/v1/users/me/export` | Export all of the user's account data. | Signed-in user | none | JSON object of account data |
 | DELETE | `/api/v1/users/me` | Delete the account and its data. | Signed-in user | none | 204 |
 | GET | `/api/v1/preferences` | Read travel preferences. | Signed-in user | none | `PreferenceOut` |
-| PUT | `/api/v1/preferences` | Replace travel preferences. | Signed-in user | `PreferenceIn`: `home_currency, locale (BCP 47), timezone, timezone_auto?, budget_level? (shoestring/mid/comfort/luxury), travel_style?, interests[], food_preferences[], accommodation_preferences[] (max 20 tags of 40 chars), accessibility_notes?, notifications_enabled, home_country?, residency_country?, passport_nationality? (2-letter), trip_type?, pace?, climate?, available_time?, provider_priority?, home_city?, nearest_airport? (3 letters), travelling_party?, group_size? (1-20), trip_length?, date_flexibility?, nightly_spend? (0-50,000,000, in the home currency), stay_priority?, flight_stops?, flight_times[], preferred_airlines[], flight_sort?, preferred_providers[], onboarding_step? (0-40)`. All optional and partial. Optional `X-Timezone`. | `PreferenceOut` = the same fields plus `onboarding_complete` (true when home country and passport nationality are set) |
+| PUT | `/api/v1/preferences` | Replace travel preferences. | Signed-in user | `PreferenceIn`: `home_currency, locale (BCP 47), timezone, timezone_auto?, budget_level? (shoestring/mid/comfort/luxury), travel_style?, interests[], food_preferences[], accommodation_preferences[] (max 20 tags of 40 chars), accessibility_notes?, notifications_enabled, home_country?, residency_country?, passport_nationality? (2-letter), trip_type?, pace?, climate?, available_time?, provider_priority?, home_city?, nearest_airport? (3 letters), travelling_party?, group_size? (1-20), trip_length?, date_flexibility?, nightly_spend? (0-50,000,000, in the home currency), stay_priority?, flight_stops?, flight_times[], preferred_airlines[], flight_sort?, preferred_providers[], onboarding_step? (0-40), quiet_start? / quiet_end? (HH:MM, both or neither, else 422), distance_unit? (km/mi), appearance? (light/dark/auto)`. All optional and partial. Optional `X-Timezone`. | `PreferenceOut` = the same fields plus `profile_answered`, `profile_total` and `onboarding_complete` (true when home country and passport nationality are set) |
 | POST | `/api/v1/push-tokens` | Register a push token for this device. | Signed-in user | `{token (8-255 chars), platform = "ios"}` | 204 |
 
 ## travel
@@ -162,7 +162,13 @@ Email and document import, Gmail integration, reminders, notifications. Source: 
 | DELETE | `/api/v1/integrations/gmail/{account_id}` | Disconnect one Gmail account; bookings already read stay. | Signed-in user | none | 204 |
 | POST | `/api/v1/integrations/gmail/sync` | Sync bookings from Gmail now. | Signed-in user; trip editor if `travel_space_id` is set | query `travel_space_id?, account_id?` | `IngestOut[]` |
 | GET | `/api/v1/reminders` | Upcoming reminders (bookings, documents, visa, slots). | Signed-in user | none | `ReminderOut[]`: `kind, title, body, when` |
-| GET | `/api/v1/notifications` | List notifications. | Signed-in user | none | `NotificationOut[]`: `id, kind, title, body, read_at, created_at` |
+| GET | `/api/v1/notifications` | List notifications; query `group` (votes, bookings, money, other), `space_id`, `unread`. | Signed-in user | none | `NotificationOut[]`: `id, kind, title, body, read_at, created_at, travel_space_id, group` |
+| GET | `/api/v1/notifications/unread-count` | Unread total. | Signed-in user | none | `{unread}` |
+| POST | `/api/v1/notifications/read-all` | Mark all read. | Signed-in user | none | `{unread: 0, marked}` |
+| GET | `/api/v1/travel-spaces/{id}/notification-settings` | Own per-trip topic switches. | Trip member | none | `suggestions, votes, decisions, not_booked, deadlines, booking_changes (always true)` |
+| PUT | `/api/v1/travel-spaces/{id}/notification-settings` | Save them. | Trip member | the five booleans | same |
+| GET | `/api/v1/travel-spaces/{id}/calendar.ics` | Trip as an iCalendar file. | Trip member | none | `text/calendar` |
+| GET | `/api/v1/users/find?username=` | Find a person, honouring their visibility. | Signed-in user | none | public profile; 404 if hidden or unknown |
 | POST | `/api/v1/notifications/{notification_id}/read` | Mark a notification read. | Signed-in user (own notification) | none | `NotificationOut` |
 
 ## dashboard

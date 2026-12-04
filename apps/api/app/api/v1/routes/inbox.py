@@ -4,6 +4,7 @@ import hmac
 import html
 import json
 from datetime import UTC, datetime
+from typing import Literal
 from io import BytesIO
 from urllib.parse import urlparse
 from uuid import UUID
@@ -12,13 +13,14 @@ from fastapi import APIRouter, File, Form, Header, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbSession, Today
 from app.api.ownership import owned
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.services.audit import record_audit
+from app.services.notification_prefs import group_of, wants
 from app.core.security import create_access_token, decode_access_token, read_return_to
 from app.models.entities import (
     Booking,
@@ -34,6 +36,7 @@ from app.models.entities import (
 from app.models.living import VisaLog, VisaSpan
 from app.models.wallet import TravelDocument
 from app.schemas import (
+    NotificationCountOut,
     ConnectIn,
     ConnectOut,
     EmailIn,
@@ -403,7 +406,14 @@ def list_reminders(user: CurrentUser, session: DbSession, today: Today) -> list[
         key = (note["kind"], note["body"])
         if key in existing:
             continue
-        session.add(Notification(user_id=user.id, kind=note["kind"], title=note["title"], body=note["body"]))
+        space_id = note.get("space_id")
+        if not wants(session, user.id, note["kind"], space_id):
+            continue
+        session.add(
+            Notification(
+                user_id=user.id, kind=note["kind"], title=note["title"], body=note["body"], travel_space_id=space_id
+            )
+        )
         created = True
     if created:
         session.commit()
@@ -411,14 +421,44 @@ def list_reminders(user: CurrentUser, session: DbSession, today: Today) -> list[
 
 
 @router.get("/notifications", response_model=list[NotificationOut])
-def list_notifications(user: CurrentUser, session: DbSession) -> list[Notification]:
-    return list(
-        session.scalars(
-            select(Notification)
-            .where(Notification.user_id == user.id)
-            .order_by(Notification.created_at.desc())
-        ).all()
+def list_notifications(
+    user: CurrentUser,
+    session: DbSession,
+    group: Literal["votes", "bookings", "money", "other"] | None = None,
+    space_id: UUID | None = None,
+    unread: bool = False,
+) -> list[Notification]:
+    """The inbox, newest first. `group` is the filter chip (J3); `space_id` limits it to one trip."""
+    query = select(Notification).where(Notification.user_id == user.id)
+    if space_id is not None:
+        query = query.where(Notification.travel_space_id == space_id)
+    if unread:
+        query = query.where(Notification.read_at.is_(None))
+    rows = session.scalars(query.order_by(Notification.created_at.desc())).all()
+    if group is not None:
+        rows = [row for row in rows if group_of(row.kind) == group]
+    return list(rows)
+
+
+@router.post("/notifications/read-all", response_model=NotificationCountOut)
+def mark_all_read(user: CurrentUser, session: DbSession) -> NotificationCountOut:
+    now = datetime.now(UTC)
+    changed = 0
+    for note in session.scalars(
+        select(Notification).where(Notification.user_id == user.id, Notification.read_at.is_(None))
+    ).all():
+        note.read_at = now
+        changed += 1
+    session.commit()
+    return NotificationCountOut(unread=0, marked=changed)
+
+
+@router.get("/notifications/unread-count", response_model=NotificationCountOut)
+def unread_count(user: CurrentUser, session: DbSession) -> NotificationCountOut:
+    total = session.scalar(
+        select(func.count()).select_from(Notification).where(Notification.user_id == user.id, Notification.read_at.is_(None))
     )
+    return NotificationCountOut(unread=total or 0)
 
 
 @router.post("/notifications/{notification_id}/read", response_model=NotificationOut)

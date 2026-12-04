@@ -97,7 +97,10 @@ All API paths below are under `/api/v1`.
 | `/document/share/[id]` | `app/document/share/[id].tsx` | Owner picks which trip companions can open a document. | `GET /wallet/companions`, `GET`/`PUT`/`DELETE /wallet/documents/{id}/grants[/{user}]` |
 | `/document/[id]` | `app/document/[id].tsx` | Biometric-locked. Full-screen document viewer that works offline through a local copy; shareable with `expo-sharing`. | `GET /wallet/documents/{id}/reference`, `GET /wallet/documents`, `GET /wallet/documents/{id}/file`, `DELETE /wallet/documents/{id}` |
 | `/tools` | `app/tools.tsx` | Packing list, trip budget, currency convert, settlement, world clocks. | `/packing`, `/trip-budgets`, `/fx/convert`, `/living/exchange`, `/settlement`, `GET /bookings`, `GET /travel-spaces`, `GET /preferences` (cached as `tools-trips:<token>` and `tools:<space>:<token>`) |
-| `/notifications` | `app/notifications.tsx` | Notification inbox. Tapping an item routes by type (section 11). | `GET /notifications`, `POST /notifications/{id}/read` |
+| `/notifications` | `app/notifications.tsx` | Notification inbox with All, Votes, Bookings, Money chips, Today and Earlier groups, Mark all read. Tapping an item routes by type (section 11). | `GET /notifications?group=`, `POST /notifications/{id}/read`, `POST /notifications/read-all` |
+| `/notification-settings` | `app/notification-settings.tsx` | Per-trip topic switches and quiet hours. | `GET`/`PUT /travel-spaces/{id}/notification-settings`, `PUT /preferences` |
+| `/settings` | `app/settings.tsx` | Language, currency, time zone, units, look, price source, calendar export. | `GET`/`PUT /preferences`, `GET /travel-spaces/{id}/calendar.ics` |
+| `/username` | `app/username.tsx` | Edit username and who can find you. | `PATCH /users/me`, `GET /users/username-check` |
 
 The file names above follow the route names; the `File` column gives the expected path for each route. **Unclear:** file extensions and exact file names were taken from the route list, not re-listed after this summary, so confirm with `ls apps/mobile/app` if a path looks off.
 

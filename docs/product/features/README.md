@@ -29,6 +29,7 @@ One page per feature. Copy an existing page for the template (summary, What it d
 | [Personal Expenses](personal-expenses.md) | Log your own spending by trip or by month, keep every currency separate, and see a converted total only when you ask for one. |
 | [Shared Expense Ledger](shared-expense-ledger.md) | Split trip costs with your group Splitwise-style, see only your own balance in each currency, and settle up in part or in full. |
 | [Sign-in and account](sign-in-and-account.md) | Sign in with an email code, Apple or Google, then export or delete your data whenever you like. |
+| [Settings and calendar export](settings-and-calendar-export.md) | Units, look, language, currency and time zone in one place, plus a calendar file for any trip. |
 | [Time zones](time-zones.md) | Every booking keeps its real moment in time plus the zone of each end, and "today" follows the traveller's phone. |
 | [Tools](tools.md) | A packing list, a trip budget, who owes what, clocks and a currency converter, all in one screen per trip. |
 | [Travel Spaces](travel-spaces.md) | One home for everything about a trip: dates, bookings, stays, people and costs, from a first idea to a finished journey. |

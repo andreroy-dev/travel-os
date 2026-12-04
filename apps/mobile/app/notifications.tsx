@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { theme } from '@/components/ui';
@@ -21,25 +21,41 @@ const ROUTES: Record<string, string> = {
   member_joined: '/(tabs)/trips',
 };
 
+const FILTERS = [
+  { key: '', label: 'All' },
+  { key: 'votes', label: 'Votes' },
+  { key: 'bookings', label: 'Bookings' },
+  { key: 'money', label: 'Money' },
+] as const;
+
+const ICON: Record<string, string> = { votes: '🗳', bookings: '🎫', money: '💶', other: '🔔' };
+
+function isToday(iso: string) {
+  return new Date(iso).toDateString() === new Date().toDateString();
+}
+
 export default function NotificationsScreen() {
   const { token } = useSession();
   const router = useRouter();
   const [items, setItems] = useState<NotificationItem[]>([]);
+  const [group, setGroup] = useState<string>('');
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!token) return;
     setLoading(true);
     try {
-      setItems(await api<NotificationItem[]>('/notifications', { token }));
+      setItems(await api<NotificationItem[]>(`/notifications${group ? `?group=${group}` : ''}`, { token }));
     } catch {
       setItems([]);
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, group]);
 
   useFocusEffect(useCallback(() => void load(), [load]));
+
+  const unread = items.filter((item) => !item.read_at).length;
 
   async function open(item: NotificationItem) {
     if (token && !item.read_at) {
@@ -48,28 +64,80 @@ export default function NotificationsScreen() {
     router.push((ROUTES[item.kind] ?? '/(tabs)') as never);
   }
 
+  async function readAll() {
+    if (!token) return;
+    await api('/notifications/read-all', { method: 'POST', token }).catch(() => undefined);
+    await load();
+  }
+
+  const today = items.filter((item) => isToday(item.created_at));
+  const earlier = items.filter((item) => !isToday(item.created_at));
+
+  function renderRow(item: NotificationItem) {
+    return (
+      <PressableScale key={item.id} onPress={() => void open(item)}>
+        <View style={[styles.row, !item.read_at && styles.unread]}>
+          <View style={styles.tile}>
+            <Text>{ICON[item.group ?? 'other']}</Text>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.body}>{item.body}</Text>
+          </View>
+          {!item.read_at ? <View style={styles.dot} /> : null}
+        </View>
+      </PressableScale>
+    );
+  }
+
   return (
     <ScrollView
       contentContainerStyle={styles.page}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}>
-      {items.length === 0 ? <Text style={styles.empty}>Nothing new. Bookings and reminders show up here.</Text> : null}
-      {items.map((item) => (
-        <PressableScale key={item.id} onPress={() => void open(item)}>
-          <View style={[styles.row, !item.read_at && styles.unread]}>
-            <Text style={styles.title}>{item.title}</Text>
-            <Text style={styles.body}>{item.body}</Text>
-          </View>
-        </PressableScale>
-      ))}
+      <View style={styles.header}>
+        <Text style={styles.heading}>{unread > 0 ? `${unread} unread` : 'All caught up'}</Text>
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          {unread > 0 ? (
+            <Pressable onPress={() => void readAll()}>
+              <Text style={styles.link}>Mark all read</Text>
+            </Pressable>
+          ) : null}
+          <Pressable onPress={() => router.push('/notification-settings' as never)}>
+            <Text style={styles.link}>Settings</Text>
+          </Pressable>
+        </View>
+      </View>
+      <View style={styles.chips}>
+        {FILTERS.map((f) => (
+          <Pressable key={f.key} onPress={() => setGroup(f.key)} style={[styles.chip, group === f.key && styles.chipOn]}>
+            <Text style={[styles.chipText, group === f.key && { color: '#fff' }]}>{f.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {items.length === 0 ? <Text style={styles.empty}>Nothing here. Votes, bookings and reminders show up in this list.</Text> : null}
+      {today.length > 0 ? <Text style={styles.section}>TODAY</Text> : null}
+      {today.map(renderRow)}
+      {earlier.length > 0 ? <Text style={styles.section}>EARLIER</Text> : null}
+      {earlier.map(renderRow)}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   page: { padding: 16, gap: 10 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heading: { color: theme.ink, fontWeight: '800', fontSize: 20 },
+  link: { color: theme.mossDeep, fontWeight: '700' },
+  chips: { flexDirection: 'row', gap: 8 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line },
+  chipOn: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
+  chipText: { color: theme.ink, fontWeight: '600' },
+  section: { color: theme.muted, fontWeight: '700', letterSpacing: 0.6, marginTop: 6 },
   empty: { color: theme.muted, textAlign: 'center', marginTop: 40 },
-  row: { backgroundColor: '#fff', borderRadius: 14, padding: 14, gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 14, padding: 14 },
   unread: { borderLeftWidth: 4, borderLeftColor: theme.clay },
+  tile: { width: 36, height: 36, borderRadius: 10, backgroundColor: theme.mossSoft, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: theme.clay },
   title: { color: theme.ink, fontWeight: '700', fontSize: 16 },
   body: { color: theme.muted },
 });

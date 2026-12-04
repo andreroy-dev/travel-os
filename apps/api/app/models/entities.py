@@ -139,6 +139,8 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(120))
     # Lower-case handle, unique. Optional until the traveller picks one.
     username: Mapped[str | None] = mapped_column(String(30), unique=True, index=True)
+    # Who can look this person up by username: everyone, nobody. Invite links always work.
+    username_visibility: Mapped[str] = mapped_column(String(12), default="everyone", server_default="everyone")
     home_base: Mapped[str | None] = mapped_column(String(160))
     supabase_user_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     # Private local part of the forwarding address. Random, so it can be replaced if it leaks.
@@ -175,6 +177,11 @@ class UserPreference(Base):
     accommodation_preferences: Mapped[list] = mapped_column(JSON, default=list)
     accessibility_notes: Mapped[str | None] = mapped_column(Text)
     notifications_enabled: Mapped[bool] = mapped_column(default=True)
+    # Pushes inside this window (HH:MM, in the traveller's time zone) wait until it ends.
+    quiet_start: Mapped[str | None] = mapped_column(String(5))
+    quiet_end: Mapped[str | None] = mapped_column(String(5))
+    distance_unit: Mapped[str] = mapped_column(String(2), default="km", server_default="km")
+    appearance: Mapped[str] = mapped_column(String(5), default="auto", server_default="auto")
     # Wallet documents are deleted this many days after their expiry date. None keeps them.
     document_retention_days: Mapped[int | None] = mapped_column(default=None)
     # Off: no request on this account is sent to an AI model; the rest of the app is unchanged.
@@ -586,6 +593,10 @@ class Notification(Base):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     kind: Mapped[str] = mapped_column(String(64))
+    # The trip this is about, when there is one (drives the per-trip filter and settings).
+    travel_space_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("travel_spaces.id", ondelete="CASCADE"), index=True
+    )
     title: Mapped[str] = mapped_column(String(200))
     body: Mapped[str] = mapped_column(Text)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -595,6 +606,24 @@ class Notification(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
     )
+
+
+class SpaceNotificationPref(Base):
+    """What one member wants to hear about on one trip (J4). Booking changes are never optional."""
+
+    __tablename__ = "space_notification_prefs"
+    __table_args__ = (UniqueConstraint("user_id", "travel_space_id", name="uq_space_notification_pref"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    travel_space_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("travel_spaces.id", ondelete="CASCADE"), index=True
+    )
+    suggestions: Mapped[bool] = mapped_column(default=True, server_default=expression.true())
+    votes: Mapped[bool] = mapped_column(default=True, server_default=expression.true())
+    decisions: Mapped[bool] = mapped_column(default=True, server_default=expression.true())
+    not_booked: Mapped[bool] = mapped_column(default=True, server_default=expression.true())
+    deadlines: Mapped[bool] = mapped_column(default=True, server_default=expression.true())
 
 
 class Conversation(Base):

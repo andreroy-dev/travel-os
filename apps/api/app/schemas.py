@@ -35,12 +35,14 @@ class UserOut(BaseModel):
     email: str
     display_name: str
     username: str | None = None
+    username_visibility: str = "everyone"
     home_base: str | None
 
 
 class UserUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=120)
     username: str | None = Field(default=None, max_length=30)
+    username_visibility: Literal["everyone", "invited", "nobody"] | None = None
     home_base: str | None = Field(default=None, max_length=160)
 
 
@@ -62,6 +64,11 @@ class PreferenceIn(BaseModel):
     accommodation_preferences: list[str] = Field(default_factory=list)
     accessibility_notes: str | None = Field(default=None, max_length=1000)
     notifications_enabled: bool = True
+    # Quiet hours "HH:MM"; send both as null to turn them off.
+    quiet_start: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    quiet_end: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    distance_unit: Literal["km", "mi"] | None = None
+    appearance: Literal["light", "dark", "auto"] | None = None
     ai_enabled: bool | None = None
     home_country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
     residency_country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
@@ -147,12 +154,32 @@ class PreferenceIn(BaseModel):
         return value.strip() or None
 
 
+# The travel-profile questions the Profile hub counts ("12 of 14 answered").
+PROFILE_QUESTIONS = (
+    "home_country", "residency_country", "passport_nationality", "trip_type", "pace", "climate",
+    "budget_level", "travelling_party", "trip_length", "date_flexibility", "nightly_spend",
+    "stay_priority", "flight_stops", "nearest_airport",
+)
+
+
 class PreferenceOut(PreferenceIn):
     model_config = ConfigDict(from_attributes=True)
 
     # Read back whatever is stored, so a row saved before these checks never breaks the screen.
     locale: str = "en"
     budget_level: str | None = None
+    distance_unit: str = "km"
+    appearance: str = "auto"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def profile_total(self) -> int:
+        return len(PROFILE_QUESTIONS)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def profile_answered(self) -> int:
+        return sum(1 for name in PROFILE_QUESTIONS if getattr(self, name, None) not in (None, "", []))
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -495,6 +522,33 @@ class NotificationOut(BaseModel):
     body: str
     read_at: datetime | None
     created_at: datetime
+    travel_space_id: UUID | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def group(self) -> str:
+        """Which inbox filter chip it belongs under: votes, bookings, money or other."""
+        from app.services.notification_prefs import group_of
+
+        return group_of(self.kind)
+
+
+class NotificationCountOut(BaseModel):
+    unread: int
+    marked: int | None = None
+
+
+class SpaceNotificationSettings(BaseModel):
+    suggestions: bool = True
+    votes: bool = True
+    decisions: bool = True
+    not_booked: bool = True
+    deadlines: bool = True
+
+
+class SpaceNotificationSettingsOut(SpaceNotificationSettings):
+    # Changes to confirmed bookings go to every member and cannot be switched off.
+    booking_changes: bool = True
 
 
 class ChatIn(BaseModel):

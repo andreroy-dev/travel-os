@@ -421,6 +421,7 @@ def vote(slot_id: UUID, body: VoteIn, session: DbSession, user: CurrentUser):
         notify(
             session, space.user_id, "slot_vote_changed", "A vote changed after you decided",
             f"{user.display_name} now prefers {option.title} for {slot.title}. Reopen the decision?",
+            space.id,
         )
     session.commit()
     return _slot_out(session, space, slot, user.id)

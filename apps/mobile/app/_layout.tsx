@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { Platform, View } from 'react-native';
+import { Appearance, Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -78,7 +78,10 @@ function RootNavigator() {
   useEffect(() => {
     if (!ready || !token) return;
     api<Preferences>('/preferences', { token })
-      .then((prefs) => registerForPush(token, prefs.notifications_enabled !== false))
+      .then((prefs) => {
+        Appearance.setColorScheme(prefs.appearance && prefs.appearance !== 'auto' ? prefs.appearance : 'unspecified');
+        return registerForPush(token, prefs.notifications_enabled !== false);
+      })
       .catch(() => undefined);
   }, [ready, token]);
 
@@ -131,6 +134,9 @@ function RootNavigator() {
         <Stack.Screen name="premium/compare" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="premium/welcome" options={{ title: '', headerBackVisible: false }} />
         <Stack.Screen name="plan" options={{ title: 'Plan and usage', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="notification-settings" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="username" options={{ title: 'Username', headerBackTitle: 'Back' }} />
         <Stack.Screen name="people/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="decisions/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="activity/[id]" options={{ title: '', headerBackTitle: 'Back' }} />

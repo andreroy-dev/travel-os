@@ -191,11 +191,12 @@ export default function ProfileScreen() {
             ))}
           {(() => {
             const answers = [prefs.home_country, prefs.passport_nationality, prefs.travelling_party, prefs.trip_length, prefs.budget_level, prefs.nightly_spend, prefs.accommodation_preferences?.length, prefs.stay_priority, prefs.flight_stops, prefs.interests?.length, prefs.pace, prefs.climate, prefs.food_preferences?.length, prefs.provider_priority];
-            const done = answers.filter(Boolean).length;
+            const total = prefs.profile_total ?? answers.length;
+            const done = prefs.profile_answered ?? answers.filter(Boolean).length;
             return (
               <View style={styles.chipRow}>
-                <Text style={styles.chipGood}>{`${done} of ${answers.length} answered`}</Text>
-                {done < answers.length ? <Text style={styles.chipWarn}>{`Finish ${answers.length - done}`}</Text> : null}
+                <Text style={styles.chipGood}>{`${done} of ${total} answered`}</Text>
+                {done < total ? <Text style={styles.chipWarn}>{`Finish ${total - done}`}</Text> : null}
               </View>
             );
           })()}
@@ -221,7 +222,10 @@ export default function ProfileScreen() {
       <Group>
         <Row icon="coloncurrencysign.circle" label="Home currency" value={`${money?.flag ?? ''} ${money?.code ?? currency}`.trim()} onPress={() => setEditing('currency')} />
         <Row icon="clock" label="Time zone" value={timezone.split('/').pop()?.replace(/_/g, ' ')} onPress={() => setEditing('zone')} />
-        <Row icon="bell" label="Reminders" value={prefs?.notifications_enabled === false ? 'Off' : 'On'} onPress={toggleReminders} last />
+        <Row icon="bell" label="Reminders" value={prefs?.notifications_enabled === false ? 'Off' : 'On'} onPress={toggleReminders} />
+        <Row icon="bell.badge" label="Notifications" value="Per trip, quiet hours" onPress={() => router.push('/notification-settings' as never)} />
+        <Row icon="at" label="Username and who finds you" onPress={() => router.push('/username' as never)} />
+        <Row icon="gearshape" label="More settings" value="Units, look, calendar" onPress={() => router.push('/settings' as never)} last />
       </Group>
 
       {/* 4. Where bookings come from */}

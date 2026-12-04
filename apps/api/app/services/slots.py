@@ -96,7 +96,7 @@ def notify_members(
 ) -> None:
     for uid in member_ids(session, space) if only is None else only:
         if uid != actor_id:
-            notify(session, uid, kind, title, body)
+            notify(session, uid, kind, title, body, space.id)
 
 
 def slot_reminders(session: Session, user_id: UUID, today: date) -> list[dict]:
@@ -116,6 +116,7 @@ def slot_reminders(session: Session, user_id: UUID, today: date) -> list[dict]:
                     "title": "Decided but not booked",
                     "body": f"{space.title}: {name} for {slot.title} is decided. Book it, or drop it.",
                     "when": today,
+                    "space_id": space.id,
                 })
                 continue
             tied = leaders(session, slot, voters)
@@ -127,5 +128,6 @@ def slot_reminders(session: Session, user_id: UUID, today: date) -> list[dict]:
                     "title": "A tie needs your call",
                     "body": f"{space.title}: the vote for {slot.title} is tied. Pick the winner.",
                     "when": today,
+                    "space_id": space.id,
                 })
     return notes

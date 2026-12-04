@@ -3,6 +3,7 @@ export type User = {
   email: string;
   display_name: string;
   username?: string | null;
+  username_visibility?: 'everyone' | 'invited' | 'nobody';
   home_base: string | null;
 };
 
@@ -19,6 +20,12 @@ export type Preferences = {
   accessibility_notes: string | null;
   notifications_enabled: boolean;
   ai_enabled?: boolean;
+  quiet_start?: string | null;
+  quiet_end?: string | null;
+  distance_unit?: 'km' | 'mi';
+  appearance?: 'light' | 'dark' | 'auto';
+  profile_answered?: number;
+  profile_total?: number;
   home_country?: string | null;
   residency_country?: string | null;
   passport_nationality?: string | null;
@@ -176,6 +183,8 @@ export type NotificationItem = {
   body: string;
   read_at: string | null;
   created_at: string;
+  travel_space_id?: string | null;
+  group?: 'votes' | 'bookings' | 'money' | 'other';
 };
 
 export type GmailAccount = {

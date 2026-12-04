@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1.routes import account, assistant, bookings, dashboard, forwarding, inbox, inventory, itinerary, jobs, ledger, living, map, members, memories, plan, return_loop, reviews, slots, telemetry, tools, travel, wallet
+from app.api.v1.routes import account, assistant, bookings, dashboard, forwarding, inbox, inventory, itinerary, jobs, ledger, living, map, members, memories, plan, return_loop, reviews, settings, slots, telemetry, tools, travel, wallet
 
 router = APIRouter()
 router.include_router(account.router, tags=["account"])
@@ -25,3 +25,4 @@ router.include_router(forwarding.router, tags=["forwarding"])
 router.include_router(plan.router, tags=["plan"])
 router.include_router(jobs.router, tags=["jobs"])
 router.include_router(telemetry.router, tags=["telemetry"])
+router.include_router(settings.router, tags=["settings"])
