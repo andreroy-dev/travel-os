@@ -28,7 +28,7 @@ Known gaps:
 - The Visa tab lists every log, but the headline card on the main screen shows only the first one.
 
 ## Screens and components
-- `apps/mobile/app/living/[id].tsx`: the Living screen. Stay card, month cards with progress bar, "Your places", recurring costs, visa headline, tab bar (Money, Services, Area, Visa) and an add sheet for each record type.
+- `apps/mobile/app/living/[id].tsx`: the Living screen. Stay card, month cards with progress bar, "Your places", recurring costs, visa headline (hidden while a residence permit is valid), residence permit card and sheet, tab bar (Money, Services, Area, Visa) and an add sheet for each record type.
 - `apps/mobile/app/expenses.tsx`: the Expenses screen reached from the month card (trip and month scope, exchange total).
 - `apps/mobile/components/MoneyRow.tsx`: one money line with a confirm-before-delete control.
 - `apps/mobile/components/Pickers.tsx` (`ChoicePicker`, `CurrencyPicker`) and `Sheet.tsx`: pickers and the bottom sheet.
@@ -53,6 +53,7 @@ All paths are under `/api/v1`. "Space member" means a member of the Travel Space
 | DELETE | `/living/neighbourhoods/{record_id}` | Delete a note | Space member |
 | GET / POST | `/living/events` | List (by date) / add events | Space member |
 | DELETE | `/living/events/{record_id}` | Delete an event | Space member |
+| GET / PUT / DELETE | `/living/permit` | Residence permit with state and renewal window (see [Visa day tracking](visa-day-tracking.md)) | Space member |
 | GET / POST / DELETE | `/living/visa-logs` ... | Visa logs (covered in [Visa day tracking](visa-day-tracking.md)) | The log's owner |
 
 ## Data
@@ -85,4 +86,4 @@ None specific. The exchange view uses the user's home currency preference.
 ## Related
 [Home dashboard](home-dashboard.md), [Visa day tracking](visa-day-tracking.md), [Shared expense ledger](shared-expense-ledger.md), [Personal expenses](personal-expenses.md), [Currency and FX](currency-and-fx.md), [Travel spaces](travel-spaces.md), [Trip members and roles](trip-members-and-roles.md), [AI companion](ai-companion.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit 351f5bc + uncommitted.*

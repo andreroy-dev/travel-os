@@ -23,6 +23,7 @@ TOPIC_BY_KIND = {
     "slot_decided": "decisions",
     "slot_not_booked": "not_booked",
     "deadline": "deadlines",
+    "permit": "deadlines",
 }
 TOPICS = ("suggestions", "votes", "decisions", "not_booked", "deadlines")
 

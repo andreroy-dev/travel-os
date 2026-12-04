@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
 import { MoneyRow } from '@/components/MoneyRow';
+import { DateField } from '@/components/DateField';
 import { Sheet } from '@/components/Sheet';
 import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { localDay } from '@/lib/dates';
@@ -33,6 +34,35 @@ type VisaLog = {
   count: { used_days: number; remaining_days: number; disclaimer: string };
 };
 
+type Permit = {
+  label: string;
+  valid_until: string;
+  renewal_opens_on: string;
+  issued_on: string | null;
+  state: 'valid' | 'renewal_open' | 'expiring' | 'expired';
+  days_left: number;
+  progress: number | null;
+};
+type PermitResponse = { permit: Permit | null; schengen_applies: boolean; note: string };
+
+function isoDay(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+function fromIso(value: string | null) {
+  if (!value) return null;
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+function longDate(value: string) {
+  return fromIso(value)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) ?? value;
+}
+const PERMIT_BADGE: Record<Permit['state'], string> = {
+  valid: 'Resident',
+  renewal_open: 'Renewal open',
+  expiring: 'Expiring soon',
+  expired: 'Expired',
+};
+
 const sections = ['Money', 'Services', 'Area', 'Visa'] as const;
 
 function today() {
@@ -57,6 +87,10 @@ export default function LivingScreen() {
   const [stay, setStay] = useState<Booking | null>(null);
   const [stayCount, setStayCount] = useState(0);
   const [recurring, setRecurring] = useState<Named[]>([]);
+  const [permitInfo, setPermitInfo] = useState<PermitResponse | null>(null);
+  const [validUntil, setValidUntil] = useState<Date | null>(null);
+  const [renewalOpens, setRenewalOpens] = useState<Date | null>(null);
+  const [issuedOn, setIssuedOn] = useState<Date | null>(null);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('EUR');
@@ -65,12 +99,12 @@ export default function LivingScreen() {
   const [category, setCategory] = useState('gym');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<'expense' | 'recurring' | 'budget' | 'service' | 'area' | 'event' | 'visa' | null>(null);
+  const [sheet, setSheet] = useState<'expense' | 'recurring' | 'budget' | 'service' | 'area' | 'event' | 'visa' | 'permit' | null>(null);
 
   const load = useCallback(async () => {
     if (!token || !id) return;
     const now = new Date();
-    const [nextSpace, nextSummary, nextExpenses, nextServices, nextAreas, nextEvents, nextVisas, nextBookings, nextRecurring] =
+    const [nextSpace, nextSummary, nextExpenses, nextServices, nextAreas, nextEvents, nextVisas, nextBookings, nextRecurring, nextPermit] =
       await Promise.all([
         api<TravelSpace>(`/travel-spaces/${id}`, { token }),
         api<Summary>(`/living/summary?travel_space_id=${id}&year=${now.getFullYear()}&month=${now.getMonth() + 1}`, { token }),
@@ -81,6 +115,7 @@ export default function LivingScreen() {
         api<VisaLog[]>('/living/visa-logs', { token }),
         api<Booking[]>(`/bookings?travel_space_id=${id}`, { token }),
         api<Named[]>(`/living/recurring?travel_space_id=${id}`, { token }),
+        api<PermitResponse>(`/living/permit?travel_space_id=${id}`, { token }),
       ]);
     setSpace(nextSpace);
     setSummary(nextSummary);
@@ -93,6 +128,7 @@ export default function LivingScreen() {
     setStay(currentBooking(nextBookings, 'accommodation'));
     setStayCount(nextBookings.filter((b) => b.category === 'accommodation' && b.status !== 'cancelled').length);
     setRecurring(nextRecurring);
+    setPermitInfo(nextPermit);
   }, [id, token]);
 
   useFocusEffect(
@@ -197,7 +233,55 @@ export default function LivingScreen() {
           ))}
         </View>
       ) : null}
-      {visas[0] ? (
+      {permitInfo?.permit ? (
+        <Pressable onPress={() => {
+          setValidUntil(fromIso(permitInfo.permit!.valid_until));
+          setRenewalOpens(fromIso(permitInfo.permit!.renewal_opens_on));
+          setIssuedOn(fromIso(permitInfo.permit!.issued_on));
+          setSheet('permit');
+        }} style={styles.permit}>
+          <View style={styles.permitHead}>
+            <Text style={styles.cardTitle}>{permitInfo.permit.label}</Text>
+            <Text style={[styles.badge, permitInfo.permit.state === 'expired' || permitInfo.permit.state === 'expiring' ? styles.badgeWarn : null]}>
+              {PERMIT_BADGE[permitInfo.permit.state]}
+            </Text>
+          </View>
+          <View style={styles.permitDates}>
+            <View>
+              <Muted>Valid until</Muted>
+              <Text style={styles.permitDate}>{longDate(permitInfo.permit.valid_until)}</Text>
+            </View>
+            <View>
+              <Muted>Renewal window opens</Muted>
+              <Text style={styles.permitDate}>{longDate(permitInfo.permit.renewal_opens_on)}</Text>
+            </View>
+          </View>
+          {permitInfo.permit.progress !== null ? (
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${Math.round(permitInfo.permit.progress * 100)}%` }]} />
+            </View>
+          ) : null}
+          <Muted>{permitInfo.note}</Muted>
+        </Pressable>
+      ) : (
+        <Button
+          label="Add your residence permit"
+          tone="quiet"
+          onPress={() => {
+            setValidUntil(null);
+            setRenewalOpens(null);
+            setIssuedOn(null);
+            setSheet('permit');
+          }}
+        />
+      )}
+      {permitInfo && !permitInfo.schengen_applies ? (
+        <View style={styles.hidden}>
+          <Text style={styles.cardTitle}>Schengen 90/180 tracker</Text>
+          <Muted>Shown only for short, visa-free stays. Hidden while you live here.</Muted>
+        </View>
+      ) : null}
+      {visas[0] && (permitInfo?.schengen_applies ?? true) ? (
         <View style={styles.visa}>
           <Text style={styles.cardTitle}>{visas[0].label}: {visas[0].count.remaining_days} days left in the log</Text>
           <Muted>{visas[0].count.disclaimer}</Muted>
@@ -284,7 +368,9 @@ export default function LivingScreen() {
                     ? 'Neighbourhood note'
                     : sheet === 'event'
                       ? 'An event you found'
-                      : 'Stay days'
+                      : sheet === 'permit'
+                        ? 'Residence permit'
+                        : 'Stay days'
         }
         onClose={() => setSheet(null)}>
         {sheet === 'expense' || sheet === 'recurring' || sheet === 'budget' ? (
@@ -370,6 +456,35 @@ export default function LivingScreen() {
             />
           </>
         ) : null}
+        {sheet === 'permit' ? (
+          <>
+            <DateField label="Valid until" value={validUntil} onChange={setValidUntil} placeholder="Pick the expiry date" clearable={false} />
+            <DateField label="Renewal window opens" value={renewalOpens} onChange={setRenewalOpens} placeholder="Defaults to 90 days before" />
+            <DateField label="Issued on" value={issuedOn} onChange={setIssuedOn} placeholder="Optional" />
+            <Button
+              label="Save permit"
+              busy={busy}
+              onPress={() =>
+                void run(async () => {
+                  if (!validUntil) throw new ApiError(422, 'Pick the date the permit ends.');
+                  await api('/living/permit', {
+                    method: 'PUT',
+                    token,
+                    body: {
+                      travel_space_id: id,
+                      valid_until: isoDay(validUntil),
+                      renewal_opens_on: renewalOpens ? isoDay(renewalOpens) : null,
+                      issued_on: issuedOn ? isoDay(issuedOn) : null,
+                    },
+                  });
+                })
+              }
+            />
+            {permitInfo?.permit ? (
+              <Button label="Remove permit" tone="quiet" onPress={() => void run(() => api(`/living/permit?travel_space_id=${id}`, { method: 'DELETE', token }))} />
+            ) : null}
+          </>
+        ) : null}
         {sheet === 'visa' ? (
           <>
             <Field label="Log name" value={name} onChangeText={setName} placeholder="Schengen, or a visa you hold" />
@@ -437,4 +552,11 @@ const styles = StyleSheet.create({
   fill: { height: 8, backgroundColor: theme.moss },
   place: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line, minWidth: 120 },
   visa: { backgroundColor: theme.mossSoft, borderRadius: 16, padding: 14, gap: 4 },
+  permit: { backgroundColor: theme.mossSoft, borderColor: theme.mossDeep, borderWidth: 1.5, borderRadius: 20, padding: 16, gap: 10 },
+  permitHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  permitDates: { flexDirection: 'row', justifyContent: 'space-between' },
+  permitDate: { color: theme.ink, fontWeight: '800', fontSize: 17 },
+  badge: { backgroundColor: theme.mossDeep, color: '#fff', fontWeight: '700', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' },
+  badgeWarn: { backgroundColor: theme.danger },
+  hidden: { borderWidth: 1, borderStyle: 'dashed', borderColor: theme.line, borderRadius: 16, padding: 14, gap: 4 },
 });

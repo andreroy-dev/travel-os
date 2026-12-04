@@ -120,6 +120,7 @@ erDiagram
 | `local_events` | Events worth remembering. | `title`, `starts_on`, `place_label`, `source_url`. |
 | `neighbourhood_notes` | Notes on an area. | `name` and separate notes for accommodation, transport, distance, amenities and safety, with a `safety_source`. |
 | `packing_items` | Packing and to-do list. | `kind` (default packing), `label`, `packed`. |
+| `residence_permits` | A residence permit for a long stay; hides the Schengen counter while valid. | `user_id`, `travel_space_id`, `label`, `country_code`, `issued_on`, `valid_until`, `renewal_opens_on`. Unique per user and trip. |
 | `prompt_dismissals` | Suggestions the user has dismissed. | `kind`, `prompt_key`. Unique per user, trip, kind and key. |
 
 ## Memories (`models/memories.py`)
@@ -203,4 +204,5 @@ Two points about how the schema is created:
 
 *Last reviewed: 2026-12-04 against commit bcb1750 + uncommitted.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
+| 27 | `b2c6d0e4f8a3` residence permits | 2026-12-04 | Adds `residence_permits`. |
 | 26 | `c8e2a4f6b1d3` user plans | 2026-12-04 | Adds `plan` (free default), `plan_until` and `plan_source` to users. Set only by the plan webhook. |

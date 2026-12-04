@@ -39,11 +39,17 @@ All paths are under `/api/v1`.
 | POST | `/living/visa-logs` | Create a log (`label`, `rule`, optional `country_code`, `allowed_days`) | Signed-in user |
 | POST | `/living/visa-logs/{log_id}/spans` | Add a stay (`entered_on`, optional `exited_on`); 422 if exit is before entry; returns the log with its new count | Log owner |
 | DELETE | `/living/visa-logs/{log_id}` | Delete a log and its stays | Log owner |
-| GET | `/reminders` | Includes the stay-day reminders | Signed-in user |
+| GET | `/living/permit?travel_space_id` | The trip's residence permit with its state (`valid`, `renewal_open`, `expiring`, `expired`), days left and progress, plus `schengen_applies` | Space member |
+| PUT | `/living/permit` | Add or change the permit (upsert); 422 if renewal opens after it expires or issue date is not before expiry | Space member |
+| DELETE | `/living/permit?travel_space_id` | Remove the permit | Space member |
+| GET | `/reminders` | Includes the stay-day reminders and permit renewal reminders | Signed-in user |
 | GET | `/dashboard` | Includes `situation.visa` (label, remaining_days, limit_days) | Signed-in user |
 
 ## Data
 Models `VisaLog` (`visa_logs`: user_id, label, country_code, rule, allowed_days) and `VisaSpan` (`visa_spans`: user_id, visa_log_id, entered_on, exited_on) in `apps/api/app/models/living.py`; `VisaRule` enum values `countdown` and `schengen_90_180`. Created in migration `f2fb84cb8af7_long_stay_money_memories_wallet_tools.py`. Both tables cascade on user delete; spans cascade on log delete.
+
+## Residence permit
+When you live somewhere on a residence permit, the 90/180 count does not apply. Add the permit (valid-until, optional issue date, optional renewal-opens date, default 90 days before expiry) on the Living screen. While it is valid the Schengen counter is hidden (the log is kept); once it expires the counter returns. State comes only from the dates you enter, with no lookups. Renewal and expiry reminders arrive in the Deadlines notification topic. Table `residence_permits` (migration `b2c6d0e4f8a3`), one per user and trip. Logic in `apps/api/app/services/permits.py`; tests in `apps/api/tests/test_residence_permit.py`.
 
 ## Settings
 None.
@@ -60,4 +66,4 @@ None.
 ## Related
 [Living abroad](living-abroad.md), [Home dashboard](home-dashboard.md), [Wallet and documents](wallet-and-documents.md), [Time zones](time-zones.md), [Notifications and push](notifications-and-push.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-04 against commit 351f5bc + uncommitted.*

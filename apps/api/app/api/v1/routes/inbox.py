@@ -33,7 +33,7 @@ from app.models.entities import (
     TravelSpaceStatus,
     User,
 )
-from app.models.living import VisaLog, VisaSpan
+from app.models.living import ResidencePermit, VisaLog, VisaSpan
 from app.models.wallet import TravelDocument
 from app.schemas import (
     NotificationCountOut,
@@ -60,6 +60,7 @@ from app.services.gmail import (
 )
 from app.services.passes import bcbp_to_text, parse_bcbp, pkpass_to_text, read_pkpass
 from app.services.ingest import InboundMessage, ingest_message, record_for_review
+from app.services.permits import permit_reminders
 from app.services.reminders import upcoming_reminders
 from app.services.slots import slot_reminders
 from app.services.stay_coverage import compute_coverage
@@ -395,6 +396,7 @@ def list_reminders(user: CurrentUser, session: DbSession, today: Today) -> list[
     documents = list(session.scalars(select(TravelDocument).where(TravelDocument.user_id == user.id)).all())
     notes.extend(document_reminders(documents, today))
     notes.extend(slot_reminders(session, user.id, today))
+    notes.extend(permit_reminders(list(session.scalars(select(ResidencePermit).where(ResidencePermit.user_id == user.id)).all()), today))
     existing = {
         (note.kind, note.body)
         for note in session.scalars(

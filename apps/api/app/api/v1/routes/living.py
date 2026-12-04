@@ -6,10 +6,20 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, Today
 from app.api.ownership import owned
 from app.core.errors import AppError
-from app.living_schemas import BudgetIn, EventIn, MoneyIn, NeighbourhoodIn, RecordOut, ServiceIn, VisaLogIn, VisaSpanIn
+from app.living_schemas import (
+    BudgetIn,
+    EventIn,
+    MoneyIn,
+    NeighbourhoodIn,
+    PermitIn,
+    RecordOut,
+    ServiceIn,
+    VisaLogIn,
+    VisaSpanIn,
+)
 from app.models.entities import TravelSpace, UserPreference
 from app.models.living import (
     Expense,
@@ -19,6 +29,7 @@ from app.models.living import (
     MonthlyBudget,
     NeighbourhoodNote,
     RecurringCost,
+    ResidencePermit,
     VisaLog,
     VisaRule,
     VisaSpan,
@@ -27,6 +38,7 @@ from app.services.dashboard_situation import booked_costs
 from app.services.fx import convert, latest_rates
 from app.services.living_summary import month_totals
 from app.services.money import add_by_currency, even_split, month_bounds
+from app.services.permits import default_renewal_opens, permit_status
 from app.services.visa_days import count_stay
 
 router = APIRouter()
@@ -400,3 +412,76 @@ def create_visa_span(log_id: UUID, payload: VisaSpanIn, user: CurrentUser, sessi
 def delete_visa_log(log_id: UUID, user: CurrentUser, session: DbSession) -> None:
     session.delete(owned(session, VisaLog, log_id, user.id))
     session.commit()
+
+
+def _permit_out(permit: ResidencePermit | None, today) -> dict:
+    if permit is None:
+        return {"permit": None, "schengen_applies": True, "note": PERMIT_NOTE}
+    status = permit_status(permit.valid_until, permit.renewal_opens_on, permit.issued_on, today)
+    return {
+        "permit": {
+            "id": str(permit.id),
+            "travel_space_id": str(permit.travel_space_id),
+            "label": permit.label,
+            "country_code": permit.country_code,
+            "issued_on": permit.issued_on.isoformat() if permit.issued_on else None,
+            "valid_until": permit.valid_until.isoformat(),
+            "renewal_opens_on": permit.renewal_opens_on.isoformat(),
+            **status,
+        },
+        # A valid permit means the 90/180 visitor count does not apply while you live here.
+        "schengen_applies": status["state"] == "expired",
+        "note": PERMIT_NOTE,
+    }
+
+
+PERMIT_NOTE = "Permits have an expiry and a renewal date. They do not have a 90 or 180 day counter."
+
+
+@router.get("/living/permit")
+def get_permit(user: CurrentUser, session: DbSession, today: Today, travel_space_id: UUID) -> dict:
+    _space(session, travel_space_id, user.id)
+    permit = session.scalar(
+        select(ResidencePermit).where(
+            ResidencePermit.user_id == user.id, ResidencePermit.travel_space_id == travel_space_id
+        )
+    )
+    return _permit_out(permit, today)
+
+
+@router.put("/living/permit")
+def save_permit(payload: PermitIn, user: CurrentUser, session: DbSession, today: Today) -> dict:
+    _space(session, payload.travel_space_id, user.id)
+    renewal = payload.renewal_opens_on or default_renewal_opens(payload.valid_until)
+    if renewal > payload.valid_until:
+        raise AppError(422, "The renewal window must open before the permit ends.")
+    if payload.issued_on and payload.issued_on >= payload.valid_until:
+        raise AppError(422, "The permit must end after it was issued.")
+    permit = session.scalar(
+        select(ResidencePermit).where(
+            ResidencePermit.user_id == user.id, ResidencePermit.travel_space_id == payload.travel_space_id
+        )
+    )
+    if permit is None:
+        permit = ResidencePermit(user_id=user.id, travel_space_id=payload.travel_space_id)
+        session.add(permit)
+    permit.label = payload.label.strip()
+    permit.country_code = payload.country_code.upper() if payload.country_code else None
+    permit.issued_on = payload.issued_on
+    permit.valid_until = payload.valid_until
+    permit.renewal_opens_on = renewal
+    session.commit()
+    return _permit_out(permit, today)
+
+
+@router.delete("/living/permit", status_code=204)
+def delete_permit(user: CurrentUser, session: DbSession, travel_space_id: UUID) -> None:
+    _space(session, travel_space_id, user.id)
+    permit = session.scalar(
+        select(ResidencePermit).where(
+            ResidencePermit.user_id == user.id, ResidencePermit.travel_space_id == travel_space_id
+        )
+    )
+    if permit is not None:
+        session.delete(permit)
+        session.commit()

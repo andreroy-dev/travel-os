@@ -98,3 +98,12 @@ class RecordOut(BaseModel):
     entered_on: date | None = None
     exited_on: date | None = None
     splits: list[dict] = []
+
+
+class PermitIn(BaseModel):
+    travel_space_id: UUID
+    label: str = Field(default="Residence permit", min_length=1, max_length=120)
+    country_code: str | None = Field(default=None, min_length=2, max_length=2)
+    issued_on: date | None = None
+    valid_until: date
+    renewal_opens_on: date | None = None

@@ -234,6 +234,9 @@ Long-stay module: monthly costs, shared costs, services, neighbourhoods, events,
 | POST | `/api/v1/living/visa-logs` | Create a visa log. | Signed-in user | `VisaLogIn`: `label, country_code?, rule, allowed_days? (1-3660)` | log object (201) |
 | POST | `/api/v1/living/visa-logs/{log_id}/spans` | Add an entry/exit span to a log. | Log owner | `VisaSpanIn`: `entered_on, exited_on?` | span object (201) |
 | DELETE | `/api/v1/living/visa-logs/{log_id}` | Delete a visa log. | Log owner | none | 204 |
+| GET | `/api/v1/living/permit` | Residence permit for a trip. | Trip viewer | query `travel_space_id` | `{permit, schengen_applies, note}`; permit has `state`, `days_left`, `progress` |
+| PUT | `/api/v1/living/permit` | Add or change the permit (upsert). 422 for bad dates. | Trip editor | `PermitIn`: `travel_space_id, label, country_code (2), issued_on?, valid_until, renewal_opens_on?` | permit object |
+| DELETE | `/api/v1/living/permit` | Remove the permit. | Trip editor | query `travel_space_id` | 204 |
 
 ## memories
 

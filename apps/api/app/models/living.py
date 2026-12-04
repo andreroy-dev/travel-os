@@ -209,3 +209,22 @@ class VisaSpan(Base):
     entered_on: Mapped[date] = mapped_column(Date)
     exited_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ResidencePermit(Base):
+    """A residence permit for a long stay (J12). It has an expiry and a renewal window, not a day counter."""
+
+    __tablename__ = "residence_permits"
+    __table_args__ = (UniqueConstraint("user_id", "travel_space_id", name="uq_residence_permit_user_space"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    travel_space_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("travel_spaces.id", ondelete="CASCADE"), index=True
+    )
+    label: Mapped[str] = mapped_column(String(120), default="Residence permit")
+    country_code: Mapped[str | None] = mapped_column(String(2))
+    issued_on: Mapped[date | None] = mapped_column(Date)
+    valid_until: Mapped[date] = mapped_column(Date)
+    renewal_opens_on: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
