@@ -22,6 +22,15 @@ import Animated, {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
+/** Motion spec (K2): durations in ms and the four curves. */
+export const duration = { instant: 100, quick: 160, base: 240, slow: 360, moment: 600, reduced: 120 } as const;
+export const curve = {
+  decelerate: Easing.bezier(0.2, 0.7, 0.2, 1),
+  accelerate: Easing.bezier(0.4, 0, 1, 1),
+  standard: Easing.bezier(0.3, 0, 0.2, 1),
+  pop: Easing.bezier(0.34, 1.56, 0.64, 1),
+};
+
 const springIn = { damping: 16, stiffness: 380, mass: 0.4 };
 const springOut = { damping: 14, stiffness: 240, mass: 0.45 };
 
@@ -80,12 +89,18 @@ export function PressableScale({
 
 export function Appear({ children, index = 0 }: { children: ReactNode; index?: number }) {
   const reduced = useReducedMotion();
-  const opacity = useSharedValue(reduced ? 1 : 0);
+  const opacity = useSharedValue(0);
   const y = useSharedValue(reduced ? 0 : 12);
   useEffect(() => {
-    const delay = reduced ? 0 : Math.min(index, 8) * 40;
-    opacity.value = withDelay(delay, withTiming(1, { duration: 240 }));
-    y.value = withDelay(delay, withSpring(0, { damping: 18, stiffness: 180 }));
+    // Reduced motion: no slide, no stagger, a 120 ms cross-fade.
+    if (reduced) {
+      opacity.value = withTiming(1, { duration: duration.reduced });
+      y.value = 0;
+      return;
+    }
+    const delay = Math.min(index, 8) * 40;
+    opacity.value = withDelay(delay, withTiming(1, { duration: duration.base, easing: curve.decelerate }));
+    y.value = withDelay(delay, withTiming(0, { duration: duration.base, easing: curve.decelerate }));
   }, [index, opacity, reduced, y]);
   const animated = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -100,14 +115,15 @@ export function FadePanel({ panelKey, children }: { panelKey: string; children: 
   const x = useSharedValue(0);
   useEffect(() => {
     if (reduced) {
-      opacity.value = 1;
       x.value = 0;
+      opacity.value = 0.35;
+      opacity.value = withTiming(1, { duration: duration.reduced });
       return;
     }
     opacity.value = 0.35;
-    x.value = 10;
-    opacity.value = withTiming(1, { duration: 200 });
-    x.value = withSpring(0, { damping: 20, stiffness: 220 });
+    x.value = 24;
+    opacity.value = withTiming(1, { duration: duration.quick });
+    x.value = withTiming(0, { duration: duration.slow, easing: curve.decelerate });
   }, [panelKey, opacity, reduced, x]);
   const animated = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -121,11 +137,11 @@ export function SkeletonBlock({ height = 76 }: { height?: number }) {
   const shift = useSharedValue(0);
   useEffect(() => {
     if (reduced) return;
-    shift.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true);
+    shift.value = withRepeat(withTiming(1, { duration: 1400, easing: Easing.linear }), -1, false);
   }, [reduced, shift]);
   const shine = useAnimatedStyle(() => ({
-    opacity: reduced ? 0.35 : 0.25 + shift.value * 0.55,
-    transform: [{ translateX: reduced ? 0 : (shift.value - 0.5) * 140 }],
+    opacity: reduced ? 0.35 : 0.8,
+    transform: [{ translateX: reduced ? 0 : (shift.value - 0.5) * 360 }],
   }));
   return (
     <View style={{ height, borderRadius: 18, backgroundColor: '#e4ece7', overflow: 'hidden' }}>
@@ -179,7 +195,7 @@ export function ShakeNote({ message }: { message: string }) {
   const x = useSharedValue(0);
   const opacity = useSharedValue(reduced ? 1 : 0);
   useEffect(() => {
-    opacity.value = withTiming(1, { duration: 160 });
+    opacity.value = withTiming(1, { duration: duration.quick });
     if (reduced) return;
     x.value = withSequence(withTiming(-7, { duration: 45 }), withSpring(0, { damping: 8, stiffness: 280 }));
   }, [message, opacity, reduced, x]);
@@ -188,7 +204,7 @@ export function ShakeNote({ message }: { message: string }) {
     transform: [{ translateX: x.value }],
   }));
   return (
-    <Animated.Text style={[{ color: '#c2412d', fontSize: 14, lineHeight: 20 }, animated]}>{message}</Animated.Text>
+    <Animated.Text style={[{ color: '#B8391A', fontSize: 14, lineHeight: 20 }, animated]}>{message}</Animated.Text>
   );
 }
 

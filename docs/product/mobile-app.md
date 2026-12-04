@@ -2,6 +2,10 @@
 
 This page describes the Expo / React Native app in `apps/mobile`, based only on the code at the commit named at the bottom. Where the code did not settle a detail, it is marked **Unclear** or **Not verified**. No secrets or IDs are recorded here; settings are named, not valued.
 
+## Motion
+
+`components/motion.tsx` exports `duration` (instant 100, quick 160, base 240, slow 360, moment 600, reduced 120 ms) and `curve` (decelerate, accelerate, standard, pop) from the K2 spec. Appear and FadePanel use them (FadePanel slides 24 px). The skeleton shimmer is a 1.4 s linear left-to-right sweep. With Reduce Motion on there is no slide, stagger or shimmer, only a 120 ms cross-fade. Not yet built: the AI button breathing, confirmed-to-booked ring pulse, vote tally bar animation, vault unlock animation and haptics.
+
 ## Design tokens
 
 `components/ui.tsx` `theme` follows the design system v2 (K1): ink `#1C342F`, muted `#566962`, line `#E3E3D6`, mint `#DFEAE3`, coral `#FF8A65`, coral deep `#B8391A` (danger), blush `#FFF0EA`, forest `#243B36`, sage `#90B9A5`. White on coral fails AA (about 2.3:1), so labels on coral use ink (Plan a day, Confirm, the new-trip plus).
@@ -292,4 +296,4 @@ Run from `apps/mobile`:
 
 Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
 
-*Last reviewed: 2026-12-04 against commit 709da64 + uncommitted.*
+*Last reviewed: 2026-12-04 against commit e3507be + uncommitted.*
