@@ -303,6 +303,6 @@ Run from `apps/mobile`:
 
 Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
 
-**PRD v4 cleanup (2026-12-05, uncommitted):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
+**PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*
+*Last reviewed: 2026-12-05 against commit 4d3d46f.*

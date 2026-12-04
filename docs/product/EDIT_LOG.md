@@ -4,9 +4,9 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** see the latest commit (2026-12-04)
+**Logged through commit:** 4d3d46f (2026-12-05)
 
-**Pending (uncommitted):** the PRD v4 launch work (see 2026-12-05) and `launch-plan.md`; the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
+**Pending (uncommitted):** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
 Entries before 2026-12-02 were reconstructed from git history. Their "Docs updated" column reads *initial docs set* because the whole documentation set was first written on 2026-12-02.
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| (uncommitted) | PRD v4 launch work: live LiteAPI (stays), Aviasales (flights) and Google Places adapters; Travelpayouts affiliate links; home-currency search with provider errors and the search query; options sent to a trip keep their listing and are price-watched (`price_changed`, `option_unavailable`, refresh-price endpoint, migration `a7c3e9f1b5d2`); vote deadline reminders; Companion open to every trip member; push data carries the trip id so price, deadline and decision pushes open the trip's Decisions; mobile cleanup (button-style delete, decluttered trip space, grouped activity feed, live price and Refresh price on options, Discover freshness and provider errors, AI hidden when off, no placeholder paywall prices). Launch plan written. | `launch-plan.md`, `README.md`, `api-reference.md`, `data-model.md`, `configuration-and-operations.md`, `mobile-app.md`, `features/discover-and-providers.md`, `features/decisions-and-voting.md`, `features/notifications-and-push.md`, `features/nightly-sync-and-morning-summary.md`, `features/ai-companion.md`, `features/ai-planner.md` |
+| 4d3d46f | PRD v4 launch work: live LiteAPI (stays), Aviasales (flights) and Google Places adapters; Travelpayouts affiliate links; home-currency search with provider errors and the search query; options sent to a trip keep their listing and are price-watched (`price_changed`, `option_unavailable`, refresh-price endpoint, migration `a7c3e9f1b5d2`); vote deadline reminders; Companion open to every trip member; push data carries the trip id so price, deadline and decision pushes open the trip's Decisions; mobile cleanup (button-style delete, decluttered trip space, grouped activity feed, live price and Refresh price on options, Discover freshness and provider errors, AI hidden when off, no placeholder paywall prices). Launch plan written. | `launch-plan.md`, `README.md`, `api-reference.md`, `data-model.md`, `configuration-and-operations.md`, `mobile-app.md`, `features/discover-and-providers.md`, `features/decisions-and-voting.md`, `features/notifications-and-push.md`, `features/nightly-sync-and-morning-summary.md`, `features/ai-companion.md`, `features/ai-planner.md` |
 
 ## 2026-12-04
 

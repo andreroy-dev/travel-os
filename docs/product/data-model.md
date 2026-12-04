@@ -202,7 +202,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*
+*Last reviewed: 2026-12-05 against commit 4d3d46f.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 31 | `a7c3e9f1b5d2` option live price | 2026-12-05 | Adds nullable `provider_id`, `external_id`, `listing_query`, `details`, `price_previous`, `price_checked_at`, `availability` to `slot_options`, for the price watch. |
 | 30 | `e5f9a3b7c1d6` option details | 2026-12-04 | Adds `free_cancellation`, `breakfast_included`, `rating` to `slot_options`. |

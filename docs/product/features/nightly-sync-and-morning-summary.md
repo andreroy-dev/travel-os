@@ -44,9 +44,9 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/jobs.py`.
 - 92e6f04 2026-12-02 Add place time zones, the nightly Gmail sync, the cancellation review flow and a forwarding address with sender checks.
 - d1fc5f1 2026-12-02 Run the nightly sync from a free GitHub Actions schedule instead of a paid Render cron.
 - 662e5b6 2026-12-02 Fix the 2 December test findings: sync sanity checks, expense splits, place on home, usernames and a cleaner profile.
-- (uncommitted) 2026-12-05 The run also sends vote deadline reminders and checks live option prices; `RunStats` gained `deadline_reminders`.
+- 4d3d46f 2026-12-05 The run also sends vote deadline reminders and checks live option prices; `RunStats` gained `deadline_reminders`.
 
 ## Related
 [Gmail inbox sync](gmail-inbox-sync.md), [Notifications and push](notifications-and-push.md), [Email forwarding](email-forwarding.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*
+*Last reviewed: 2026-12-05 against commit 4d3d46f.*

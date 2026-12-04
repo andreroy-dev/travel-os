@@ -57,4 +57,4 @@ Under `/api/v1`, in `routes/inbox.py` and `routes/account.py`.
 ## Related
 [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Email forwarding](email-forwarding.md), [Decisions and voting](decisions-and-voting.md), [Visa day tracking](visa-day-tracking.md), [Wallet and documents](wallet-and-documents.md)
 
-*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*
+*Last reviewed: 2026-12-05 against commit 4d3d46f.*

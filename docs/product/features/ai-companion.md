@@ -55,7 +55,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 - `apps/api/tests/test_gateway.py`: kill switch and missing key, token and cost logging, daily, monthly and spend caps, fallback model, errors not counted, usage endpoint.
 
 ## History
-- (uncommitted) 2026-12-05 Open to every trip member, not only the owner.
+- 4d3d46f 2026-12-05 Open to every trip member, not only the owner.
 - 2026-12-04 Model gateway (PRD v4 A8): all model calls go through `services/gateway.py` with usage logging, monthly and spend caps, kill switch and fallback (migration a9c3e5b7d1f2).
 - `0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.`
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
@@ -64,4 +64,4 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-05 against commit 2d3348c + uncommitted.*
+*Last reviewed: 2026-12-05 against commit 4d3d46f.*

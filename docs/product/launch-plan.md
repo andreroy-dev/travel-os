@@ -2,7 +2,7 @@
 
 > How Travel OS goes from the current build to a public launch: what PRD v4 and the wireframes (A–K) ask for, what is built, what is left, how the AI is tested before launch, and what only the owner can do (accounts, keys, stores).
 
-**Last reviewed:** 2026-12-05 (uncommitted work on top of 2d3348c)
+**Last reviewed:** 2026-12-05 against commit 4d3d46f
 
 ## 1. The user journey
 
