@@ -1,17 +1,19 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { PressableScale } from '@/components/motion';
 import { Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Person = { user_id: string; display_name: string };
 const lengths = [['7d', '7 days'], ['30d', '30 days'], ['revoke', 'Until I revoke']] as const;
 
 /** The owner picks which trip companions may open one document. Nobody is shared with by default. */
 export default function ShareDocumentScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const [people, setPeople] = useState<Person[]>([]);
@@ -81,7 +83,7 @@ export default function ShareDocumentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
   name: { color: theme.ink, fontSize: 16, fontWeight: '600' },
@@ -89,4 +91,4 @@ const styles = StyleSheet.create({
   pillOn: { backgroundColor: theme.moss },
   off: { color: theme.ink, fontWeight: '700' },
   on: { color: theme.onAccent, fontWeight: '700' },
-});
+}));

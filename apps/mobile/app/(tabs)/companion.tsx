@@ -1,12 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Empty, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { useAiEnabled } from '@/lib/aiEnabled';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Proposal = {
   kind: 'add_stay' | 'add_plan' | 'save_place';
@@ -20,6 +21,7 @@ type Proposal = {
 type Turn = { role: 'user' | 'assistant'; content: string; proposal?: Proposal | null };
 
 export default function CompanionScreen() {
+  useScheme();
   const { token } = useSession();
   const aiOn = useAiEnabled();
   const [draft, setDraft] = useState('');
@@ -181,7 +183,7 @@ export default function CompanionScreen() {
           value={draft}
           onChangeText={setDraft}
           placeholder="Ask about what is saved"
-          placeholderTextColor="#a3988b"
+          placeholderTextColor={theme.placeholderWarm}
           style={styles.input}
         />
         <Button label={busy ? 'Thinking' : 'Send'} onPress={send} busy={busy} />
@@ -190,7 +192,7 @@ export default function CompanionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   user: {
     alignSelf: 'flex-end',
     backgroundColor: theme.moss,
@@ -229,4 +231,4 @@ const styles = StyleSheet.create({
   cancelText: { color: theme.ink, fontWeight: '700' },
   confirmButton: { flex: 1, backgroundColor: theme.clay, borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
   confirmText: { color: theme.ink, fontWeight: '700' },
-});
+}));

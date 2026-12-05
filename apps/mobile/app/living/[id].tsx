@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
 import { MoneyRow } from '@/components/MoneyRow';
@@ -14,6 +14,7 @@ import { monthName, ratio } from '@/lib/display';
 import { currentBooking } from '@/lib/currentBooking';
 import { useSession } from '@/lib/session';
 import type { Booking, TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type MoneyData = {
   currency: string;
@@ -74,6 +75,7 @@ function today() {
 }
 
 export default function LivingScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -541,7 +543,7 @@ function stayLabel(stay: Booking) {
   return 'Last stay';
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   stayKicker: { color: theme.moss, fontWeight: '700', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 },
   stayLink: { color: theme.moss, fontWeight: '700', marginTop: 4 },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -568,4 +570,4 @@ const styles = StyleSheet.create({
   badge: { backgroundColor: theme.mossDeep, color: theme.onAccent, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' },
   badgeWarn: { backgroundColor: theme.danger },
   hidden: { borderWidth: 1, borderStyle: 'dashed', borderColor: theme.line, borderRadius: 16, padding: 14, gap: 4 },
-});
+}));

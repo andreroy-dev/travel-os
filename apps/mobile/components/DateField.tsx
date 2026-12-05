@@ -1,9 +1,10 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { Sheet } from '@/components/Sheet';
 import { Button, theme } from '@/components/ui';
+import { createStyles, useScheme } from '@/components/theme';
 
 export function isoDate(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -37,6 +38,7 @@ export function DateField({
   minimumDate?: Date | null;
   clearable?: boolean;
 }) {
+  useScheme();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Date>(value ?? minimumDate ?? new Date());
 
@@ -91,7 +93,7 @@ export function DateField({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   label: { color: theme.muted, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   picker: {
@@ -106,4 +108,4 @@ const styles = StyleSheet.create({
   value: { color: theme.ink, fontSize: 16, fontWeight: '600' },
   placeholder: { color: theme.faint, fontSize: 16 },
   clear: { color: theme.moss, fontWeight: '700' },
-});
+}));

@@ -197,10 +197,12 @@ These are visible in the code or in commit messages. None has a formal decision 
 
 **Over-the-air updates are tied to the app version.** `runtimeVersion` follows `appVersion`, with `preview` and `production` channels, so a JavaScript update only reaches builds that can run it.
 
+**Dark mode uses live tokens, not a theme hook per value** (dark mode, 2026-12-06). `components/tokens.ts` rewrites one `theme` object in place when the scheme changes, a `ThemeProvider` re-renders the tree, and `createStyles` keeps one StyleSheet per scheme. This kept the hundreds of existing `theme.x` reads unchanged and light mode pixel-identical. The cost: tokens must not be read at module level, and Reanimated worklets must copy colours into constants. iPhone always follows the system setting; only Android has an in-app override.
+
 ## Related pages
 
 - [Data model](data-model.md)
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-06 against uncommitted changes on top of 326b551.*

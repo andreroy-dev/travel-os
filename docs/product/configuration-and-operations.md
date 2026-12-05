@@ -112,7 +112,8 @@ No secret is stored in GitHub. The API trusts the call only if the token's repos
 | Version | 1.0.0 (iOS build number 1, Android version code 1) |
 | iOS bundle id, Android package | `com.travelos.app` |
 | Sign in with Apple | enabled |
-| Plugins | expo-router, splash, apple-authentication, secure-store, web-browser, media-library, location, sharing, image-picker, image |
+| Plugins | expo-router, splash, apple-authentication, secure-store, web-browser, media-library, location, sharing, image-picker, image, expo-system-ui |
+| `userInterfaceStyle` | `automatic`: the app follows the phone's light or dark setting. `expo-system-ui` sets the root view background to match. Changing either needs a new build (or an Expo Go restart); system bar colours may not apply in Expo Go. |
 | Other | typed routes on; `runtimeVersion` policy `appVersion`; updates URL on `u.expo.dev` for the project's EAS id; owner `andreroy-dev` |
 
 ### Mobile: `eas.json`
@@ -356,4 +357,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-06 against commit d82d8c0.*
+*Last reviewed: 2026-12-06 against uncommitted changes on top of 326b551.*

@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 
 import { DateField, dateFromIso, isoDate } from '@/components/DateField';
@@ -16,6 +16,7 @@ import { currencyByCode } from '@/lib/currencies';
 import { addAmounts, categoryLabel, inMonth, money, monthName } from '@/lib/display';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type MoneyData = {
   currency: string;
@@ -58,6 +59,7 @@ function today() {
 }
 
 export default function ExpensesScreen() {
+  useScheme();
   const { space } = useLocalSearchParams<{ space?: string }>();
   const { token, user } = useSession();
   const router = useRouter();
@@ -404,7 +406,7 @@ export default function ExpensesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   fieldLabel: { color: theme.muted, fontSize: 13, fontWeight: '600' },
   listHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   link: { color: theme.moss, fontWeight: '700' },
@@ -422,17 +424,17 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   chipText: { color: theme.ink, fontWeight: '600' },
   chipOnText: { color: theme.onAccent, fontWeight: '600' },
-  hero: { backgroundColor: theme.moss, borderRadius: 28, padding: 18, gap: 8 },
-  heroKicker: { color: theme.mossSoft, fontWeight: '600' },
-  heroAmount: { color: theme.onAccent, fontSize: 34, fontWeight: '800' },
+  hero: { backgroundColor: theme.hero, borderRadius: 28, padding: 18, gap: 8 },
+  heroKicker: { color: theme.onHeroSoft, fontWeight: '600' },
+  heroAmount: { color: theme.onHero, fontSize: 34, fontWeight: '800' },
   heroLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
-  heroName: { color: theme.mossSoft, fontSize: 16, fontWeight: '600' },
-  heroAmountSmall: { color: theme.onAccent, fontSize: 22, fontWeight: '700' },
-  heroMeta: { color: theme.mossSoft },
+  heroName: { color: theme.onHeroSoft, fontSize: 16, fontWeight: '600' },
+  heroAmountSmall: { color: theme.onHero, fontSize: 22, fontWeight: '700' },
+  heroMeta: { color: theme.onHeroSoft },
   catAmount: { color: theme.muted, fontWeight: '700' },
   quoteLine: { backgroundColor: theme.card, borderRadius: 16, padding: 14, gap: 2, borderWidth: 1, borderColor: theme.line },
   quoteTotal: { color: theme.ink, fontSize: 28, fontWeight: '800' },
-  track: { height: 8, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+  track: { height: 8, borderRadius: 99, backgroundColor: theme.heroTrack, overflow: 'hidden' },
   fill: { height: 8, backgroundColor: theme.clay, borderRadius: 99 },
   fillQuiet: { height: 8, backgroundColor: theme.moss, borderRadius: 99 },
   card: { backgroundColor: theme.card, borderRadius: 24, padding: 16, gap: 12, borderWidth: 1, borderColor: theme.line },
@@ -443,4 +445,4 @@ const styles = StyleSheet.create({
   name: { color: theme.ink, fontWeight: '700' },
   share: { backgroundColor: theme.mossSoft, borderRadius: 16, padding: 14, gap: 4 },
   actions: { flexDirection: 'row', gap: 10 },
-});
+}));

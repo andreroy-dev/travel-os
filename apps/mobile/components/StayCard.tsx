@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Muted, theme } from '@/components/ui';
 import { localDay } from '@/lib/dates';
 import type { Booking } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 function line(label: string, value: string | null | undefined) {
   if (!value || !value.trim()) return null;
@@ -16,6 +17,7 @@ function line(label: string, value: string | null | undefined) {
 
 /** Stay card built only from fields that were on the confirmation. */
 export function StayCard({ booking }: { booking: Booking }) {
+  useScheme();
   const details = booking.details ?? {};
   const price =
     booking.price_amount != null
@@ -44,11 +46,11 @@ export function StayCard({ booking }: { booking: Booking }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   card: { backgroundColor: theme.card, borderRadius: 22, padding: 16, gap: 8, borderWidth: 1, borderColor: theme.line },
   name: { color: theme.ink, fontSize: 24, fontWeight: '700' },
   when: { color: theme.moss, fontWeight: '700' },
   row: { gap: 2 },
   label: { color: theme.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   value: { color: theme.ink, fontSize: 16 },
-});
+}));

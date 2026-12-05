@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Appear, PressableScale, SharedTitle, SkeletonList } from '@/components/motion';
 import { TripSuggestions } from '@/components/TripSuggestions';
@@ -13,6 +13,7 @@ import { loadGmail } from '@/lib/gmail';
 import { loadPlan, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 import type { Booking, TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const filters = ['all', 'active', 'planning', 'completed', 'archived'] as const;
 const filterLabels = { all: 'All', active: 'Active', planning: 'Planning', completed: 'Completed', archived: 'Archived' } as const;
@@ -33,6 +34,7 @@ function progress(space: TravelSpace) {
 }
 
 export default function TripsScreen() {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
@@ -212,7 +214,7 @@ export default function TripsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   limit: { backgroundColor: theme.coralSoft, borderRadius: 20, padding: 16, gap: 8 },
   limitTitle: { color: theme.ink, fontSize: 18, fontWeight: '800' },
   limitBody: { color: theme.ink },
@@ -223,13 +225,13 @@ const styles = StyleSheet.create({
   restore: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   restoreLabel: { color: theme.onAccent, fontWeight: '700' },
   card: { backgroundColor: theme.card, borderRadius: 22, padding: 16, gap: 6, borderWidth: 1, borderColor: theme.line },
-  featured: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
+  featured: { backgroundColor: theme.heroStrong, borderColor: theme.heroStrong },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   badge: { color: theme.moss, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   badgeOn: { color: theme.clay },
   cardTitle: { fontSize: 22, fontWeight: '800', color: theme.ink },
   meta: { color: theme.muted },
-  onDark: { color: theme.mossSoft },
-  track: { height: 6, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 8 },
-  fill: { height: 6, borderRadius: 99, backgroundColor: theme.card },
-});
+  onDark: { color: theme.onHeroSoft },
+  track: { height: 6, borderRadius: 99, backgroundColor: theme.heroTrack, marginTop: 8 },
+  fill: { height: 6, borderRadius: 99, backgroundColor: theme.heroFill },
+}));

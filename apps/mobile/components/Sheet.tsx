@@ -15,6 +15,7 @@ import { SymbolView } from 'expo-symbols';
 import { spring, useReducedMotion } from '@/components/motion';
 import { radius, theme, type } from '@/components/tokens';
 import { light } from '@/lib/haptics';
+import { createStyles, useScheme } from '@/components/theme';
 
 /**
  * Bottom sheet (plan 3.2). Drag the grabber or header down to dismiss, tap the scrim, or the close button.
@@ -39,6 +40,7 @@ export function Sheet({
   error?: string | null;
   size?: 'medium' | 'large';
 }) {
+  useScheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -146,7 +148,7 @@ export function Sheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   fill: { flex: 1 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: theme.scrim },
   sheet: {
@@ -154,7 +156,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: theme.paper,
+    backgroundColor: theme.sheet,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: 8,
@@ -181,4 +183,4 @@ const styles = StyleSheet.create({
   error: { marginHorizontal: 20, marginBottom: 8, padding: 12, borderRadius: radius.row, backgroundColor: theme.negativeSoft },
   errorText: { color: theme.negative, fontSize: 15, fontWeight: '600' },
   footer: { paddingHorizontal: 20, paddingTop: 8, gap: 8 },
-});
+}));

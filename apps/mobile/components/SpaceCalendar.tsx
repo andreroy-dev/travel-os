@@ -1,19 +1,21 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { currentScheme } from '@/components/tokens';
 import { Muted, theme } from '@/components/ui';
 import { addDays } from '@/lib/dates';
 import type { ItineraryItem, StayCoverage } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const heads = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-const tone: Record<string, { bg: string; fg: string }> = {
+const tone = (): Record<string, { bg: string; fg: string }> => ({
   booked: { bg: theme.moss, fg: theme.onAccent },
-  own_stay: { bg: '#5aa58b', fg: theme.onAccent },
-  transit: { bg: '#3d6f9e', fg: theme.onAccent },
+  own_stay: { bg: currentScheme() === 'dark' ? '#8FDCC9' : '#5aa58b', fg: theme.onAccent },
+  transit: { bg: currentScheme() === 'dark' ? '#9CC7EE' : '#3d6f9e', fg: theme.onAccent },
   gap: { bg: theme.coralSoft, fg: theme.danger },
   last: { bg: theme.mossSoft, fg: theme.ink },
-};
+});
 
 function monthsBetween(start: string, end: string): { y: number; m: number }[] {
   const out: { y: number; m: number }[] = [];
@@ -45,6 +47,7 @@ export function SpaceCalendar({
   coverage: StayCoverage | null;
   onPickDay: (day: string) => void;
 }) {
+  useScheme();
   const nightStatus = new Map((coverage?.nights ?? []).map((night) => [night.date, night.status]));
   const plans = new Map<string, number>();
   for (const item of items) {
@@ -61,7 +64,7 @@ export function SpaceCalendar({
           ['gap', 'No place yet'],
         ].map(([key, label]) => (
           <View key={key} style={styles.legendItem}>
-            <View style={[styles.swatch, { backgroundColor: tone[key].bg }]} />
+            <View style={[styles.swatch, { backgroundColor: tone()[key].bg }]} />
             <Muted>{label}</Muted>
           </View>
         ))}
@@ -91,7 +94,7 @@ export function SpaceCalendar({
                   if (!day) return <View key={`blank-${row}-${index}`} style={styles.cell} />;
                   const inTrip = day >= start && day <= end;
                   const status = day === end ? 'last' : nightStatus.get(day);
-                  const colours = inTrip && status ? tone[status] : null;
+                  const colours = inTrip && status ? tone()[status] : null;
                   const count = plans.get(day) ?? 0;
                   return (
                     <Pressable
@@ -114,7 +117,7 @@ export function SpaceCalendar({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 14, height: 14, borderRadius: 4 },
@@ -126,4 +129,4 @@ const styles = StyleSheet.create({
   outside: { opacity: 0.35 },
   dayNum: { color: theme.ink, fontWeight: '600' },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: theme.moss, marginTop: 2 },
-});
+}));

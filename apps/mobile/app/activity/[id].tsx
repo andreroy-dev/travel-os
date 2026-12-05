@@ -1,12 +1,13 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Empty, ErrorNote, Screen, theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { ActivityEntry } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 function parse(iso: string) {
   return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
@@ -38,6 +39,7 @@ function groupByDay(rows: ActivityEntry[]) {
 }
 
 export default function ActivityScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const [rows, setRows] = useState<ActivityEntry[] | null>(null);
@@ -94,7 +96,7 @@ function time(iso: string) {
   return parse(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   group: { gap: 8 },
   heading: { color: theme.muted, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 4 },
   list: { backgroundColor: theme.card, borderRadius: 18, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14 },
@@ -104,4 +106,4 @@ const styles = StyleSheet.create({
   summary: { color: theme.ink, fontSize: 15, fontWeight: '600', lineHeight: 20 },
   meta: { color: theme.muted, fontSize: 13 },
   dim: { opacity: 0.55 },
-});
+}));

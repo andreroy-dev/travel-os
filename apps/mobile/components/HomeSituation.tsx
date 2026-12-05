@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Muted, theme } from '@/components/ui';
 import { prettyDay } from '@/lib/dates';
 import type { Dashboard, Situation } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 /**
  * The part of Home that changes with the traveller's situation (PRD 3.4):
@@ -12,6 +13,7 @@ import type { Dashboard, Situation } from '@/lib/types';
  * Every figure comes from records they saved; nothing here is estimated.
  */
 export function HomeSituation({ dashboard }: { dashboard: Dashboard }) {
+  useScheme();
   const router = useRouter();
   const s: Situation = dashboard.situation ?? {};
   const space = dashboard.travel_space;
@@ -181,12 +183,12 @@ export function HomeSituation({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 3, borderWidth: 1, borderColor: theme.line },
   warn: { backgroundColor: theme.coralSoft, borderColor: theme.clay },
-  dark: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
+  dark: { backgroundColor: theme.heroStrong, borderColor: theme.heroStrong },
   title: { color: theme.ink, fontSize: 17, fontWeight: '700' },
   body: { color: theme.muted },
-  onDark: { color: theme.onAccent },
-  onDarkSoft: { color: theme.mossSoft },
-});
+  onDark: { color: theme.onHero },
+  onDarkSoft: { color: theme.onHeroSoft },
+}));

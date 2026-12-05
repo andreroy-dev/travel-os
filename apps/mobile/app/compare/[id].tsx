@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { Appear } from '@/components/motion';
 import { Button, Card, Empty, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { SlotOption } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Compare = { slot_id: string; title: string; sort: string; explanation: string; disclosure: string; options: SlotOption[] };
 
@@ -25,6 +26,7 @@ function money(option: SlotOption) {
 
 /** Compare the options on one decision side by side. We never book; the provider does. */
 export default function CompareScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const [sort, setSort] = useState<(typeof SORTS)[number][0]>('best');
@@ -132,7 +134,7 @@ export default function CompareScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   pill: { borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, color: theme.ink, fontWeight: '600', overflow: 'hidden' },
   pillOn: { backgroundColor: theme.moss, borderColor: theme.moss, color: theme.onAccent },
@@ -150,4 +152,4 @@ const styles = StyleSheet.create({
   plain: { borderWidth: 1, borderColor: theme.line, color: theme.muted, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 13, fontWeight: '600', overflow: 'hidden' },
   warnTitle: { color: theme.danger, fontWeight: '800', fontSize: 16 },
   warn: { color: theme.ink, fontSize: 14, lineHeight: 20 },
-});
+}));

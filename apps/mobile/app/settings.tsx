@@ -1,17 +1,20 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
-import { Appearance, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { CurrencyPicker, TimeZonePicker } from '@/components/Pickers';
 import { LANGUAGES } from '@/components/TravelProfile';
 import { Button, Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { api, apiUrl } from '@/lib/api';
+import { appearanceChoiceAvailable } from '@/lib/appearance';
 import { useSession } from '@/lib/session';
 import type { Preferences, TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 function Segment<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  useScheme();
   return (
     <View style={styles.segment}>
       {options.map((o) => (
@@ -24,7 +27,9 @@ function Segment<T extends string>({ value, options, onChange }: { value: T; opt
 }
 
 export default function SettingsScreen() {
+  useScheme();
   const { token } = useSession();
+  const router = useRouter();
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
   const [picker, setPicker] = useState<'currency' | 'zone' | null>(null);
@@ -49,7 +54,6 @@ export default function SettingsScreen() {
     try {
       const next = await api<Preferences>('/preferences', { method: 'PUT', token, body: patch });
       setPrefs(next);
-      if (patch.appearance) Appearance.setColorScheme(patch.appearance === 'auto' ? 'unspecified' : patch.appearance);
     } catch {
       setError('Could not save that.');
     }
@@ -83,12 +87,13 @@ export default function SettingsScreen() {
         <Row label="Language" value={language} />
         <Row label="Currency" value={prefs.home_currency} onPress={() => setPicker('currency')} />
         <Row label="Time zone" value={prefs.timezone} onPress={() => setPicker('zone')} />
+        {appearanceChoiceAvailable ? (
+          <Row label="Appearance" value={APPEARANCE_LABEL[prefs.appearance ?? 'auto']} onPress={() => router.push('/appearance' as never)} />
+        ) : null}
       </Card>
       <Card>
         <Text style={styles.label}>Distance</Text>
         <Segment value={prefs.distance_unit ?? 'km'} options={[{ value: 'km', label: 'Kilometres' }, { value: 'mi', label: 'Miles' }]} onChange={(distance_unit) => void save({ distance_unit })} />
-        <Text style={styles.label}>Look</Text>
-        <Segment value={prefs.appearance ?? 'auto'} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'auto', label: 'Auto' }]} onChange={(appearance) => void save({ appearance })} />
         <Text style={styles.label}>Prices from</Text>
         <Segment value={prefs.provider_priority ?? 'home'} options={[{ value: 'home', label: 'Home country' }, { value: 'destination', label: 'Destination' }]} onChange={(provider_priority) => void save({ provider_priority })} />
       </Card>
@@ -106,7 +111,10 @@ export default function SettingsScreen() {
   );
 }
 
+const APPEARANCE_LABEL = { auto: 'System default', light: 'Light', dark: 'Dark' } as const;
+
 function Row({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) {
+  useScheme();
   return (
     <Pressable onPress={onPress} style={styles.row}>
       <Text style={styles.label}>{label}</Text>
@@ -115,11 +123,11 @@ function Row({ label, value, onPress }: { label: string; value: string; onPress?
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   label: { color: theme.ink, fontWeight: '700', fontSize: 16 },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
   segment: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   seg: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line },
-  segOn: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
+  segOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   segText: { color: theme.ink, fontWeight: '600' },
-});
+}));

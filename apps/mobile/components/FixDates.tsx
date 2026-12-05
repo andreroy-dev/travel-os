@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Button, ErrorNote, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Suggestion = {
   suggestion: { start_date: string; end_date: string; bookings: number } | null;
@@ -16,6 +17,7 @@ type Suggestion = {
  * changes until the person taps.
  */
 export function FixDates({ token, spaceId, version, onFixed }: { token: string | null; spaceId: string; version: string; onFixed: () => void }) {
+  useScheme();
   const [data, setData] = useState<Suggestion | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export function FixDates({ token, spaceId, version, onFixed }: { token: string |
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   card: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 8 },
   title: { fontWeight: '800', fontSize: 16, color: theme.ink },
-});
+}));

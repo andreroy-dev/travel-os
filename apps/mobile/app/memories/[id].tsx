@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image } from 'expo-image';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Appear, PressableScale } from '@/components/motion';
@@ -16,6 +16,7 @@ import { assetUris, galleryPermission, syncWindow } from '@/lib/photoSync';
 import { type GalleryAsset, type ShareProgress, photoSource, saveToPhone, sharePhotos, tripGalleryAssets } from '@/lib/photoShare';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Photo = {
   id: string;
@@ -61,6 +62,7 @@ function group(photos: Photo[], by: 'place' | 'day') {
 }
 
 export default function MemoriesScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -427,7 +429,7 @@ export default function MemoriesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   heading: { fontSize: 32, fontWeight: '800', color: theme.ink, letterSpacing: -0.5 },
   title: { fontSize: 17, fontWeight: '700', color: theme.ink },
   body: { color: theme.ink, fontSize: 16, lineHeight: 22 },
@@ -436,7 +438,7 @@ const styles = StyleSheet.create({
   statValue: { color: theme.ink, fontSize: 20, fontWeight: '800' },
   statLabel: { color: theme.muted, fontSize: 12, fontWeight: '700' },
   permission: { backgroundColor: theme.mossSoft, borderRadius: 20, padding: 16, gap: 8 },
-  segment: { flexDirection: 'row', backgroundColor: '#e6ece8', borderRadius: 14, padding: 4 },
+  segment: { flexDirection: 'row', backgroundColor: theme.segmentTrack, borderRadius: 14, padding: 4 },
   segmentItem: { flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center' },
   segmentOn: { backgroundColor: theme.card },
   segmentLabel: { color: theme.muted, fontWeight: '600' },
@@ -459,8 +461,8 @@ const styles = StyleSheet.create({
   viewer: { flex: 1, backgroundColor: '#000', gap: 12 },
   viewerTop: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 },
   viewerClose: { color: theme.onAccent, fontWeight: '700', fontSize: 16 },
-  viewerRemove: { color: '#ff9b85', fontWeight: '600', fontSize: 15 },
+  viewerRemove: { color: theme.viewerDanger, fontWeight: '600', fontSize: 15 },
   full: { flex: 1, width: '100%' },
   viewerTitle: { color: theme.onAccent, fontSize: 18, fontWeight: '700' },
   viewerMeta: { color: '#bbb' },
-});
+}));

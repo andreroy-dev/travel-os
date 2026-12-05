@@ -1,12 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 
 import { PressableScale } from '@/components/motion';
 import { Button, Muted, Screen, theme } from '@/components/ui';
 import { loadPlan, storePrices, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
+import { createStyles, useScheme } from '@/components/theme';
 
 const perks: [SFSymbol, string, string][] = [
   ['sparkle', 'More AI planning', 'Higher monthly allowance for itinerary builds'],
@@ -17,6 +18,7 @@ const perks: [SFSymbol, string, string][] = [
 
 /** Paywall: what Premium adds and a yearly or monthly choice. No purchase can start until a billing provider is connected. */
 export default function PaywallScreen() {
+  useScheme();
   const router = useRouter();
   const { token } = useSession();
   const [yearly, setYearly] = useState(true);
@@ -84,7 +86,7 @@ export default function PaywallScreen() {
 }
 
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   title: { fontSize: 32, fontWeight: '800', color: theme.ink },
   card: { backgroundColor: theme.card, borderRadius: 24, padding: 14, gap: 12, borderWidth: 1, borderColor: theme.line },
   perk: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -99,4 +101,4 @@ const styles = StyleSheet.create({
   big: { color: theme.ink, fontSize: 40, fontWeight: '800' },
   per: { color: theme.muted, fontSize: 16, fontWeight: '500' },
   checkout: { color: theme.ink, fontSize: 22, fontWeight: '800' },
-});
+}));

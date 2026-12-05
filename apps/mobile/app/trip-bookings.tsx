@@ -1,6 +1,6 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Appear, PressableScale } from '@/components/motion';
 import { ErrorNote, Muted, Screen, theme } from '@/components/ui';
@@ -9,6 +9,7 @@ import { categoryNames, currentBooking } from '@/lib/currentBooking';
 import { clock, localDay, nightsBetween, prettyDay, weekday } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { Booking } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 function localToday() {
   const d = new Date();
@@ -17,6 +18,7 @@ function localToday() {
 
 /** Every booking of one kind on a trip (all flights, all stays…), in date order. */
 export default function TripBookingsScreen() {
+  useScheme();
   const { space, category = 'flight' } = useLocalSearchParams<{ space?: string; category?: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -106,7 +108,7 @@ export default function TripBookingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 4, borderWidth: 1, borderColor: theme.line },
   current: { borderColor: theme.moss, borderWidth: 2 },
   dim: { opacity: 0.6 },
@@ -116,4 +118,4 @@ const styles = StyleSheet.create({
   badgeOff: { backgroundColor: theme.danger },
   title: { color: theme.ink, fontSize: 18, fontWeight: '800' },
   ref: { color: theme.muted, fontSize: 12, fontWeight: '600', marginTop: 2 },
-});
+}));

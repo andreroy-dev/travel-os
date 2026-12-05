@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 
 import { Sheet } from '@/components/Sheet';
 import { Badge, Button, Empty, ErrorNote, Field, Muted, Screen, theme, timeAgo } from '@/components/ui';
@@ -8,6 +8,7 @@ import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { StayCoverage, TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type SavedListing = {
   id: string;
@@ -53,6 +54,7 @@ type Suggestion = {
 type GapRow = { space: string; spaceId: string; start: string; end: string; nights: number };
 
 export default function DiscoverScreen() {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const [gaps, setGaps] = useState<GapRow[]>([]);
@@ -232,7 +234,7 @@ export default function DiscoverScreen() {
           value={query}
           onChangeText={setQuery}
           placeholder="Search a city or your saved links"
-          placeholderTextColor="#8b978f"
+          placeholderTextColor={theme.placeholder}
           style={styles.searchInput}
         />
       </View>
@@ -245,7 +247,7 @@ export default function DiscoverScreen() {
       </View>
       {category === 'ground' ? (
         <View style={styles.search}>
-          <TextInput value={from} onChangeText={setFrom} placeholder="Travelling from (city)" placeholderTextColor="#8b978f" style={styles.searchInput} />
+          <TextInput value={from} onChangeText={setFrom} placeholder="Travelling from (city)" placeholderTextColor={theme.placeholder} style={styles.searchInput} />
         </View>
       ) : null}
       <ErrorNote message={error} />
@@ -358,7 +360,7 @@ export default function DiscoverScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   title: { fontSize: 32, fontWeight: '800', color: theme.ink },
   fresh: { fontSize: 12, color: theme.muted },
   caveat: { fontSize: 13, fontWeight: '600', color: theme.clayDeep },
@@ -376,7 +378,7 @@ const styles = StyleSheet.create({
   filterOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   filterText: { color: theme.ink, fontWeight: '600' },
   filterTextOn: { color: theme.onAccent },
-});
+}));
 
 function providerName(id: string): string {
   return id.replaceAll('_', ' ').replace(/^\w/, (c) => c.toUpperCase());

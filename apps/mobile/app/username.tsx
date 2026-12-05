@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { AccountEditor } from '@/components/AccountEditor';
 import { Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { User } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const VISIBILITY = [
   { key: 'everyone', label: 'Everyone', hint: 'Anyone who knows your username can find you' },
@@ -15,6 +16,7 @@ const VISIBILITY = [
 ] as const;
 
 export default function UsernameScreen() {
+  useScheme();
   const { token, user, refreshUser } = useSession();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -59,10 +61,10 @@ export default function UsernameScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   label: { color: theme.ink, fontWeight: '800', fontSize: 17 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   optionLabel: { color: theme.ink, fontWeight: '700' },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: theme.line },
   radioOn: { borderColor: theme.mossDeep, backgroundColor: theme.moss },
-});
+}));

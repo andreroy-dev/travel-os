@@ -151,7 +151,8 @@ The file names above follow the route names; the `File` column gives the expecte
 | `MoneyRow.tsx` | Money line with confirm-to-delete; the delete control is a 44×44 trash button with an accessibility label. |
 | `TripMap.tsx` | `react-native-maps` map. Exports `MapPoint`, `TripMapHandle`, `pinColor`. |
 | `TripMap.web.tsx` | Web placeholder: "The map opens in the iPhone and Android app." |
-| `Themed.tsx`, `useColorScheme.ts`, `useColorScheme.web.ts` (always `light`), `constants/Colors.ts` | Leftover Expo template files with the template palette. **Not verified** whether anything in the app still imports them; `+not-found.tsx` does use `Themed`. |
+| `theme.tsx` | `ThemeProvider`, `useScheme()` and `createStyles()` for light and dark mode (section 6). |
+| `Themed.tsx`, `useColorScheme.ts`, `useColorScheme.web.ts`, `constants/Colors.ts` | Leftover Expo template files with the template palette; `+not-found.tsx` still uses `Themed`. |
 
 ## 5. `lib/` modules and how they fit together
 
@@ -172,6 +173,7 @@ The file names above follow the route names; the `File` column gives the expecte
 | `photoMeta.ts` | Turns EXIF data into photo fields. |
 | `walletFiles.ts` | Document kinds, `uploadWalletFile` (`POST /wallet/documents/upload`), `localCopy` (downloads once to the app document directory under `wallet/<id>.<ext>` for offline use), `forgetLocalCopy`. |
 | `confirm.ts` | `confirmAction`: `Alert` on native, `window.confirm` on web. |
+| `appearance.ts` | Android-only Light, Dark or System default choice: `applyAppearance(choice)` calls `Appearance.setColorScheme` and caches the choice on the device (`travelos.appearance`) so it applies from the first frame next launch. On iPhone it always resets to the system setting. `appearanceChoiceAvailable` is true on Android only. |
 | `haptics.ts` | One haptic per meaning: `select`, `light`, `medium`, `success`, `warning`, `error` (`tap` is an alias of `select`). Silent on web and when the Profile Haptics switch is off (stored on the device as `travelos.haptics.enabled`). |
 | `categories.ts` | Spending categories with label, SF Symbol and tint; `tripCategories`, `livingCategories`, `category(id)`, `categoryName(id)`. Unknown or older ids fall back to Other. |
 | `currentBooking.ts` | Picks one booking per category: in progress, else next, else latest non-cancelled. Exports `categoryNames`. |
@@ -188,25 +190,16 @@ How they fit: screens call `api()` with the token from `useSession()`. Read-heav
 
 ## 6. Theming and colours
 
-There is no dark mode: `userInterfaceStyle` is `light`, and `useColorScheme.web.ts` always returns `light`. The live palette is the `theme` object in `components/ui.tsx`:
+Light and dark mode follow the dark mode wireframes (L1 to L3). See [Dark mode and appearance](features/dark-mode-and-appearance.md).
 
-| Token | Value |
-|---|---|
-| paper | `#f3f6f1` |
-| card | `#ffffff` |
-| ink | `#14211c` |
-| muted | `#66716c` |
-| line | `#e3ebe6` |
-| clay | `#f07b4a` |
-| moss | `#0f6e56` |
-| mossDeep | `#0c5c48` |
-| mossSoft | `#e7f3ee` |
-| danger | `#c2412d` |
-| coralSoft | `#fff1ea` |
+- **Palettes:** `components/tokens.ts` holds a `light` and a `dark` palette with the same colour roles (`paper`, `card`, `ink`, `muted`, `line`, `clay`, `moss`, `hero`, `heroStrong`, `onHero`, `onHeroSoft`, `onHeroMuted`, `heroGlass`, `tabBar`, `sheet`, `floating`, `onClay`, `trackOff`, `segmentTrack`, `placeholder`, `shimmer` and more), plus light and dark `tints`. Light values are the UI/UX foundation colours, unchanged. Dark uses a near-black green ground (`#101513`), slightly lighter cards (`#171E1B`) and softened brand colours (moss `#7FD1C0`, clay `#FF9E80`).
+- **Live tokens:** `theme`, `tints` and `elevation` are objects that `setScheme()` rewrites in place, so code reading `theme.ink` during render gets the current colour. Shadows are stronger in dark.
+- **`components/theme.tsx`:** `ThemeProvider` (in the root layout) reads `useColorScheme()` and calls `setScheme` before its children render. `useScheme()` subscribes a component to scheme changes. `createStyles(() => ({...}))` replaces `StyleSheet.create` for any style that uses tokens: it builds one StyleSheet per scheme on first use.
+- **Rules for new code:** read tokens only inside components or `createStyles` factories, never at module level; call `useScheme()` in any component that reads tokens; in Reanimated worklets copy the colours into local constants first (a worklet must not capture the live `theme` object).
+- **Stays dark in both schemes:** the photo viewer in Memories and the document viewer (with `viewerDanger` for destructive text).
+- **Web:** `+html.tsx` paints the page background `#101513` under `prefers-color-scheme: dark` so there is no white flash.
 
-Fonts: a serif stack for titles (set in `ui.tsx`) and SpaceMono loaded in the root layout.
-
-**Inconsistency:** the splash background (`app.json`) and `+html.tsx` use `#f3efe6`, a slightly warmer paper than the in-app `#f3f6f1`. `constants/Colors.ts` holds the unused template palette.
+Fonts: bold system sans for titles (`serif` export kept but unused) and SpaceMono loaded in the root layout.
 
 ## 7. Onboarding and sign-in flow
 
@@ -221,7 +214,7 @@ Fonts: a serif stack for titles (set in `ui.tsx`) and SpaceMono loaded in the ro
 ## 8. Web variants (`.web.tsx`)
 
 - `components/TripMap.web.tsx`: replaces the map with a text placeholder.
-- `components/useColorScheme.web.ts`: always `light`.
+- `components/useColorScheme.web.ts`: template leftover; the app's scheme comes from React Native's `useColorScheme()`, which follows the browser's `prefers-color-scheme` on web.
 - `app/+html.tsx`: web-only HTML shell.
 - Web behaviour differences handled in `lib`: SecureStore falls back to localStorage, `confirmAction` uses `window.confirm`, haptics and push do nothing, photo sync returns `unavailable`.
 - `app.json` sets `web.bundler` to metro, `web.output` to single, and `extra.router.asyncRoutes.web` to true.
@@ -312,4 +305,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-06 against commit d27a666.*
+*Last reviewed: 2026-12-06 against uncommitted changes on top of 326b551.*

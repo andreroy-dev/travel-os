@@ -1,17 +1,19 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Entry = { id: string; kind: string; action: string; summary: string; actor: string; is_you: boolean; at: string };
 const filters = [['', 'All'], ['documents', 'Documents'], ['roles', 'Roles'], ['accounts', 'Accounts']] as const;
 
 /** A plain history of who opened, shared or changed things that matter. */
 export default function AccessLogScreen() {
+  useScheme();
   const { token } = useSession();
   const [kind, setKind] = useState<string>('');
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -54,7 +56,7 @@ export default function AccessLogScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
   chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
@@ -62,4 +64,4 @@ const styles = StyleSheet.create({
   on: { color: theme.onAccent, fontWeight: '600' },
   entry: { paddingVertical: 6, gap: 2 },
   summary: { color: theme.ink, fontSize: 15, fontWeight: '600' },
-});
+}));

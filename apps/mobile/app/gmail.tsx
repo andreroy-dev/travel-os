@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Appear, PressableScale } from '@/components/motion';
 import { Button, Card, ErrorNote, Muted, Screen, theme } from '@/components/ui';
@@ -11,9 +11,11 @@ import { accountName, connectGmail, loadGmail } from '@/lib/gmail';
 import { success } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import type { GmailAccount, Integration } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 /** Every Gmail inbox Travel OS reads bookings from. Add as many as you use for travel mail. */
 export default function GmailScreen() {
+  useScheme();
   const { token } = useSession();
   const [gmail, setGmail] = useState<Integration | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -141,7 +143,7 @@ export default function GmailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   title: { fontSize: 32, fontWeight: '700', color: theme.ink },
   account: {
     gap: 12,
@@ -162,4 +164,4 @@ const styles = StyleSheet.create({
   pillText: { color: theme.onAccent, fontWeight: '700', fontSize: 13 },
   pillQuiet: { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.line },
   pillQuietText: { color: theme.ink },
-});
+}));

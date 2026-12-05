@@ -1,17 +1,19 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Button, Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { useSession } from '@/lib/session';
+import { createStyles, useScheme } from '@/components/theme';
 
 const choices = [[30, '30 days'], [90, '90 days'], [180, '180 days'], [365, '1 year'], [null, 'Keep']] as const;
 
 /** How long documents stay after they expire, and the one-tap "delete everything". */
 export default function RetentionScreen() {
+  useScheme();
   const { token } = useSession();
   const [days, setDays] = useState<number | null>(null);
   const [count, setCount] = useState(0);
@@ -75,11 +77,11 @@ export default function RetentionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
   chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   off: { color: theme.ink, fontWeight: '600' },
   on: { color: theme.onAccent, fontWeight: '600' },
   danger: { color: theme.danger, fontSize: 17, fontWeight: '800' },
-});
+}));

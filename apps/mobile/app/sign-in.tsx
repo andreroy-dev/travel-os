@@ -1,17 +1,19 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Appear } from '@/components/motion';
 import { Button, ErrorNote, Field, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
+import { createStyles, useScheme } from '@/components/theme';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export default function SignInScreen() {
+  useScheme();
   const { signIn } = useSession();
   const [devAllowed, setDevAllowed] = useState(supabase === null);
   const [showDev, setShowDev] = useState(supabase === null);
@@ -182,7 +184,7 @@ export default function SignInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   page: {
     flex: 1,
     width: '100%',
@@ -199,4 +201,4 @@ const styles = StyleSheet.create({
   or: { color: theme.muted, textAlign: 'center', marginVertical: 4 },
   link: { color: theme.moss, fontWeight: '700', textAlign: 'center', paddingVertical: 6 },
   note: { color: theme.muted, fontSize: 13, lineHeight: 18 },
-});
+}));

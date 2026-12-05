@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { addDays, nightsBetween, prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
+import { createStyles, useScheme } from '@/components/theme';
 
 const kinds = [
   { key: 'friend', label: 'With a friend', placeholder: 'e.g. Anna in Vienna' },
@@ -20,6 +21,7 @@ const kinds = [
  * the stay appears on the itinerary.
  */
 export default function AddStayScreen() {
+  useScheme();
   const params = useLocalSearchParams<{ spaceId: string; start: string; end: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -123,6 +125,7 @@ function DateStepper({
   onMinus: () => void;
   onPlus: () => void;
 }) {
+  useScheme();
   return (
     <View style={styles.stepper}>
       <Text style={styles.label}>{label}</Text>
@@ -139,7 +142,7 @@ function DateStepper({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   banner: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 16, gap: 4 },
   bannerTitle: { color: theme.ink, fontSize: 18, fontWeight: '700' },
   label: { color: theme.muted, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
@@ -154,4 +157,4 @@ const styles = StyleSheet.create({
   step: { width: 40, height: 46, alignItems: 'center', justifyContent: 'center' },
   stepLabel: { color: theme.moss, fontSize: 22, fontWeight: '700' },
   stepValue: { flex: 1, textAlign: 'center', color: theme.ink, fontWeight: '600' },
-});
+}));

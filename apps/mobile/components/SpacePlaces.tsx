@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { ChoicePicker } from '@/components/Pickers';
 import { Sheet } from '@/components/Sheet';
@@ -9,6 +9,7 @@ import { confirmAction } from '@/lib/confirm';
 import { addDays, prettyDay, weekday } from '@/lib/dates';
 import { success } from '@/lib/haptics';
 import type { SavedPlace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const categories = ['restaurant', 'cafe', 'sight', 'museum', 'shop', 'nightlife', 'nature', 'place'] as const;
 const statuses = ['saved', 'considering', 'visited'] as const;
@@ -25,6 +26,7 @@ export function SpacePlaces({
   start?: string | null;
   end?: string | null;
 }) {
+  useScheme();
   const [planning, setPlanning] = useState<SavedPlace | null>(null);
   const [planDay, setPlanDay] = useState<string>(start ?? new Date().toISOString().slice(0, 10));
   const [planned, setPlanned] = useState<string | null>(null);
@@ -188,7 +190,7 @@ export function SpacePlaces({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   planPill: { backgroundColor: theme.clay },
   stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, borderRadius: 14, borderWidth: 1, borderColor: theme.line },
   step: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
@@ -203,4 +205,4 @@ const styles = StyleSheet.create({
   pillOn: { backgroundColor: theme.moss },
   pillText: { color: theme.ink, fontWeight: '600', textTransform: 'capitalize', fontSize: 13 },
   pillTextOn: { color: theme.onAccent },
-});
+}));

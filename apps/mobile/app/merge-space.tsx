@@ -1,15 +1,17 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 /** Pick another space (active or archived) and move everything in it into this one. */
 export default function MergeSpaceScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -66,8 +68,8 @@ export default function MergeSpaceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   card: { backgroundColor: theme.card, borderRadius: 18, padding: 16, gap: 4, borderWidth: 1, borderColor: theme.line },
   badge: { color: theme.moss, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   title: { color: theme.ink, fontSize: 18, fontWeight: '700' },
-});
+}));

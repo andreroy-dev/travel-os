@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Switch, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
@@ -8,11 +8,13 @@ import { setAiEnabled } from '@/lib/aiEnabled';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const never = ['Passport number', 'Document files', 'Card numbers', 'Wallet contents'];
 
 /** Privacy and data: where each permission and data choice lives. */
 export default function PrivacyScreen() {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const [ai, setAi] = useState(true);
@@ -82,10 +84,10 @@ export default function PrivacyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   name: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: theme.coralSoft, color: theme.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden', fontWeight: '600' },
   chev: { color: theme.muted, fontSize: 22 },
-});
+}));

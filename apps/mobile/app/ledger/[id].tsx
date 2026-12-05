@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
 import { ExpenseSheet, type ExpenseBody, type ExpenseDraft } from '@/components/ExpenseSheet';
 import { FloatingToast } from '@/components/motion';
@@ -38,6 +38,7 @@ import { error as errorHaptic, success, warning } from '@/lib/haptics';
 import { enqueue, newKey } from '@/lib/outbox';
 import { useSession } from '@/lib/session';
 import type { Ledger, LedgerExpense, LedgerPerson, Member } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Tab = 'expenses' | 'activity';
 type Filter = 'all' | 'mine' | 'in' | string; // or a category id
@@ -59,6 +60,7 @@ type Settle = { currency: string; person: LedgerPerson };
  * Each person sees only their own balances and the shares they are part of. Each currency settles on its own.
  */
 export default function MoneyScreen() {
+  useScheme();
   const params = useLocalSearchParams<{
     id: string;
     add?: string;
@@ -566,7 +568,7 @@ export default function MoneyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   kicker: { ...type.footnote, fontWeight: '600', color: theme.muted, letterSpacing: 0.6, textTransform: 'uppercase' },
   allSquare: { ...type.title2, color: theme.ink },
@@ -586,4 +588,4 @@ const styles = StyleSheet.create({
   },
   currency: { ...type.headline, color: theme.muted },
   amountInput: { flex: 1, ...type.display, color: theme.ink, paddingVertical: 8, fontVariant: ['tabular-nums'] },
-});
+}));

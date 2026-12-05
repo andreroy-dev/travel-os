@@ -18,6 +18,7 @@ import { Appear, PressableScale, ShakeNote, SkeletonList } from '@/components/mo
 import { elevation, radius, space, theme, tints, type, type Tint } from '@/components/tokens';
 
 import { select, tap } from '@/lib/haptics';
+import { createStyles, useScheme } from '@/components/theme';
 
 export { elevation, radius, space, theme, tints, type, type Tint };
 
@@ -38,6 +39,7 @@ export function Screen({
   refreshing?: boolean;
   safeTop?: boolean;
 }) {
+  useScheme();
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
@@ -65,20 +67,24 @@ export function Screen({
 }
 
 function KeyboardSpacer() {
+  useScheme();
   const keyboard = useAnimatedKeyboard();
   const spacer = useAnimatedStyle(() => ({ height: keyboard.height.value }));
   return <Animated.View style={spacer} />;
 }
 
 export function Title({ children }: { children: string }) {
+  useScheme();
   return <Text style={styles.title}>{children}</Text>;
 }
 
 export function Muted({ children }: { children: ReactNode }) {
+  useScheme();
   return <Text style={styles.muted}>{children}</Text>;
 }
 
 export function Card({ children }: { children: ReactNode }) {
+  useScheme();
   return <View style={styles.card}>{children}</View>;
 }
 
@@ -100,6 +106,7 @@ export function Field({
   /** 'decimal-pad' for money, 'number-pad' for counts, 'email-address' for emails. */
   keyboardType?: 'default' | 'decimal-pad' | 'number-pad' | 'email-address' | 'phone-pad' | 'url';
 }) {
+  useScheme();
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
@@ -157,9 +164,10 @@ export function Button({
   icon?: SFSymbol;
   accessibilityLabel?: string;
 }) {
+  useScheme();
   const kind: ButtonVariant = variant ?? (tone === 'quiet' ? 'secondary' : 'primary');
   const fit = (width ?? (size === 'lg' ? 'full' : 'auto')) === 'auto';
-  const look = buttonLooks[kind];
+  const look = buttonLooks()[kind];
   const height = { lg: 52, md: 44, sm: 36 }[size];
   const font = size === 'sm' ? 14 : size === 'md' ? 15 : 16;
   const off = busy || disabled;
@@ -194,12 +202,12 @@ export function Button({
   );
 }
 
-const buttonLooks: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
+const buttonLooks = (): Record<ButtonVariant, { bg: string; fg: string; border?: string }> => ({
   primary: { bg: theme.moss, fg: theme.onAccent },
   secondary: { bg: theme.surface, fg: theme.ink, border: theme.line },
   quiet: { bg: 'transparent', fg: theme.moss },
   danger: { bg: theme.surface, fg: theme.danger, border: theme.danger },
-};
+});
 
 /** A 44pt round icon-only button. The label is read by screen readers. */
 export function IconButton({
@@ -215,6 +223,7 @@ export function IconButton({
   tone?: 'ink' | 'moss' | 'danger' | 'onAccent';
   filled?: boolean;
 }) {
+  useScheme();
   const color = { ink: theme.ink, moss: theme.moss, danger: theme.danger, onAccent: theme.onAccent }[tone];
   return (
     <PressableScale
@@ -240,6 +249,7 @@ export function DangerButton({
   compact?: boolean;
   accessibilityLabel?: string;
 }) {
+  useScheme();
   return (
     <PressableScale
       onPress={() => {
@@ -271,6 +281,7 @@ export function LinkButton({
   tone?: 'moss' | 'danger';
   accessibilityLabel?: string;
 }) {
+  useScheme();
   return (
     <PressableScale
       onPress={() => {
@@ -290,6 +301,7 @@ export function LinkButton({
 
 /** A small coloured label: Unavailable, Booked, a provider name. */
 export function Badge({ label, tone = 'moss' }: { label: string; tone?: 'moss' | 'danger' | 'clay' | 'muted' }) {
+  useScheme();
   const palette = {
     moss: [theme.mossSoft, theme.moss],
     danger: [theme.coralSoft, theme.danger],
@@ -318,6 +330,7 @@ export function timeAgo(iso: string | null | undefined, now: number = Date.now()
 }
 
 export function ErrorNote({ message }: { message: string | null }) {
+  useScheme();
   if (!message) return null;
   return <ShakeNote message={message} />;
 }
@@ -336,6 +349,7 @@ export function Chip({
   selected?: boolean;
   icon?: SFSymbol;
 }) {
+  useScheme();
   const text = label.replaceAll('_', ' ');
   if (!onPress) {
     return (
@@ -365,6 +379,7 @@ export function Chip({
 
 /** A horizontal row of chips that scrolls when it overflows. */
 export function ChipRow({ children }: { children: ReactNode }) {
+  useScheme();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
       {children}
@@ -382,6 +397,7 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (value: T) => void;
 }) {
+  useScheme();
   return (
     <View style={styles.segmented} accessibilityRole="tablist">
       {options.map((option) => {
@@ -412,6 +428,7 @@ export function ActionPills({
 }: {
   actions: { label: string; icon?: SFSymbol; onPress: () => void; primary?: boolean }[];
 }) {
+  useScheme();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
       {actions.map((action) => (
@@ -430,6 +447,7 @@ export function ActionPills({
 
 /** A bar pinned to the bottom edge for a form's one primary action. */
 export function BottomBar({ children }: { children: ReactNode }) {
+  useScheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -450,6 +468,7 @@ export function Fab({
   onPress: () => void;
   bottom?: number;
 }) {
+  useScheme();
   const insets = useSafeAreaInsets();
   return (
     <PressableScale
@@ -488,6 +507,7 @@ export function ListRow({
   destructive?: boolean;
   accessibilityLabel?: string;
 }) {
+  useScheme();
   const [bg, fg] = tints[tint];
   const body = (
     <View style={styles.listRow}>
@@ -521,6 +541,7 @@ export function ListRow({
 
 /** A card holding grouped rows with hairlines between them (Settings style). */
 export function RowGroup({ title, children }: { title?: string; children: ReactNode }) {
+  useScheme();
   const items = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
   return (
     <View style={{ gap: 6 }}>
@@ -554,6 +575,7 @@ export function ScreenState({
   children?: ReactNode;
   rows?: number;
 }) {
+  useScheme();
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (!loading) return;
@@ -609,6 +631,7 @@ export function Money({
   tone?: 'ink' | 'auto' | 'muted';
   signed?: boolean;
 }) {
+  useScheme();
   const color =
     tone === 'muted'
       ? theme.muted
@@ -640,6 +663,7 @@ export function initials(name: string) {
 }
 
 export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
+  useScheme();
   const [bg, fg] = tints[avatarTint(name)];
   return (
     <View
@@ -651,6 +675,7 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
 }
 
 export function AvatarStack({ names, size = 28, max = 4 }: { names: string[]; size?: number; max?: number }) {
+  useScheme();
   const shown = names.slice(0, max);
   const rest = names.length - shown.length;
   return (
@@ -671,6 +696,7 @@ export function AvatarStack({ names, size = 28, max = 4 }: { names: string[]; si
 
 /** A tinted rounded square with a symbol (category, place type). */
 export function IconTile({ icon, tint = 'teal', size = 36 }: { icon: SFSymbol; tint?: Tint; size?: number }) {
+  useScheme();
   const [bg, fg] = tints[tint];
   return (
     <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -693,6 +719,7 @@ export function SwitchRow({
   onChange: (value: boolean) => void;
   icon?: SFSymbol;
 }) {
+  useScheme();
   return (
     <ListRow
       title={title}
@@ -727,6 +754,7 @@ export function Empty({
   action?: string;
   onAction?: () => void;
 }) {
+  useScheme();
   return (
     <Appear>
       <Card>
@@ -747,7 +775,7 @@ export function labelize(value: string) {
   return value.replaceAll('_', ' ');
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   screen: {
     flex: 1,
     width: '100%',
@@ -895,4 +923,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   hairline: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
-});
+}));

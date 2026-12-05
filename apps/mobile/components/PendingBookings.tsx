@@ -1,15 +1,17 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Button, theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import type { PendingBooking } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 /** Bookings found in the inbox that are not on an itinerary yet, with one-tap filing. */
 export function PendingBookings({ token, onChanged }: { token: string | null; onChanged?: () => void }) {
+  useScheme();
   const [rows, setRows] = useState<PendingBooking[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function PendingBookings({ token, onChanged }: { token: string | null; on
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   card: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 10 },
   title: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   row: { backgroundColor: theme.card, borderRadius: 14, padding: 12, gap: 8 },
@@ -91,4 +93,4 @@ const styles = StyleSheet.create({
   meta: { color: theme.muted },
   question: { color: theme.danger, fontSize: 13, fontWeight: '600' },
   link: { color: theme.moss, fontWeight: '700', textAlign: 'center' },
-});
+}));

@@ -1,6 +1,6 @@
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { ReactNode, useRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import ReanimatedSwipeable, {
   SwipeDirection,
   type SwipeableMethods,
@@ -8,6 +8,7 @@ import ReanimatedSwipeable, {
 
 import { radius, theme } from '@/components/tokens';
 import { medium } from '@/lib/haptics';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Action = { label: string; icon: SFSymbol; onPress: () => void };
 
@@ -27,6 +28,7 @@ export function SwipeRow({
   onEdit?: () => void;
   deleteLabel?: string;
 }) {
+  useScheme();
   const ref = useRef<SwipeableMethods>(null);
   if (Platform.OS === 'web' || (!onDelete && !onEdit)) return <>{children}</>;
   const del: Action | null = onDelete ? { label: deleteLabel, icon: 'trash', onPress: onDelete } : null;
@@ -54,6 +56,7 @@ export function SwipeRow({
 }
 
 function Panel({ action, tone, onPress }: { action: Action; tone: 'danger' | 'moss'; onPress: () => void }) {
+  useScheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -66,7 +69,7 @@ function Panel({ action, tone, onPress }: { action: Action; tone: 'danger' | 'mo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   panel: { width: 88, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: radius.row },
   label: { color: theme.onAccent, fontSize: 13, fontWeight: '700' },
-});
+}));

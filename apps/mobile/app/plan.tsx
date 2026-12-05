@@ -6,10 +6,12 @@ import { useRouter } from 'expo-router';
 import { Button, Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { gb, loadPlan, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
+import { useScheme } from '@/components/theme';
 
 const mb = (bytes: number) => (bytes >= 1024 ** 3 ? gb(bytes) : `${Math.round(bytes / 1024 ** 2)} MB`);
 
 function Meter({ label, used, limit, text }: { label: string; used: number; limit: number | null; text: string }) {
+  useScheme();
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   return (
     <View style={{ gap: 6 }}>
@@ -27,6 +29,7 @@ function Meter({ label, used, limit, text }: { label: string; used: number; limi
 }
 
 export default function PlanScreen() {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const [info, setInfo] = useState<PlanInfo | null>(null);
@@ -51,17 +54,17 @@ export default function PlanScreen() {
     <Screen>
       <Title>{premium ? 'Subscription' : 'AI allowance'}</Title>
       {premium ? (
-        <View style={{ backgroundColor: theme.mossDeep, borderRadius: 24, padding: 18, gap: 4 }}>
-          <Text style={{ color: theme.onAccent, fontSize: 22, fontWeight: '800' }}>Premium</Text>
-          <Text style={{ color: theme.mossSoft }}>{info.plan_until ? `Active until ${info.plan_until.slice(0, 10)}` : 'Active'}</Text>
+        <View style={{ backgroundColor: theme.heroStrong, borderRadius: 24, padding: 18, gap: 4 }}>
+          <Text style={{ color: theme.onHero, fontSize: 22, fontWeight: '800' }}>Premium</Text>
+          <Text style={{ color: theme.onHeroSoft }}>{info.plan_until ? `Active until ${info.plan_until.slice(0, 10)}` : 'Active'}</Text>
         </View>
       ) : (
-        <View style={{ backgroundColor: theme.mossDeep, borderRadius: 24, padding: 18, gap: 6 }}>
-          <Text style={{ color: theme.mossSoft, fontWeight: '700', letterSpacing: 0.6 }}>AI REQUESTS THIS MONTH</Text>
-          <Text style={{ color: theme.onAccent, fontSize: 34, fontWeight: '800' }}>
+        <View style={{ backgroundColor: theme.heroStrong, borderRadius: 24, padding: 18, gap: 6 }}>
+          <Text style={{ color: theme.onHeroSoft, fontWeight: '700', letterSpacing: 0.6 }}>AI REQUESTS THIS MONTH</Text>
+          <Text style={{ color: theme.onHero, fontSize: 34, fontWeight: '800' }}>
             {info.use.ai.month_requests} <Text style={{ fontSize: 18, fontWeight: '600' }}>of {info.limits.ai_monthly_requests} used</Text>
           </Text>
-          <Text style={{ color: theme.mossSoft }}>{Math.max(0, info.limits.ai_monthly_requests - info.use.ai.month_requests)} left this month</Text>
+          <Text style={{ color: theme.onHeroSoft }}>{Math.max(0, info.limits.ai_monthly_requests - info.use.ai.month_requests)} left this month</Text>
         </View>
       )}
       <Card>

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 
 import { Button, Card, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import type { Forwarding, ForwardSender } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const SOURCE: Record<string, string> = { 'sign-in': 'Your sign-in email', gmail: 'Connected Gmail' };
 
@@ -20,6 +21,7 @@ export function ForwardingCard({
   onChange: (next: Forwarding) => void;
   onImported?: () => void;
 }) {
+  useScheme();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showHow, setShowHow] = useState(false);
@@ -141,7 +143,7 @@ export function ForwardingCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   title: { color: theme.ink, fontWeight: '700', fontSize: 16 },
   address: { color: theme.moss, fontWeight: '700', fontSize: 16 },
   row: { flexDirection: 'row', gap: 8 },
@@ -158,4 +160,4 @@ const styles = StyleSheet.create({
   link: { color: theme.moss, fontWeight: '700', fontSize: 13 },
   how: { gap: 6 },
   error: { color: theme.danger, fontWeight: '600' },
-});
+}));

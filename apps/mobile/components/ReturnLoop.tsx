@@ -1,10 +1,11 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 
 import { Button, ErrorNote, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Match = {
   slot_id: string;
@@ -33,6 +34,7 @@ type Prompt = {
  * "Did you book?". Nothing is linked without a tap. Asked again when the app comes back to the front.
  */
 export function ReturnLoop({ token, travelSpaceId, onChanged }: { token: string | null; travelSpaceId?: string; onChanged?: () => void }) {
+  useScheme();
   const [matches, setMatches] = useState<Match[]>([]);
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [hint, setHint] = useState<string | null>(null);
@@ -120,7 +122,7 @@ export function ReturnLoop({ token, travelSpaceId, onChanged }: { token: string 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.clay },
   title: { fontSize: 16, fontWeight: '800', color: theme.ink },
-});
+}));

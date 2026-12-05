@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Muted, theme } from '@/components/ui';
 import { clock, duration, minutesBetween, prettyDate, weekday } from '@/lib/dates';
 import type { Booking } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Segment = NonNullable<NonNullable<Booking['details']>['segments']>[number] & {
   departure_at?: string;
@@ -11,6 +12,7 @@ type Segment = NonNullable<NonNullable<Booking['details']>['segments']>[number] 
 
 /** Boarding-pass style view of a flight booking: one card per leg, layovers between. */
 export function FlightCard({ booking, segments }: { booking: Booking; segments: Segment[] }) {
+  useScheme();
   const first = segments[0];
   const last = segments[segments.length - 1];
   const pnr = segments.find((segment) => segment.pnr)?.pnr ?? booking.confirmation_reference;
@@ -102,14 +104,14 @@ export function FlightCard({ booking, segments }: { booking: Booking; segments: 
   );
 }
 
-const styles = StyleSheet.create({
-  hero: { backgroundColor: theme.mossDeep, borderRadius: 22, padding: 18, gap: 4 },
-  heroRoute: { color: theme.onAccent, fontSize: 30, fontWeight: '800', letterSpacing: 1 },
+const styles = createStyles(() => ({
+  hero: { backgroundColor: theme.heroStrong, borderRadius: 22, padding: 18, gap: 4 },
+  heroRoute: { color: theme.onHero, fontSize: 30, fontWeight: '800', letterSpacing: 1 },
   heroCities: { color: theme.mossSoft, fontSize: 16 },
   heroMeta: { color: theme.mossSoft },
   heroRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, gap: 8 },
-  heroLabel: { color: '#a9cfc2', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
-  heroValue: { color: theme.onAccent, fontSize: 16, fontWeight: '700' },
+  heroLabel: { color: theme.onHeroMuted, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
+  heroValue: { color: theme.onHero, fontSize: 16, fontWeight: '700' },
   leg: { backgroundColor: theme.card, borderRadius: 18, padding: 16, gap: 8, borderWidth: 1, borderColor: theme.line },
   legHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   legFlight: { color: theme.ink, fontSize: 16, fontWeight: '800' },
@@ -123,4 +125,4 @@ const styles = StyleSheet.create({
   plane: { color: theme.moss, fontSize: 16 },
   layover: { alignSelf: 'center', backgroundColor: theme.coralSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
   layoverText: { color: theme.ink, fontWeight: '600' },
-});
+}));

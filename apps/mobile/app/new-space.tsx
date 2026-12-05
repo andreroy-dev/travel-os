@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 
 import { DateField, dateFromIso, isoDate } from '@/components/DateField';
 import { TripSuggestions } from '@/components/TripSuggestions';
@@ -11,6 +11,7 @@ import { pushNotAskedYet } from '@/lib/push';
 import { inviteMessage } from '@/lib/invite';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -24,11 +25,13 @@ function upcomingMonths() {
 }
 
 export default function NewSpaceScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   return id ? <EditSpace id={id} /> : <Wizard />;
 }
 
 function EditSpace({ id }: { id: string }) {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const editing = true;
@@ -149,6 +152,7 @@ const STATUS_LABEL: Record<string, string> = { planning: 'Planning', upcoming: '
 const shortDay = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 
 function Wizard() {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -381,7 +385,7 @@ function Wizard() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   label: { color: theme.muted, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
   hint: { color: theme.muted, fontSize: 13 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -413,4 +417,4 @@ const styles = StyleSheet.create({
   segItem: { flex: 1, paddingVertical: 10, borderRadius: 999, alignItems: 'center' },
   segOn: { backgroundColor: theme.moss },
   statusPill: { alignSelf: 'flex-start', backgroundColor: theme.mossSoft, color: theme.mossDeep, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden' },
-});
+}));

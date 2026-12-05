@@ -1,12 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 
 import { Button, Card, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { pushNotAskedYet } from '@/lib/push';
 import { useSession } from '@/lib/session';
 import type { Preferences, TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Topics = {
   suggestions: boolean;
@@ -26,6 +27,7 @@ const ROWS: { key: keyof Omit<Topics, 'booking_changes'>; label: string; hint: s
 ];
 
 export default function NotificationSettingsScreen() {
+  useScheme();
   const router = useRouter();
   const [canAsk, setCanAsk] = useState(false);
   useFocusEffect(
@@ -150,11 +152,11 @@ export default function NotificationSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line },
   chipOn: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
   chipText: { color: theme.ink, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   label: { color: theme.ink, fontWeight: '700', fontSize: 16 },
-});
+}));

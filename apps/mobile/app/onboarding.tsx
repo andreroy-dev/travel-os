@@ -1,19 +1,7 @@
 import { theme } from '@/components/ui';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInRight,
@@ -35,16 +23,19 @@ import { success, tap } from '@/lib/haptics';
 import { markOnboardingSkipped } from '@/lib/onboarding';
 import { useSession } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 /** Design tokens from the wireframe system sheet (K1). Coral carries an ink label for contrast. */
 const c = {
-  teal: theme.moss,
-  tealDeep: theme.mossDeep,
+  // Getters, so the onboarding hero follows light and dark mode (dark: the deep teal hero surface).
+  get teal() { return theme.hero; },
+  get tealDeep() { return theme.heroDeep; },
   tealSoft: 'rgba(255,255,255,0.14)',
-  coral: theme.clay,
-  cream: theme.paper,
+  get coral() { return theme.clay; },
+  /** Light fill on the hero (selected choice, inputs); its text stays dark in both schemes. */
+  get cream() { return theme.cream; },
   ink: '#14211c',
-  white: theme.card,
+  get white() { return theme.onHero; },
   onTeal: 'rgba(255,255,255,0.78)',
 };
 
@@ -136,6 +127,7 @@ const toggle = (list: string[] | undefined, item: string) =>
   (list ?? []).includes(item) ? (list ?? []).filter((x) => x !== item) : [...(list ?? []), item];
 
 export default function OnboardingScreen() {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -579,6 +571,7 @@ export default function OnboardingScreen() {
 }
 
 function PrimaryButton({ label: text, onPress }: { label: string; onPress: () => void }) {
+  useScheme();
   return (
     <PressableScale
       onPress={() => {
@@ -592,6 +585,7 @@ function PrimaryButton({ label: text, onPress }: { label: string; onPress: () =>
 }
 
 function ProgressBar({ value }: { value: number }) {
+  useScheme();
   const w = useSharedValue(value);
   useEffect(() => {
     w.value = withTiming(value, { duration: 320 });
@@ -605,6 +599,7 @@ function ProgressBar({ value }: { value: number }) {
 }
 
 function Choice({ text, hint, selected, onPress, delay }: { text: string; hint?: string; selected: boolean; onPress: () => void; delay: number }) {
+  useScheme();
   const reduced = useReducedMotion();
   const scale = useSharedValue(1);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -633,6 +628,7 @@ function Choice({ text, hint, selected, onPress, delay }: { text: string; hint?:
 }
 
 function Choices<T extends string>({ options, value, onPick }: { options: Option<T>[]; value: T | null | undefined; onPick: (v: T) => void }) {
+  useScheme();
   return (
     <View style={{ gap: 10 }} accessibilityRole="radiogroup">
       {options.map((o, i) => (
@@ -643,6 +639,7 @@ function Choices<T extends string>({ options, value, onPick }: { options: Option
 }
 
 function Chips({ items, selected, onToggle }: { items: string[]; selected: string[]; onToggle: (item: string) => void }) {
+  useScheme();
   return (
     <View style={styles.chips}>
       {items.map((item) => {
@@ -666,6 +663,7 @@ function Chips({ items, selected, onToggle }: { items: string[]; selected: strin
 }
 
 function Stepper({ label: text, value, min, max, step = 1, big, onChange }: { label: string; value: number; min: number; max: number; step?: number; big?: boolean; onChange: (v: number) => void }) {
+  useScheme();
   const set = (v: number) => {
     tap();
     onChange(Math.max(min, Math.min(max, v)));
@@ -687,6 +685,7 @@ function Stepper({ label: text, value, min, max, step = 1, big, onChange }: { la
 }
 
 function DropdownField({ label: text, value, placeholder, disabled, onPress }: { label: string; value: string | null | undefined; placeholder: string; disabled?: boolean; onPress: () => void }) {
+  useScheme();
   return (
     <View style={{ gap: 6, opacity: disabled ? 0.5 : 1 }}>
       <Text style={styles.fieldLabel}>{text}</Text>
@@ -707,6 +706,7 @@ function DropdownField({ label: text, value, placeholder, disabled, onPress }: {
 }
 
 function SummaryRow({ k, v }: { k: string; v: string }) {
+  useScheme();
   return (
     <View style={styles.summaryRow}>
       <Text style={styles.summaryKey}>{k}</Text>
@@ -715,7 +715,7 @@ function SummaryRow({ k, v }: { k: string; v: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   root: { flex: 1, backgroundColor: c.teal, paddingHorizontal: 22 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.tealSoft, alignItems: 'center', justifyContent: 'center' },
@@ -759,10 +759,10 @@ const styles = StyleSheet.create({
   summaryVal: { color: c.ink, fontSize: 15, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
   notice: { backgroundColor: c.tealSoft, borderRadius: 14, padding: 14 },
   noticeText: { color: c.white, fontSize: 14 },
-  modal: { flex: 1, backgroundColor: c.cream, padding: 20, paddingTop: 64, gap: 12 },
-  modalTitle: { fontSize: 28, fontWeight: '700', color: c.ink },
-  search: { backgroundColor: c.white, borderRadius: 14, padding: 12, fontSize: 16 },
+  modal: { flex: 1, backgroundColor: theme.paper, padding: 20, paddingTop: 64, gap: 12 },
+  modalTitle: { fontSize: 28, fontWeight: '700', color: theme.ink },
+  search: { backgroundColor: theme.card, color: theme.ink, borderRadius: 14, padding: 12, fontSize: 16 },
   country: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#e3ebe6', flexDirection: 'row', justifyContent: 'space-between' },
-  countryName: { color: c.ink, fontSize: 16, fontWeight: '600' },
+  countryName: { color: theme.ink, fontSize: 16, fontWeight: '600' },
   countryCode: { color: theme.faint, fontSize: 16 },
-});
+}));

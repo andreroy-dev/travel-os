@@ -1,9 +1,10 @@
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Muted, theme } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
+import { createStyles, useScheme } from '@/components/theme';
 
 /** One money line (expense or monthly cost) with a delete control that asks first. */
 export function MoneyRow({
@@ -19,6 +20,7 @@ export function MoneyRow({
   onDelete: () => Promise<void> | void;
   kind?: 'expense' | 'monthly cost';
 }) {
+  useScheme();
   async function remove() {
     const ok = await confirmAction(
       `Delete this ${kind}?`,
@@ -41,10 +43,10 @@ export function MoneyRow({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.line },
   title: { color: theme.ink, fontWeight: '600', fontSize: 15 },
   amount: { color: theme.ink, fontWeight: '700' },
-  delete: { minWidth: 44, height: 44, paddingHorizontal: 10, borderRadius: 22, borderWidth: 1, borderColor: '#F3C9B8', backgroundColor: theme.coralSoft, alignItems: 'center', justifyContent: 'center' },
+  delete: { minWidth: 44, height: 44, paddingHorizontal: 10, borderRadius: 22, borderWidth: 1, borderColor: theme.coralLine, backgroundColor: theme.coralSoft, alignItems: 'center', justifyContent: 'center' },
   deleteLabel: { color: theme.danger, fontWeight: '800', fontSize: 13 },
-});
+}));

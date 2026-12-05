@@ -7,8 +7,10 @@ import { Button, Card, ErrorNote, Muted, Screen, Title, theme } from '@/componen
 import { success } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import type { InvitePreview } from '@/lib/types';
+import { useScheme } from '@/components/theme';
 
 export default function InviteScreen() {
+  useScheme();
   const { token: code } = useLocalSearchParams<{ token: string }>();
   const { token } = useSession();
   const router = useRouter();

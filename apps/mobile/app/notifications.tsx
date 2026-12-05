@@ -1,12 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { NotificationItem } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const ROUTES: Record<string, string> = {
   booking_pending: '/(tabs)',
@@ -35,6 +36,7 @@ function isToday(iso: string) {
 }
 
 export default function NotificationsScreen() {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -123,7 +125,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   page: { padding: 16, gap: 10 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heading: { color: theme.ink, fontWeight: '800', fontSize: 20 },
@@ -140,4 +142,4 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: theme.clay },
   title: { color: theme.ink, fontWeight: '700', fontSize: 16 },
   body: { color: theme.muted },
-});
+}));

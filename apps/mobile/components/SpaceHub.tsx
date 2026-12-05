@@ -1,7 +1,7 @@
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
 import { Appear, PressableScale, SharedTitle } from '@/components/motion';
@@ -12,6 +12,7 @@ import { useAiEnabled } from '@/lib/aiEnabled';
 import { prettyDay } from '@/lib/dates';
 import { tap } from '@/lib/haptics';
 import type { Situation, TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 export type SpaceSummary = Situation & {
   documents?: number;
@@ -19,12 +20,14 @@ export type SpaceSummary = Situation & {
 };
 
 function Icon({ name, color, size = 20 }: { name: SFSymbol; color: string; size?: number }) {
+  useScheme();
   return (
     <SymbolView name={name} tintColor={color} size={size} fallback={<View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, opacity: 0.25 }} />} />
   );
 }
 
 function Progress({ value }: { value: number }) {
+  useScheme();
   const width = useAnimatedStyle(() => ({ width: withTiming(`${Math.max(0, Math.min(1, value)) * 100}%`, { duration: 600 }) }));
   return (
     <View style={styles.track}>
@@ -64,6 +67,7 @@ export function SpaceHub({
   canLeave?: boolean;
   onLeave?: () => void;
 }) {
+  useScheme();
   const router = useRouter();
   const [more, setMore] = useState(false);
   const [allTools, setAllTools] = useState(false);
@@ -316,9 +320,9 @@ export function SpaceHub({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   hero: {
-    backgroundColor: theme.mossDeep,
+    backgroundColor: theme.heroStrong,
     borderRadius: 28,
     padding: 18,
     gap: 8,
@@ -330,19 +334,19 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  glass: { minWidth: 38, height: 38, borderRadius: 19, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  glassLabel: { color: theme.onAccent, fontSize: 18, fontWeight: '700', lineHeight: 22 },
-  statusPill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  statusText: { color: theme.mossSoft, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
-  title: { color: theme.onAccent, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
-  meta: { color: theme.mossSoft, fontSize: 15 },
-  stats: { flexDirection: 'row', marginTop: 8, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 18, padding: 12 },
+  glass: { minWidth: 38, height: 38, borderRadius: 19, paddingHorizontal: 10, backgroundColor: theme.heroGlass, alignItems: 'center', justifyContent: 'center' },
+  glassLabel: { color: theme.onHero, fontSize: 18, fontWeight: '700', lineHeight: 22 },
+  statusPill: { alignSelf: 'flex-start', backgroundColor: theme.heroGlass, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  statusText: { color: theme.onHeroSoft, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+  title: { color: theme.onHero, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
+  meta: { color: theme.onHeroSoft, fontSize: 15 },
+  stats: { flexDirection: 'row', marginTop: 8, backgroundColor: theme.heroGlassSoft, borderRadius: 18, padding: 12 },
   stat: { flex: 1, gap: 2 },
-  statValue: { color: theme.onAccent, fontSize: 16, fontWeight: '800' },
-  statLabel: { color: '#a9cfc2', fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden', marginTop: 4 },
+  statValue: { color: theme.onHero, fontSize: 16, fontWeight: '800' },
+  statLabel: { color: theme.onHeroMuted, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  track: { height: 6, borderRadius: 3, backgroundColor: theme.heroTrack, overflow: 'hidden', marginTop: 4 },
   fill: { height: 6, borderRadius: 3, backgroundColor: theme.clay },
-  progressText: { color: theme.mossSoft, fontSize: 13 },
+  progressText: { color: theme.onHeroSoft, fontSize: 13 },
   archived: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 6 },
   restore: { alignSelf: 'flex-start', backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 4 },
   restoreText: { color: theme.onAccent, fontWeight: '700' },
@@ -356,4 +360,4 @@ const styles = StyleSheet.create({
   tileValue: { color: theme.muted, fontSize: 13, lineHeight: 18 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.line },
   sheetLabel: { color: theme.ink, fontSize: 16, fontWeight: '600' },
-});
+}));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
@@ -7,6 +7,7 @@ import { Button, ErrorNote, Field, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import type { StayGap } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Links = { city: string; links: { provider: string; kind: string; url: string }[]; disclosure: string };
 
@@ -24,6 +25,7 @@ export function StaySearchSheet({
   defaultCity: string;
   onClose: () => void;
 }) {
+  useScheme();
   const [city, setCity] = useState(defaultCity);
   const [result, setResult] = useState<Links | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export function StaySearchSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   link: { backgroundColor: theme.mossSoft, borderRadius: 14, padding: 12, gap: 2 },
   provider: { color: theme.moss, fontWeight: '700', fontSize: 16 },
-});
+}));

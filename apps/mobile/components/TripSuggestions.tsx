@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Sheet } from '@/components/Sheet';
 import { Button, ErrorNote, Field, theme } from '@/components/ui';
@@ -9,6 +9,7 @@ import { prettyDay } from '@/lib/dates';
 import { loadGmail } from '@/lib/gmail';
 import { success } from '@/lib/haptics';
 import type { TripSuggestion } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 /**
  * "You have bookings for Vienna. Create a travel space?" Appears whenever unfiled bookings
@@ -26,6 +27,7 @@ export function TripSuggestions({
   withSync?: boolean;
   onCreated?: () => void;
 }) {
+  useScheme();
   const router = useRouter();
   const [items, setItems] = useState<TripSuggestion[]>([]);
   const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
@@ -143,9 +145,9 @@ export function TripSuggestions({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   card: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 8 },
   title: { color: theme.ink, fontSize: 17, fontWeight: '700' },
   ask: { color: theme.ink },
   meta: { color: theme.muted },
-});
+}));

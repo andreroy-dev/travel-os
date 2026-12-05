@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
 import { theme } from '@/components/ui';
 import { currencies, currencyByCode, timeZones } from '@/lib/currencies';
+import { createStyles, useScheme } from '@/components/theme';
 
 export function CurrencyPicker({
   value,
@@ -17,6 +18,7 @@ export function CurrencyPicker({
   opened?: boolean;
   onClose?: () => void;
 }) {
+  useScheme();
   const [localOpen, setLocalOpen] = useState(false);
   const open = opened ?? localOpen;
   function close() {
@@ -70,6 +72,7 @@ export function ChoicePicker({
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
 }) {
+  useScheme();
   const [open, setOpen] = useState(false);
   const selected = options.find((item) => item.value === value);
   return (
@@ -110,6 +113,7 @@ export function TimeZonePicker({
   opened?: boolean;
   onClose?: () => void;
 }) {
+  useScheme();
   const [localOpen, setLocalOpen] = useState(false);
   const open = opened ?? localOpen;
   function close() {
@@ -153,7 +157,7 @@ export function TimeZonePicker({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   row: {
     backgroundColor: theme.card,
     borderRadius: 16,
@@ -182,4 +186,4 @@ const styles = StyleSheet.create({
   optionOn: { borderColor: theme.moss, backgroundColor: theme.mossSoft },
   flag: { fontSize: 26 },
   check: { color: theme.moss, fontWeight: '700', fontSize: 18 },
-});
+}));

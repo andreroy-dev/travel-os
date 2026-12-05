@@ -2,15 +2,19 @@ import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
-import { Appearance, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import SignInScreen from '@/app/sign-in';
 import { theme } from '@/components/ui';
+import { ThemeProvider, useScheme } from '@/components/theme';
 import { api } from '@/lib/api';
+import { applyAppearance } from '@/lib/appearance';
 import { useOnline } from '@/lib/online';
 import { flushOutbox } from '@/lib/outbox';
 import { onboardingWasSkipped } from '@/lib/onboarding';
@@ -25,6 +29,7 @@ export { ErrorBoundary } from 'expo-router';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useScheme();
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
@@ -42,23 +47,40 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
+    <ThemeProvider>
     <SessionProvider>
-      <View
-        style={{
-          flex: 1,
-          width: '100%',
-          minHeight: Platform.OS === 'web' ? '100vh' : undefined,
-          backgroundColor: theme.paper,
-        }}>
-        <RootNavigator />
-      </View>
+      <Shell />
     </SessionProvider>
+    </ThemeProvider>
     </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
 
+/** The app's backdrop, status bar and root view colour, kept in step with light and dark mode. */
+function Shell() {
+  const scheme = useScheme();
+
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(theme.paper).catch(() => undefined);
+  }, [scheme]);
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        width: '100%',
+        minHeight: Platform.OS === 'web' ? '100vh' : undefined,
+        backgroundColor: theme.paper,
+      }}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <RootNavigator />
+    </View>
+  );
+}
+
 function RootNavigator() {
+  useScheme();
   const { ready, token } = useSession();
   const router = useRouter();
   const online = useOnline();
@@ -91,7 +113,7 @@ function RootNavigator() {
     if (!ready || !token) return;
     api<Preferences>('/preferences', { token })
       .then((prefs) => {
-        Appearance.setColorScheme(prefs.appearance && prefs.appearance !== 'auto' ? prefs.appearance : 'unspecified');
+        applyAppearance(prefs.appearance);
         return registerForPush(token, prefs.notifications_enabled !== false);
       })
       .catch(() => undefined);
@@ -149,6 +171,7 @@ function RootNavigator() {
         <Stack.Screen name="premium/compare" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="premium/welcome" options={{ title: '', headerBackVisible: false }} />
         <Stack.Screen name="plan" options={{ title: 'Subscription', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="appearance" options={{ title: 'Appearance', headerBackTitle: 'Back' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
         <Stack.Screen name="notification-settings" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
         <Stack.Screen name="username" options={{ title: 'Username', headerBackTitle: 'Back' }} />

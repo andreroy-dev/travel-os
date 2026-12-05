@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Button, Field, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import type { User } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Check = { username: string; available: boolean; reason?: string | null };
 
@@ -19,6 +20,7 @@ export function AccountEditor({
   onSaved: () => Promise<void> | void;
   onCancel: () => void;
 }) {
+  useScheme();
   const [name, setName] = useState(user.display_name);
   const [username, setUsername] = useState(user.username ?? '');
   const [result, setResult] = useState<Check | null>(null);
@@ -91,10 +93,10 @@ export function AccountEditor({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   wrap: { gap: 10 },
   hint: { color: theme.moss, fontWeight: '600', fontSize: 13 },
   bad: { color: theme.danger },
   row: { flexDirection: 'row', gap: 8 },
   grow: { flex: 1 },
-});
+}));

@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Button, IconTile, Screen, theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { success } from '@/lib/haptics';
 import { registerForPush } from '@/lib/push';
 import { useSession } from '@/lib/session';
+import { createStyles, useScheme } from '@/components/theme';
 
 const REASONS = [
   { icon: 'clock.fill', text: 'When to leave for a flight or train' },
@@ -21,6 +22,7 @@ const REASONS = [
  * so it can still be asked later from Notification settings.
  */
 export default function NotifyPrimeScreen() {
+  useScheme();
   const router = useRouter();
   const { token } = useSession();
   const [busy, setBusy] = useState(false);
@@ -56,11 +58,11 @@ export default function NotifyPrimeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   hero: { alignItems: 'center', gap: 12, paddingTop: 24 },
   title: { fontSize: 24, fontWeight: '800', color: theme.ink, textAlign: 'center' },
   body: { fontSize: 16, color: theme.muted, textAlign: 'center', lineHeight: 22 },
   list: { gap: 14, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowText: { flex: 1, fontSize: 16, color: theme.ink },
-});
+}));

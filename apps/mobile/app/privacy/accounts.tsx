@@ -1,15 +1,17 @@
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
 
 import { Button, Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { accountName, connectGmail, loadGmail } from '@/lib/gmail';
 import { useSession } from '@/lib/session';
 import type { Forwarding, Integration } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 /** Connected accounts: inboxes, the forwarding address and what each one can read. */
 export default function ConnectedAccountsScreen() {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const [gmail, setGmail] = useState<Integration | null>(null);
@@ -68,10 +70,10 @@ export default function ConnectedAccountsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
   name: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   ok: { color: theme.moss, fontWeight: '700' },
   warn: { color: theme.clay, fontWeight: '700' },
   mono: { color: theme.ink, fontSize: 15 },
-});
+}));

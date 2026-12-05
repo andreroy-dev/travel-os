@@ -1,7 +1,7 @@
 import * as Sharing from 'expo-sharing';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
@@ -13,9 +13,11 @@ import { prettyDate } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import { unlockDocuments } from '@/lib/documentLock';
 import { forgetLocalCopy, kindLabel, localCopy, type WalletDocument } from '@/lib/walletFiles';
+import { createStyles, useScheme } from '@/components/theme';
 
 /** Full-screen document, ready to hand over at a desk or border. Works offline after the first open. */
 export default function DocumentScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -99,7 +101,7 @@ export default function DocumentScreen() {
           ) : null}
           {doc && !doc.shared_by ? (
             <PressableScale onPress={() => void remove()} style={styles.pill}>
-              <Text style={[styles.pillText, { color: '#ff9b85' }]}>Delete</Text>
+              <Text style={[styles.pillText, { color: theme.viewerDanger }]}>Delete</Text>
             </PressableScale>
           ) : null}
         </View>
@@ -141,7 +143,7 @@ export default function DocumentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   page: { flex: 1, backgroundColor: '#0d1512', gap: 12 },
   top: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 },
   pill: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
@@ -150,10 +152,10 @@ const styles = StyleSheet.create({
   kind: { color: theme.clay, fontWeight: '700', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
   title: { color: theme.onAccent, fontSize: 24, fontWeight: '800' },
   meta: { color: '#b7c4be' },
-  hides: { color: '#ff9b85', fontWeight: '700', fontSize: 13 },
+  hides: { color: theme.viewerDanger, fontWeight: '700', fontSize: 13 },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   fill: { width: '100%', height: '100%' },
   pdf: { flex: 1, width: '100%', alignSelf: 'stretch', borderRadius: 12, backgroundColor: theme.card },
   open: { backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 },
   openText: { color: theme.onAccent, fontWeight: '700', fontSize: 16 },
-});
+}));

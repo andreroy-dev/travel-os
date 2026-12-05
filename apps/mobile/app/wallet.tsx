@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 
@@ -17,6 +17,7 @@ import { unlockDocuments } from '@/lib/documentLock';
 import { success } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import { documentKinds, uploadWalletFile, type WalletDocument } from '@/lib/walletFiles';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Document = WalletDocument;
 type Contact = { id: string; name: string; phone: string; relationship: string | null };
@@ -43,6 +44,7 @@ function daysUntil(value: string) {
 }
 
 export default function WalletScreen() {
+  useScheme();
   const { token } = useSession();
   const router = useRouter();
   const [documents, setDocuments] = useState<Document[]>([]);
@@ -347,7 +349,7 @@ export default function WalletScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   locked: { backgroundColor: theme.card, borderRadius: 24, padding: 22, gap: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
   unlockedPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.mossSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start' },
   empty: { backgroundColor: theme.mossSoft, borderRadius: 18, padding: 16, gap: 6 },
@@ -379,4 +381,4 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   off: { color: theme.ink, fontWeight: '600' },
   on: { color: theme.onAccent, fontWeight: '600' },
-});
+}));

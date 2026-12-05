@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 
 import { ChoicePicker } from '@/components/Pickers';
 import { theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import type { Preferences } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 // Phase 2 profile fields (PRD C1). Each change saves on its own, so nothing else is overwritten.
 
@@ -57,6 +58,7 @@ export function TravelProfile({
   onSaved: (prefs: Preferences) => void;
   onError: (message: string | null) => void;
 }) {
+  useScheme();
   // A draft only while typing; otherwise show what the server has.
   const [draft, setDraft] = useState<string | null>(null);
   const notes = draft ?? prefs.accessibility_notes ?? '';
@@ -139,6 +141,7 @@ export function TravelProfile({
 }
 
 function TagEditor({ field, values, onChange }: { field: TagField; values: string[]; onChange: (next: string[]) => void }) {
+  useScheme();
   const [draft, setDraft] = useState('');
   const lower = values.map((item) => item.toLowerCase());
   const extras = values.filter((item) => !SUGGESTIONS[field].some((s) => s.toLowerCase() === item.toLowerCase()));
@@ -191,7 +194,7 @@ function TagEditor({ field, values, onChange }: { field: TagField; values: strin
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   wrap: { gap: 10 },
   row: {
     backgroundColor: theme.card,
@@ -230,4 +233,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   notes: { minHeight: 80, textAlignVertical: 'top' },
-});
+}));

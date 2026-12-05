@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { DateField, dateFromIso, isoDate } from '@/components/DateField';
 import { PressableScale } from '@/components/motion';
@@ -10,6 +10,7 @@ import { Avatar, Button, Chip, ChipRow, Field, Segmented, formatMoney, radius, t
 import { tripCategories } from '@/lib/categories';
 import { error as errorHaptic, select, warning } from '@/lib/haptics';
 import type { LedgerExpense, LedgerMember } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 export type SplitMode = 'equal' | 'exact' | 'percent' | 'shares';
 
@@ -71,6 +72,7 @@ export function ExpenseSheet({
   error: string | null;
   onSubmit: (body: ExpenseBody) => Promise<boolean>;
 }) {
+  useScheme();
   const me = members.find((m) => m.is_you);
   const [amount, setAmount] = useState('');
   const [name, setName] = useState('');
@@ -342,7 +344,7 @@ export function ExpenseSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   currency: {
     flexDirection: 'row',
@@ -387,4 +389,4 @@ const styles = StyleSheet.create({
   remaining: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.row },
   remainingText: { ...type.subhead, fontWeight: '700' },
   note: { ...type.footnote, color: theme.muted },
-});
+}));

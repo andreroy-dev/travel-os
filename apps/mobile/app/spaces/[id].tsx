@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { createStyles, useScheme } from '@/components/theme';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/motion';
 import { Button, DangerButton, ErrorNote, Muted, Screen, theme } from '@/components/ui';
@@ -71,6 +72,7 @@ function tripDays(start: string, end: string) {
 }
 
 export default function SpaceDetailScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -567,6 +569,7 @@ export default function SpaceDetailScreen() {
 }
 
 function NightRow({ night, onOpen, onRemove }: { night: CoverageNight; onOpen: () => void; onRemove: () => void }) {
+  useScheme();
   const progress = night.night_count && night.night_count > 1 ? ` · night ${night.night_index} of ${night.night_count}` : '';
   const label =
     night.status === 'transit'
@@ -590,7 +593,7 @@ function NightRow({ night, onOpen, onRemove }: { night: CoverageNight; onOpen: (
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   days: { flexDirection: 'row', gap: 8 },
   day: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   dayOn: { backgroundColor: theme.moss },
@@ -628,7 +631,7 @@ const styles = StyleSheet.create({
   clock: { color: theme.moss, fontWeight: '700' },
   segment: { flexDirection: 'row', backgroundColor: theme.mossSoft, borderRadius: 999, padding: 4 },
   segmentItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
-  segmentOn: { backgroundColor: theme.card, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segmentOn: { backgroundColor: theme.card, shadowColor: theme.shadow, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   segmentLabel: { color: theme.muted, fontWeight: '600', fontSize: 14 },
   segmentLabelOn: { color: theme.moss },
   note: { backgroundColor: theme.card, borderRadius: 18, padding: 16, gap: 6 },
@@ -646,4 +649,4 @@ const styles = StyleSheet.create({
   gap: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 16, gap: 8, borderWidth: 1, borderColor: theme.clay },
   gapActions: { gap: 8 },
   section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 8, textTransform: 'capitalize' },
-});
+}));

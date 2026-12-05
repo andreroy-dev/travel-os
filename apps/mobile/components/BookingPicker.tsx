@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Muted, theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
+import { createStyles, useScheme } from '@/components/theme';
 
 export type Bookable = {
   id: string;
@@ -21,6 +22,7 @@ export type Bookable = {
 
 /** Pick which of the trip's bookings is this decision, instead of pasting an id. Likely matches come first. */
 export function BookingPicker({ token, slotId, busy, onPick }: { token: string | null; slotId: string; busy: boolean; onPick: (b: Bookable) => void }) {
+  useScheme();
   const [rows, setRows] = useState<Bookable[] | null>(null);
 
   useEffect(() => {
@@ -54,9 +56,9 @@ export function BookingPicker({ token, slotId, busy, onPick }: { token: string |
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   label: { fontWeight: '700', color: theme.ink },
   row: { borderWidth: 1, borderColor: theme.line, borderRadius: 14, padding: 12, gap: 2, backgroundColor: theme.card },
   likely: { borderColor: theme.teal, backgroundColor: theme.mossSoft },
   name: { fontWeight: '700', color: theme.ink, textTransform: 'capitalize' },
-});
+}));

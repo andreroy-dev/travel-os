@@ -36,6 +36,11 @@ html, body, #root {
 body {
   overflow: hidden;
 }
+@media (prefers-color-scheme: dark) {
+  html, body, #root {
+    background-color: #101513;
+  }
+}
 #root {
   display: flex;
 }`;

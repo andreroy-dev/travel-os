@@ -7,6 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useReducedMotion } from '@/components/motion';
 import { theme } from '@/components/ui';
 import { useAiEnabled } from '@/lib/aiEnabled';
+import { useScheme } from '@/components/theme';
 
 function icon(name: SFSymbol) {
   const TabBarIcon = ({ focused }: { focused: boolean }) => <TabIcon name={name} focused={focused} />;
@@ -15,6 +16,7 @@ function icon(name: SFSymbol) {
 }
 
 function TabIcon({ name, focused }: { name: SFSymbol; focused: boolean }) {
+  useScheme();
   const reduced = useReducedMotion();
   const scale = useSharedValue(focused ? 1 : 0.92);
   useEffect(() => {
@@ -29,6 +31,7 @@ function TabIcon({ name, focused }: { name: SFSymbol; focused: boolean }) {
 }
 
 export default function TabLayout() {
+  useScheme();
   // With AI turned off in Privacy, the assistant tab disappears.
   const aiOn = useAiEnabled();
   return (
@@ -38,7 +41,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: theme.moss,
         tabBarInactiveTintColor: theme.muted,
         tabBarStyle: {
-          backgroundColor: theme.card,
+          backgroundColor: theme.tabBar,
           borderTopColor: theme.line,
           height: Platform.OS === 'ios' ? 88 : 64,
         },
@@ -65,7 +68,7 @@ export default function TabLayout() {
                 borderWidth: 4,
                 borderColor: theme.paper,
               }}>
-              <SymbolView name="sparkles" tintColor={theme.ink} size={24} />
+              <SymbolView name="sparkles" tintColor={theme.onClay} size={24} />
             </View>
           ),
         }}

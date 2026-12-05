@@ -1,12 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Button, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import type { Booking, BookingReview } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const fieldNames: Record<string, string> = {
   starts_at: 'Starts',
@@ -30,6 +31,7 @@ type Props = {
  * decide says so; other trip members see the card read-only.
  */
 export function BookingReviews({ token, travelSpaceId, bookingId, onChanged }: Props) {
+  useScheme();
   const [rows, setRows] = useState<BookingReview[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -197,7 +199,7 @@ export function BookingReviews({ token, travelSpaceId, bookingId, onChanged }: P
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   card: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 10 },
   title: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   row: { backgroundColor: theme.card, borderRadius: 14, padding: 12, gap: 8 },
@@ -209,4 +211,4 @@ const styles = StyleSheet.create({
   old: { color: theme.muted, textDecorationLine: 'line-through' },
   new: { color: theme.ink, fontWeight: '600' },
   choice: { borderWidth: 1, borderColor: theme.line, borderRadius: 12, padding: 10, gap: 2 },
-});
+}));

@@ -5,8 +5,10 @@ import { useOnline } from '@/lib/online';
 import { discard, flushOutbox, retryItem, useOutbox } from '@/lib/outbox';
 import { useSession } from '@/lib/session';
 import { useState } from 'react';
+import { useScheme } from '@/components/theme';
 
 export default function SyncScreen() {
+  useScheme();
   const { token } = useSession();
   const online = useOnline();
   const items = useOutbox();

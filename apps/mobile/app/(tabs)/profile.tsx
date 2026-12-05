@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Share, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 
@@ -15,8 +15,10 @@ import { currencyByCode } from '@/lib/currencies';
 import { accountName, connectGmail } from '@/lib/gmail';
 import { useSession } from '@/lib/session';
 import type { Forwarding, Integration, Preferences } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 export default function ProfileScreen() {
+  useScheme();
   const [haptics, setHaptics] = useHapticsEnabled();
   const { token, user, signOut, refreshUser } = useSession();
   const [editingAccount, setEditingAccount] = useState(false);
@@ -326,10 +328,12 @@ export default function ProfileScreen() {
 }
 
 function Group({ children }: { children: ReactNode }) {
+  useScheme();
   return <View style={styles.group}>{children}</View>;
 }
 
 function Row({ icon, label, value, onPress, last }: { icon?: SFSymbol; label: string; value?: string; onPress: () => void; last?: boolean }) {
+  useScheme();
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && styles.rowPressed]}>
       {icon ? (
@@ -348,7 +352,7 @@ function Row({ icon, label, value, onPress, last }: { icon?: SFSymbol; label: st
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: theme.moss, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: theme.onAccent, fontWeight: '800', fontSize: 26 },
@@ -381,4 +385,4 @@ const styles = StyleSheet.create({
   chevron: { color: theme.muted, fontSize: 20 },
   delete: { alignItems: 'center', paddingVertical: 14 },
   deleteLabel: { color: theme.danger, fontWeight: '700' },
-});
+}));

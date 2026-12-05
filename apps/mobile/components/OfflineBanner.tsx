@@ -1,14 +1,16 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { theme } from '@/components/ui';
 import { useOnline } from '@/lib/online';
 import { useOutbox } from '@/lib/outbox';
+import { createStyles, useScheme } from '@/components/theme';
 
 /** Shown on Home when the phone is offline, or when changes are waiting to send. */
 export function OfflineBanner() {
+  useScheme();
   const online = useOnline();
   const waiting = useOutbox().length;
   const router = useRouter();
@@ -26,7 +28,7 @@ export function OfflineBanner() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.coralSoft, borderRadius: 16, padding: 12 },
   text: { flex: 1, color: theme.ink, fontSize: 14, lineHeight: 19, fontWeight: '600' },
-});
+}));

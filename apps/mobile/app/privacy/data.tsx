@@ -5,9 +5,11 @@ import { Button, Card, ErrorNote, Field, Muted, Screen, Title, theme } from '@/c
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { useSession } from '@/lib/session';
+import { useScheme } from '@/components/theme';
 
 /** Your data: export a copy, or delete the account after typing DELETE. */
 export default function YourDataScreen() {
+  useScheme();
   const { token, signOut } = useSession();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState<'export' | 'delete' | null>(null);

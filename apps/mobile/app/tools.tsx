@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { CurrencyPicker } from '@/components/Pickers';
 import { Sheet } from '@/components/Sheet';
@@ -9,6 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { useSession } from '@/lib/session';
 import type { Booking, TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Item = { id: string; kind: string; label: string; packed: boolean };
 type Budget = { amount: string | null; currency: string | null };
@@ -37,6 +38,7 @@ function inclusiveDays(start: string, end: string) {
 }
 
 export default function ToolsScreen() {
+  useScheme();
   const { space } = useLocalSearchParams<{ space?: string }>();
   const { token } = useSession();
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
@@ -249,7 +251,7 @@ export default function ToolsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   heading: { fontSize: 32, fontWeight: '700', color: theme.ink },
   section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 8 },
   card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 6, borderWidth: 1, borderColor: theme.line },
@@ -263,4 +265,4 @@ const styles = StyleSheet.create({
   line: { color: theme.ink, fontWeight: '600', flex: 1 },
   done: { color: theme.muted, textDecorationLine: 'line-through' },
   box: { width: 22, color: theme.moss, fontWeight: '700' },
-});
+}));

@@ -6,6 +6,7 @@ import { Button, Card, Empty, ErrorNote, Field, Muted, Screen, Title, theme } fr
 import { useAiEnabled } from '@/lib/aiEnabled';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { useScheme } from '@/components/theme';
 
 type Brief = {
   destination: string;
@@ -18,6 +19,7 @@ type Brief = {
 };
 
 export default function PlannerScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const aiOn = useAiEnabled();

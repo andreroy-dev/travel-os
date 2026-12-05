@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { addDays, prettyDay, weekday } from '@/lib/dates';
 import { useSession } from '@/lib/session';
+import { createStyles, useScheme } from '@/components/theme';
 
 const modes = [
   { key: 'train', label: 'Train' },
@@ -21,6 +22,7 @@ const modes = [
  * "how are you getting there?" prompt (prefilled) or from the space menu.
  */
 export default function AddJourneyScreen() {
+  useScheme();
   const params = useLocalSearchParams<{ spaceId: string; date?: string; from?: string; to?: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -94,7 +96,7 @@ export default function AddJourneyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   label: { color: theme.muted, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { backgroundColor: theme.card, borderRadius: 999, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14, paddingVertical: 10 },
@@ -105,4 +107,4 @@ const styles = StyleSheet.create({
   step: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   stepLabel: { color: theme.moss, fontSize: 22, fontWeight: '700' },
   stepValue: { flex: 1, textAlign: 'center', color: theme.ink, fontWeight: '600' },
-});
+}));

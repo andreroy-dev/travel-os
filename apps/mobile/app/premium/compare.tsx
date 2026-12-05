@@ -5,9 +5,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button, Screen, Title, theme } from '@/components/ui';
 import { gb, loadPlan, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
+import { createStyles, useScheme } from '@/components/theme';
 
 /** Free against Premium, with the real limits from the server. */
 export default function CompareScreen() {
+  useScheme();
   const router = useRouter();
   const { token } = useSession();
   const [info, setInfo] = useState<PlanInfo | null>(null);
@@ -48,7 +50,7 @@ export default function CompareScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   sub: { color: theme.muted },
   card: { backgroundColor: theme.card, borderRadius: 24, padding: 14, gap: 4, borderWidth: 1, borderColor: theme.line },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line },
@@ -56,4 +58,4 @@ const styles = StyleSheet.create({
   cell: { flex: 1, textAlign: 'center', color: theme.muted },
   prem: { color: theme.moss, fontWeight: '800' },
   head: { fontWeight: '700' },
-});
+}));

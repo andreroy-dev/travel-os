@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { HomeSituation } from '@/components/HomeSituation';
@@ -19,8 +19,10 @@ import { clock as clockOf, localDay, prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import { useAiEnabled } from '@/lib/aiEnabled';
 import type { Booking, Dashboard, ItineraryItem } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 function ReminderStrip({ token }: { token: string | null }) {
+  useScheme();
   const [notes, setNotes] = useState<{ kind: string; title: string; body: string }[]>([]);
   useFocusEffect(
     useCallback(() => {
@@ -87,6 +89,7 @@ function ticketTitle(booking: Booking) {
 }
 
 export default function HomeScreen() {
+  useScheme();
   const { token } = useSession();
   const aiOn = useAiEnabled();
   const router = useRouter();
@@ -265,7 +268,7 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   kicker: { color: theme.muted, fontSize: 15 },
   heading: { fontSize: 32, fontWeight: '800', color: theme.ink, marginTop: 2, letterSpacing: -0.4 },
@@ -287,7 +290,7 @@ const styles = StyleSheet.create({
   planRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: theme.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: theme.line },
   bar: { width: 3, alignSelf: 'stretch', borderRadius: 2, marginTop: 2 },
   barOn: { backgroundColor: theme.moss },
-  barOff: { backgroundColor: '#d7e0da' },
+  barOff: { backgroundColor: theme.trackOff },
   time: { width: 48, color: theme.moss, fontWeight: '700' },
   planTitle: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   planMeta: { color: theme.muted, marginTop: 2 },
@@ -295,9 +298,9 @@ const styles = StyleSheet.create({
   ticketSmall: { minHeight: 90 },
   ticketMore: { color: theme.moss, fontWeight: '700', fontSize: 12, marginTop: 4 },
   ticket: { flexBasis: '46%', flexGrow: 1, backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 4, minHeight: 110 },
-  ticketOn: { backgroundColor: theme.mossDeep },
+  ticketOn: { backgroundColor: theme.heroStrong },
   ticketKind: { color: theme.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
-  onDark: { color: theme.mossSoft },
+  onDark: { color: theme.onHeroSoft },
   shortcuts: { flexDirection: 'row', gap: 8 },
   shortcut: {
     flex: 1,
@@ -315,4 +318,4 @@ const styles = StyleSheet.create({
   bannerTitle: { color: theme.ink, fontSize: 17, fontWeight: '800' },
   bannerText: { color: theme.ink, opacity: 0.8 },
   reminder: { backgroundColor: theme.coralSoft, borderRadius: 16, padding: 12, gap: 2 },
-});
+}));

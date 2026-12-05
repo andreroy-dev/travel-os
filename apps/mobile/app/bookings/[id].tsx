@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { Appear, PressableScale, SkeletonList } from '@/components/motion';
 import { Button, ErrorNote, Muted, Screen, theme } from '@/components/ui';
@@ -13,6 +13,7 @@ import { ApiError, api } from '@/lib/api';
 import { categoryFields, categoryLabels } from '@/lib/bookingFields';
 import { useSession } from '@/lib/session';
 import type { BookingDetail, TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const bookingToCost: Record<string, string> = {
   flight: 'flights',
@@ -44,6 +45,7 @@ function fact(label: string, value: string | null | undefined) {
 }
 
 export default function BookingDetailScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const [booking, setBooking] = useState<BookingDetail | null>(null);
@@ -196,7 +198,7 @@ export default function BookingDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   kicker: { color: theme.moss, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   title: { color: theme.ink, fontSize: 28, fontWeight: '700' },
   row: { backgroundColor: theme.card, borderRadius: 16, padding: 14, gap: 4 },
@@ -208,4 +210,4 @@ const styles = StyleSheet.create({
   source: { backgroundColor: theme.card, borderRadius: 16, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.line },
   link: { alignSelf: 'flex-start', backgroundColor: theme.mossSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   linkLabel: { color: theme.moss, fontWeight: '700' },
-});
+}));

@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
@@ -11,6 +11,7 @@ import { ApiError, api } from '@/lib/api';
 import { tap } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 type Unlocated = { id: string; kind: string; title: string; query: string };
 
@@ -24,6 +25,7 @@ const filters = [
 const kindLabel: Record<string, string> = { booking: 'Booking', place: 'Saved place', photo: 'Photo' };
 
 export default function MapScreen() {
+  useScheme();
   const { space } = useLocalSearchParams<{ space?: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -201,7 +203,7 @@ export default function MapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   page: { flex: 1, backgroundColor: theme.paper },
   mapArea: { height: '58%' },
   overlay: { position: 'absolute', left: 0, right: 0, paddingHorizontal: 14, gap: 8 },
@@ -213,7 +215,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.card,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: theme.shadow,
     shadowOpacity: 0.12,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
@@ -222,11 +224,11 @@ const styles = StyleSheet.create({
   roundLabel: { fontSize: 24, color: theme.ink, lineHeight: 26 },
   chips: { flexDirection: 'row', gap: 6 },
   chip: {
-    backgroundColor: 'rgba(255,255,255,0.96)',
+    backgroundColor: theme.floating,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    shadowColor: '#000',
+    shadowColor: theme.shadow,
     shadowOpacity: 0.08,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 1 },
@@ -249,4 +251,4 @@ const styles = StyleSheet.create({
   rowOn: { borderWidth: 1.5, borderColor: theme.moss },
   dot: { width: 12, height: 12, borderRadius: 6 },
   rowTitle: { color: theme.ink, fontWeight: '600', fontSize: 15 },
-});
+}));

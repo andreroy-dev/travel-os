@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Share, Text, TextInput, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { Button, Card, Chip, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
@@ -10,6 +10,7 @@ import { confirmAction } from '@/lib/confirm';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { Invite, Member, MemberRole } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const ASSIGNABLE: MemberRole[] = ['editor', 'contributor', 'viewer'];
 const BLURB: Record<MemberRole, string> = {
@@ -20,6 +21,7 @@ const BLURB: Record<MemberRole, string> = {
 };
 
 export default function PeopleScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const [members, setMembers] = useState<Member[]>([]);
@@ -176,7 +178,7 @@ export default function PeopleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   name: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   pick: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
@@ -196,4 +198,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
-});
+}));

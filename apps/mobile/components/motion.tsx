@@ -21,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { elevation, radius, theme } from '@/components/tokens';
+import { useScheme } from '@/components/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -80,6 +81,7 @@ export function PressableScale({
   hitSlop?: number;
   onLongPress?: () => void;
 }) {
+  useScheme();
   const reduced = useReducedMotion();
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -105,6 +107,7 @@ export function PressableScale({
 }
 
 export function Appear({ children, index = 0 }: { children: ReactNode; index?: number }) {
+  useScheme();
   const reduced = useReducedMotion();
   const opacity = useSharedValue(0);
   const y = useSharedValue(reduced ? 0 : 12);
@@ -127,6 +130,7 @@ export function Appear({ children, index = 0 }: { children: ReactNode; index?: n
 }
 
 export function FadePanel({ panelKey, children }: { panelKey: string; children: ReactNode }) {
+  useScheme();
   const reduced = useReducedMotion();
   const opacity = useSharedValue(1);
   const x = useSharedValue(0);
@@ -150,6 +154,7 @@ export function FadePanel({ panelKey, children }: { panelKey: string; children: 
 }
 
 export function SkeletonBlock({ height = 76 }: { height?: number }) {
+  useScheme();
   const reduced = useReducedMotion();
   const shift = useSharedValue(0);
   useEffect(() => {
@@ -170,7 +175,7 @@ export function SkeletonBlock({ height = 76 }: { height?: number }) {
             top: 0,
             bottom: 0,
             width: '50%',
-            backgroundColor: 'rgba(255,255,255,0.75)',
+            backgroundColor: theme.shimmer,
           },
           shine,
         ]}
@@ -180,6 +185,7 @@ export function SkeletonBlock({ height = 76 }: { height?: number }) {
 }
 
 export function SkeletonList({ count = 3 }: { count?: number }) {
+  useScheme();
   return (
     <View style={{ gap: 12 }}>
       {Array.from({ length: count }, (_, index) => (
@@ -198,6 +204,7 @@ export function SharedTitle({
   style?: StyleProp<TextStyle>;
   children: string;
 }) {
+  useScheme();
   const reduced = useReducedMotion();
   const shared = !reduced && tag && Platform.OS !== 'web' ? tag : undefined;
   return (
@@ -208,6 +215,7 @@ export function SharedTitle({
 }
 
 export function ShakeNote({ message }: { message: string }) {
+  useScheme();
   const reduced = useReducedMotion();
   const x = useSharedValue(0);
   const opacity = useSharedValue(reduced ? 1 : 0);
@@ -244,6 +252,7 @@ export function Toast({
   id?: string | number;
   tone?: 'positive' | 'negative';
 }) {
+  useScheme();
   const reduced = useReducedMotion();
   const opacity = useSharedValue(0);
   const y = useSharedValue(12);
@@ -296,6 +305,7 @@ export function Toast({
 
 /** A floating toast pinned above the bottom edge, for screens whose list scrolls. */
 export function FloatingToast(props: Parameters<typeof Toast>[0] & { bottom?: number }) {
+  useScheme();
   if (!props.message) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: props.bottom ?? 96 }}>
@@ -308,6 +318,7 @@ export function FloatingToast(props: Parameters<typeof Toast>[0] & { bottom?: nu
 
 /** Scales 1 → 1.2 → 1 when `trigger` changes (save, heart). */
 export function Pop({ trigger, children }: { trigger: unknown; children: ReactNode }) {
+  useScheme();
   const reduced = useReducedMotion();
   const scale = useSharedValue(1);
   const first = useRef(true);
@@ -325,6 +336,7 @@ export function Pop({ trigger, children }: { trigger: unknown; children: ReactNo
 
 /** Vote tally bar (K2): grows with the standard curve; the leader is coral, the rest teal. */
 export function TallyBar({ fraction, leading }: { fraction: number; leading: boolean }) {
+  useScheme();
   const reduced = useReducedMotion();
   const width = useSharedValue(0);
   const lead = useSharedValue(leading ? 1 : 0);
@@ -333,9 +345,12 @@ export function TallyBar({ fraction, leading }: { fraction: number; leading: boo
     width.value = withTiming(Math.max(0, Math.min(fraction, 1)), { duration: ms, easing: curve.standard });
     lead.value = withTiming(leading ? 1 : 0, { duration: ms });
   }, [fraction, leading, reduced, width, lead]);
+  // Plain strings, not the live `theme` object: a worklet must not capture an object that later changes.
+  const leadColor = theme.clay;
+  const restColor = theme.moss;
   const fill = useAnimatedStyle(() => ({
     width: `${width.value * 100}%`,
-    backgroundColor: lead.value > 0.5 ? theme.clay : theme.moss,
+    backgroundColor: lead.value > 0.5 ? leadColor : restColor,
   }));
   return (
     <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.line, overflow: 'hidden' }}>

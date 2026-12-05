@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { BookingPicker, type Bookable } from '@/components/BookingPicker';
 import { PressableScale, TallyBar } from '@/components/motion';
@@ -11,6 +11,7 @@ import { confirmAction } from '@/lib/confirm';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { Member, Slot, SlotOption } from '@/lib/types';
+import { createStyles, useScheme } from '@/components/theme';
 
 const KINDS = ['stay', 'transport', 'activity', 'restaurant', 'other'];
 
@@ -38,6 +39,7 @@ const REFRESH_ERRORS: Record<number, string> = {
 };
 
 export default function DecisionsScreen() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
   const router = useRouter();
@@ -295,7 +297,7 @@ export default function DecisionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   name: { color: theme.ink, fontSize: 17, fontWeight: '700', flexShrink: 1 },
   warn: { color: theme.danger, fontWeight: '600' },
@@ -318,4 +320,4 @@ const styles = StyleSheet.create({
   pick: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
   picked: { backgroundColor: theme.moss, borderColor: theme.moss },
   pickText: { color: theme.ink, fontWeight: '600', textTransform: 'capitalize' },
-});
+}));
