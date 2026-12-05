@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     tp_program_omio: str | None = None
     tp_program_12go: str | None = None
     tp_program_getyourguide: str | None = None
+    tp_program_klook: str | None = None
     # Google Places API (New) for places and restaurants. Off while empty.
     google_places_api_key: str | None = None
     # Price watch: how often (minutes) a price saved on a trip is checked again, and the

@@ -97,6 +97,30 @@ def test_more_link_providers_and_region_gates():
     assert registry.cards(ListingQuery(category="ground", destination="Prague")) == []
 
 
+def test_launch_provider_links_carry_guests_and_dates():
+    import app.services.provider_links  # noqa: F401
+    from app.services.providers import registry
+    stay = ListingQuery(category="stay", destination="Rome", query="Rome", guests=3, rooms=2, start_date=date(2027, 1, 1), end_date=date(2027, 1, 4))
+    cards = {c["provider"]: c["url"] for c in registry.cards(stay)}
+    assert {"Booking.com", "Airbnb", "Agoda", "Expedia", "Hotels.com", "Hostelworld", "Trip.com"} <= set(cards)
+    assert "adults=3" in cards["Expedia"] and "startDate=2027-01-01" in cards["Expedia"] and "rooms=2" in cards["Expedia"]
+    assert cards["Hotels.com"].startswith("https://www.hotels.com/Hotel-Search?")
+    assert cards["Hostelworld"].startswith("https://www.google.com/search?") and "hostelworld" in cards["Hostelworld"]
+    assert "adult=3" in cards["Trip.com"] and "checkout=2027-01-04" in cards["Trip.com"]
+
+    flight = ListingQuery(category="flight", origin="VIE", destination="BKK", guests=2, start_date=date(2027, 1, 1), end_date=date(2027, 1, 9))
+    flights = {c["provider"]: c["url"] for c in registry.cards(flight)}
+    assert {"Skyscanner", "KAYAK", "Expedia", "Trip.com", "Google Flights"} <= set(flights)
+    assert flights["KAYAK"].endswith("/flights/VIE-BKK/2027-01-01/2027-01-09/2adults")
+    assert "triptype=rt" in flights["Trip.com"] and "trip=roundtrip" in flights["Expedia"]
+    assert "KAYAK" not in {c["provider"] for c in registry.cards(ListingQuery(category="flight", origin="VIE", destination="BKK"))}
+
+    act = ListingQuery(category="activity", destination="Bangkok", query="Bangkok", start_date=date(2027, 1, 1), end_date=date(2027, 1, 9))
+    acts = {c["provider"]: c["url"] for c in registry.cards(act)}
+    assert {"Viator", "GetYourGuide", "Klook", "Tripadvisor"} <= set(acts)
+    assert "date_from=2027-01-01" in acts["GetYourGuide"]
+
+
 def test_viator_live_normalizes_and_is_off_without_key(monkeypatch):
     import httpx
     from app.services import viator

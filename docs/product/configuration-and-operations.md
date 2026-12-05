@@ -39,7 +39,7 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `LITEAPI_API_KEY` | LiteAPI key. Turns on live hotel rates for stays. `LITEAPI_BASE_URL` overrides the API address; `LITEAPI_BOOKING_DOMAIN` sets a white-label booking domain. | Optional | Render dashboard |
 | `TRAVELPAYOUTS_TOKEN` | Travelpayouts Data API token. Turns on Aviasales flight fares (cached, labelled "Recent price"). | Optional | Render dashboard |
 | `TRAVELPAYOUTS_MARKER`, `TRAVELPAYOUTS_TRS` | Travelpayouts partner marker and project id, used to tag affiliate links. | Optional | Render dashboard |
-| `TP_PROGRAM_BOOKING`, `TP_PROGRAM_AGODA`, `TP_PROGRAM_TRIP_COM`, `TP_PROGRAM_HOSTELWORLD`, `TP_PROGRAM_OMIO`, `TP_PROGRAM_12GO`, `TP_PROGRAM_GETYOURGUIDE` | Travelpayouts programme id per partner. A link card is affiliate-tagged only when its id and the marker are set. | Optional | Environment only |
+| `TP_PROGRAM_BOOKING`, `TP_PROGRAM_AGODA`, `TP_PROGRAM_TRIP_COM`, `TP_PROGRAM_HOSTELWORLD`, `TP_PROGRAM_OMIO`, `TP_PROGRAM_12GO`, `TP_PROGRAM_GETYOURGUIDE`, `TP_PROGRAM_KLOOK` | Travelpayouts programme id per partner. A link card is affiliate-tagged only when its id and the marker are set. | Optional | Environment only |
 | `GOOGLE_PLACES_API_KEY` | Google Places API (New) key. Turns on place search. | Optional | Render dashboard |
 | `PROVIDER_TIMEOUT_SECONDS` | Time each live provider gets per search. Default 10. | Optional | Environment only |
 | `PRICE_WATCH_MINUTES` | Minimum minutes between price checks of one decision option. Default 60. | Optional | Environment only |
@@ -356,4 +356,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-05 against commit 4d3d46f.*
+*Last reviewed: 2026-12-06 against commit 975486b plus uncommitted launch-provider changes.*

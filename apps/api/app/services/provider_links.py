@@ -64,12 +64,15 @@ TP_PROGRAM_SETTING = {
     "omio": "tp_program_omio",
     "12go": "tp_program_12go",
     "getyourguide": "tp_program_getyourguide",
+    "klook": "tp_program_klook",
 }
 
 
 def affiliate(provider_id: str, url: str) -> tuple[str, bool]:
     s = get_settings()
     program = getattr(s, TP_PROGRAM_SETTING.get(provider_id, ""), None) if provider_id in TP_PROGRAM_SETTING else None
+    if url.startswith("https://www.google.com/"):
+        program = None  # a web-search fallback is not the partner's page, so it can't carry their tag
     if not (s.travelpayouts_marker and s.travelpayouts_trs and program):
         tagged = provider_id == "booking" and bool(s.booking_affiliate_id)
         return url, tagged
@@ -120,7 +123,12 @@ def _activity_url(q: ListingQuery) -> str | None:
 
 def _gyg_url(q: ListingQuery) -> str | None:
     place = (q.destination or q.query).strip()
-    return f"https://www.getyourguide.com/s/?{urlencode({'q': place})}" if place else None
+    if not place:
+        return None
+    params = {"q": place}
+    if q.start_date and q.end_date:
+        params.update({"date_from": q.start_date.isoformat(), "date_to": q.end_date.isoformat()})
+    return f"https://www.getyourguide.com/s/?{urlencode(params)}"
 
 
 class _AviasalesLink(_SearchLink):
@@ -158,11 +166,79 @@ def _agoda(q: ListingQuery) -> str | None:
 
 
 def _trip_com(q: ListingQuery) -> str | None:
-    return "https://www.trip.com/hotels/list?" + urlencode({"cityName": _place(q), **({"checkin": q.start_date.isoformat(), "checkout": q.end_date.isoformat()} if q.start_date and q.end_date else {})}) if _place(q) else None
+    if not _place(q):
+        return None
+    params = {"cityName": _place(q), "adult": max(1, q.guests), "crn": max(1, q.rooms)}
+    if q.start_date and q.end_date:
+        params.update({"checkin": q.start_date.isoformat(), "checkout": q.end_date.isoformat()})
+    return "https://www.trip.com/hotels/list?" + urlencode(params)
 
 
 def _hostelworld(q: ListingQuery) -> str | None:
-    return f"https://www.hostelworld.com/s?{urlencode({'q': _place(q)})}" if _place(q) else None
+    """Hostelworld has no public search URL that takes a bare city name: its search
+    pages 404 and its city pages need continent and country slugs we don't hold. A
+    web search for the city's Hostelworld page lands one tap away instead; guests and
+    dates are picked on Hostelworld."""
+    if not _place(q):
+        return None
+    return "https://www.google.com/search?" + urlencode({"q": f"hostelworld hostels in {_place(q)}"})
+
+
+def _expedia_group_stay(domain: str):
+    """Expedia and Hotels.com share one search page format."""
+
+    def build(q: ListingQuery) -> str | None:
+        if not (_place(q) and q.start_date and q.end_date):
+            return None
+        return f"https://www.{domain}/Hotel-Search?" + urlencode(
+            {
+                "destination": _place(q),
+                "startDate": q.start_date.isoformat(),
+                "endDate": q.end_date.isoformat(),
+                "adults": max(1, q.guests),
+                "rooms": max(1, q.rooms),
+            }
+        )
+
+    return build
+
+
+def _expedia_flights(q: ListingQuery) -> str | None:
+    if not (q.origin and q.destination and q.start_date):
+        return None
+    when = lambda d: d.strftime("%m/%d/%Y") + "TANYT"  # noqa: E731
+    params = {"leg1": f"from:{q.origin},to:{q.destination},departure:{when(q.start_date)}", "passengers": f"adults:{max(1, q.guests)}", "mode": "search"}
+    if q.end_date:
+        params.update({"trip": "roundtrip", "leg2": f"from:{q.destination},to:{q.origin},departure:{when(q.end_date)}"})
+    else:
+        params["trip"] = "oneway"
+    return "https://www.expedia.com/Flights-Search?" + urlencode(params)
+
+
+def _kayak_flights(q: ListingQuery) -> str | None:
+    if not (q.origin and q.destination and q.start_date):
+        return None
+    dates = q.start_date.isoformat() + (f"/{q.end_date.isoformat()}" if q.end_date else "")
+    return f"https://www.kayak.com/flights/{quote(q.origin)}-{quote(q.destination)}/{dates}/{max(1, q.guests)}adults"
+
+
+def _trip_com_flights(q: ListingQuery) -> str | None:
+    if not (q.origin and q.destination and q.start_date):
+        return None
+    params = {"dcity": q.origin.lower(), "acity": q.destination.lower(), "ddate": q.start_date.isoformat(), "quantity": max(1, q.guests)}
+    if q.end_date:
+        params.update({"rdate": q.end_date.isoformat(), "triptype": "rt"})
+    else:
+        params["triptype"] = "ow"
+    return "https://www.trip.com/flights/showfarefirst?" + urlencode(params)
+
+
+def _klook(q: ListingQuery) -> str | None:
+    return "https://www.klook.com/search/result/?" + urlencode({"query": _place(q)}) if _place(q) else None
+
+
+def _tripadvisor(q: ListingQuery) -> str | None:
+    return "https://www.tripadvisor.com/Search?" + urlencode({"q": f"things to do in {_place(q)}"}) if _place(q) else None
 
 
 def _omio(q: ListingQuery) -> str | None:
@@ -215,10 +291,17 @@ for _id, _name, _cat, _kind, _build, _regions in [
     ("agoda", "Agoda", "stay", "hotels, strong in Asia", _agoda, ()),
     ("trip_com", "Trip.com", "stay", "hotels and apartments", _trip_com, ()),
     ("hostelworld", "Hostelworld", "stay", "hostels", _hostelworld, ()),
+    ("expedia", "Expedia", "stay", "hotels and holiday rentals", _expedia_group_stay("expedia.com"), ()),
+    ("hotels_com", "Hotels.com", "stay", "hotels, with reward nights", _expedia_group_stay("hotels.com"), ()),
     ("makemytrip", "MakeMyTrip", "stay", "hotels in India", _makemytrip, IN),
     ("cleartrip", "Cleartrip", "stay", "hotels in India", _cleartrip, IN),
     ("aviasales", "Aviasales", "flight", "compare fares", _aviasales, ()),
     ("skyscanner", "Skyscanner", "flight", "compare fares", _skyscanner, ()),
+    ("kayak", "KAYAK", "flight", "compare fares", _kayak_flights, ()),
+    ("expedia_flights", "Expedia", "flight", "flights, and flight + hotel deals", _expedia_flights, ()),
+    ("trip_com_flights", "Trip.com", "flight", "flights, strong in Asia", _trip_com_flights, ()),
+    ("klook", "Klook", "activity", "attractions and passes, strong in Asia", _klook, ()),
+    ("tripadvisor", "Tripadvisor", "activity", "reviews and things to do", _tripadvisor, ()),
     ("omio", "Omio", "ground", "trains, buses and flights in Europe and the US", _omio, ()),
     ("12go", "12Go", "ground", "trains, buses and ferries in Asia", _twelve_go, ()),
 ]:
