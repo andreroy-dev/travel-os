@@ -1,8 +1,8 @@
 # UI/UX plan: foundation and whole-app pass
 
-> Built on 2026-12-06 (phases 1 to 5, uncommitted). It sets one design system that every screen and every future feature uses, redesigns trip expenses and splits, simplifies navigation, and lists the changes screen by screen. What shipped is recorded in `EDIT_LOG.md` and the feature pages.
+> Built on 2026-12-06 (phases 1 to 5, commit d27a666). It sets one design system that every screen and every future feature uses, redesigns trip expenses and splits, simplifies navigation, and lists the changes screen by screen. What shipped is recorded in `EDIT_LOG.md` and the feature pages.
 
-*Written 2026-12-06 against commit 975486b + uncommitted. Status: built 2026-12-06.*
+*Written 2026-12-06 against commit 975486b. Status: built 2026-12-06 in d27a666.*
 
 ## 1. Where the ideas come from
 

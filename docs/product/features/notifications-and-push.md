@@ -52,11 +52,11 @@ Under `/api/v1`, in `routes/inbox.py` and `routes/account.py`.
 `apps/api/tests/test_push.py` (push data carries the trip id), `test_daily_sync.py`, `test_settings_notifications.py` (groups, filters, read-all, mute, quiet hours), `test_price_watch.py` (price and deadline alerts).
 
 ## History
-- (uncommitted) 2026-12-06 UI/UX plan build: permission is no longer asked at launch; priming screen after the first trip; button in Notification settings.
+- d27a666 2026-12-06 UI/UX plan build: permission is no longer asked at launch; priming screen after the first trip; button in Notification settings.
 - 6a4372d 2026-11-29 Send push notifications for new booking notes, register phones for push, and add a notification inbox.
 - 92e6f04 2026-12-02 Add place time zones, the nightly Gmail sync, the cancellation review flow and a forwarding address with sender checks.
 
 ## Related
 [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Email forwarding](email-forwarding.md), [Decisions and voting](decisions-and-voting.md), [Visa day tracking](visa-day-tracking.md), [Wallet and documents](wallet-and-documents.md)
 
-*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*
+*Last reviewed: 2026-12-06 against commit d27a666.*

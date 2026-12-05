@@ -62,7 +62,7 @@ n/a. No environment variables are specific to this feature.
 - `apps/api/tests/test_e2e_sanity.py` and `test_v1_connections.py`: end-to-end create, read and hub calls.
 
 ## History
-- (uncommitted) 2026-12-06 UI/UX plan build: hub shows six tiles plus a More sheet; one Leave trip action for members.
+- d27a666 2026-12-06 UI/UX plan build: hub shows six tiles plus a More sheet; one Leave trip action for members.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
 - fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
@@ -84,4 +84,4 @@ n/a. No environment variables are specific to this feature.
 - [Trip suggestions](trip-suggestions.md)
 - [Map](map.md)
 
-*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*
+*Last reviewed: 2026-12-06 against commit d27a666.*

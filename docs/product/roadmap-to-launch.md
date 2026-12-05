@@ -2,7 +2,7 @@
 
 > The exact order of work from today's build to a public launch. Each step covers what to build, which APIs it uses, how to test it, and when it counts as done. When the last box in section 10 is ticked, the app is ready for the stores.
 
-**Last reviewed:** 2026-12-06 against commit 975486b plus uncommitted launch-provider changes
+**Last reviewed:** 2026-12-06 against commit d82d8c0
 
 Related: [Launch plan](launch-plan.md) (journey, AI test plan, owner's key list), [Email forwarding](features/email-forwarding.md), [Gmail inbox sync](features/gmail-inbox-sync.md), [Onboarding](features/onboarding-and-travel-profile.md).
 

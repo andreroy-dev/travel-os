@@ -50,7 +50,7 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 `test_onboarding_profile.py`, `test_profile_preferences.py`, `test_timezones.py` in `apps/api/tests`.
 
 ## History
-- (uncommitted) 2026-12-06 UI/UX plan build: 6-step first run; the other questions moved to "Finish your profile"; notifications step removed.
+- d27a666 2026-12-06 UI/UX plan build: 6-step first run; the other questions moved to "Finish your profile"; notifications step removed.
 - 8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.
 - (uncommitted) 2026-12-04 Cascading country, city and airport dropdowns; currency asked before nightly spend, which is in the home currency (API limit raised).
 - (uncommitted) 2026-12-04 16-step animated onboarding, planning inputs, profile summary (migration c7e1a9d3b5f2).
@@ -59,4 +59,4 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 ## Related
 [Sign-in and account](sign-in-and-account.md), [Time zones](time-zones.md), [Currency and FX](currency-and-fx.md), [Trip suggestions](trip-suggestions.md)
 
-*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*
+*Last reviewed: 2026-12-06 against commit d27a666.*

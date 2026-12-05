@@ -53,7 +53,7 @@ n/a. `MAX_SHARES = 30` is a constant in code.
 - `apps/api/tests/test_ledger.py`: each person sees only their own position; cents never leak on uneven splits; balances per currency; an expense without you still shows but flagged; payments clear debt and are private to the two people; roles and strangers; only the adder or owner deletes an expense; inviting marks the trip as a group; split by percent, exact and shares; the activity feed marks expenses you are not in.
 
 ## History
-- (uncommitted) 2026-12-06 UI/UX plan build: shared expense sheet with category chips, editing (PATCH), smaller buttons; splits visible to the adder.
+- d27a666 2026-12-06 UI/UX plan build: shared expense sheet with category chips, editing (PATCH), smaller buttons; splits visible to the adder.
 - fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
 - ca2fab3 2026-11-29 Add the shared expense ledger.
 - 62c3d66 2026-11-29 Add group vs solo trips and a Splitwise-style Trip expenses screen.
@@ -75,4 +75,4 @@ n/a. `MAX_SHARES = 30` is a constant in code.
 - [Travel Spaces](travel-spaces.md)
 - [Booking reviews](booking-reviews.md)
 
-*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*
+*Last reviewed: 2026-12-06 against commit d27a666.*

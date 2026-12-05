@@ -77,7 +77,7 @@ None specific. The exchange view uses the user's home currency preference.
 - `apps/api/tests/test_dashboard_situation.py`: long-stay Home facts.
 
 ## History
-- (uncommitted) 2026-12-06 UI/UX plan build: money sheet uses the shared living category chips.
+- d27a666 2026-12-06 UI/UX plan build: money sheet uses the shared living category chips.
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
 - `8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.`
 - `ca2fab3 2026-11-29 Add the shared expense ledger: one trip currency, rate fixed at entry, splits linked to members, balances, suggested settle-up transfers and payments, with a mobile Split costs screen.`
@@ -87,4 +87,4 @@ None specific. The exchange view uses the user's home currency preference.
 ## Related
 [Home dashboard](home-dashboard.md), [Visa day tracking](visa-day-tracking.md), [Shared expense ledger](shared-expense-ledger.md), [Personal expenses](personal-expenses.md), [Currency and FX](currency-and-fx.md), [Travel spaces](travel-spaces.md), [Trip members and roles](trip-members-and-roles.md), [AI companion](ai-companion.md)
 
-*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*
+*Last reviewed: 2026-12-06 against commit d27a666.*

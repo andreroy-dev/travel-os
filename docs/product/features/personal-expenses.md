@@ -56,7 +56,7 @@ n/a. The rate source URL and the one-hour cache time are constants in `services/
 - `apps/api/tests/test_e2e_sanity.py`: expense create and list.
 
 ## History
-- (uncommitted) 2026-12-06 UI/UX plan build: category chips with icons; on group trips splitting moves to the shared ledger.
+- d27a666 2026-12-06 UI/UX plan build: category chips with icons; on group trips splitting moves to the shared ledger.
 - fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
 - d719058 2026-11-24 Fix bugs found in a full sanity pass and add an end-to-end test of every module.
 - 8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.
@@ -68,4 +68,4 @@ n/a. The rate source URL and the one-hour cache time are constants in `services/
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*
+*Last reviewed: 2026-12-06 against commit d27a666.*

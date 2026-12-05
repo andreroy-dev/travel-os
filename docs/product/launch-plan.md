@@ -2,7 +2,7 @@
 
 > How Travel OS goes from the current build to a public launch: what PRD v4 and the wireframes (A–K) ask for, what is built, what is left, how the AI is tested before launch, and what only the owner can do (accounts, keys, stores).
 
-**Last reviewed:** 2026-12-06 against commit 975486b plus uncommitted launch-provider changes
+**Last reviewed:** 2026-12-06 against commit d82d8c0
 
 **Build order:** the exact steps, APIs, tests and checklist are in [Roadmap to launch](roadmap-to-launch.md). It changes two things here: forwarding (not Gmail sync) is the default import at launch, with direct Gmail sync limited to up to 100 beta testers until CASA; and owner item 11 (Gmail OAuth verification) moves to after launch.
 
