@@ -190,11 +190,11 @@ export function SpacePlaces({
 
 const styles = StyleSheet.create({
   planPill: { backgroundColor: theme.clay },
-  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: theme.line },
+  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, borderRadius: 14, borderWidth: 1, borderColor: theme.line },
   step: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   stepLabel: { color: theme.moss, fontSize: 22, fontWeight: '700' },
   stepValue: { flex: 1, textAlign: 'center', color: theme.ink, fontWeight: '600' },
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 8 },
+  card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 8 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   title: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   remove: { color: theme.danger, fontWeight: '600' },
@@ -202,5 +202,5 @@ const styles = StyleSheet.create({
   pill: { backgroundColor: theme.paper, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   pillOn: { backgroundColor: theme.moss },
   pillText: { color: theme.ink, fontWeight: '600', textTransform: 'capitalize', fontSize: 13 },
-  pillTextOn: { color: '#fff' },
+  pillTextOn: { color: theme.onAccent },
 });

@@ -121,6 +121,6 @@ export function ReturnLoop({ token, travelSpaceId, onChanged }: { token: string 
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.clay },
+  card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.clay },
   title: { fontSize: 16, fontWeight: '800', color: theme.ink },
 });

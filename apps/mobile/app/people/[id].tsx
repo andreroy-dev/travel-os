@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -7,7 +7,6 @@ import { Button, Card, Chip, ErrorNote, Muted, Screen, Title, theme } from '@/co
 import { inviteMessage } from '@/lib/invite';
 import { api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
-import { leaveTrip } from '@/lib/leaveTrip';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import type { Invite, Member, MemberRole } from '@/lib/types';
@@ -23,7 +22,6 @@ const BLURB: Record<MemberRole, string> = {
 export default function PeopleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
-  const router = useRouter();
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [who, setWho] = useState('');
@@ -94,18 +92,6 @@ export default function PeopleScreen() {
     void run(m.user_id, () => api(`/travel-spaces/${id}/members/${m.user_id}`, { method: 'DELETE', token }), 'Could not remove that person.');
   }
 
-  async function leave() {
-    if (!token) return;
-    setBusy('leave');
-    try {
-      if (await leaveTrip(token, String(id))) router.replace('/(tabs)/trips' as never);
-      else setBusy(null);
-    } catch {
-      setError('Could not leave. Owners must hand over the trip first.');
-      setBusy(null);
-    }
-  }
-
   return (
     <Screen>
       <Title>People</Title>
@@ -136,7 +122,7 @@ export default function PeopleScreen() {
                     )
                   }>
                   <View style={[styles.pick, m.role === r && styles.picked]}>
-                    <Text style={[styles.pickText, m.role === r && { color: '#fff' }]}>{r}</Text>
+                    <Text style={[styles.pickText, m.role === r && { color: theme.onAccent }]}>{r}</Text>
                   </View>
                 </PressableScale>
               ))
@@ -186,7 +172,6 @@ export default function PeopleScreen() {
         </Card>
       ) : null}
 
-      {me && !isOwner ? <Button label="Leave this trip" tone="quiet" busy={busy === 'leave'} onPress={() => void leave()} /> : null}
     </Screen>
   );
 }
@@ -201,7 +186,7 @@ const styles = StyleSheet.create({
   link: { color: theme.moss, fontWeight: '700' },
   inviteName: { color: theme.ink, fontWeight: '600' },
   input: {
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: theme.line,

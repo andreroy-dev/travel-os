@@ -96,7 +96,7 @@ erDiagram
 
 | Table | Purpose | Key columns and notes |
 |---|---|---|
-| `expenses` | A cost on a trip. | `name`, `category` (rent, deposit, utilities, groceries, transport, fitness, entertainment, other), `amount` and `currency` as entered, `spent_on`, `paid_by` (who paid), `ledger_amount` (converted to the trip currency), `fx_rate` and `fx_date` (the rate used, fixed at entry), `booking_id` (link to the booking it pays for), `refund_pending`. |
+| `expenses` | A cost on a trip. | `name`, `category` (stored as text, so no migration was needed for new values. Trip spending: eating_out, groceries, accommodation, activities, flights, local_transport, shopping, fees, other. Living costs: rent, deposit, utilities, groceries, transport, fitness, entertainment, eating_out, shopping, other. Labels and icons live in the app's `lib/categories.ts`), `amount` and `currency` as entered, `spent_on`, `paid_by` (who paid), `ledger_amount` (converted to the trip currency), `fx_rate` and `fx_date` (the rate used, fixed at entry), `booking_id` (link to the booking it pays for), `refund_pending`. |
 | `expense_splits` | Each person's share of an expense. | `name`, `amount`, `member_user_id` (a real member, or null for a named non-member), `ledger_amount`. |
 | `ledger_payments` | A payment between two members that settles balances. | `from_user_id`, `to_user_id`, `amount`, `currency` (null means the trip currency), `paid_on`. |
 | `fx_snapshots` | Cached exchange rates. | `base`, `rate_date`, `rates_json`, `fetched_at`. |
@@ -202,7 +202,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-05 against commit 4d3d46f.*
+*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 31 | `a7c3e9f1b5d2` option live price | 2026-12-05 | Adds nullable `provider_id`, `external_id`, `listing_query`, `details`, `price_previous`, `price_checked_at`, `availability` to `slot_options`, for the price watch. |
 | 30 | `e5f9a3b7c1d6` option details | 2026-12-04 | Adds `free_cancellation`, `breakfast_included`, `rating` to `slot_options`. |

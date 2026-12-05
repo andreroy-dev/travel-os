@@ -8,7 +8,9 @@
 - "Settle up" opens an amount field filled with the full balance; change it to pay part. You then record "I paid" or "they paid me". Payments are visible only to the two people involved, and can be undone.
 - The Activity tab lists your payments and a timeline of everything that happened.
 
-- **Date and category:** the new-expense form has a Category picker and a Date picker (default today). Both were already accepted by the API (`category`, `spent_on`); the form used to send today and "other" only.
+- **Date and category:** the expense sheet has category chips with icons (Eating out, Groceries, Stay, Activities, Flights, Getting around, Shopping, Fees, Other) and a Date picker (default today).
+- **Editing:** tap your own expense (or any, as owner) to open it in the same sheet and change what, amount, date, category, payer or split. Saving sends `PATCH`.
+- **Splits are visible to the person who added an expense,** even when they are not part of the split.
 
 ## How it works
 - **Currencies:** every expense stays in the currency it was paid in. Balances are kept per currency, so EUR 200 and ZAR 2,009 owed to the same person are two separate debts. Nothing is converted.
@@ -20,14 +22,13 @@
 - **What each person sees:** the splits list of an expense only if you are in it; `your_share` and `your_effect` for you; payments involving you; a timeline of at most 100 entries.
 - **Only on group trips:** the hub tiles are hidden unless the trip is a group.
 - **Known gaps:**
-  - The new-expense form always uses today's date and has no category picker.
   - `fx_rate` and `fx_date` are stored but carry no meaning ("same").
   - The older `ledger_currency` column on trips (migration `b8e2a6c4d0f7`, "trip currency, rate fixed at entry") is no longer used.
   - `services/settlement.py` is not seen used by the ledger.
   - Shared expenses also appear in the personal expenses list for the trip (see Personal expenses).
 
 ## Screens and components
-- `apps/mobile/app/ledger/[id].tsx`: "Your balance" card, per-currency cards with each person and "Settle up" (amount field, confirm, "Record: I paid" or "Record: they paid me"); "Add a trip expense" form (owner or editor only) with "Paid by" chips, split tabs Equally / % / Amounts / Shares, per-person inputs and "Add expense"; tabs "Trip expenses" and "Activity"; expense rows ("you lent", "you borrowed", Delete when allowed); empty state "No trip expenses yet ... Your own private spending stays in Expenses."
+- `apps/mobile/app/ledger/[id].tsx`: "Your balance" card, per-currency cards with each person and "Settle up" (amount field, confirm, "Record: I paid" or "Record: they paid me"); "Add expense" opens `components/ExpenseSheet.tsx` (owner or editor only; also used to edit) with category chips, "Paid by" chips, split tabs Equally / % / Amounts / Shares and per-person inputs; tabs "Trip expenses" and "Activity"; expense rows ("you lent", "you borrowed", Delete when allowed); empty state "No trip expenses yet ... Your own private spending stays in Expenses."
 - Hub tiles "Expenses" and "Trip expenses" in `components/SpaceHub.tsx`.
 
 ## API
@@ -52,6 +53,7 @@ n/a. `MAX_SHARES = 30` is a constant in code.
 - `apps/api/tests/test_ledger.py`: each person sees only their own position; cents never leak on uneven splits; balances per currency; an expense without you still shows but flagged; payments clear debt and are private to the two people; roles and strangers; only the adder or owner deletes an expense; inviting marks the trip as a group; split by percent, exact and shares; the activity feed marks expenses you are not in.
 
 ## History
+- (uncommitted) 2026-12-06 UI/UX plan build: shared expense sheet with category chips, editing (PATCH), smaller buttons; splits visible to the adder.
 - fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
 - ca2fab3 2026-11-29 Add the shared expense ledger.
 - 62c3d66 2026-11-29 Add group vs solo trips and a Splitwise-style Trip expenses screen.
@@ -73,4 +75,4 @@ n/a. `MAX_SHARES = 30` is a constant in code.
 - [Travel Spaces](travel-spaces.md)
 - [Booking reviews](booking-reviews.md)
 
-*Last reviewed: 2026-12-04 against commit 2445c96 + uncommitted.*
+*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*

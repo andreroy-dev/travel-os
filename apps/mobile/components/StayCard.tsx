@@ -45,7 +45,7 @@ export function StayCard({ booking }: { booking: Booking }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 22, padding: 16, gap: 8, borderWidth: 1, borderColor: theme.line },
+  card: { backgroundColor: theme.card, borderRadius: 22, padding: 16, gap: 8, borderWidth: 1, borderColor: theme.line },
   name: { color: theme.ink, fontSize: 24, fontWeight: '700' },
   when: { color: theme.moss, fontWeight: '700' },
   row: { gap: 2 },

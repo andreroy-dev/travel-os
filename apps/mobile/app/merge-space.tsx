@@ -67,7 +67,7 @@ export default function MergeSpaceScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 16, gap: 4, borderWidth: 1, borderColor: theme.line },
+  card: { backgroundColor: theme.card, borderRadius: 18, padding: 16, gap: 4, borderWidth: 1, borderColor: theme.line },
   badge: { color: theme.moss, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   title: { color: theme.ink, fontSize: 18, fontWeight: '700' },
 });

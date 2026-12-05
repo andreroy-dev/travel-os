@@ -361,21 +361,21 @@ export default function DiscoverScreen() {
 const styles = StyleSheet.create({
   title: { fontSize: 32, fontWeight: '800', color: theme.ink },
   fresh: { fontSize: 12, color: theme.muted },
-  caveat: { fontSize: 13, fontWeight: '600', color: '#A5482B' },
+  caveat: { fontSize: 13, fontWeight: '600', color: theme.clayDeep },
   providerError: { color: theme.danger, fontWeight: '600' },
   section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 8 },
   notice: { color: theme.moss, fontWeight: '700' },
   cardRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chip: { fontSize: 12, fontWeight: '700', color: theme.moss, backgroundColor: '#E3F1EE', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 6, borderWidth: 1, borderColor: theme.line },
+  chip: { fontSize: 12, fontWeight: '700', color: theme.moss, backgroundColor: theme.mossSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
+  card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 6, borderWidth: 1, borderColor: theme.line },
   cardTitle: { fontSize: 17, fontWeight: '700', color: theme.ink },
-  search: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14 },
+  search: { backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14 },
   searchInput: { height: 48, color: theme.ink, fontSize: 16 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  filter: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
+  filter: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
   filterOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   filterText: { color: theme.ink, fontWeight: '600' },
-  filterTextOn: { color: '#fff' },
+  filterTextOn: { color: theme.onAccent },
 });
 
 function providerName(id: string): string {

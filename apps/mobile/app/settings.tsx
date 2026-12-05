@@ -16,7 +16,7 @@ function Segment<T extends string>({ value, options, onChange }: { value: T; opt
     <View style={styles.segment}>
       {options.map((o) => (
         <Pressable key={o.value} onPress={() => onChange(o.value)} style={[styles.seg, value === o.value && styles.segOn]}>
-          <Text style={[styles.segText, value === o.value && { color: '#fff' }]}>{o.label}</Text>
+          <Text style={[styles.segText, value === o.value && { color: theme.onAccent }]}>{o.label}</Text>
         </Pressable>
       ))}
     </View>

@@ -38,11 +38,11 @@ export default function TabLayout() {
         tabBarActiveTintColor: theme.moss,
         tabBarInactiveTintColor: theme.muted,
         tabBarStyle: {
-          backgroundColor: '#fff',
+          backgroundColor: theme.card,
           borderTopColor: theme.line,
           height: Platform.OS === 'ios' ? 88 : 64,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
         sceneStyle: { backgroundColor: theme.paper },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('house.fill') }} />

@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Appearance, Platform, View } from 'react-native';
 import 'react-native-reanimated';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import SignInScreen from '@/app/sign-in';
@@ -39,6 +40,7 @@ export default function RootLayout() {
   if (!loaded) return null;
 
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
     <SessionProvider>
       <View
@@ -52,6 +54,7 @@ export default function RootLayout() {
       </View>
     </SessionProvider>
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -123,6 +126,7 @@ function RootNavigator() {
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ title: 'About you' }} />
+        <Stack.Screen name="notify-prime" options={{ title: '', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="new-space" options={{ title: 'New space', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="spaces/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="new-booking" options={{ title: 'Add booking', presentation: 'modal', animation: 'slide_from_bottom' }} />
@@ -135,7 +139,7 @@ function RootNavigator() {
         <Stack.Screen name="living/[id]" options={{ title: 'Living' }} />
         <Stack.Screen name="memories/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
-        <Stack.Screen name="ledger/[id]" options={{ title: 'Trip expenses', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="ledger/[id]" options={{ title: 'Money', headerBackTitle: 'Back' }} />
         <Stack.Screen name="map" options={{ headerShown: false }} />
         <Stack.Screen name="document/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
@@ -144,7 +148,7 @@ function RootNavigator() {
         <Stack.Screen name="premium/index" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="premium/compare" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="premium/welcome" options={{ title: '', headerBackVisible: false }} />
-        <Stack.Screen name="plan" options={{ title: 'Plan and usage', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="plan" options={{ title: 'Subscription', headerBackTitle: 'Back' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
         <Stack.Screen name="notification-settings" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
         <Stack.Screen name="username" options={{ title: 'Username', headerBackTitle: 'Back' }} />
@@ -161,6 +165,8 @@ function RootNavigator() {
         <Stack.Screen name="compare/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="sync" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="tools" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="planner/[id]" options={{ title: 'Plan with AI', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="document/share/[id]" options={{ title: 'Share document', headerBackTitle: 'Back' }} />
       </Stack>
   );
 }

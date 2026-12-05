@@ -224,7 +224,7 @@ export default function WalletScreen() {
               style={[styles.tile, document.kind === 'passport' && styles.tileOn]}>
               <SymbolView
                 name={kindIcon[document.kind] ?? 'doc'}
-                tintColor={document.kind === 'passport' ? '#fff' : theme.moss}
+                tintColor={document.kind === 'passport' ? theme.onAccent : theme.moss}
                 size={26}
               />
               <Text style={[styles.tileTitle, document.kind === 'passport' && styles.onDark]}>{document.title}</Text>
@@ -348,35 +348,35 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
-  locked: { backgroundColor: '#fff', borderRadius: 24, padding: 22, gap: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
-  unlockedPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#E3F1EE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start' },
+  locked: { backgroundColor: theme.card, borderRadius: 24, padding: 22, gap: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
+  unlockedPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.mossSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start' },
   empty: { backgroundColor: theme.mossSoft, borderRadius: 18, padding: 16, gap: 6 },
   sources: { gap: 8 },
   source: { backgroundColor: theme.moss, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-  sourceText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  sourceText: { color: theme.onAccent, fontWeight: '700', fontSize: 16 },
   heading: { fontSize: 30, fontWeight: '800', color: theme.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 24, padding: 16, gap: 8, minHeight: 124, justifyContent: 'space-between', borderWidth: 1, borderColor: theme.line },
+  tile: { width: '48%', flexGrow: 1, backgroundColor: theme.card, borderRadius: 24, padding: 16, gap: 8, minHeight: 124, justifyContent: 'space-between', borderWidth: 1, borderColor: theme.line },
   tileOn: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
   tileTitle: { color: theme.ink, fontSize: 17, fontWeight: '800' },
   kicker: { color: theme.moss, fontWeight: '700', fontSize: 12 },
   meta: { color: theme.muted, fontSize: 13 },
   warn: { color: theme.clay, fontWeight: '700' },
-  onDark: { color: '#e7f3ee' },
-  card: { backgroundColor: '#fff', borderRadius: 24, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.line },
+  onDark: { color: theme.mossSoft },
+  card: { backgroundColor: theme.card, borderRadius: 24, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.line },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   title: { color: theme.ink, fontSize: 16, fontWeight: '700' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#E3F1EE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.mossSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start' },
   badgeText: { color: theme.moss, fontWeight: '700', fontSize: 13 },
   moss: { color: theme.moss, fontWeight: '700' },
   track: { height: 8, borderRadius: 99, backgroundColor: theme.line, overflow: 'hidden' },
   fill: { height: 8, backgroundColor: theme.moss },
   alert: { backgroundColor: theme.coralSoft, borderRadius: 16, padding: 14 },
   section: { fontSize: 18, fontWeight: '800', color: theme.ink, marginTop: 8 },
-  line: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 2, borderWidth: 1, borderColor: theme.line },
+  line: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 2, borderWidth: 1, borderColor: theme.line },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
+  chip: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
   chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   off: { color: theme.ink, fontWeight: '600' },
-  on: { color: '#fff', fontWeight: '600' },
+  on: { color: theme.onAccent, fontWeight: '600' },
 });

@@ -194,7 +194,7 @@ function TagEditor({ field, values, onChange }: { field: TagField; values: strin
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
   row: {
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: theme.line,
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: theme.line,
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   chipText: { color: theme.ink, fontWeight: '600', fontSize: 13 },
   chipTextOn: { color: theme.moss },
   input: {
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: theme.line,

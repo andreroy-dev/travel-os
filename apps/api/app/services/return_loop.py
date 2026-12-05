@@ -209,9 +209,9 @@ def offer_for_new_booking(session: Session, user_id: uuid.UUID, booking: Booking
 
 COST_BY_KIND = {
     SlotKind.transport: CostCategory.transport,
-    SlotKind.activity: CostCategory.entertainment,
-    SlotKind.restaurant: CostCategory.entertainment,
-    SlotKind.stay: CostCategory.rent,
+    SlotKind.activity: CostCategory.activities,
+    SlotKind.restaurant: CostCategory.eating_out,
+    SlotKind.stay: CostCategory.accommodation,
     SlotKind.other: CostCategory.other,
 }
 

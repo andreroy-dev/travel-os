@@ -3,6 +3,8 @@
 
 ## What it does (for users)
 - **More settings** (Profile): language, home currency, time zone, distance in kilometres or miles, Light, Dark or Auto look, and whether prices come from your home country or the destination.
+- **Haptics** (Profile, Haptics and motion): a switch that turns the app's small taps off on this phone only (stored on the device, not on the server).
+- The Profile row formerly called Premium is now "Subscription" (plan, AI allowance, storage).
 - **Export to calendar:** pick a trip and share an .ics file to Apple Calendar, Google Calendar or Outlook. Each booking becomes an all-day event; planned items are tentative.
 - The Profile travel-profile card counts answered questions from the server (14 questions).
 

@@ -4,13 +4,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 
 import { DateField, dateFromIso, isoDate } from '@/components/DateField';
-import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
+import { CurrencyPicker } from '@/components/Pickers';
 import { MoneyRow } from '@/components/MoneyRow';
 import { Sheet } from '@/components/Sheet';
-import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { Button, Chip, ChipRow, Empty, ErrorNote, Field, LinkButton, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { budgetPace } from '@/lib/budget';
 import { loadCached } from '@/lib/cache';
+import { CATEGORIES, tripCategories } from '@/lib/categories';
 import { currencyByCode } from '@/lib/currencies';
 import { addAmounts, categoryLabel, inMonth, money, monthName } from '@/lib/display';
 import { useSession } from '@/lib/session';
@@ -50,15 +51,6 @@ type Expense = {
   splits?: Split[];
 };
 
-const categories = [
-  ['groceries', 'Food'],
-  ['transport', 'Transport'],
-  ['rent', 'Stay'],
-  ['entertainment', 'Activities'],
-  ['utilities', 'Bills'],
-  ['fitness', 'Fitness'],
-  ['other', 'Other'],
-] as const;
 
 function today() {
   const date = new Date();
@@ -76,12 +68,12 @@ export default function ExpensesScreen() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
-  const [category, setCategory] = useState<(typeof categories)[number][0]>('groceries');
+  const [category, setCategory] = useState('eating_out');
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('EUR');
   const [spentOn, setSpentOn] = useState<Date>(() => dateFromIso(today()) as Date);
-  const [people, setPeople] = useState('');
+  const [isGroup, setIsGroup] = useState(false);
   const [adding, setAdding] = useState(false);
   const [receiptNote, setReceiptNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +110,7 @@ export default function ExpensesScreen() {
         ? api<{ balances: LedgerBalance[] }>(`/travel-spaces/${chosen}/ledger`, { token }).catch(() => ({ balances: [] }))
         : Promise.resolve({ balances: [] as LedgerBalance[] }),
     ]));
+    setIsGroup(!!trips.find((t) => t.id === chosen)?.is_group);
     setTripBudget(budgetRow);
     setBalances(ledger.balances);
     setBooked(tripSummary.booked_costs ?? []);
@@ -157,12 +150,10 @@ export default function ExpensesScreen() {
           currency,
           category,
           spent_on: isoDate(spentOn),
-          split_with: people.split(',').map((item) => item.trim()).filter(Boolean),
         },
       });
       setName('');
       setAmount('');
-      setPeople('');
       setSpentOn(dateFromIso(today()) as Date);
       setReceiptNote(null);
       setAdding(false);
@@ -303,7 +294,7 @@ export default function ExpensesScreen() {
       ) : null}
       <View style={styles.card}>
         <Text style={styles.section}>By category</Text>
-        {categories.map(([value, label]) => {
+        {CATEGORIES.map(({ id: value, label }) => {
           const parts = currencies
             .map((code) => ({
               code,
@@ -383,14 +374,22 @@ export default function ExpensesScreen() {
         <Field label="What was it" value={name} onChangeText={setName} placeholder="Dinner, a train ticket" />
         <Field label="Amount" value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" />
         <CurrencyPicker value={currency} onChange={setCurrency} />
-        <ChoicePicker
-          label="Category"
-          value={category}
-          options={categories.map(([value, label]) => ({ value, label }))}
-          onChange={(value) => setCategory(value as (typeof categories)[number][0])}
-        />
+        <Text style={styles.fieldLabel}>Category</Text>
+        <ChipRow>
+          {tripCategories.map((c) => (
+            <Chip key={c.id} label={c.label} icon={c.icon} selected={category === c.id} onPress={() => setCategory(c.id)} />
+          ))}
+        </ChipRow>
         <DateField label="Date" value={spentOn} onChange={(d) => d && setSpentOn(d)} placeholder="Today" clearable={false} />
-        <Field label="Split with" value={people} onChangeText={setPeople} placeholder="Names, including you" />
+        {isGroup ? (
+          <LinkButton
+            label="Paid for others too? Split it in Money"
+            onPress={() => {
+              setAdding(false);
+              router.push(`/ledger/${spaceId}?add=1` as never);
+            }}
+          />
+        ) : null}
         <Button label="Save expense" onPress={add} busy={busy} />
       </Sheet>
       <View style={styles.actions}>
@@ -406,40 +405,41 @@ export default function ExpensesScreen() {
 }
 
 const styles = StyleSheet.create({
+  fieldLabel: { color: theme.muted, fontSize: 13, fontWeight: '600' },
   listHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   link: { color: theme.moss, fontWeight: '700' },
   bookedRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   bookedName: { color: theme.ink, fontWeight: '600' },
   bookedAmount: { color: theme.ink, fontWeight: '700' },
   bookedNote: { color: theme.muted, fontSize: 12, marginTop: 4 },
-  switch: { flexDirection: 'row', alignSelf: 'flex-end', backgroundColor: '#fff', borderRadius: 999, padding: 4 },
+  switch: { flexDirection: 'row', alignSelf: 'flex-end', backgroundColor: theme.card, borderRadius: 999, padding: 4 },
   switchItem: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   switchOn: { backgroundColor: theme.moss },
   switchText: { color: theme.ink, fontWeight: '700' },
-  switchTextOn: { color: '#fff' },
+  switchTextOn: { color: theme.onAccent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
+  chip: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
   chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   chipText: { color: theme.ink, fontWeight: '600' },
-  chipOnText: { color: '#fff', fontWeight: '600' },
+  chipOnText: { color: theme.onAccent, fontWeight: '600' },
   hero: { backgroundColor: theme.moss, borderRadius: 28, padding: 18, gap: 8 },
-  heroKicker: { color: '#d7ebe3', fontWeight: '600' },
-  heroAmount: { color: '#fff', fontSize: 34, fontWeight: '800' },
+  heroKicker: { color: theme.mossSoft, fontWeight: '600' },
+  heroAmount: { color: theme.onAccent, fontSize: 34, fontWeight: '800' },
   heroLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
-  heroName: { color: '#d7ebe3', fontSize: 16, fontWeight: '600' },
-  heroAmountSmall: { color: '#fff', fontSize: 22, fontWeight: '700' },
-  heroMeta: { color: '#d7ebe3' },
+  heroName: { color: theme.mossSoft, fontSize: 16, fontWeight: '600' },
+  heroAmountSmall: { color: theme.onAccent, fontSize: 22, fontWeight: '700' },
+  heroMeta: { color: theme.mossSoft },
   catAmount: { color: theme.muted, fontWeight: '700' },
-  quoteLine: { backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 2, borderWidth: 1, borderColor: theme.line },
+  quoteLine: { backgroundColor: theme.card, borderRadius: 16, padding: 14, gap: 2, borderWidth: 1, borderColor: theme.line },
   quoteTotal: { color: theme.ink, fontSize: 28, fontWeight: '800' },
   track: { height: 8, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
   fill: { height: 8, backgroundColor: theme.clay, borderRadius: 99 },
   fillQuiet: { height: 8, backgroundColor: theme.moss, borderRadius: 99 },
-  card: { backgroundColor: '#fff', borderRadius: 24, padding: 16, gap: 12, borderWidth: 1, borderColor: theme.line },
+  card: { backgroundColor: theme.card, borderRadius: 24, padding: 16, gap: 12, borderWidth: 1, borderColor: theme.line },
   section: { fontSize: 18, fontWeight: '800', color: theme.ink },
   cat: { gap: 6 },
   catHead: { flexDirection: 'row', justifyContent: 'space-between' },
-  line: { backgroundColor: '#fff', borderRadius: 18, padding: 14, flexDirection: 'row', gap: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
+  line: { backgroundColor: theme.card, borderRadius: 18, padding: 14, flexDirection: 'row', gap: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.line },
   name: { color: theme.ink, fontWeight: '700' },
   share: { backgroundColor: theme.mossSoft, borderRadius: 16, padding: 14, gap: 4 },
   actions: { flexDirection: 'row', gap: 10 },

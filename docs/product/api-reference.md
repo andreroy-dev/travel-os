@@ -54,7 +54,7 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | tools | 8 |
 | members | 5 |
 | slots | 12 |
-| ledger | 5 |
+| ledger | 6 |
 | reviews | 4 |
 | forwarding | 5 |
 | jobs | 1 |
@@ -338,12 +338,13 @@ Invites, and shared decisions (slots with options and votes). Source: `routes/sl
 
 ## ledger
 
-Shared trip ledger: who paid, splits, and payments between people. Every route returns the refreshed ledger view for the trip. Source: `routes/ledger.py`.
+Shared trip ledger: who paid, splits, and payments between people. Every route returns the refreshed ledger view for the trip. Each expense in the view carries `can_edit` (you added it, or you own the trip), `booking_id` and `refund_pending`. Its split shares are shown to the people in them and to whoever added it. Source: `routes/ledger.py`.
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
 | GET | `/api/v1/travel-spaces/{space_id}/ledger` | Ledger with balances and suggested settlements. | Trip viewer | none | ledger object |
 | POST | `/api/v1/travel-spaces/{space_id}/ledger/expenses` | Add a shared expense. | Trip editor | `LedgerExpenseIn`: `name, category = other, amount (> 0), currency, spent_on, paid_by_user_id?, split_member_ids?, split_mode = "equal" (equal, percent, exact, shares), split_values?, booking_id?` | ledger object (201) |
+| PATCH | `/api/v1/travel-spaces/{space_id}/ledger/expenses/{expense_id}` | Change an expense: details, payer and split are replaced. The amount stays in the currency entered. A former member already on the expense stays valid. | Trip editor; only the person who added it, or the trip owner (otherwise 403) | `LedgerExpenseIn` (as for create) | ledger object |
 | DELETE | `/api/v1/travel-spaces/{space_id}/ledger/expenses/{expense_id}` | Delete a shared expense. | Trip member; only the person who added it, or the trip owner (otherwise 403) | none | ledger object |
 | POST | `/api/v1/travel-spaces/{space_id}/ledger/payments` | Record a payment between two members. You must be the payer or receiver (403), and the two must differ and both be on the trip (422). | Trip member | `PaymentIn`: `from_user_id, to_user_id, amount (> 0), currency, paid_on?` | ledger object (201) |
 | DELETE | `/api/v1/travel-spaces/{space_id}/ledger/payments/{payment_id}` | Delete a payment. | Trip member who is the payer, receiver or recorder, or the trip owner (otherwise 403) | none | ledger object |
@@ -381,7 +382,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-05 against commit 4d3d46f.*
+*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*
 
 ## Booking return loop
 

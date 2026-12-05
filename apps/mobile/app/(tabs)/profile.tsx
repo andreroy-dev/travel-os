@@ -7,7 +7,8 @@ import { AccountEditor } from '@/components/AccountEditor';
 import { ForwardingCard } from '@/components/ForwardingCard';
 import { CurrencyPicker, TimeZonePicker } from '@/components/Pickers';
 import { TravelProfile } from '@/components/TravelProfile';
-import { Button, Card, ErrorNote, Muted, Screen, labelize, theme } from '@/components/ui';
+import { Button, Card, ErrorNote, Muted, Screen, SwitchRow, labelize, theme } from '@/components/ui';
+import { useHapticsEnabled } from '@/lib/haptics';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { currencyByCode } from '@/lib/currencies';
@@ -16,6 +17,7 @@ import { useSession } from '@/lib/session';
 import type { Forwarding, Integration, Preferences } from '@/lib/types';
 
 export default function ProfileScreen() {
+  const [haptics, setHaptics] = useHapticsEnabled();
   const { token, user, signOut, refreshUser } = useSession();
   const [editingAccount, setEditingAccount] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
@@ -196,7 +198,15 @@ export default function ProfileScreen() {
             return (
               <View style={styles.chipRow}>
                 <Text style={styles.chipGood}>{`${done} of ${total} answered`}</Text>
-                {done < total ? <Text style={styles.chipWarn}>{`Finish ${total - done}`}</Text> : null}
+                {done < total ? (
+                  <Pressable
+                    onPress={() => router.push('/onboarding?part=more' as never)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Finish your profile, ${total - done} questions left`}
+                    hitSlop={8}>
+                    <Text style={styles.chipWarn}>{`Finish your profile (${total - done})`}</Text>
+                  </Pressable>
+                ) : null}
               </View>
             );
           })()}
@@ -227,6 +237,9 @@ export default function ProfileScreen() {
         <Row icon="at" label="Username and who finds you" onPress={() => router.push('/username' as never)} />
         <Row icon="gearshape" label="More settings" value="Units, look, calendar" onPress={() => router.push('/settings' as never)} last />
       </Group>
+      {Platform.OS !== 'web' ? (
+        <SwitchRow icon="iphone.radiowaves.left.and.right" title="Haptics" subtitle="Small taps when you save, settle or pick" value={haptics} onChange={setHaptics} />
+      ) : null}
 
       {/* 4. Where bookings come from */}
       <Text style={styles.section}>Connections</Text>
@@ -274,9 +287,9 @@ export default function ProfileScreen() {
         <Row icon="suitcase" label="Packing and clocks" onPress={() => router.push('/tools')} last />
       </Group>
 
-      <Text style={styles.section}>Plan</Text>
+      <Text style={styles.section}>Subscription</Text>
       <Group>
-        <Row icon="creditcard" label="Plan and usage" value="AI, storage, trips" onPress={() => router.push('/plan' as never)} last />
+        <Row icon="creditcard" label="Subscription" value="Plan, AI allowance, storage" onPress={() => router.push('/plan' as never)} last />
       </Group>
 
       {/* 6. Your data */}
@@ -338,14 +351,14 @@ function Row({ icon, label, value, onPress, last }: { icon?: SFSymbol; label: st
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: theme.moss, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontWeight: '800', fontSize: 26 },
-  pencil: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.line, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: theme.onAccent, fontWeight: '800', fontSize: 26 },
+  pencil: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { fontSize: 20, fontWeight: '800', color: theme.ink },
   profileLine: { color: theme.muted, fontSize: 16, lineHeight: 22 },
   chipRow: { flexDirection: 'row', gap: 8, marginTop: 4, flexWrap: 'wrap' },
   chipGood: { backgroundColor: theme.mossSoft, color: theme.moss, fontWeight: '700', fontSize: 13, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden' },
-  chipWarn: { backgroundColor: '#FFF1CF', color: '#8A5A00', fontWeight: '700', fontSize: 13, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden' },
+  chipWarn: { backgroundColor: theme.warningSoft, color: theme.warning, fontWeight: '700', fontSize: 13, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, overflow: 'hidden' },
   rowIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: theme.mossSoft, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, gap: 2 },
   name: { fontSize: 26, fontWeight: '800', color: theme.ink },

@@ -158,8 +158,10 @@ def _view(session, space: TravelSpace, me: UUID) -> dict:
                 (e.amount if e.paid_by == me else ZERO) - (my_split.amount if my_split else ZERO)
             ) if involved else None,
             "can_delete": e.user_id == me or space.user_id == me,
+            "can_edit": e.user_id == me or space.user_id == me,
+            # the shares are private to the people in them, and to whoever added the expense (so they can edit it)
             "splits": [{"user_id": s.member_user_id, "name": s.name, "amount": money_text(s.amount)} for s in rows]
-            if involved else [],
+            if involved or e.user_id == me else [],
             "split_count": len(rows),
             "booking_id": e.booking_id,
             "refund_pending": e.refund_pending,
@@ -272,6 +274,57 @@ def add_expense(
     remember(session, user.id, idempotency_key, "expense", view)
     session.commit()
     return view
+
+
+@router.patch("/travel-spaces/{space_id}/ledger/expenses/{expense_id}")
+def edit_expense(
+    space_id: UUID, expense_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, session: DbSession
+) -> dict:
+    """Replace an expense's details and split. Same people may edit as may delete."""
+    space = require_space(session, space_id, user.id, Role.editor)
+    row = session.get(Expense, expense_id)
+    if row is None or row.travel_space_id != space.id or row.ledger_amount is None:
+        raise AppError(404, "Not found.")
+    if row.user_id != user.id and space.user_id != user.id:
+        raise AppError(403, "Only the person who added an expense, or the trip owner, can change it.")
+    names = _member_names(session, space)
+    # someone who has left can still be on an old expense; keep them valid for its edit
+    for s in session.scalars(select(ExpenseSplit).where(ExpenseSplit.expense_id == row.id)):
+        if s.member_user_id and s.member_user_id not in names:
+            names[s.member_user_id] = s.name
+    if row.paid_by and row.paid_by not in names:
+        names[row.paid_by] = "Former member"
+    currency = ensure_currency(payload.currency)
+    if currency is None:
+        raise AppError(422, "An expense needs a currency.")
+    payer = payload.paid_by_user_id or row.paid_by or user.id
+    if payer not in names:
+        raise AppError(422, "The person who paid must be on this trip.")
+    shares = _split(payload, names)
+    if payload.booking_id is not None and payload.booking_id != row.booking_id:
+        booking = session.get(Booking, payload.booking_id)
+        if booking is None or booking.travel_space_id != space.id:
+            raise AppError(422, "That booking is not on this trip.")
+    row.name = payload.name.strip()
+    row.category = payload.category
+    row.amount = payload.amount
+    row.ledger_amount = payload.amount
+    row.currency = currency
+    row.spent_on = payload.spent_on
+    row.paid_by = payer
+    row.booking_id = payload.booking_id if payload.booking_id is not None else row.booking_id
+    for old in session.scalars(select(ExpenseSplit).where(ExpenseSplit.expense_id == row.id)).all():
+        session.delete(old)
+    session.flush()
+    for member, own in shares:
+        session.add(ExpenseSplit(
+            user_id=user.id, expense_id=row.id, name=names[member][:120], amount=own,
+            member_user_id=member, ledger_amount=own,
+        ))
+    record_audit(session, user.id, "expense", row.id, "updated", travel_space_id=space.id,
+                 summary=f"Changed {row.name} ({money_text(payload.amount)} {currency})")
+    session.commit()
+    return _view(session, space, user.id)
 
 
 @router.delete("/travel-spaces/{space_id}/ledger/expenses/{expense_id}")

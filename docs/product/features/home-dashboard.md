@@ -58,6 +58,7 @@ None specific. The time zone logic uses the user's saved preference (see [Time z
 - `apps/api/tests/test_dashboard_situation.py`: long-stay facts (day number, tonight, night coverage, packing, bookings); at-home lists upcoming trips; gap search links carry dates; trip summary counts booking prices and drops cancelled; today follows `X-Timezone` and ignores bad zone names; Home names the place from hotels, then from the latest flight.
 
 ## History
+- (uncommitted) 2026-12-06 UI/UX plan build: assistant banner hidden when AI is off; colours moved to theme tokens.
 - `0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.`
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
 - `d719058 2026-11-24 Fix bugs found in a full sanity pass and add an end-to-end test of every module.`
@@ -75,6 +76,6 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 ## Related
 [Travel spaces](travel-spaces.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Living abroad](living-abroad.md), [Visa day tracking](visa-day-tracking.md), [Memories](memories.md), [Notifications and push](notifications-and-push.md), [Time zones](time-zones.md)
 
-**Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Behaviour and data are unchanged.
+**Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Since 2026-12-06 that banner shows only when AI features are on (`useAiEnabled()`). Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-04 against commit 90da4b3 + uncommitted.*
+*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*

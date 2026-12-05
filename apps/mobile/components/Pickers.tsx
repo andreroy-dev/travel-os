@@ -155,7 +155,7 @@ export function TimeZonePicker({
 
 const styles = StyleSheet.create({
   row: {
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: theme.line,
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   value: { color: theme.ink, fontSize: 16, fontWeight: '700', marginTop: 2 },
   code: { color: theme.moss, fontWeight: '700', fontSize: 16 },
   option: {
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,

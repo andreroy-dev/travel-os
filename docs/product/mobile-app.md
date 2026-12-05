@@ -76,7 +76,7 @@ All API paths below are under `/api/v1`.
 | Route | File | Purpose | Main API calls |
 |---|---|---|---|
 | `/sign-in` | `app/sign-in.tsx` | Sign in: Apple (iOS), Google OAuth, email one-time code, and a Developer sign-in when the API allows it. | `GET /auth/config` (dev-login flag); everything else goes through Supabase |
-| `/onboarding` | `app/onboarding.tsx` | 16 animated single-question steps (home country, city and airport are dependent dropdowns; currency comes before nightly spend; teal, coral progress bar, Back, Skip, Continue), each answer saved immediately with the step number for resume; ends with Setting up and You are set screens. Tokens: teal #176B61, coral #FF8A65, cream #F5F5ED. Home country and passport are needed for `onboarding_complete`. Can be skipped until the app is closed. Profile shows a summary card with Edit that reopens it. | `GET`/`PUT /preferences` |
+| `/onboarding` | `app/onboarding.tsx` | 6 animated single-question first-run steps: home, passport, who you travel with, budget, currency, interests (home country, city and airport are dependent dropdowns; teal, coral progress bar, Back, Skip, Continue), each answer saved immediately with the step number for resume; ends with Setting up and You are set screens. `?part=more` (from Profile's "Finish your profile (N)") runs only the other questions, without touching the resume point. Tokens: teal #176B61, coral #FF8A65, cream #F5F5ED. Home country and passport are needed for `onboarding_complete`. Can be skipped until the app is closed. Profile shows a summary card with Edit that reopens it. | `GET`/`PUT /preferences` |
 | `/premium` | `app/premium/index.tsx` | Paywall: perks, monthly/yearly toggle, Continue (no purchase until billing is connected). Shows the store price from `storePrices()` in `lib/plan.ts` when there is one, otherwise "Price shown at checkout"; no made-up prices or savings label. Footer: cancel any time in App Store or Google Play settings. Redirects to welcome when already Premium. | `GET /plan` |
 | `/premium/compare` | `app/premium/compare.tsx` | Free vs Premium table with real limits. | `GET /plan` |
 | `/premium/welcome` | `app/premium/welcome.tsx` | Welcome to Premium. | none |
@@ -112,7 +112,8 @@ All API paths below are under `/api/v1`.
 | `/document/[id]` | `app/document/[id].tsx` | Biometric-locked. Full-screen document viewer that works offline through a local copy; shareable with `expo-sharing`. | `GET /wallet/documents/{id}/reference`, `GET /wallet/documents`, `GET /wallet/documents/{id}/file`, `DELETE /wallet/documents/{id}` |
 | `/tools` | `app/tools.tsx` | Packing list, trip budget, currency convert, settlement, world clocks. | `/packing`, `/trip-budgets`, `/fx/convert`, `/living/exchange`, `/settlement`, `GET /bookings`, `GET /travel-spaces`, `GET /preferences` (cached as `tools-trips:<token>` and `tools:<space>:<token>`) |
 | `/notifications` | `app/notifications.tsx` | Notification inbox with All, Votes, Bookings, Money chips, Today and Earlier groups, Mark all read. Tapping an item routes by type (section 11). | `GET /notifications?group=`, `POST /notifications/{id}/read`, `POST /notifications/read-all` |
-| `/notification-settings` | `app/notification-settings.tsx` | Per-trip topic switches and quiet hours. | `GET`/`PUT /travel-spaces/{id}/notification-settings`, `PUT /preferences` |
+| `/notification-settings` | `app/notification-settings.tsx` | Per-trip topic switches and quiet hours; "Turn on notifications on this phone" (opens `/notify-prime`) while the phone has not been asked. |
+| `/notify-prime` | `app/notify-prime.tsx` | Modal priming screen before the system notification prompt: three reasons, "Turn on notifications" and "Not now". Pushed after the first trip is created when `pushNotAskedYet()`. | `PUT /preferences` (`notifications_enabled`), `POST /push-tokens` | `GET`/`PUT /travel-spaces/{id}/notification-settings`, `PUT /preferences` |
 | `/settings` | `app/settings.tsx` | Language, currency, time zone, units, look, price source, calendar export. | `GET`/`PUT /preferences`, `GET /travel-spaces/{id}/calendar.ics` |
 | `/username` | `app/username.tsx` | Edit username and who can find you. | `PATCH /users/me`, `GET /users/username-check` |
 
@@ -122,7 +123,10 @@ The file names above follow the route names; the `File` column gives the expecte
 
 | Component | What it does |
 |---|---|
-| `ui.tsx` | The theme object, serif font stack and primitives: `Screen` (scroll view with keyboard handling, pull-to-refresh, optional safe top), `Title`, `Muted`, `Card`, `Field`, `Button` (tones, busy state), `ErrorNote`, `Chip`, `Empty` (optional icon tile and one action button), `DangerButton` (destructive actions), `LinkButton` (text-only), `Badge` (moss, danger, clay or muted), `timeAgo(iso)` ("5 min ago"), `labelize`. |
+| `tokens.ts` | Design tokens (UI/UX plan): `theme` colours (including `onAccent`, `mossSoft`, `coralSoft`, positive, negative and warning pairs, `scrim`), `tints` for icon tiles, `type` scale (nothing under 12 pt), `space`, `radius`, `elevation`. Screens use these instead of hex values. |
+| `ExpenseSheet.tsx` | The trip ledger's add and edit sheet: what, amount, currency, date, category chips, Paid by, split tabs (Equally, %, Amounts, Shares). |
+| `SwipeRow.tsx` | Row with swipe left to delete and swipe right to edit; the same actions are also in the row's menu, and web renders no swipe. Used on ledger expenses. |
+| `ui.tsx` | The theme object, serif font stack and primitives: `Screen` (scroll view with keyboard handling, pull-to-refresh, optional safe top), `Title`, `Muted`, `Card`, `Field`, `Button` (tones, busy state), `ErrorNote`, `Chip`, `Empty` (optional icon tile and one action button), `DangerButton` (destructive actions), `LinkButton` (text-only), `IconTile`, `ChipRow`, `ListRow`, `RowGroup`, `SwitchRow`, `Button` `tone="quiet"` and `icon`, `Badge` (moss, danger, clay or muted), `timeAgo(iso)` ("5 min ago"), `labelize`. |
 | `motion.tsx` | `useReducedMotion`, `PressableScale`, `Appear`, `FadePanel`, `SkeletonBlock`, `SkeletonList`, `SharedTitle`, `ShakeNote`, `Toast`. |
 | `Sheet.tsx` | Modal bottom sheet. |
 | `Pickers.tsx` | `CurrencyPicker`, `ChoicePicker`, `TimeZonePicker`. |
@@ -138,7 +142,7 @@ The file names above follow the route names; the `File` column gives the expecte
 | `HomeSituation.tsx` | Situation cards on Home: at home, planning, on holiday, living abroad, paused, just back. |
 | `FixDates.tsx` | "Trip dates look off" card with a one-tap fix, shown on the trip page to the owner. |
 | `BookingPicker.tsx` | List of the trip's bookings to link to a decision (replaces pasting an id). |
-| `SpaceHub.tsx` | Space shortcuts, decluttered: two main buttons, with the rest (Expenses, Trip expenses, People, Decisions, Activity) behind a "More tools" toggle; Gmail and travel tools live in the ••• sheet. The sheet shows Merge and Archive/Restore to the owner only; other members get "Leave trip" instead (`canLeave`, `onLeave` props). The planner tile is hidden when AI is off. Exports `SpaceSummary`. |
+| `SpaceHub.tsx` | Trip hub: hero line, Add booking and Import, at most six tiles (Money first: the ledger on a group trip, the spending overview on a solo trip) and a "More" row that opens a "More for this trip" sheet with the rest. The ••• sheet shows edit, Merge and Archive/Restore to the owner; other members get a single "Leave trip" (`canLeave`, `onLeave`). The planner tile is hidden when AI is off. Exports `SpaceSummary`. |
 | `SpaceCalendar.tsx` | Calendar of a space. |
 | `SpacePlaces.tsx` | Saved places and plans: `GET`/`POST`/`DELETE /saved-places`, `POST /itinerary/plans`. |
 | `StaySearchSheet.tsx` | Stay search for a space: `GET /travel-spaces/{id}/stay-search`; opens provider links. |
@@ -157,7 +161,7 @@ The file names above follow the route names; the `File` column gives the expecte
 | `session.tsx` | `SessionProvider` and `useSession`: `ready`, `token`, `user`, `signIn` (developer login), `realAuth`, `signOut`, `refreshUser`. The developer token is kept in SecureStore (localStorage on web) under the key `travelos.token`. With Supabase configured, it reads the session, listens for auth changes, and calls `GET /users/me`; a sign-out event clears state. A stored token that fails `/users/me` is dropped. |
 | `supabase.ts` | Builds the Supabase client from `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. The client is `null` when either is missing. Uses AsyncStorage on native, auto token refresh, persisted session and the PKCE flow. Token refresh starts and stops with the app's foreground state. |
 | `cache.ts` | `loadCached(key, load)`: tries the network first, saves the result to AsyncStorage, and on failure returns the saved copy (otherwise rethrows). |
-| `push.ts` | Sets the notification handler (banner and list, no sound or badge). `registerForPush` asks permission, uses the EAS project setting, gets the Expo push token and posts it to `POST /push-tokens` with the platform. Never throws; does nothing on web. |
+| `push.ts` | Sets the notification handler (banner and list, no sound or badge). `registerForPush(token, enabled, ask = false)` asks for permission only when `ask` is true (the priming screen); at launch it registers only if permission was already granted. Uses the EAS project setting, gets the Expo push token and posts it to `POST /push-tokens`; returns whether push is allowed. `pushNotAskedYet()` is true while the system prompt is still unused. Never throws; does nothing on web. |
 | `notify.ts` | `scheduleReminderNotes`: schedules a local notification at 09:00 on each reminder date, de-duplicated through the AsyncStorage key `scheduled-reminders`; past dates are skipped. |
 | `invite.ts` | `inviteMessage(code, name)`: builds the share text with `Linking.createURL('invite/<code>')` and repeats the code for the Join screen. |
 | `onboarding.ts` | In-memory "skipped this launch" flag. |
@@ -168,7 +172,8 @@ The file names above follow the route names; the `File` column gives the expecte
 | `photoMeta.ts` | Turns EXIF data into photo fields. |
 | `walletFiles.ts` | Document kinds, `uploadWalletFile` (`POST /wallet/documents/upload`), `localCopy` (downloads once to the app document directory under `wallet/<id>.<ext>` for offline use), `forgetLocalCopy`. |
 | `confirm.ts` | `confirmAction`: `Alert` on native, `window.confirm` on web. |
-| `haptics.ts` | `tap` and `success`; silent on web. |
+| `haptics.ts` | One haptic per meaning: `select`, `light`, `medium`, `success`, `warning`, `error` (`tap` is an alias of `select`). Silent on web and when the Profile Haptics switch is off (stored on the device as `travelos.haptics.enabled`). |
+| `categories.ts` | Spending categories with label, SF Symbol and tint; `tripCategories`, `livingCategories`, `category(id)`, `categoryName(id)`. Unknown or older ids fall back to Other. |
 | `currentBooking.ts` | Picks one booking per category: in progress, else next, else latest non-cancelled. Exports `categoryNames`. |
 | `dates.ts` | Time-zone-aware date formatting. Booking times are UTC instants plus a zone. |
 | `display.ts` | Money display helpers. |
@@ -209,7 +214,7 @@ Fonts: a serif stack for titles (set in `ui.tsx`) and SpaceMono loaded in the ro
 2. With no token it shows the sign-in screen directly.
 3. Sign-in options: Apple (iOS only, `usesAppleSignIn` is on), Google OAuth, email one-time code (all through Supabase, PKCE), and a Developer sign-in. The Developer option appears only when `GET /auth/config` says dev login is enabled; it posts an email to the API's `/auth/dev-login`. When Supabase variables are not set, developer login is the only path.
 4. After sign-in, unless onboarding was skipped this launch, the layout calls `GET /preferences`. If `onboarding_complete === false` it replaces the route with `/onboarding`.
-5. Onboarding saves each answer with `PUT /preferences` (partial), resumes from `onboarding_step`, needs home country and passport to count as complete, and can be skipped; the skip lasts until the app process closes (in-memory flag in `onboarding.ts`).
+5. Onboarding saves each answer with `PUT /preferences` (partial), resumes from `onboarding_step`, needs home country and passport to count as complete (first run is 6 steps; the rest is under Finish your profile), and can be skipped; the skip lasts until the app process closes (in-memory flag in `onboarding.ts`).
 6. The layout then registers for push (`registerForPush`, respecting `notifications_enabled`).
 7. OAuth returns to `travelos://auth-callback`, which immediately redirects to `/`.
 
@@ -301,8 +306,10 @@ Run from `apps/mobile`:
 
 **Visual refresh (2026-12-04):** theme tokens in `components/ui.tsx` now follow the wireframe design system (teal #176B61, coral #FF8A65, cream #F5F5ED, bold system sans, 22px cards, 52px buttons). The `serif` export remains but screens no longer use it. Centre tab button is coral with an ink sparkles icon.
 
+**UI/UX foundation (2026-12-06, see `ui-ux-plan.md`):** tokens moved to `components/tokens.ts` and hard-coded colours across screens were replaced by them; no text under 12 pt; shared primitives (`IconTile`, `ChipRow`, `ListRow`, `RowGroup`, `SwitchRow`, quiet buttons) and one haptics map; smaller expense and split buttons; one Money place per trip; six hub tiles plus More; short onboarding with Finish your profile; notification priming instead of a launch prompt. Screens and flows match the wireframes; only density, sizes and where a few secondary actions live changed.
+
 Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your travel profile" card (Edit, answered count) and icon tiles on its rows; Trips has a bolder title and bordered filter pills; Discover has Stays/Flights/Activities pills and provider cards for a searched city (see [Discover and providers](features/discover-and-providers.md)). Wallet now has icon tiles per document type, a header with a saved-count badge and rounder cards; Map and Expenses have rounder cards, a teal hero and bolder type; Memories already matched. Layout and data are unchanged.
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-05 against commit d4fa775.*
+*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*

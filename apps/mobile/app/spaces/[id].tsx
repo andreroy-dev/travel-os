@@ -93,7 +93,6 @@ export default function SpaceDetailScreen() {
   const [loaded, setLoaded] = useState(false);
   const [suggestKey, setSuggestKey] = useState(0);
   const [canLeave, setCanLeave] = useState(false);
-  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (!token || !id) return;
@@ -104,13 +103,10 @@ export default function SpaceDetailScreen() {
 
   async function leave() {
     if (!token || !id) return;
-    setLeaving(true);
     try {
       if (await leaveTrip(token, String(id))) router.replace('/(tabs)/trips' as never);
     } catch {
       setError('Could not leave this trip. Try again.');
-    } finally {
-      setLeaving(false);
     }
   }
 
@@ -566,7 +562,6 @@ export default function SpaceDetailScreen() {
       {loaded && tab === 'Calendar' && !(space?.start_date && space.end_date) ? (
         <Muted>Add start and end dates to this space to see a calendar.</Muted>
       ) : null}
-      {canLeave ? <Button label="Leave this trip" tone="quiet" busy={leaving} onPress={() => void leave()} /> : null}
     </Screen>
   );
 }
@@ -597,11 +592,11 @@ function NightRow({ night, onOpen, onRemove }: { night: CoverageNight; onOpen: (
 
 const styles = StyleSheet.create({
   days: { flexDirection: 'row', gap: 8 },
-  day: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  day: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   dayOn: { backgroundColor: theme.moss },
   dayLabel: { color: theme.ink, fontWeight: '600' },
-  dayLabelOn: { color: '#fff' },
-  dayCard: { backgroundColor: '#fff', borderRadius: 22, padding: 14, gap: 10, borderWidth: 1, borderColor: theme.line },
+  dayLabelOn: { color: theme.onAccent },
+  dayCard: { backgroundColor: theme.card, borderRadius: 22, padding: 14, gap: 10, borderWidth: 1, borderColor: theme.line },
   dayHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   dayName: { color: theme.ink, fontSize: 18, fontWeight: '700' },
   dayDate: { color: theme.muted, fontWeight: '600' },
@@ -609,7 +604,7 @@ const styles = StyleSheet.create({
   slotTime: { width: 48, color: theme.moss, fontWeight: '700', paddingTop: 12 },
   rail: { width: 12, alignItems: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.moss, marginTop: 16 },
-  slotBody: { flex: 1, backgroundColor: '#fff', borderRadius: 18, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line },
+  slotBody: { flex: 1, backgroundColor: theme.card, borderRadius: 18, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line },
   slotPlanned: { borderStyle: 'dashed', borderColor: theme.clay },
   tags: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, borderWidth: 1 },
@@ -617,28 +612,28 @@ const styles = StyleSheet.create({
   tagConfirmed: { backgroundColor: theme.moss, borderColor: theme.moss },
   tagPlanned: { backgroundColor: 'transparent', borderColor: theme.line },
   tagLabel: { fontSize: 12, fontWeight: '700', color: theme.muted },
-  tagLabelOn: { color: '#fff' },
+  tagLabelOn: { color: theme.onAccent },
   tagHint: { fontSize: 12, color: theme.muted },
   openSlot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.clay, backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 2 },
   openSlotTitle: { color: theme.ink, fontWeight: '700', fontSize: 15 },
   footer: { flexDirection: 'row', gap: 10 },
   addItem: { flex: 1, backgroundColor: theme.moss, borderRadius: 999, minHeight: 50, alignItems: 'center', justifyContent: 'center' },
-  addItemLabel: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  addItemLabel: { color: theme.onAccent, fontWeight: '700', fontSize: 16 },
   viewMap: { flex: 1, borderRadius: 999, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: theme.moss },
   viewMapLabel: { color: theme.moss, fontWeight: '700', fontSize: 16 },
   prompt: { backgroundColor: theme.coralSoft, borderRadius: 16, padding: 12, gap: 8 },
   promptActions: { gap: 8 },
-  item: { backgroundColor: '#fff', borderRadius: 18, padding: 14, flexDirection: 'row', gap: 8, alignItems: 'center' },
+  item: { backgroundColor: theme.card, borderRadius: 18, padding: 14, flexDirection: 'row', gap: 8, alignItems: 'center' },
   itemTitle: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   clock: { color: theme.moss, fontWeight: '700' },
   segment: { flexDirection: 'row', backgroundColor: theme.mossSoft, borderRadius: 999, padding: 4 },
   segmentItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
-  segmentOn: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segmentOn: { backgroundColor: theme.card, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   segmentLabel: { color: theme.muted, fontWeight: '600', fontSize: 14 },
   segmentLabelOn: { color: theme.moss },
-  note: { backgroundColor: '#fff', borderRadius: 18, padding: 16, gap: 6 },
+  note: { backgroundColor: theme.card, borderRadius: 18, padding: 16, gap: 6 },
   group: { gap: 8 },
-  move: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line, borderStyle: 'dashed' },
+  move: { backgroundColor: theme.card, borderRadius: 16, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line, borderStyle: 'dashed' },
   moveAction: { alignSelf: 'flex-start', marginTop: 4, backgroundColor: theme.mossSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   moveActionLabel: { color: theme.moss, fontWeight: '700' },
   manage: { gap: 8, marginTop: 12 },

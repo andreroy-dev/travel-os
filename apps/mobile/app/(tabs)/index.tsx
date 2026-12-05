@@ -17,6 +17,7 @@ import { syncTripPhotos } from '@/lib/photoSync';
 import { categoryNames, currentBooking } from '@/lib/currentBooking';
 import { clock as clockOf, localDay, prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
+import { useAiEnabled } from '@/lib/aiEnabled';
 import type { Booking, Dashboard, ItineraryItem } from '@/lib/types';
 
 function ReminderStrip({ token }: { token: string | null }) {
@@ -87,6 +88,7 @@ function ticketTitle(booking: Booking) {
 
 export default function HomeScreen() {
   const { token } = useSession();
+  const aiOn = useAiEnabled();
   const router = useRouter();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [items, setItems] = useState<ItineraryItem[]>([]);
@@ -253,7 +255,7 @@ export default function HomeScreen() {
       {loaded ? <ReturnLoop token={token} /> : null}
       {loaded ? <ReminderStrip token={token} /> : null}
 
-      {loaded ? (
+      {loaded && aiOn ? (
         <PressableScale onPress={() => router.push('/(tabs)/companion' as never)} style={styles.banner}>
           <Text style={styles.bannerTitle}>Ask your travel assistant</Text>
           <Text style={styles.bannerText}>Get ideas for what to do next, or plan a day.</Text>
@@ -271,18 +273,18 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bellLabel: { color: theme.ink, fontSize: 18 },
   pill: { alignSelf: 'flex-start', backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  pillText: { color: '#fff', textTransform: 'capitalize', fontWeight: '600' },
-  emptyCard: { backgroundColor: '#fff', borderRadius: 20, padding: 16, gap: 6 },
+  pillText: { color: theme.onAccent, textTransform: 'capitalize', fontWeight: '600' },
+  emptyCard: { backgroundColor: theme.card, borderRadius: 20, padding: 16, gap: 6 },
   section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   link: { color: theme.moss, fontWeight: '700' },
-  planRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: '#fff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: theme.line },
+  planRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: theme.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: theme.line },
   bar: { width: 3, alignSelf: 'stretch', borderRadius: 2, marginTop: 2 },
   barOn: { backgroundColor: theme.moss },
   barOff: { backgroundColor: '#d7e0da' },
@@ -292,14 +294,14 @@ const styles = StyleSheet.create({
   ticketRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   ticketSmall: { minHeight: 90 },
   ticketMore: { color: theme.moss, fontWeight: '700', fontSize: 12, marginTop: 4 },
-  ticket: { flexBasis: '46%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 4, minHeight: 110 },
+  ticket: { flexBasis: '46%', flexGrow: 1, backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 4, minHeight: 110 },
   ticketOn: { backgroundColor: theme.mossDeep },
-  ticketKind: { color: theme.muted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
-  onDark: { color: '#e7f3ee' },
+  ticketKind: { color: theme.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
+  onDark: { color: theme.mossSoft },
   shortcuts: { flexDirection: 'row', gap: 8 },
   shortcut: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     borderRadius: 18,
     minHeight: 76,
     alignItems: 'center',

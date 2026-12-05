@@ -187,3 +187,42 @@ def test_activity_marks_expenses_you_are_not_in():
         assert spa["involved"] is False
         feed = client.get(f"/api/v1/travel-spaces/{sid}/activity", headers=h["editor"]).json()
         assert next(x for x in feed if x["entity_type"] == "expense")["involved"] is True
+
+
+def test_edit_replaces_amount_split_and_category():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led-edit")
+        view = _expense(client, h["owner"], sid, amount="100.00").json()
+        eid = view["expenses"][0]["id"]
+        assert view["expenses"][0]["can_edit"] is True
+        owner, editor = str(_uid(emails["owner"])), str(_uid(emails["editor"]))
+        body = {
+            "name": "Tapas", "category": "eating_out", "amount": "60.00", "currency": "EUR",
+            "spent_on": "2099-03-13", "split_member_ids": [owner, editor],
+        }
+        res = client.patch(_url(sid, f"/expenses/{eid}"), json=body, headers=h["owner"])
+        assert res.status_code == 200, res.text
+        row = res.json()["expenses"][0]
+        assert row["name"] == "Tapas" and row["category"] == "eating_out" and row["amount"] == "60.00"
+        assert row["split_count"] == 2
+        assert _owes(client.get(_url(sid), headers=h["editor"]).json(), _uid(emails["owner"])) == Decimal("-30.00")
+        # the viewer was taken off the expense, so owes nothing
+        assert _bal(client.get(_url(sid), headers=h["viewer"]).json()) is None
+
+
+def test_only_the_adder_or_owner_edits_and_shares_must_add_up():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led-edit2")
+        eid = _expense(client, h["owner"], sid).json()["expenses"][0]["id"]
+        body = {"name": "Dinner", "amount": "90.00", "currency": "EUR", "spent_on": "2099-03-12"}
+        assert client.patch(_url(sid, f"/expenses/{eid}"), json=body, headers=h["editor"]).status_code == 403
+        bad = body | {"split_mode": "exact", "split_values": {str(_uid(emails["owner"])): "10.00"}}
+        res = client.patch(_url(sid, f"/expenses/{eid}"), json=bad, headers=h["owner"])
+        assert res.status_code == 422 and "add up" in res.text
+
+
+def test_trip_categories_are_accepted():
+    with TestClient(create_app()) as client:
+        h, _emails, sid = _setup(client, "led-cat")
+        for category in ("eating_out", "accommodation", "activities", "flights", "local_transport", "shopping", "fees"):
+            assert _expense(client, h["owner"], sid, category=category).status_code == 201

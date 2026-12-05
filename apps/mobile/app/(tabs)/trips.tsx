@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Appear, PressableScale, SharedTitle, SkeletonList } from '@/components/motion';
 import { TripSuggestions } from '@/components/TripSuggestions';
-import { Button, Empty, Muted, Screen, theme } from '@/components/ui';
+import { Button, Chip, ChipRow, Empty, ListRow, Muted, RowGroup, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { confirmAction } from '@/lib/confirm';
@@ -42,6 +42,7 @@ export default function TripsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [hideTip, setHideTip] = useState(false);
   const [plan, setPlan] = useState<PlanInfo | null>(null);
   const [stats, setStats] = useState<Record<string, Stat>>({});
 
@@ -134,21 +135,27 @@ export default function TripsScreen() {
         </PressableScale>
       </View>
       <TripSuggestions token={token} reloadKey={refreshing ? 1 : 0} withSync={spaces.length === 0} />
-      <View style={styles.filters}>
+      <ChipRow>
         {filters.map((item) => (
-          <PressableScale key={item} onPress={() => setFilter(item)} style={[styles.filter, filter === item && styles.filterOn]}>
-            <Text style={[styles.filterText, filter === item && styles.filterTextOn]}>{filterLabels[item]}</Text>
-          </PressableScale>
+          <Chip key={item} label={filterLabels[item]} selected={filter === item} onPress={() => setFilter(item)} />
         ))}
-      </View>
-      {gmailConnected === false ? <Button label="Connect Gmail" tone="quiet" onPress={() => router.push('/gmail')} /> : null}
-      <Button label="Join a trip with an invite link" tone="quiet" onPress={() => router.push('/join' as never)} />
+      </ChipRow>
+      {/* One dismissible suggestion instead of a stack of buttons (UI/UX plan 5). */}
+      {!hideTip && loaded ? (
+        <RowGroup>
+          {gmailConnected === false ? (
+            <ListRow icon="envelope.fill" tint="sky" title="Connect Gmail" subtitle="Bookings arrive in your trips by themselves" chevron onPress={() => router.push('/gmail')} />
+          ) : null}
+          <ListRow icon="link" tint="teal" title="Join a trip with an invite link" chevron onPress={() => router.push('/join' as never)} />
+          <ListRow icon="xmark" tint="stone" title="Hide these" onPress={() => setHideTip(true)} />
+        </RowGroup>
+      ) : null}
       {atLimit ? (
         <View style={styles.limit}>
           <Text style={styles.limitTitle}>Free plan limit reached</Text>
           <Text style={styles.limitBody}>{`Your plan includes ${plan?.limits.max_spaces} active Travel Spaces. Finish or archive one, or go Premium.`}</Text>
           <Button label="See Premium" onPress={() => router.push('/premium' as never)} />
-          <Button label="Archive a Space" tone="quiet" onPress={() => { setFilter('all'); setError('Open a trip and choose Archive to free a place.'); }} />
+          <Muted>To free a place, open a finished trip and choose Archive from its ••• menu.</Muted>
         </View>
       ) : null}
       {error ? <Muted>{error}</Muted> : null}
@@ -192,7 +199,7 @@ export default function TripsScreen() {
             );
           })
         : null}
-      {visible.length === 0 ? (
+      {loaded && visible.length === 0 ? (
         <Empty
           icon={filter === 'archived' ? 'archivebox' : 'airplane'}
           title={filter === 'archived' ? 'Nothing is archived' : filter === 'all' ? 'No trips yet' : 'No trips in this view'}
@@ -213,21 +220,16 @@ const styles = StyleSheet.create({
   title: { fontSize: 32, fontWeight: '800', color: theme.ink },
   add: { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
   addLabel: { color: theme.ink, fontSize: 28, lineHeight: 30 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   restore: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  restoreLabel: { color: '#fff', fontWeight: '700' },
-  filter: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: theme.line },
-  filterOn: { backgroundColor: theme.moss, borderColor: theme.moss },
-  filterText: { color: theme.ink, textTransform: 'capitalize', fontWeight: '600' },
-  filterTextOn: { color: '#fff' },
-  card: { backgroundColor: '#fff', borderRadius: 22, padding: 16, gap: 6, borderWidth: 1, borderColor: theme.line },
+  restoreLabel: { color: theme.onAccent, fontWeight: '700' },
+  card: { backgroundColor: theme.card, borderRadius: 22, padding: 16, gap: 6, borderWidth: 1, borderColor: theme.line },
   featured: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   badge: { color: theme.moss, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   badgeOn: { color: theme.clay },
   cardTitle: { fontSize: 22, fontWeight: '800', color: theme.ink },
   meta: { color: theme.muted },
-  onDark: { color: '#e7f3ee' },
+  onDark: { color: theme.mossSoft },
   track: { height: 6, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 8 },
-  fill: { height: 6, borderRadius: 99, backgroundColor: '#fff' },
+  fill: { height: 6, borderRadius: 99, backgroundColor: theme.card },
 });

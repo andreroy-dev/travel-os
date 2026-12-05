@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   label: { color: theme.muted, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   picker: {
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     borderWidth: 1,
     borderColor: theme.line,
     borderRadius: 14,
@@ -104,6 +104,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   value: { color: theme.ink, fontSize: 16, fontWeight: '600' },
-  placeholder: { color: '#8d8680', fontSize: 16 },
+  placeholder: { color: theme.faint, fontSize: 16 },
   clear: { color: theme.moss, fontWeight: '700' },
 });

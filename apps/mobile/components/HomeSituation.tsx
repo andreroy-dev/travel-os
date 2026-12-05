@@ -182,11 +182,11 @@ export function HomeSituation({ dashboard }: { dashboard: Dashboard }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 3, borderWidth: 1, borderColor: theme.line },
+  card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 3, borderWidth: 1, borderColor: theme.line },
   warn: { backgroundColor: theme.coralSoft, borderColor: theme.clay },
   dark: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
   title: { color: theme.ink, fontSize: 17, fontWeight: '700' },
   body: { color: theme.muted },
-  onDark: { color: '#fff' },
-  onDarkSoft: { color: '#d7ebe3' },
+  onDark: { color: theme.onAccent },
+  onDarkSoft: { color: theme.mossSoft },
 });

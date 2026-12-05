@@ -56,7 +56,7 @@ export function BookingPicker({ token, slotId, busy, onPick }: { token: string |
 
 const styles = StyleSheet.create({
   label: { fontWeight: '700', color: theme.ink },
-  row: { borderWidth: 1, borderColor: theme.line, borderRadius: 14, padding: 12, gap: 2, backgroundColor: '#fff' },
+  row: { borderWidth: 1, borderColor: theme.line, borderRadius: 14, padding: 12, gap: 2, backgroundColor: theme.card },
   likely: { borderColor: theme.teal, backgroundColor: theme.mossSoft },
   name: { fontWeight: '700', color: theme.ink, textTransform: 'capitalize' },
 });

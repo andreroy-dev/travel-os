@@ -1,9 +1,10 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, Card, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { pushNotAskedYet } from '@/lib/push';
 import { useSession } from '@/lib/session';
 import type { Preferences, TravelSpace } from '@/lib/types';
 
@@ -25,6 +26,13 @@ const ROWS: { key: keyof Omit<Topics, 'booking_changes'>; label: string; hint: s
 ];
 
 export default function NotificationSettingsScreen() {
+  const router = useRouter();
+  const [canAsk, setCanAsk] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      void pushNotAskedYet().then(setCanAsk);
+    }, []),
+  );
   const { token } = useSession();
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
   const [spaceId, setSpaceId] = useState<string | null>(null);
@@ -96,12 +104,15 @@ export default function NotificationSettingsScreen() {
   return (
     <Screen>
       <Title>Notifications</Title>
+      {canAsk ? (
+        <Button label="Turn on notifications on this phone" icon="bell.fill" onPress={() => router.push('/notify-prime' as never)} />
+      ) : null}
       {error ? <ErrorNote message={error} /> : null}
       <Muted>Choose what each trip tells you about.</Muted>
       <View style={styles.chips}>
         {spaces.map((space) => (
           <Pressable key={space.id} onPress={() => setSpaceId(space.id)} style={[styles.chip, spaceId === space.id && styles.chipOn]}>
-            <Text style={[styles.chipText, spaceId === space.id && { color: '#fff' }]}>{space.title}</Text>
+            <Text style={[styles.chipText, spaceId === space.id && { color: theme.onAccent }]}>{space.title}</Text>
           </Pressable>
         ))}
       </View>

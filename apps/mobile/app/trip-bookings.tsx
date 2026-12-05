@@ -107,12 +107,12 @@ export default function TripBookingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 4, borderWidth: 1, borderColor: theme.line },
+  card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 4, borderWidth: 1, borderColor: theme.line },
   current: { borderColor: theme.moss, borderWidth: 2 },
   dim: { opacity: 0.6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   date: { color: theme.moss, fontWeight: '700', fontSize: 13, flex: 1 },
-  badge: { backgroundColor: theme.moss, color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
+  badge: { backgroundColor: theme.moss, color: theme.onAccent, fontSize: 12, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   badgeOff: { backgroundColor: theme.danger },
   title: { color: theme.ink, fontSize: 18, fontWeight: '800' },
   ref: { color: theme.muted, fontSize: 12, fontWeight: '600', marginTop: 2 },

@@ -52,16 +52,16 @@ export default function PlanScreen() {
       <Title>{premium ? 'Subscription' : 'AI allowance'}</Title>
       {premium ? (
         <View style={{ backgroundColor: theme.mossDeep, borderRadius: 24, padding: 18, gap: 4 }}>
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>Premium</Text>
-          <Text style={{ color: '#d6e9e3' }}>{info.plan_until ? `Active until ${info.plan_until.slice(0, 10)}` : 'Active'}</Text>
+          <Text style={{ color: theme.onAccent, fontSize: 22, fontWeight: '800' }}>Premium</Text>
+          <Text style={{ color: theme.mossSoft }}>{info.plan_until ? `Active until ${info.plan_until.slice(0, 10)}` : 'Active'}</Text>
         </View>
       ) : (
         <View style={{ backgroundColor: theme.mossDeep, borderRadius: 24, padding: 18, gap: 6 }}>
-          <Text style={{ color: '#d6e9e3', fontWeight: '700', letterSpacing: 0.6 }}>AI REQUESTS THIS MONTH</Text>
-          <Text style={{ color: '#fff', fontSize: 34, fontWeight: '800' }}>
+          <Text style={{ color: theme.mossSoft, fontWeight: '700', letterSpacing: 0.6 }}>AI REQUESTS THIS MONTH</Text>
+          <Text style={{ color: theme.onAccent, fontSize: 34, fontWeight: '800' }}>
             {info.use.ai.month_requests} <Text style={{ fontSize: 18, fontWeight: '600' }}>of {info.limits.ai_monthly_requests} used</Text>
           </Text>
-          <Text style={{ color: '#d6e9e3' }}>{Math.max(0, info.limits.ai_monthly_requests - info.use.ai.month_requests)} left this month</Text>
+          <Text style={{ color: theme.mossSoft }}>{Math.max(0, info.limits.ai_monthly_requests - info.use.ai.month_requests)} left this month</Text>
         </View>
       )}
       <Card>

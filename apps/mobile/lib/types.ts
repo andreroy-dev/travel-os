@@ -375,6 +375,9 @@ export type LedgerExpense = {
   your_share: string | null;
   your_effect: string | null;
   can_delete: boolean;
+  can_edit: boolean;
+  booking_id: string | null;
+  refund_pending: boolean;
   splits: { user_id: string | null; name: string; amount: string }[];
   split_count: number;
 };

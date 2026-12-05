@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: 10, paddingVertical: 24 },
   crown: { width: 96, height: 96, borderRadius: 28, backgroundColor: theme.coral, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 30, fontWeight: '800', color: theme.ink, textAlign: 'center' },
-  card: { backgroundColor: '#fff', borderRadius: 24, padding: 14, gap: 14, borderWidth: 1, borderColor: theme.line },
+  card: { backgroundColor: theme.card, borderRadius: 24, padding: 14, gap: 14, borderWidth: 1, borderColor: theme.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { color: theme.ink, fontSize: 16, fontWeight: '800' },
 });

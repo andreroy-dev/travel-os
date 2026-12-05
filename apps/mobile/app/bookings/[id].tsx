@@ -12,7 +12,18 @@ import { StayCard } from '@/components/StayCard';
 import { ApiError, api } from '@/lib/api';
 import { categoryFields, categoryLabels } from '@/lib/bookingFields';
 import { useSession } from '@/lib/session';
-import type { BookingDetail } from '@/lib/types';
+import type { BookingDetail, TravelSpace } from '@/lib/types';
+
+const bookingToCost: Record<string, string> = {
+  flight: 'flights',
+  train: 'local_transport',
+  bus: 'local_transport',
+  ferry: 'local_transport',
+  car_rental: 'local_transport',
+  accommodation: 'accommodation',
+  activity: 'activities',
+  restaurant: 'eating_out',
+};
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -38,6 +49,7 @@ export default function BookingDetailScreen() {
   const [booking, setBooking] = useState<BookingDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [groupTrip, setGroupTrip] = useState(false);
   const router = useRouter();
 
   async function remove() {
@@ -62,8 +74,14 @@ export default function BookingDetailScreen() {
   const load = useCallback(async () => {
     if (!token || !id) return;
     try {
-      setBooking(await api<BookingDetail>(`/bookings/${id}`, { token }));
+      const next = await api<BookingDetail>(`/bookings/${id}`, { token });
+      setBooking(next);
       setError(null);
+      if (next.travel_space_id && next.price_amount) {
+        api<TravelSpace>(`/travel-spaces/${next.travel_space_id}`, { token })
+          .then((space) => setGroupTrip(!!space.is_group))
+          .catch(() => setGroupTrip(false));
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not open this booking.');
     } finally {
@@ -150,6 +168,26 @@ export default function BookingDetailScreen() {
       ) : null}
       {booking ? (
         <View style={styles.actions}>
+          {groupTrip && booking.travel_space_id && booking.price_amount && booking.status !== 'cancelled' ? (
+            <Button
+              label="Split this with the group"
+              icon="person.2.fill"
+              onPress={() =>
+                router.push({
+                  pathname: '/ledger/[id]',
+                  params: {
+                    id: booking.travel_space_id!,
+                    add: '1',
+                    name: booking.location_label || booking.provider || categoryLabels[booking.category] || 'Booking',
+                    amount: booking.price_amount!,
+                    currency: booking.price_currency ?? '',
+                    category: bookingToCost[booking.category] ?? 'other',
+                    booking: booking.id,
+                  },
+                })
+              }
+            />
+          ) : null}
           <Button label="Edit, change status or move" onPress={() => router.push({ pathname: '/new-booking', params: { id: booking.id } })} />
           <Button label="Delete booking" tone="quiet" onPress={remove} />
         </View>
@@ -161,13 +199,13 @@ export default function BookingDetailScreen() {
 const styles = StyleSheet.create({
   kicker: { color: theme.moss, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   title: { color: theme.ink, fontSize: 28, fontWeight: '700' },
-  row: { backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 4 },
+  row: { backgroundColor: theme.card, borderRadius: 16, padding: 14, gap: 4 },
   label: { color: theme.muted, fontSize: 13, fontWeight: '600' },
   value: { color: theme.ink, fontSize: 16 },
   actions: { gap: 8, marginTop: 8 },
   cancelled: { backgroundColor: theme.coralSoft, borderRadius: 16, padding: 14, gap: 4 },
   cancelledLabel: { color: theme.danger, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
-  source: { backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.line },
+  source: { backgroundColor: theme.card, borderRadius: 16, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.line },
   link: { alignSelf: 'flex-start', backgroundColor: theme.mossSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   linkLabel: { color: theme.moss, fontWeight: '700' },
 });

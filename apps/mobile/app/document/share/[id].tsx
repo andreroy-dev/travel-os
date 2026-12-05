@@ -88,5 +88,5 @@ const styles = StyleSheet.create({
   pill: { backgroundColor: theme.paper, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   pillOn: { backgroundColor: theme.moss },
   off: { color: theme.ink, fontWeight: '700' },
-  on: { color: '#fff', fontWeight: '700' },
+  on: { color: theme.onAccent, fontWeight: '700' },
 });

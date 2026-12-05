@@ -50,7 +50,7 @@ export default function CompareScreen() {
 
 const styles = StyleSheet.create({
   sub: { color: theme.muted },
-  card: { backgroundColor: '#fff', borderRadius: 24, padding: 14, gap: 4, borderWidth: 1, borderColor: theme.line },
+  card: { backgroundColor: theme.card, borderRadius: 24, padding: 14, gap: 4, borderWidth: 1, borderColor: theme.line },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line },
   label: { flex: 2, color: theme.ink, fontWeight: '700' },
   cell: { flex: 1, textAlign: 'center', color: theme.muted },

@@ -107,7 +107,7 @@ export default function AddStayScreen() {
 
       <ErrorNote message={error} />
       <Button label="Add to itinerary" onPress={save} busy={busy} />
-      <Button label="Find a place to book instead" tone="quiet" onPress={() => router.replace('/discover')} />
+      <Button label="Find a place to book instead" tone="quiet" onPress={() => router.push('/discover')} />
     </Screen>
   );
 }
@@ -144,13 +144,13 @@ const styles = StyleSheet.create({
   bannerTitle: { color: theme.ink, fontSize: 18, fontWeight: '700' },
   label: { color: theme.muted, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kind: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: theme.line },
+  kind: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: theme.line },
   kindOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   kindLabel: { color: theme.ink, fontWeight: '600' },
-  kindLabelOn: { color: '#fff' },
+  kindLabelOn: { color: theme.onAccent },
   row: { flexDirection: 'row', gap: 12 },
   stepper: { flex: 1, gap: 6 },
-  stepperRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: theme.line },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, borderRadius: 14, borderWidth: 1, borderColor: theme.line },
   step: { width: 40, height: 46, alignItems: 'center', justifyContent: 'center' },
   stepLabel: { color: theme.moss, fontSize: 22, fontWeight: '700' },
   stepValue: { flex: 1, textAlign: 'center', color: theme.ink, fontWeight: '600' },

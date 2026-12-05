@@ -77,9 +77,9 @@ export default function RetentionScreen() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
+  chip: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
   chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   off: { color: theme.ink, fontWeight: '600' },
-  on: { color: '#fff', fontWeight: '600' },
+  on: { color: theme.onAccent, fontWeight: '600' },
   danger: { color: theme.danger, fontSize: 17, fontWeight: '800' },
 });

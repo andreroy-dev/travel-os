@@ -1,11 +1,12 @@
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -13,28 +14,12 @@ import {
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Appear, PressableScale, ShakeNote } from '@/components/motion';
-import { tap } from '@/lib/haptics';
+import { Appear, PressableScale, ShakeNote, SkeletonList } from '@/components/motion';
+import { elevation, radius, space, theme, tints, type, type Tint } from '@/components/tokens';
 
-export const theme = {
-  paper: '#F5F5ED',
-  card: '#ffffff',
-  ink: '#1C342F',
-  muted: '#566962',
-  line: '#E3E3D6',
-  clay: '#FF8A65',
-  moss: '#176B61',
-  mossDeep: '#0F5249',
-  mossSoft: '#DFEAE3',
-  danger: '#B8391A',
-  coralSoft: '#FFF0EA',
-  /** Wireframe K1 names for the same colours. */
-  teal: '#176B61',
-  coral: '#FF8A65',
-  cream: '#F5F5ED',
-  forest: '#243B36',
-  sage: '#90B9A5',
-};
+import { select, tap } from '@/lib/haptics';
+
+export { elevation, radius, space, theme, tints, type, type Tint };
 
 export const serif = Platform.select({
   ios: 'Georgia',
@@ -123,7 +108,7 @@ export function Field({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#a3988b"
+        placeholderTextColor={theme.faint}
         autoCapitalize="none"
         multiline={multiline}
         secureTextEntry={secure}
@@ -138,29 +123,105 @@ export function Field({
   );
 }
 
+export type ButtonSize = 'lg' | 'md' | 'sm';
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
+
+/**
+ * lg (52) is the one main action on a screen; md (44) for secondary actions; sm (36, with a 44pt
+ * hit area) for actions inside rows and cards. `tone="quiet"` is the older name for `variant="secondary"`.
+ */
 export function Button({
   label,
   onPress,
   busy,
-  tone = 'primary',
+  busyLabel,
+  disabled,
+  tone,
+  variant,
+  size = 'lg',
+  width,
+  icon,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   busy?: boolean;
+  /** Shown while busy, for example "Saving…". */
+  busyLabel?: string;
+  disabled?: boolean;
   tone?: 'primary' | 'quiet';
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** Defaults to full width for lg and to fit-content for md and sm. */
+  width?: 'full' | 'auto';
+  icon?: SFSymbol;
+  accessibilityLabel?: string;
 }) {
+  const kind: ButtonVariant = variant ?? (tone === 'quiet' ? 'secondary' : 'primary');
+  const fit = (width ?? (size === 'lg' ? 'full' : 'auto')) === 'auto';
+  const look = buttonLooks[kind];
+  const height = { lg: 52, md: 44, sm: 36 }[size];
+  const font = size === 'sm' ? 14 : size === 'md' ? 15 : 16;
+  const off = busy || disabled;
   return (
     <PressableScale
       onPress={() => {
-        tap();
+        select();
         onPress();
       }}
-      disabled={busy}
-      style={[styles.button, tone === 'quiet' && styles.quietButton, busy && styles.busy]}>
+      disabled={off}
+      hitSlop={size === 'sm' ? 4 : undefined}
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={[
+        styles.button,
+        { minHeight: height, paddingHorizontal: size === 'sm' ? 14 : 18, backgroundColor: look.bg },
+        look.border ? { borderWidth: kind === 'danger' ? 1.5 : 1, borderColor: look.border } : null,
+        kind === 'primary' && size === 'lg' ? styles.buttonLift : null,
+        fit && { alignSelf: 'flex-start' },
+        off && styles.busy,
+      ]}>
       <View style={styles.buttonRow}>
-        {busy ? <ActivityIndicator color={tone === 'quiet' ? theme.ink : '#fffdf8'} /> : null}
-        <Text style={[styles.buttonLabel, tone === 'quiet' && styles.quietLabel]}>{label}</Text>
+        {busy ? (
+          <ActivityIndicator size="small" color={look.fg} />
+        ) : icon ? (
+          <SymbolView name={icon} tintColor={look.fg} size={size === 'sm' ? 14 : 17} />
+        ) : null}
+        <Text style={[styles.buttonLabel, { color: look.fg, fontSize: font }]}>
+          {busy && busyLabel ? busyLabel : label}
+        </Text>
       </View>
+    </PressableScale>
+  );
+}
+
+const buttonLooks: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
+  primary: { bg: theme.moss, fg: theme.onAccent },
+  secondary: { bg: theme.surface, fg: theme.ink, border: theme.line },
+  quiet: { bg: 'transparent', fg: theme.moss },
+  danger: { bg: theme.surface, fg: theme.danger, border: theme.danger },
+};
+
+/** A 44pt round icon-only button. The label is read by screen readers. */
+export function IconButton({
+  icon,
+  onPress,
+  accessibilityLabel,
+  tone = 'ink',
+  filled,
+}: {
+  icon: SFSymbol;
+  onPress: () => void;
+  accessibilityLabel: string;
+  tone?: 'ink' | 'moss' | 'danger' | 'onAccent';
+  filled?: boolean;
+}) {
+  const color = { ink: theme.ink, moss: theme.moss, danger: theme.danger, onAccent: theme.onAccent }[tone];
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityLabel={accessibilityLabel}
+      style={[styles.iconButton, filled && { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line }]}>
+      <SymbolView name={icon} tintColor={color} size={20} />
     </PressableScale>
   );
 }
@@ -232,7 +293,7 @@ export function Badge({ label, tone = 'moss' }: { label: string; tone?: 'moss' |
   const palette = {
     moss: [theme.mossSoft, theme.moss],
     danger: [theme.coralSoft, theme.danger],
-    clay: [theme.coralSoft, '#A5482B'],
+    clay: [theme.coralSoft, theme.clayDeep],
     muted: [theme.paper, theme.muted],
   }[tone];
   return (
@@ -261,11 +322,395 @@ export function ErrorNote({ message }: { message: string | null }) {
   return <ShakeNote message={message} />;
 }
 
-export function Chip({ label }: { label: string }) {
+/**
+ * A pill. Static when it has no `onPress`; a filter or choice chip (36pt, select haptic) when it does.
+ */
+export function Chip({
+  label,
+  onPress,
+  selected,
+  icon,
+}: {
+  label: string;
+  onPress?: () => void;
+  selected?: boolean;
+  icon?: SFSymbol;
+}) {
+  const text = label.replaceAll('_', ' ');
+  if (!onPress) {
+    return (
+      <View style={styles.chip}>
+        <Text style={styles.chipLabel}>{text}</Text>
+      </View>
+    );
+  }
   return (
-    <View style={styles.chip}>
-      <Text style={styles.chipLabel}>{label.replaceAll('_', ' ')}</Text>
+    <PressableScale
+      onPress={() => {
+        select();
+        onPress();
+      }}
+      hitSlop={4}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: !!selected }}
+      accessibilityLabel={text}
+      style={[styles.chipButton, selected ? styles.chipOn : styles.chipOff]}>
+      <View style={styles.buttonRow}>
+        {icon ? <SymbolView name={icon} size={14} tintColor={selected ? theme.onAccent : theme.ink} /> : null}
+        <Text style={[styles.chipButtonLabel, { color: selected ? theme.onAccent : theme.ink }]}>{text}</Text>
+      </View>
+    </PressableScale>
+  );
+}
+
+/** A horizontal row of chips that scrolls when it overflows. */
+export function ChipRow({ children }: { children: ReactNode }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Two to four mutually exclusive views (plan 3.2). */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={styles.segmented} accessibilityRole="tablist">
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <PressableScale
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={option.label}
+            onPress={() => {
+              if (on) return;
+              select();
+              onChange(option.value);
+            }}
+            style={[styles.segment, on ? styles.segmentOn : null]}>
+            <Text style={[styles.segmentLabel, { color: on ? theme.ink : theme.muted }]}>{option.label}</Text>
+          </PressableScale>
+        );
+      })}
     </View>
+  );
+}
+
+/** A row of small actions under a header (Add expense, Settle up, Export). */
+export function ActionPills({
+  actions,
+}: {
+  actions: { label: string; icon?: SFSymbol; onPress: () => void; primary?: boolean }[];
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      {actions.map((action) => (
+        <Button
+          key={action.label}
+          label={action.label}
+          icon={action.icon}
+          size="sm"
+          variant={action.primary ? 'primary' : 'secondary'}
+          onPress={action.onPress}
+        />
+      ))}
+    </ScrollView>
+  );
+}
+
+/** A bar pinned to the bottom edge for a form's one primary action. */
+export function BottomBar({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      {children}
+    </View>
+  );
+}
+
+/** A floating round action button, bottom right. */
+export function Fab({
+  icon = 'plus',
+  label,
+  onPress,
+  bottom,
+}: {
+  icon?: SFSymbol;
+  label: string;
+  onPress: () => void;
+  bottom?: number;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <PressableScale
+      accessibilityLabel={label}
+      onPress={() => {
+        select();
+        onPress();
+      }}
+      style={[styles.fab, elevation.floating, { bottom: bottom ?? insets.bottom + 20 }]}>
+      <SymbolView name={icon} size={22} tintColor={theme.onAccent} weight="semibold" />
+    </PressableScale>
+  );
+}
+
+/** One list row: leading visual, title and subtitle, trailing value or chevron. */
+export function ListRow({
+  title,
+  subtitle,
+  leading,
+  trailing,
+  icon,
+  tint = 'teal',
+  onPress,
+  chevron,
+  destructive,
+  accessibilityLabel,
+}: {
+  title: string;
+  subtitle?: string | null;
+  leading?: ReactNode;
+  trailing?: ReactNode;
+  icon?: SFSymbol;
+  tint?: Tint;
+  onPress?: () => void;
+  chevron?: boolean;
+  destructive?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const [bg, fg] = tints[tint];
+  const body = (
+    <View style={styles.listRow}>
+      {leading ??
+        (icon ? (
+          <View style={[styles.rowIcon, { backgroundColor: destructive ? theme.negativeSoft : bg }]}>
+            <SymbolView name={icon} size={16} tintColor={destructive ? theme.negative : fg} />
+          </View>
+        ) : null)}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[styles.rowTitle, destructive ? { color: theme.negative } : null]} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={styles.rowSubtitle} numberOfLines={2}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {typeof trailing === 'string' ? <Text style={styles.rowTrailing}>{trailing}</Text> : trailing}
+      {chevron ?? !!onPress ? <SymbolView name="chevron.right" size={13} tintColor={theme.faint} /> : null}
+    </View>
+  );
+  if (!onPress) return body;
+  return (
+    <PressableScale onPress={onPress} accessibilityLabel={accessibilityLabel ?? title}>
+      {body}
+    </PressableScale>
+  );
+}
+
+/** A card holding grouped rows with hairlines between them (Settings style). */
+export function RowGroup({ title, children }: { title?: string; children: ReactNode }) {
+  const items = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+  return (
+    <View style={{ gap: 6 }}>
+      {title ? <Text style={styles.groupTitle}>{title}</Text> : null}
+      <View style={styles.rowGroup}>
+        {items.map((child, i) => (
+          <View key={i} style={i > 0 ? styles.hairline : null}>
+            {child}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Loading, empty and error in one place. The skeleton shows only after 300 ms so quick loads do not flash.
+ */
+export function ScreenState({
+  loading,
+  error,
+  onRetry,
+  empty,
+  children,
+  rows = 3,
+}: {
+  loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  empty?: { title: string; body: string; icon?: SFSymbol; action?: string; onAction?: () => void } | null;
+  children?: ReactNode;
+  rows?: number;
+}) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setLate(true), 300);
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
+  }, [loading]);
+  if (loading) return late ? <SkeletonList count={rows} /> : null;
+  if (error) {
+    return (
+      <Card>
+        <Text style={styles.cardTitle}>That did not load</Text>
+        <Muted>{error}</Muted>
+        {onRetry ? <Button label="Try again" size="md" variant="secondary" icon="arrow.clockwise" onPress={onRetry} /> : null}
+      </Card>
+    );
+  }
+  if (empty) return <Empty {...empty} />;
+  return <>{children}</>;
+}
+
+/** Formats money with the currency's own symbol and decimals. */
+export function formatMoney(amount: number, currency: string, opts: { signed?: boolean } = {}) {
+  let text: string;
+  try {
+    text = new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+      minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    }).format(Math.abs(amount));
+  } catch {
+    text = `${currency} ${Math.abs(amount).toFixed(2)}`;
+  }
+  if (amount < 0) return `−${text}`;
+  if (opts.signed && amount > 0) return `+${text}`;
+  return text;
+}
+
+/** A money amount with tabular digits. `tone="auto"` colours owed and owing. */
+export function Money({
+  amount,
+  currency,
+  size = 'body',
+  tone = 'ink',
+  signed,
+}: {
+  amount: number;
+  currency: string;
+  size?: 'display' | 'title2' | 'headline' | 'body' | 'subhead';
+  tone?: 'ink' | 'auto' | 'muted';
+  signed?: boolean;
+}) {
+  const color =
+    tone === 'muted'
+      ? theme.muted
+      : tone === 'auto'
+        ? amount > 0
+          ? theme.positive
+          : amount < 0
+            ? theme.negative
+            : theme.muted
+        : theme.ink;
+  const base = size === 'body' ? { fontSize: 17, fontWeight: '600' as const } : type[size];
+  return (
+    <Text style={[base, { color, fontVariant: ['tabular-nums'] }]}>{formatMoney(amount, currency, { signed })}</Text>
+  );
+}
+
+const avatarTints: Tint[] = ['teal', 'coral', 'sky', 'plum', 'sun', 'rose', 'sage', 'stone'];
+
+/** The same colour for the same name, everywhere. */
+export function avatarTint(seed: string): Tint {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return avatarTints[hash % avatarTints.length];
+}
+
+export function initials(name: string) {
+  const parts = name.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
+}
+
+export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
+  const [bg, fg] = tints[avatarTint(name)];
+  return (
+    <View
+      accessibilityLabel={name}
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: fg, fontWeight: '700', fontSize: Math.max(12, size * 0.38) }}>{initials(name)}</Text>
+    </View>
+  );
+}
+
+export function AvatarStack({ names, size = 28, max = 4 }: { names: string[]; size?: number; max?: number }) {
+  const shown = names.slice(0, max);
+  const rest = names.length - shown.length;
+  return (
+    <View style={{ flexDirection: 'row' }} accessibilityLabel={names.join(', ')}>
+      {shown.map((name, i) => (
+        <View key={`${name}-${i}`} style={{ marginLeft: i === 0 ? 0 : -size / 4, borderRadius: size, borderWidth: 2, borderColor: theme.card }}>
+          <Avatar name={name} size={size} />
+        </View>
+      ))}
+      {rest > 0 ? (
+        <View style={{ marginLeft: -size / 4, width: size + 4, height: size + 4, borderRadius: size, backgroundColor: theme.surfaceMuted, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: theme.card }}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>+{rest}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A tinted rounded square with a symbol (category, place type). */
+export function IconTile({ icon, tint = 'teal', size = 36 }: { icon: SFSymbol; tint?: Tint; size?: number }) {
+  const [bg, fg] = tints[tint];
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <SymbolView name={icon} size={size * 0.47} tintColor={fg} />
+    </View>
+  );
+}
+
+/** A labelled on/off row. */
+export function SwitchRow({
+  title,
+  subtitle,
+  value,
+  onChange,
+  icon,
+}: {
+  title: string;
+  subtitle?: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  icon?: SFSymbol;
+}) {
+  return (
+    <ListRow
+      title={title}
+      subtitle={subtitle}
+      icon={icon}
+      chevron={false}
+      trailing={
+        <Switch
+          value={value}
+          onValueChange={(next) => {
+            select();
+            onChange(next);
+          }}
+          trackColor={{ true: theme.moss, false: theme.line }}
+          accessibilityLabel={title}
+        />
+      }
+    />
   );
 }
 
@@ -310,7 +755,7 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? { minHeight: '100vh' } : null),
   },
   content: { padding: 20, paddingBottom: 48, gap: 14 },
-  title: { fontSize: 32, fontWeight: '800', color: theme.ink, lineHeight: 38, letterSpacing: -0.4 },
+  title: { ...type.display, color: theme.ink },
   muted: { color: theme.muted, fontSize: 15, lineHeight: 21 },
   card: {
     backgroundColor: theme.card,
@@ -355,23 +800,27 @@ const styles = StyleSheet.create({
   inputFocused: { borderColor: theme.moss, borderWidth: 1.5 },
   multiline: { minHeight: 120, textAlignVertical: 'top' },
   button: {
-    backgroundColor: theme.moss,
-    borderRadius: 999,
-    minHeight: 52,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 18,
+  },
+  buttonLift: {
     shadowColor: theme.mossDeep,
     shadowOpacity: 0.18,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
-  quietButton: { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, shadowOpacity: 0, elevation: 0 },
+  iconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   busy: { opacity: 0.75 },
   buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  buttonLabel: { color: '#fffdf8', fontSize: 16, fontWeight: '700' },
-  quietLabel: { color: theme.ink },
+  buttonLabel: { fontWeight: '700' },
   dangerButton: {
     backgroundColor: theme.card,
     borderWidth: 1.5,
@@ -394,5 +843,56 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  chipLabel: { color: theme.moss, fontSize: 12, textTransform: 'capitalize' },
+  chipLabel: { color: theme.moss, fontSize: 12, fontWeight: '600', textTransform: 'capitalize' },
+  chipButton: {
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
+  chipOff: { backgroundColor: theme.surface, borderColor: theme.line },
+  chipButtonLabel: { fontSize: 15, fontWeight: '600', textTransform: 'capitalize' },
+  segmented: {
+    flexDirection: 'row',
+    backgroundColor: theme.surfaceMuted,
+    borderRadius: radius.pill,
+    padding: 3,
+  },
+  segment: { flex: 1, minHeight: 34, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  segmentOn: { backgroundColor: theme.surface, ...elevation.card },
+  segmentLabel: { fontSize: 15, fontWeight: '600' },
+  bottomBar: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    backgroundColor: theme.paper,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.line,
+    gap: 8,
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: theme.clay,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 8 },
+  rowIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { fontSize: 16, fontWeight: '600', color: theme.ink },
+  rowSubtitle: { fontSize: 13, color: theme.muted, lineHeight: 18 },
+  rowTrailing: { fontSize: 15, fontWeight: '600', color: theme.ink, fontVariant: ['tabular-nums'] },
+  groupTitle: { ...type.caption, color: theme.muted, textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 4 },
+  rowGroup: {
+    backgroundColor: theme.card,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: theme.line,
+    paddingHorizontal: 14,
+  },
+  hairline: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
 });

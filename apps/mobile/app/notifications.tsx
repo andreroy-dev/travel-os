@@ -110,7 +110,7 @@ export default function NotificationsScreen() {
       <View style={styles.chips}>
         {FILTERS.map((f) => (
           <Pressable key={f.key} onPress={() => setGroup(f.key)} style={[styles.chip, group === f.key && styles.chipOn]}>
-            <Text style={[styles.chipText, group === f.key && { color: '#fff' }]}>{f.label}</Text>
+            <Text style={[styles.chipText, group === f.key && { color: theme.onAccent }]}>{f.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   chipText: { color: theme.ink, fontWeight: '600' },
   section: { color: theme.muted, fontWeight: '700', letterSpacing: 0.6, marginTop: 6 },
   empty: { color: theme.muted, textAlign: 'center', marginTop: 40 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 14, padding: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.card, borderRadius: 14, padding: 14 },
   unread: { borderLeftWidth: 4, borderLeftColor: theme.clay },
   tile: { width: 36, height: 36, borderRadius: 10, backgroundColor: theme.mossSoft, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: theme.clay },

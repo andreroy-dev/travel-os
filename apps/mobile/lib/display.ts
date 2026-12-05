@@ -1,12 +1,7 @@
-export const categoryLabel: Record<string, string> = {
-  groceries: 'Food',
-  transport: 'Transport',
-  rent: 'Stay',
-  utilities: 'Bills',
-  fitness: 'Fitness',
-  entertainment: 'Activities',
-  other: 'Other',
-};
+import { CATEGORIES } from '@/lib/categories';
+
+/** Category id to label; see lib/categories.ts. */
+export const categoryLabel: Record<string, string> = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
 
 export function money(amount: string | number | null | undefined) {
   if (amount === null || amount === undefined || amount === '') return null;

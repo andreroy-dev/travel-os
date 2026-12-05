@@ -3,7 +3,9 @@
 > Tell the app how you like to travel once, and it uses that for suggestions, the home screen and time zones.
 
 ## What it does (for users)
-- A 16-step animated first-run flow asks one question per screen: home, passport and residence, who you travel with, trip length and date flexibility, budget and nightly spend, stay types and priority, flight preferences, interests, pace, climate, food and access needs, provider priority, currency and notifications. Each step has Back, Skip and a progress bar. Each answer is saved the moment you tap, and the flow resumes where you left off. It ends with a "Setting up" screen and a "You are set" summary with "Create my first Travel Space" and "Explore Discover". Reduce Motion swaps the slides for a short fade.
+- A 6-step animated first-run flow asks one question per screen: home, passport and residence, who you travel with (with group size), budget, currency and interests. Each step has Back, Skip and a progress bar. Each answer is saved the moment you tap, and the flow resumes where you left off. It ends with a "Setting up" screen and a "You are set" summary with "Create my first Travel Space" and "Explore Discover". Reduce Motion swaps the slides for a short fade. The summary shows home, passport, budget and interests and says the rest can be added from Profile.
+- **Finish your profile:** Profile shows "Finish your profile (N)" while later questions are unanswered. It opens the same flow with only the other steps: trip length and date flexibility, nightly spend, stay types and priority, flight preferences, pace, climate, food and access needs and provider priority. This mode does not change the resume point and returns to Profile when done.
+- The flow no longer asks about notifications. The phone permission is asked after the first trip is created, see [Notifications and push](notifications-and-push.md).
 - Profile now shows a compact summary of these answers with "Edit travel preferences" (re-opens the flow). Language, time zone and the older detailed editors sit under "Language, time zone and details".
 - Later, Profile lets you change: language, home currency, time zone (follow the phone or pick one), budget level, travel style, interests, food, stays and accessibility notes.
 - Further settings: home country, residency country, passport nationality, trip type, pace, climate, available time and whether home or destination providers come first.
@@ -27,7 +29,7 @@
   - Which screens consume each preference field (for example interests) was not traced in full; the assistant context uses some of them, see [AI companion](ai-companion.md).
 
 ## Screens and components
-- `apps/mobile/app/onboarding.tsx` (the 16-step flow, setting-up and summary screens).
+- `apps/mobile/app/onboarding.tsx` (first-run steps `FIRST_RUN`, the `part=more` steps `MORE`, setting-up and summary screens).
 - `apps/mobile/components/TravelProfile.tsx` (profile settings), shown in `apps/mobile/app/(tabs)/profile.tsx` (summary card with Edit).
 
 ## API
@@ -48,6 +50,7 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 `test_onboarding_profile.py`, `test_profile_preferences.py`, `test_timezones.py` in `apps/api/tests`.
 
 ## History
+- (uncommitted) 2026-12-06 UI/UX plan build: 6-step first run; the other questions moved to "Finish your profile"; notifications step removed.
 - 8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.
 - (uncommitted) 2026-12-04 Cascading country, city and airport dropdowns; currency asked before nightly spend, which is in the home currency (API limit raised).
 - (uncommitted) 2026-12-04 16-step animated onboarding, planning inputs, profile summary (migration c7e1a9d3b5f2).
@@ -56,4 +59,4 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 ## Related
 [Sign-in and account](sign-in-and-account.md), [Time zones](time-zones.md), [Currency and FX](currency-and-fx.md), [Trip suggestions](trip-suggestions.md)
 
-*Last reviewed: 2026-12-04 against commit c5d0acd + uncommitted.*
+*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*

@@ -8,9 +8,9 @@ const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'Jul
 const heads = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 const tone: Record<string, { bg: string; fg: string }> = {
-  booked: { bg: theme.moss, fg: '#fff' },
-  own_stay: { bg: '#5aa58b', fg: '#fff' },
-  transit: { bg: '#3d6f9e', fg: '#fff' },
+  booked: { bg: theme.moss, fg: theme.onAccent },
+  own_stay: { bg: '#5aa58b', fg: theme.onAccent },
+  transit: { bg: '#3d6f9e', fg: theme.onAccent },
   gap: { bg: theme.coralSoft, fg: theme.danger },
   last: { bg: theme.mossSoft, fg: theme.ink },
 };
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 14, height: 14, borderRadius: 4 },
-  month: { backgroundColor: '#fff', borderRadius: 18, padding: 12, gap: 4 },
+  month: { backgroundColor: theme.card, borderRadius: 18, padding: 12, gap: 4 },
   monthTitle: { color: theme.ink, fontSize: 17, fontWeight: '700', marginBottom: 4 },
   week: { flexDirection: 'row', gap: 4 },
   head: { flex: 1, textAlign: 'center', color: theme.muted, fontSize: 12, fontWeight: '600' },

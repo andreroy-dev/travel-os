@@ -21,6 +21,14 @@ class CostCategory(str, enum.Enum):
     transport = "transport"
     fitness = "fitness"
     entertainment = "entertainment"
+    # trip spending (UI/UX plan 4.4); stored as plain strings, so older rows stay valid
+    eating_out = "eating_out"
+    accommodation = "accommodation"
+    activities = "activities"
+    flights = "flights"
+    local_transport = "local_transport"
+    shopping = "shopping"
+    fees = "fees"
     other = "other"
 
 

@@ -200,7 +200,7 @@ export function BookingReviews({ token, travelSpaceId, bookingId, onChanged }: P
 const styles = StyleSheet.create({
   card: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 10 },
   title: { color: theme.ink, fontSize: 16, fontWeight: '700' },
-  row: { backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 8 },
+  row: { backgroundColor: theme.card, borderRadius: 14, padding: 12, gap: 8 },
   kicker: { color: theme.danger, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4, fontSize: 12 },
   name: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   meta: { color: theme.muted },

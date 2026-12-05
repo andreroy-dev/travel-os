@@ -7,6 +7,7 @@ import { TripSuggestions } from '@/components/TripSuggestions';
 import { CurrencyPicker } from '@/components/Pickers';
 import { Button, Card, ErrorNote, Field, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { pushNotAskedYet } from '@/lib/push';
 import { inviteMessage } from '@/lib/invite';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
@@ -234,9 +235,11 @@ function Wizard() {
         });
         router.back();
         await Share.share({ message: inviteMessage(invite.token, invite.invitee_name) });
+        if (await pushNotAskedYet()) router.push('/notify-prime' as never);
         return;
       }
       router.back();
+      if (await pushNotAskedYet()) router.push('/notify-prime' as never);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create the trip.');
     } finally {
@@ -383,7 +386,7 @@ const styles = StyleSheet.create({
   hint: { color: theme.muted, fontSize: 13 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: {
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: theme.line,
@@ -392,15 +395,15 @@ const styles = StyleSheet.create({
   },
   pillOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   pillText: { color: theme.ink, fontWeight: '600' },
-  pillTextOn: { color: '#fff' },
+  pillTextOn: { color: theme.onAccent },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  back: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  back: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' },
   track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: theme.line, overflow: 'hidden' },
   fill: { height: 8, backgroundColor: theme.coral },
   stepText: { color: theme.mossDeep, fontWeight: '700' },
   h1: { color: theme.ink, fontSize: 30, fontWeight: '800' },
   sub: { color: theme.muted, fontSize: 14 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 20, borderWidth: 2, borderColor: 'transparent', padding: 16 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.card, borderRadius: 20, borderWidth: 2, borderColor: 'transparent', padding: 16 },
   optionOn: { borderColor: theme.coral },
   optionTitle: { color: theme.ink, fontWeight: '800', fontSize: 16 },
   radio: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' },

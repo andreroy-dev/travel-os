@@ -283,7 +283,7 @@ export default function DecisionsScreen() {
             {KINDS.map((k) => (
               <PressableScale key={k} onPress={() => setKind(k)} accessibilityLabel={`Kind: ${k}`}>
                 <View style={[styles.pick, kind === k && styles.picked]}>
-                  <Text style={[styles.pickText, kind === k && { color: '#fff' }]}>{k}</Text>
+                  <Text style={[styles.pickText, kind === k && { color: theme.onAccent }]}>{k}</Text>
                 </View>
               </PressableScale>
             ))}

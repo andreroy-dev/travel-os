@@ -97,7 +97,7 @@ function time(iso: string) {
 const styles = StyleSheet.create({
   group: { gap: 8 },
   heading: { color: theme.muted, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 4 },
-  list: { backgroundColor: '#fff', borderRadius: 18, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14 },
+  list: { backgroundColor: theme.card, borderRadius: 18, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10 },
   divider: { borderTopWidth: 1, borderTopColor: theme.line },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.moss, marginTop: 6 },

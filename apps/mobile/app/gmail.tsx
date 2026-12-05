@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 32, fontWeight: '700', color: theme.ink },
   account: {
     gap: 12,
-    backgroundColor: '#fff',
+    backgroundColor: theme.card,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: theme.line,
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   meta: { color: theme.muted, fontSize: 13 },
   metaOff: { color: theme.danger },
   pill: { backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  pillText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  pillText: { color: theme.onAccent, fontWeight: '700', fontSize: 13 },
   pillQuiet: { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.line },
   pillQuietText: { color: theme.ink },
 });

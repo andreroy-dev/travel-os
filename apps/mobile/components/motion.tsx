@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -20,6 +20,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { elevation, radius, theme } from '@/components/tokens';
+
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /** Motion spec (K2): durations in ms and the four curves. */
@@ -31,8 +33,13 @@ export const curve = {
   pop: Easing.bezier(0.34, 1.56, 0.64, 1),
 };
 
-const springIn = { damping: 16, stiffness: 380, mass: 0.4 };
-const springOut = { damping: 14, stiffness: 240, mass: 0.45 };
+/** Plan 3.3 springs. Press: settle without bounce. Select: stiff and nearly critically damped. Pop: one bounce. */
+export const spring = {
+  press: { duration: 250, dampingRatio: 1 },
+  select: { stiffness: 1400, damping: 67, mass: 1 },
+  pop: { duration: 350, dampingRatio: 0.6 },
+  sheet: { dampingRatio: 0.95, duration: 420 },
+} as const;
 
 export function useReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -58,28 +65,38 @@ export function PressableScale({
   style,
   disabled,
   accessibilityLabel,
+  accessibilityRole = 'button',
+  accessibilityState,
+  hitSlop,
+  onLongPress,
 }: {
   children: ReactNode;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
   accessibilityLabel?: string;
+  accessibilityRole?: 'button' | 'tab' | 'radio' | 'checkbox' | 'link';
+  accessibilityState?: { selected?: boolean; checked?: boolean };
+  hitSlop?: number;
+  onLongPress?: () => void;
 }) {
   const reduced = useReducedMotion();
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <AnimatedPressable
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, ...accessibilityState }}
       disabled={disabled}
+      hitSlop={hitSlop}
       onPress={onPress}
+      onLongPress={onLongPress}
       onPressIn={() => {
-        scale.value = reduced ? 1 : withSpring(0.97, springIn);
+        scale.value = reduced ? 1 : withTiming(0.97, { duration: duration.instant });
       }}
       onPressOut={() => {
-        scale.value = withSpring(1, springOut);
+        scale.value = withSpring(1, spring.press);
       }}
       style={[style, animated]}>
       {children}
@@ -144,7 +161,7 @@ export function SkeletonBlock({ height = 76 }: { height?: number }) {
     transform: [{ translateX: reduced ? 0 : (shift.value - 0.5) * 360 }],
   }));
   return (
-    <View style={{ height, borderRadius: 18, backgroundColor: '#e4ece7', overflow: 'hidden' }}>
+    <View style={{ height, borderRadius: 18, backgroundColor: theme.surfaceMuted, overflow: 'hidden' }}>
       <Animated.View
         pointerEvents="none"
         style={[
@@ -204,19 +221,106 @@ export function ShakeNote({ message }: { message: string }) {
     transform: [{ translateX: x.value }],
   }));
   return (
-    <Animated.Text style={[{ color: '#B8391A', fontSize: 14, lineHeight: 20 }, animated]}>{message}</Animated.Text>
+    <Animated.Text style={[{ color: theme.danger, fontSize: 15, lineHeight: 20 }, animated]}>{message}</Animated.Text>
   );
 }
 
-export function Toast({ message }: { message: string | null }) {
+/**
+ * A short confirmation. With `action` it shows a button (usually Undo) and stays 4 s.
+ * Pass a new `id` each time to show the same message again.
+ */
+export function Toast({
+  message,
+  action,
+  onAction,
+  onHide,
+  id,
+  tone = 'positive',
+}: {
+  message: string | null;
+  action?: string;
+  onAction?: () => void;
+  onHide?: () => void;
+  id?: string | number;
+  tone?: 'positive' | 'negative';
+}) {
+  const reduced = useReducedMotion();
+  const opacity = useSharedValue(0);
+  const y = useSharedValue(12);
+  useEffect(() => {
+    if (!message) return;
+    opacity.value = withTiming(1, { duration: reduced ? duration.reduced : 250, easing: curve.decelerate });
+    y.value = reduced ? 0 : withTiming(0, { duration: 250, easing: curve.decelerate });
+    if (!onHide) return;
+    const timer = setTimeout(() => {
+      opacity.value = withTiming(0, { duration: 200, easing: curve.accelerate });
+      setTimeout(onHide, 210);
+    }, action ? 4000 : 2600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [message, id]);
+  const animated = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: y.value }] }));
   if (!message) return null;
+  const negative = tone === 'negative';
   return (
-    <Appear>
-      <View style={{ backgroundColor: '#e7f3ee', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 }}>
-        <Text style={{ color: '#0c5c48', fontWeight: '700' }}>{message}</Text>
-      </View>
-    </Appear>
+    <Animated.View
+      accessibilityLiveRegion="polite"
+      style={[
+        {
+          backgroundColor: negative ? theme.negativeSoft : theme.positiveSoft,
+          borderRadius: radius.row,
+          paddingLeft: 14,
+          paddingRight: action ? 6 : 14,
+          minHeight: 48,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+        },
+        animated,
+      ]}>
+      <Text style={{ flex: 1, color: negative ? theme.negative : theme.positive, fontWeight: '700', fontSize: 15 }}>
+        {message}
+      </Text>
+      {action && onAction ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onAction}
+          hitSlop={6}
+          style={{ minHeight: 36, paddingHorizontal: 12, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: theme.surface }}>
+          <Text style={{ color: theme.ink, fontWeight: '700', fontSize: 14 }}>{action}</Text>
+        </Pressable>
+      ) : null}
+    </Animated.View>
   );
+}
+
+/** A floating toast pinned above the bottom edge, for screens whose list scrolls. */
+export function FloatingToast(props: Parameters<typeof Toast>[0] & { bottom?: number }) {
+  if (!props.message) return null;
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: props.bottom ?? 96 }}>
+      <View style={[{ borderRadius: radius.row }, elevation.floating]}>
+        <Toast {...props} />
+      </View>
+    </View>
+  );
+}
+
+/** Scales 1 → 1.2 → 1 when `trigger` changes (save, heart). */
+export function Pop({ trigger, children }: { trigger: unknown; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(1);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (reduced) return;
+    scale.value = withSequence(withTiming(1.2, { duration: 120 }), withSpring(1, spring.pop));
+  }, [trigger, reduced, scale]);
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return <Animated.View style={animated}>{children}</Animated.View>;
 }
 
 /** Vote tally bar (K2): grows with the standard curve; the leader is coral, the rest teal. */
@@ -231,10 +335,10 @@ export function TallyBar({ fraction, leading }: { fraction: number; leading: boo
   }, [fraction, leading, reduced, width, lead]);
   const fill = useAnimatedStyle(() => ({
     width: `${width.value * 100}%`,
-    backgroundColor: lead.value > 0.5 ? '#FF8A65' : '#176B61',
+    backgroundColor: lead.value > 0.5 ? theme.clay : theme.moss,
   }));
   return (
-    <View style={{ height: 6, borderRadius: 3, backgroundColor: '#E3E3D6', overflow: 'hidden' }}>
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.line, overflow: 'hidden' }}>
       <Animated.View style={[{ height: 6, borderRadius: 3 }, fill]} />
     </View>
   );

@@ -5,7 +5,7 @@
 - A Travel Space is a trip, a long stay or a move abroad. You create one by giving it a name; everything else (dates, destination) can wait.
 - You can say the trip is "Just me" or "With others". Group-only features (shared expenses, people, decisions, activity) only appear on trips marked as a group.
 - If you do not know the dates yet, pick an approximate month ("Still planning? Pick a month").
-- The trip hub shows a hero line ("In 12 days", "Day 3 of 10", "Around March", "No dates yet"), quick actions (Add booking, Import, Add travel, Sync Gmail) and tiles for each area of the trip.
+- The trip hub shows a hero line ("In 12 days", "Day 3 of 10", "Around March", "No dates yet"), quick actions (Add booking, Import) and at most six tiles for the main areas of the trip (Money is always first: the shared ledger on a group trip, the spending overview on a solo trip; Plan with AI is hidden when AI is off). The other areas sit behind "More", which opens a "More for this trip" sheet. The "..." menu holds edit, merge, archive and restore for the owner, and a single "Leave trip" for other members.
 - Trips can be archived (hidden from the list, nothing deleted) and restored later. Two trips can be merged into one.
 - The trip status (planning, upcoming, active, completed) follows the dates on its own.
 
@@ -62,6 +62,7 @@ n/a. No environment variables are specific to this feature.
 - `apps/api/tests/test_e2e_sanity.py` and `test_v1_connections.py`: end-to-end create, read and hub calls.
 
 ## History
+- (uncommitted) 2026-12-06 UI/UX plan build: hub shows six tiles plus a More sheet; one Leave trip action for members.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
 - fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
@@ -83,4 +84,4 @@ n/a. No environment variables are specific to this feature.
 - [Trip suggestions](trip-suggestions.md)
 - [Map](map.md)
 
-*Last reviewed: 2026-12-04 against commit c4cb94e + uncommitted.*
+*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*

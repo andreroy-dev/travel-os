@@ -7,6 +7,7 @@
 - Add one by hand, import it (Gmail, forwarded email, pasted text, PDF, screenshot) or let the app find it.
 - Open a booking to see where it came from, with a link back to the original Gmail message when it came from Gmail.
 - Edit any field, change its status, move it to another trip, or delete it.
+- On a group trip, a priced booking that is not cancelled shows "Split this with the group", which opens the trip ledger's add sheet filled with the booking's name, amount, currency and category, linked by `booking_id`.
 - Bookings show per trip and in a full list, cancelled ones marked as such.
 
 ## How it works
@@ -48,6 +49,7 @@ n/a
 `test_booking_identity.py`, `test_e2e_sanity.py`, `test_audit_log.py` in `apps/api/tests`.
 
 ## History
+- (uncommitted) 2026-12-06 UI/UX plan build: "Split this with the group" on priced bookings in group trips.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
 - fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
@@ -59,4 +61,4 @@ n/a
 ## Related
 [Gmail inbox sync](gmail-inbox-sync.md), [Email forwarding](email-forwarding.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Activity feed](activity-feed.md), [Time zones](time-zones.md), [Wallet and documents](wallet-and-documents.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-06 against commit 975486b + uncommitted.*

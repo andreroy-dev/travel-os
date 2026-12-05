@@ -86,7 +86,7 @@ export function PendingBookings({ token, onChanged }: { token: string | null; on
 const styles = StyleSheet.create({
   card: { backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 10 },
   title: { color: theme.ink, fontSize: 16, fontWeight: '700' },
-  row: { backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 8 },
+  row: { backgroundColor: theme.card, borderRadius: 14, padding: 12, gap: 8 },
   name: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   meta: { color: theme.muted },
   question: { color: theme.danger, fontSize: 13, fontWeight: '600' },

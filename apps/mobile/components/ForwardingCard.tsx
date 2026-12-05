@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
   address: { color: theme.moss, fontWeight: '700', fontSize: 16 },
   row: { flexDirection: 'row', gap: 8 },
   grow: { flex: 1 },
-  ask: { gap: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: theme.line, backgroundColor: '#fff' },
+  ask: { gap: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card },
   askTitle: { color: theme.ink, fontWeight: '700', fontSize: 15 },
   sub: { color: theme.ink, fontWeight: '700', fontSize: 13, marginTop: 4 },
   sender: { flexDirection: 'row', alignItems: 'center', gap: 8 },

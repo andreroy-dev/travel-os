@@ -1,4 +1,5 @@
-import { Stack, useRouter } from 'expo-router';
+import { theme } from '@/components/ui';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -37,17 +38,16 @@ import type { Preferences } from '@/lib/types';
 
 /** Design tokens from the wireframe system sheet (K1). Coral carries an ink label for contrast. */
 const c = {
-  teal: '#176B61',
-  tealDeep: '#0F5249',
+  teal: theme.moss,
+  tealDeep: theme.mossDeep,
   tealSoft: 'rgba(255,255,255,0.14)',
-  coral: '#FF8A65',
-  cream: '#F5F5ED',
+  coral: theme.clay,
+  cream: theme.paper,
   ink: '#14211c',
-  white: '#ffffff',
+  white: theme.card,
   onTeal: 'rgba(255,255,255,0.78)',
 };
 
-const TOTAL = 16;
 type Country = { code: string; name: string };
 type CountryTarget = 'home_country' | 'residency_country' | 'passport_nationality';
 type PickTarget = CountryTarget | 'home_city' | 'nearest_airport';
@@ -55,12 +55,15 @@ type PickItem = { key: string; label: string; sub?: string };
 type Prefs = Partial<Preferences>;
 type Option<T extends string> = { value: T; label: string; hint?: string };
 
-// Screen order. Currency comes before nightly spend so the spend is asked in the traveller's own currency.
-const ORDER = [0, 1, 2, 3, 4, 14, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15] as const;
-const SECTIONS = [
-  'HOME', 'HOME', 'TRAVEL', 'TRAVEL', 'BUDGET', 'CURRENCY', 'BUDGET', 'STAYS',
-  'STAYS', 'FLIGHTS', 'INTERESTS', 'STYLE', 'STYLE', 'NEEDS', 'PROVIDERS', 'ALERTS',
-] as const;
+// First run asks only the six answers that change what the app shows on day one (UI/UX plan 7).
+// Currency comes before interests so later money questions are asked in the traveller's own currency.
+const FIRST_RUN = [0, 1, 2, 4, 14, 9] as const;
+// "Finish your profile" from Profile asks the rest, in the same screens.
+const MORE = [3, 5, 6, 7, 8, 10, 11, 12, 13] as const;
+const SECTION: Record<number, string> = {
+  0: 'HOME', 1: 'HOME', 2: 'TRAVEL', 3: 'TRAVEL', 4: 'BUDGET', 5: 'BUDGET', 6: 'STAYS', 7: 'STAYS',
+  8: 'FLIGHTS', 9: 'INTERESTS', 10: 'STYLE', 11: 'STYLE', 12: 'NEEDS', 13: 'PROVIDERS', 14: 'CURRENCY',
+};
 
 // Rough units per US dollar, only to pick a sensible starting point and step for the nightly spend.
 const PER_USD: Record<string, number> = {
@@ -137,6 +140,10 @@ export default function OnboardingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
+  const { part } = useLocalSearchParams<{ part?: string }>();
+  const more = part === 'more';
+  const ORDER: readonly number[] = more ? MORE : FIRST_RUN;
+  const TOTAL = ORDER.length;
   const [prefs, setPrefs] = useState<Prefs>({});
   const [step, setStep] = useState(0);
   const [phase, setPhase] = useState<'steps' | 'setting' | 'done'>('steps');
@@ -152,11 +159,11 @@ export default function OnboardingScreen() {
       .then((p) => {
         setPrefs(p);
         const saved = p.onboarding_step ?? 0;
-        if (saved > 0 && saved < TOTAL) setStep(saved);
+        if (!more && saved > 0 && saved < TOTAL) setStep(saved);
       })
       .catch(() => undefined)
       .finally(() => setLoaded(true));
-  }, [token]);
+  }, [token, more, TOTAL]);
 
   // Every answer is saved the moment it is given. The screen updates first and the save follows.
   const patch = useCallback(
@@ -176,6 +183,11 @@ export default function OnboardingScreen() {
 
   const go = useCallback(
     (next: number) => {
+      if (next >= TOTAL && more) {
+        success();
+        router.back();
+        return;
+      }
       if (next >= TOTAL) {
         setPhase('setting');
         patch({ onboarding_step: TOTAL });
@@ -186,9 +198,9 @@ export default function OnboardingScreen() {
         return;
       }
       setStep(next);
-      patch({ onboarding_step: next });
+      if (!more) patch({ onboarding_step: next });
     },
-    [patch, reduced],
+    [patch, reduced, more, TOTAL, router],
   );
 
   const countryOf = (target: CountryTarget) => findCountry(prefs[target]);
@@ -230,6 +242,7 @@ export default function OnboardingScreen() {
     router.replace(to as never);
   }
   function exit() {
+    if (more) return router.back();
     markOnboardingSkipped();
     leave('/(tabs)');
   }
@@ -262,13 +275,13 @@ export default function OnboardingScreen() {
           <Animated.View entering={reduced ? FadeIn.duration(120) : FadeInRight.duration(320)} style={{ gap: 14 }}>
             <Text style={styles.eyebrow}>ALL DONE</Text>
             <Text style={styles.title}>You are set</Text>
-            <Text style={styles.sub}>Here is what Travel OS will use. You can change any of it later from Profile.</Text>
+            <Text style={styles.sub}>Here is what Travel OS will use. Add stays, flights, pace and food needs any time from Profile.</Text>
             <View style={styles.summary}>
               <SummaryRow k="Home" v={[prefs.home_city, countryOf('home_country')?.name].filter(Boolean).join(', ')} />
               <SummaryRow k="Travelling" v={[prefs.travelling_party && label(prefs.travelling_party), prefs.group_size ? `${prefs.group_size} people` : ''].filter(Boolean).join(' · ')} />
               <SummaryRow k="Budget" v={prefs.budget_level === 'shoestring' ? 'Lean' : prefs.budget_level === 'comfort' ? 'Comfortable' : prefs.budget_level === 'luxury' ? 'Treat myself' : ''} />
               <SummaryRow k="Interests" v={(prefs.interests ?? []).slice(0, 4).join(', ')} />
-              <SummaryRow k="Pace" v={prefs.pace ? label(prefs.pace) : ''} />
+              <SummaryRow k="Passport" v={countryOf('passport_nationality')?.name ?? ''} />
               <SummaryRow k="Currency" v={prefs.home_currency ?? ''} />
             </View>
             {!(prefs.home_country && prefs.passport_nationality) ? (
@@ -494,7 +507,7 @@ export default function OnboardingScreen() {
             entering={reduced ? FadeIn.duration(120) : FadeInRight.duration(320)}
             exiting={reduced ? FadeOut.duration(120) : FadeOutLeft.duration(160)}
             style={{ gap: 12, paddingTop: 28 }}>
-            <Text style={styles.eyebrow}>{`STEP ${step + 1} OF ${TOTAL} · ${SECTIONS[step]}`}</Text>
+            <Text style={styles.eyebrow}>{`STEP ${step + 1} OF ${TOTAL} · ${SECTION[ORDER[step]]}`}</Text>
             <Text style={styles.title} accessibilityRole="header">{title}</Text>
             <Text style={styles.sub}>{subtitle}</Text>
             <View style={{ marginTop: 14 }}>{body}</View>
@@ -585,7 +598,7 @@ function ProgressBar({ value }: { value: number }) {
   }, [value, w]);
   const fill = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
   return (
-    <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: TOTAL, now: Math.round(value * TOTAL) }}>
+    <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}>
       <Animated.View style={[styles.fill, fill]} />
     </View>
   );
@@ -734,15 +747,15 @@ const styles = StyleSheet.create({
   stepValue: { color: c.white, fontSize: 32, fontWeight: '800', minWidth: 90, textAlign: 'center' },
   picker: { minHeight: 52, borderRadius: 14, backgroundColor: c.cream, justifyContent: 'center', paddingHorizontal: 16 },
   pickerValue: { color: c.ink, fontSize: 17, fontWeight: '600' },
-  pickerPlaceholder: { color: '#8d8680', fontSize: 17 },
+  pickerPlaceholder: { color: theme.faint, fontSize: 17 },
   input: { minHeight: 52, borderRadius: 14, backgroundColor: c.cream, paddingHorizontal: 16, fontSize: 17, color: c.ink },
   primary: { minHeight: 56, borderRadius: 28, backgroundColor: c.coral, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   primaryText: { color: c.ink, fontSize: 17, fontWeight: '800' },
   footer: { color: c.onTeal, fontSize: 13, textAlign: 'center', marginTop: 8 },
-  error: { color: '#ffd9cc', fontSize: 14, textAlign: 'center', marginBottom: 4 },
+  error: { color: theme.coralSoft, fontSize: 14, textAlign: 'center', marginBottom: 4 },
   summary: { backgroundColor: c.cream, borderRadius: 22, padding: 18, gap: 12, marginTop: 8 },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  summaryKey: { color: '#66716c', fontSize: 15 },
+  summaryKey: { color: theme.muted, fontSize: 15 },
   summaryVal: { color: c.ink, fontSize: 15, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
   notice: { backgroundColor: c.tealSoft, borderRadius: 14, padding: 14 },
   noticeText: { color: c.white, fontSize: 14 },
@@ -751,5 +764,5 @@ const styles = StyleSheet.create({
   search: { backgroundColor: c.white, borderRadius: 14, padding: 12, fontSize: 16 },
   country: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#e3ebe6', flexDirection: 'row', justifyContent: 'space-between' },
   countryName: { color: c.ink, fontSize: 16, fontWeight: '600' },
-  countryCode: { color: '#8d8680', fontSize: 16 },
+  countryCode: { color: theme.faint, fontSize: 16 },
 });

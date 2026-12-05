@@ -6,7 +6,8 @@ import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
 import { MoneyRow } from '@/components/MoneyRow';
 import { DateField } from '@/components/DateField';
 import { Sheet } from '@/components/Sheet';
-import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { Button, Chip, ChipRow, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { livingCategories } from '@/lib/categories';
 import { localDay } from '@/lib/dates';
 import { ApiError, api } from '@/lib/api';
 import { monthName, ratio } from '@/lib/display';
@@ -97,6 +98,7 @@ export default function LivingScreen() {
   const [source, setSource] = useState('');
   const [allowed, setAllowed] = useState('90');
   const [category, setCategory] = useState('gym');
+  const [costCategory, setCostCategory] = useState('groceries');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<'expense' | 'recurring' | 'budget' | 'service' | 'area' | 'event' | 'visa' | 'permit' | null>(null);
@@ -312,8 +314,8 @@ export default function LivingScreen() {
           ) : (
             <Muted>{summary?.note ?? 'No expenses logged for this trip yet.'}</Muted>
           )}
-          <Button label="Add an expense" onPress={() => setSheet('expense')} />
-          <Button label="Add a monthly cost" tone="quiet" onPress={() => setSheet('recurring')} />
+          <Button label="Add an expense" onPress={() => { setCostCategory('groceries'); setSheet('expense'); }} />
+          <Button label="Add a monthly cost" tone="quiet" onPress={() => { setCostCategory('rent'); setSheet('recurring'); }} />
           <Button label="Set this month's budget" tone="quiet" onPress={() => setSheet('budget')} />
         </View>
       ) : null}
@@ -376,6 +378,13 @@ export default function LivingScreen() {
         {sheet === 'expense' || sheet === 'recurring' || sheet === 'budget' ? (
           <>
             {sheet !== 'budget' ? <Field label="Name" value={name} onChangeText={setName} placeholder="Rent, groceries, a deposit" /> : null}
+            {sheet !== 'budget' ? (
+              <ChipRow>
+                {livingCategories.map((c) => (
+                  <Chip key={c.id} label={c.label} icon={c.icon} selected={costCategory === c.id} onPress={() => setCostCategory(c.id)} />
+                ))}
+              </ChipRow>
+            ) : null}
             <Field label="Amount" value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" />
             <CurrencyPicker value={currency} onChange={setCurrency} />
             <Button
@@ -387,14 +396,14 @@ export default function LivingScreen() {
                   void run(() =>
                     api('/living/expenses', {
                       token,
-                      body: { travel_space_id: id, name, amount, currency, category: 'other', spent_on: today() },
+                      body: { travel_space_id: id, name, amount, currency, category: costCategory, spent_on: today() },
                     }),
                   );
                 } else if (sheet === 'recurring') {
                   void run(() =>
                     api('/living/recurring', {
                       token,
-                      body: { travel_space_id: id, name, amount, currency, category: 'rent', starts_on: today() },
+                      body: { travel_space_id: id, name, amount, currency, category: costCategory, starts_on: today() },
                     }),
                   );
                 } else {
@@ -536,12 +545,12 @@ const styles = StyleSheet.create({
   stayKicker: { color: theme.moss, fontWeight: '700', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 },
   stayLink: { color: theme.moss, fontWeight: '700', marginTop: 4 },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tab: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: theme.line },
+  tab: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line },
   tabOn: { backgroundColor: theme.ink, borderColor: theme.ink },
   tabText: { color: theme.ink, fontWeight: '600' },
-  tabOnText: { color: '#fff', fontWeight: '600' },
+  tabOnText: { color: theme.onAccent, fontWeight: '600' },
   block: { gap: 10 },
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 4, borderWidth: 1, borderColor: theme.line },
+  card: { backgroundColor: theme.card, borderRadius: 16, padding: 14, gap: 4, borderWidth: 1, borderColor: theme.line },
   cardTitle: { fontSize: 17, fontWeight: '700', color: theme.ink },
   kicker: { color: theme.muted, fontWeight: '600' },
   heading: { fontSize: 32, fontWeight: '700', color: theme.ink },
@@ -550,13 +559,13 @@ const styles = StyleSheet.create({
   link: { color: theme.moss, fontWeight: '700' },
   track: { height: 8, borderRadius: 99, backgroundColor: theme.line, overflow: 'hidden' },
   fill: { height: 8, backgroundColor: theme.moss },
-  place: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line, minWidth: 120 },
+  place: { backgroundColor: theme.card, borderRadius: 16, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line, minWidth: 120 },
   visa: { backgroundColor: theme.mossSoft, borderRadius: 16, padding: 14, gap: 4 },
   permit: { backgroundColor: theme.mossSoft, borderColor: theme.mossDeep, borderWidth: 1.5, borderRadius: 20, padding: 16, gap: 10 },
   permitHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   permitDates: { flexDirection: 'row', justifyContent: 'space-between' },
   permitDate: { color: theme.ink, fontWeight: '800', fontSize: 17 },
-  badge: { backgroundColor: theme.mossDeep, color: '#fff', fontWeight: '700', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' },
+  badge: { backgroundColor: theme.mossDeep, color: theme.onAccent, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' },
   badgeWarn: { backgroundColor: theme.danger },
   hidden: { borderWidth: 1, borderStyle: 'dashed', borderColor: theme.line, borderRadius: 16, padding: 14, gap: 4 },
 });

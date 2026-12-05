@@ -135,7 +135,7 @@ export default function CompareScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   pill: { borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, color: theme.ink, fontWeight: '600', overflow: 'hidden' },
-  pillOn: { backgroundColor: theme.moss, borderColor: theme.moss, color: '#fff' },
+  pillOn: { backgroundColor: theme.moss, borderColor: theme.moss, color: theme.onAccent },
   info: { backgroundColor: theme.mossSoft, borderRadius: 16, padding: 12, gap: 6 },
   infoText: { color: theme.ink, fontSize: 14, lineHeight: 20 },
   link: { color: theme.moss, fontWeight: '700' },
