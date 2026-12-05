@@ -8,7 +8,8 @@ import { CurrencyPicker, TimeZonePicker } from '@/components/Pickers';
 import { LANGUAGES } from '@/components/TravelProfile';
 import { Button, Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { api, apiUrl } from '@/lib/api';
-import { appearanceChoiceAvailable } from '@/lib/appearance';
+import { applyAppearance, type AppearanceChoice } from '@/lib/appearance';
+import { select } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import type { Preferences, TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
@@ -59,6 +60,24 @@ export default function SettingsScreen() {
     }
   }
 
+  /** Switches the scheme at once, then saves it; puts the old one back if the save fails. */
+  async function chooseAppearance(next: AppearanceChoice) {
+    if (!token || !prefs) return;
+    const previous = prefs.appearance ?? 'auto';
+    if (next === previous) return;
+    select();
+    applyAppearance(next);
+    setPrefs({ ...prefs, appearance: next });
+    setError(null);
+    try {
+      setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { appearance: next } }));
+    } catch {
+      applyAppearance(previous);
+      setPrefs((p) => (p ? { ...p, appearance: previous } : p));
+      setError('Could not save that.');
+    }
+  }
+
   async function exportCalendar(space: TravelSpace) {
     if (!token) return;
     setBusy(space.id);
@@ -87,9 +106,19 @@ export default function SettingsScreen() {
         <Row label="Language" value={language} />
         <Row label="Currency" value={prefs.home_currency} onPress={() => setPicker('currency')} />
         <Row label="Time zone" value={prefs.timezone} onPress={() => setPicker('zone')} />
-        {appearanceChoiceAvailable ? (
-          <Row label="Appearance" value={APPEARANCE_LABEL[prefs.appearance ?? 'auto']} onPress={() => router.push('/appearance' as never)} />
-        ) : null}
+      </Card>
+      <Card>
+        <Text style={styles.label}>Appearance</Text>
+        <Segment<AppearanceChoice>
+          value={prefs.appearance ?? 'auto'}
+          options={[
+            { value: 'auto', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
+          onChange={(appearance) => void chooseAppearance(appearance)}
+        />
+        <Row label="Preview and options" value="›" onPress={() => router.push('/appearance' as never)} />
       </Card>
       <Card>
         <Text style={styles.label}>Distance</Text>
@@ -110,8 +139,6 @@ export default function SettingsScreen() {
     </Screen>
   );
 }
-
-const APPEARANCE_LABEL = { auto: 'System default', light: 'Light', dark: 'Dark' } as const;
 
 function Row({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) {
   useScheme();

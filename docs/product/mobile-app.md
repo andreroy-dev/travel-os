@@ -173,7 +173,7 @@ The file names above follow the route names; the `File` column gives the expecte
 | `photoMeta.ts` | Turns EXIF data into photo fields. |
 | `walletFiles.ts` | Document kinds, `uploadWalletFile` (`POST /wallet/documents/upload`), `localCopy` (downloads once to the app document directory under `wallet/<id>.<ext>` for offline use), `forgetLocalCopy`. |
 | `confirm.ts` | `confirmAction`: `Alert` on native, `window.confirm` on web. |
-| `appearance.ts` | Android-only Light, Dark or System default choice: `applyAppearance(choice)` calls `Appearance.setColorScheme` and caches the choice on the device (`travelos.appearance`) so it applies from the first frame next launch. On iPhone it always resets to the system setting. `appearanceChoiceAvailable` is true on Android only. |
+| `appearance.ts` | System, Light or Dark choice on iPhone and Android: `applyAppearance(choice)` calls `Appearance.setColorScheme` (skipped on web) and caches the choice on the device (`travelos.appearance`) so it applies from the first frame next launch. Set from the Appearance switch in `app/settings.tsx` or the `app/appearance.tsx` screen. |
 | `haptics.ts` | One haptic per meaning: `select`, `light`, `medium`, `success`, `warning`, `error` (`tap` is an alias of `select`). Silent on web and when the Profile Haptics switch is off (stored on the device as `travelos.haptics.enabled`). |
 | `categories.ts` | Spending categories with label, SF Symbol and tint; `tripCategories`, `livingCategories`, `category(id)`, `categoryName(id)`. Unknown or older ids fall back to Other. |
 | `currentBooking.ts` | Picks one booking per category: in progress, else next, else latest non-cancelled. Exports `categoryNames`. |
@@ -305,4 +305,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-06 against commit d5677a4.*
+*Last reviewed: 2026-12-06 against commit d5677a4 + uncommitted appearance toggle.*

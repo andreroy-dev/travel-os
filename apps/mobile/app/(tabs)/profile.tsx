@@ -237,7 +237,7 @@ export default function ProfileScreen() {
         <Row icon="bell" label="Reminders" value={prefs?.notifications_enabled === false ? 'Off' : 'On'} onPress={toggleReminders} />
         <Row icon="bell.badge" label="Notifications" value="Per trip, quiet hours" onPress={() => router.push('/notification-settings' as never)} />
         <Row icon="at" label="Username and who finds you" onPress={() => router.push('/username' as never)} />
-        <Row icon="gearshape" label="More settings" value="Units, look, calendar" onPress={() => router.push('/settings' as never)} last />
+        <Row icon="gearshape" label="More settings" value="Light or dark, units, calendar" onPress={() => router.push('/settings' as never)} last />
       </Group>
       {Platform.OS !== 'web' ? (
         <SwitchRow icon="iphone.radiowaves.left.and.right" title="Haptics" subtitle="Small taps when you save, settle or pick" value={haptics} onChange={setHaptics} />

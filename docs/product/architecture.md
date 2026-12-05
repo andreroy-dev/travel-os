@@ -197,7 +197,7 @@ These are visible in the code or in commit messages. None has a formal decision 
 
 **Over-the-air updates are tied to the app version.** `runtimeVersion` follows `appVersion`, with `preview` and `production` channels, so a JavaScript update only reaches builds that can run it.
 
-**Dark mode uses live tokens, not a theme hook per value** (dark mode, 2026-12-06). `components/tokens.ts` rewrites one `theme` object in place when the scheme changes, a `ThemeProvider` re-renders the tree, and `createStyles` keeps one StyleSheet per scheme. This kept the hundreds of existing `theme.x` reads unchanged and light mode pixel-identical. The cost: tokens must not be read at module level, and Reanimated worklets must copy colours into constants. iPhone always follows the system setting; only Android has an in-app override.
+**Dark mode uses live tokens, not a theme hook per value** (dark mode, 2026-12-06). `components/tokens.ts` rewrites one `theme` object in place when the scheme changes, a `ThemeProvider` re-renders the tree, and `createStyles` keeps one StyleSheet per scheme. This kept the hundreds of existing `theme.x` reads unchanged and light mode pixel-identical. The cost: tokens must not be read at module level, and Reanimated worklets must copy colours into constants. Settings offers System, Light or Dark on both platforms (2026-12-06: the earlier Android-only override was opened to iPhone at the user's request, since testing happens in Expo Go on iPhone).
 
 ## Related pages
 
@@ -205,4 +205,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-06 against commit d5677a4.*
+*Last reviewed: 2026-12-06 against commit d5677a4 + uncommitted appearance toggle.*

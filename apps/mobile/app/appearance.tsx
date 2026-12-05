@@ -1,5 +1,4 @@
 import { useFocusEffect } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -20,8 +19,8 @@ const CHOICES: { value: AppearanceChoice; title: string; subtitle: string }[] = 
 ];
 
 /**
- * Appearance (dark mode wireframe L3). Android only: on iPhone the app follows the system setting and
- * this screen is not linked. The choice is saved with the account and applied at once.
+ * Appearance (dark mode wireframe L3), opened from Settings. System, Light or Dark, on iPhone and
+ * Android. The choice is saved with the account and applied at once.
  */
 export default function AppearanceScreen() {
   useScheme();
@@ -76,15 +75,6 @@ export default function AppearanceScreen() {
           />
         ))}
       </RowGroup>
-      <View style={styles.info}>
-        <SymbolView name="info.circle.fill" size={18} tintColor={theme.moss} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.infoTitle}>Android only</Text>
-          <Text style={styles.infoBody}>
-            On iPhone this screen is not shown. The app follows Settings › Display and Brightness, as Apple recommends.
-          </Text>
-        </View>
-      </View>
       <RowGroup title="Accessibility">
         <ListRow title="Increase contrast" subtitle="Follows your phone setting" trailing={<Pill />} chevron={false} />
         <ListRow title="Reduce motion" subtitle="Follows your phone setting" trailing={<Pill />} chevron={false} />
@@ -140,9 +130,6 @@ const styles = createStyles(() => ({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: theme.outline, alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: theme.moss },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.moss },
-  info: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: radius.row, backgroundColor: theme.mossSoft },
-  infoTitle: { color: theme.moss, fontWeight: '700', fontSize: 15 },
-  infoBody: { color: theme.ink, fontSize: 14, lineHeight: 19 },
   pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: theme.surfaceMuted },
   pillText: { color: theme.muted, fontSize: 12, fontWeight: '700' },
 }));
