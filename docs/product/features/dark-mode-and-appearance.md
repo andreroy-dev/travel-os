@@ -41,4 +41,4 @@ No automated tests. Checked with `tsc` and `expo lint`, and on web in the dark c
 ## Related
 [Settings and calendar export](settings-and-calendar-export.md), [Mobile app](../mobile-app.md), [Architecture](../architecture.md).
 
-Last reviewed: 2026-12-06 against commit d5677a4 + uncommitted appearance toggle
+Last reviewed: 2026-12-06 against commit 451fdbd
