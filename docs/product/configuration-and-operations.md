@@ -357,4 +357,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-06 against uncommitted changes on top of 326b551.*
+*Last reviewed: 2026-12-06 against commit d5677a4.*

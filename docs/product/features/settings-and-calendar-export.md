@@ -22,4 +22,4 @@ Known gaps: the language setting is stored but app text is English only; not yet
 ## Tests
 `apps/api/tests/test_settings_notifications.py` (units, appearance, profile progress, ICS export).
 
-Last reviewed: 2026-12-06, uncommitted (on top of 326b551)
+Last reviewed: 2026-12-06 against commit d5677a4
