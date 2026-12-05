@@ -6,6 +6,7 @@ What the app does and how it is built, kept in step with the code.
 - [Feature pages](features/README.md): one page per feature, usable as source for content
 - [Edit log](EDIT_LOG.md): every change, newest first
 - [Launch plan](launch-plan.md): user journey, AI, gaps against PRD v4, launch phases, AI test plan and the owner's to-do list
+- [Roadmap to launch](roadmap-to-launch.md): the step-by-step build order (forwarding setup in onboarding, provider picker, Gmail beta allowlist), every API, the test matrix and the launch checklist
 
 ## Keeping the docs current
 Every change updates the affected feature and reference pages, adds a row at the top of the edit log, moves its "Logged through commit" line and refreshes `Last reviewed`. The rule is in the repo's `CLAUDE.md`; run `/travel-os-docs` to catch up on commits not yet logged.

@@ -2,7 +2,9 @@
 
 > How Travel OS goes from the current build to a public launch: what PRD v4 and the wireframes (A–K) ask for, what is built, what is left, how the AI is tested before launch, and what only the owner can do (accounts, keys, stores).
 
-**Last reviewed:** 2026-12-05 against commit 4d3d46f
+**Last reviewed:** 2026-12-06 against commit 975486b plus uncommitted launch-provider changes
+
+**Build order:** the exact steps, APIs, tests and checklist are in [Roadmap to launch](roadmap-to-launch.md). It changes two things here: forwarding (not Gmail sync) is the default import at launch, with direct Gmail sync limited to up to 100 beta testers until CASA; and owner item 11 (Gmail OAuth verification) moves to after launch.
 
 ## 1. The user journey
 
@@ -30,7 +32,7 @@ Email extraction and the provider adapters are rule-based. They do not use the m
 
 | Area | State now | Left before launch |
 |---|---|---|
-| Providers (PRD 6) | Registry with live adapters for LiteAPI (stays), the Aviasales Data API (flights, labelled "recent price"), Viator (activities) and Google Places (places). Link providers cover Booking.com, Agoda, Trip.com, Hostelworld, MakeMyTrip, Cleartrip (India only), Skyscanner, Google Flights, Omio, 12Go and GetYourGuide. Results are filtered by the destination's country. Search reports which providers were searched and which failed. | Keys and affiliate ids (see section 6). INRDeals and Cuelinks for India are not built yet, so the India links are plain. |
+| Providers (PRD 6) | Registry with live adapters for LiteAPI (stays), the Aviasales Data API (flights, labelled "recent price"), Viator (activities) and Google Places (places). Link providers cover Booking.com, Airbnb, Agoda, Expedia, Hotels.com, Trip.com, Hostelworld, Google Hotels, MakeMyTrip, Cleartrip (India only), Skyscanner, KAYAK, Expedia and Trip.com flights, Google Flights, Omio, 12Go, GetYourGuide, Klook and Tripadvisor, each prefilled with city, dates and guests where the site accepts them. Results are filtered by the destination's country. Search reports which providers were searched and which failed. | Keys and affiliate ids (see section 6). INRDeals and Cuelinks for India are not built yet, so the India links are plain. |
 | Send to trip with live prices (F) | Done. Options keep the provider listing and its query. The price watch runs every 15 minutes, checking each option at most hourly. There is a refresh endpoint. Notifications go out for `price_changed` and `option_unavailable`. | Turn the watch on in production by setting the provider keys. |
 | Notifications (J) | Kinds for votes, decisions, price changes, sell-outs, reopened and booked decisions, and vote deadlines (the day before a vote closes). Imports push. Quiet hours and per-trip topic settings apply. | Expo push credentials (APNs and FCM). |
 | AI (A8) | Planner and companion go through the gateway, with caps, fallback and kill switch. | OpenAI key and spend cap, and the evaluation in section 5. |
