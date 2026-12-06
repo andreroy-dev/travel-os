@@ -69,7 +69,7 @@ The inbound email provider is not named in the code I read. The API has a forwar
 | OpenAI | Powers the assistant and email extraction (default model `gpt-4o-mini`, capped at 30 requests per user per day). | `app/services/assistant.py`, `extraction.py` |
 | Nightly sync | A GitHub Actions workflow that calls the API on a schedule. | `.github/workflows/daily-sync.yml` |
 | Hosting | Render web service built from the Dockerfile. | `render.yaml`, `apps/api/Dockerfile` |
-| Website | Static HTML, CSS and two scripts (`assets/motion.js` for scroll and pointer animation) served as Cloudflare Workers static assets at vyago.app; no build step. | `apps/web`, `wrangler.jsonc` |
+| Website | Static HTML, CSS and three scripts (`assets/motion.js` for scroll and pointer animation, `assets/theme.js` for the light/dark toggle) served as Cloudflare Workers static assets at vyago.app; no build step. | `apps/web`, `wrangler.jsonc` |
 | App delivery | EAS Build for store builds, EAS Update for over-the-air JavaScript updates. | `apps/mobile/eas.json`, `app.json` |
 
 ## Request flow
@@ -207,4 +207,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-06 against commit 18a3e07.*
+*Last reviewed: 2026-12-06 against commit a09522f.*
