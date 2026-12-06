@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 753889a (2026-12-07)
+**Logged through commit:** 1a20d88 (2026-12-07)
 
 **Pending (uncommitted):** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,8 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| (next) | Logged the logo commit hash. | `EDIT_LOG.md` |
+| (uncommitted) | Favicon is now the bare mark (mint ring, salmon spark, transparent background) on the website and the app's web build; the Apple touch icon stays the full teal app icon. | `configuration-and-operations.md`, `mobile-app.md`, `EDIT_LOG.md` |
+| 1a20d88 | Logged the logo commit hash. | `EDIT_LOG.md` |
 | 753889a | New logo everywhere. Website: header lockup in light and dark versions on every page, PNG favicon and Apple touch icon (old `assets/icon.svg` removed), footer wordmark drawn from the logo through a CSS mask. App: light and dark iOS icons, Android adaptive layers cut from the new mark, stacked-lockup splash with a dark image, and the logo lockup on the sign-in screen. | `mobile-app.md`, `configuration-and-operations.md`, `EDIT_LOG.md` |
 
 ## 2026-12-06

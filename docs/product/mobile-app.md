@@ -10,7 +10,7 @@ The brand files are the designer's final logo set (ring-and-spark mark with the 
 - **Android adaptive icon:** teal `android-icon-background.png`, the cream-and-coral mark alone in `android-icon-foreground.png` (inside the safe zone), and a black `android-icon-monochrome.png` for themed icons.
 - **Splash:** the stacked lockup (mark above the wordmark), `splash-icon.png` on cream `#F5F5ED` and `splash-icon-dark.png` on `#101513` in dark mode, 200 px wide.
 - **Sign-in screen:** the horizontal lockup from `assets/images/brand/lockup-light.png` or `lockup-dark.png`, picked by `useScheme()`, 180 px wide (replaces the old "Vyago" text heading).
-- **Web favicon:** `favicon.png` (48 px).
+- **Web favicon:** `favicon.png` (48 px), the mint ring and salmon spark on a transparent background, the same mark as the website favicon.
 
 `brand/stacked-light.png` and `brand/stacked-dark.png` are there for future screens (about, empty states). `scripts/make-icons.py` draws the old placeholder icon; do not run it, it would overwrite the real artwork.
 
@@ -313,4 +313,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-07 against commit dc5871e (plus the logo change).*
+*Last reviewed: 2026-12-07 against commit 1a20d88 (plus the favicon change).*
