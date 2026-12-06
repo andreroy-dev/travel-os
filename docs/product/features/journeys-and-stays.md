@@ -2,7 +2,7 @@
 > Add a place you are sleeping or a trip between two places in a few taps, without needing a booking confirmation.
 
 ## What it does (for users)
-- A **stay** is somewhere you sleep that you arranged yourself: a friend's flat, a family home, a place you already paid for elsewhere. Give a name or place and the From and Until dates.
+- A **stay** is somewhere you sleep that you arranged yourself: a friend's flat, a family home, a place you already paid for elsewhere. Give a name or place and the nights in one calendar: tap the night you arrive, then the day you leave (at least one night).
 - A **journey** is a leg from one place to another by any mode, with a depart date and an arrive date.
 - Both appear straight away in the trip itinerary and fill the matching gaps in the nights and moves checks.
 - They are not bookings. They hold no ticket or confirmation. To store a ticket, add a booking instead; the journey screen says so.
@@ -16,7 +16,7 @@
 - **Known gaps:** there is no edit call; to change one, delete and add it again.
 
 ## Screens and components
-- `apps/mobile/app/add-stay.tsx`: name or place, From and Until steppers, "Add to itinerary", and "Find a place to book instead" (goes to Discover). May be prefilled from a gap.
+- `apps/mobile/app/add-stay.tsx`: name or place, a "Nights here" range calendar (`DateRangeField`, prefilled with the gap), "Add to itinerary", and "Find a place to book instead" (goes to Discover). May be prefilled from a gap.
 - `apps/mobile/app/add-journey.tsx`: From, To, date steppers, Notes. Prefilled from a move. Shows "This adds it to your itinerary. To store a ticket, add it as a booking instead."
 - `apps/mobile/components/StayCard.tsx` and `StaySearchSheet.tsx`: display and provider search.
 
@@ -56,4 +56,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Discover and providers](discover-and-providers.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

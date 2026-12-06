@@ -43,6 +43,7 @@ export function nightsBetween(start: Date | null, end: Date | null) {
 /**
  * Start and end dates in one calendar. The first tap sets the start, the second tap
  * (on or after it) sets the end; a tap before the start begins again from there.
+ * Used everywhere the app asks for a start and an end. `minNights` 1 keeps the end after the start (stays).
  */
 export function DateRangeField({
   label,
@@ -52,6 +53,8 @@ export function DateRangeField({
   placeholder,
   minimumDate,
   clearable = true,
+  minNights = 0,
+  firstPrompt = 'Tap the first day',
 }: {
   label: string;
   start: Date | null;
@@ -60,6 +63,8 @@ export function DateRangeField({
   placeholder: string;
   minimumDate?: Date | null;
   clearable?: boolean;
+  minNights?: number;
+  firstPrompt?: string;
 }) {
   useScheme();
   const [open, setOpen] = useState(false);
@@ -87,6 +92,7 @@ export function DateRangeField({
       setDraftEnd(null);
       return;
     }
+    if (nightsBetween(draftStart, day) < minNights) return;
     setDraftEnd(day);
   }
 
@@ -96,7 +102,7 @@ export function DateRangeField({
 
   const nights = nightsBetween(draftStart, draftEnd);
   const summary = !draftStart
-    ? 'Tap the day the trip starts'
+    ? firstPrompt
     : !draftEnd
       ? `${short(draftStart)} → tap the last day`
       : `${short(draftStart)} → ${short(draftEnd)} · ${nights} night${nights === 1 ? '' : 's'}`;
@@ -127,7 +133,7 @@ export function DateRangeField({
         footer={
           <Button
             label="Done"
-            disabled={!draftStart}
+            disabled={!draftStart || (minNights > 0 && !draftEnd)}
             onPress={() => {
               onChange(draftStart, draftEnd ?? null);
               setOpen(false);

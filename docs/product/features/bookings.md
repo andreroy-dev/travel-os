@@ -27,7 +27,7 @@
 
 ## Screens and components
 - `apps/mobile/app/bookings/[id].tsx` (detail; the kicker reads "Travel · Bus" for travel kinds; "Edit, change type, status or trip", "Delete booking", "Open original email").
-- `apps/mobile/app/new-booking.tsx` (add or edit, with the Type and "Travel by" pickers), `apps/mobile/app/trip-bookings.tsx` (per trip list), `apps/mobile/app/import-confirmation.tsx` (paste, PDF, screenshot import).
+- `apps/mobile/app/new-booking.tsx` (add or edit, with the Type and "Travel by" pickers and one Dates calendar: first tap the start, second tap the end; a one-day booking needs only the first tap), `apps/mobile/app/trip-bookings.tsx` (per trip list), `apps/mobile/app/import-confirmation.tsx` (paste, PDF, screenshot import).
 - `apps/mobile/components/FlightCard.tsx`, `StayCard.tsx`.
 
 ## API
@@ -65,4 +65,4 @@ n/a
 ## Related
 [Gmail inbox sync](gmail-inbox-sync.md), [Email forwarding](email-forwarding.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Activity feed](activity-feed.md), [Time zones](time-zones.md), [Wallet and documents](wallet-and-documents.md)
 
-*Last reviewed: 2026-12-07 against commit 84bbf30.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

@@ -123,6 +123,7 @@ function EditSpace({ id }: { id: string }) {
           setEnd(to);
         }}
         placeholder="Not decided yet"
+        firstPrompt="Tap the day the trip starts"
       />
       {!start ? (
         <View style={{ gap: 8 }}>
@@ -503,6 +504,7 @@ function Wizard() {
                   setEnd(to);
                 }}
                 placeholder={fromBookings?.from ? `Include ${bookedSpan(fromBookings)}` : 'Tap the first day, then the last'}
+                firstPrompt="Tap the day the trip starts"
                 clearable={false}
               />
             </>

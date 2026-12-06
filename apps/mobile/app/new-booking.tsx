@@ -1,7 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { DateField, isoDate } from '@/components/DateField';
+import { isoDate } from '@/components/DateField';
+import { DateRangeField } from '@/components/DateRangeField';
 import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
 import { Button, ErrorNote, Field, Screen } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -156,8 +157,17 @@ export default function NewBookingScreen() {
       ) : null}
       <Field label="Confirmation" value={reference} onChangeText={setReference} placeholder="ABC123" />
       <Field label="Location" value={location} onChangeText={setLocation} placeholder="LIS → CDG" />
-      <DateField label="Starts" value={starts} onChange={setStarts} placeholder="Choose a start date" />
-      <DateField label="Ends" value={ends} onChange={setEnds} placeholder="Choose an end date" />
+      <DateRangeField
+        label="Dates"
+        start={starts}
+        end={ends}
+        onChange={(from, to) => {
+          setStarts(from);
+          setEnds(to);
+        }}
+        placeholder="Choose the dates"
+        firstPrompt="Tap the day it starts"
+      />
       <Field label="Amount" value={amount} onChangeText={setAmount} placeholder="240" keyboardType="decimal-pad" />
       <CurrencyPicker value={currency} onChange={setCurrency} />
       {editing ? (
