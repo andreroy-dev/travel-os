@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { currentScheme } from '@/components/tokens';
 import { Muted, theme } from '@/components/ui';
 import { addDays } from '@/lib/dates';
-import type { ItineraryItem, StayCoverage } from '@/lib/types';
+import type { ItineraryItem, StayCoverage, TripStop } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -33,18 +33,24 @@ function monthsBetween(start: string, end: string): { y: number; m: number }[] {
   return out;
 }
 
-/** Month grid for a Travel Space: each night coloured by where you sleep, dots for plans. */
+function dayLabel(day: string) {
+  return `${Number(day.slice(8, 10))} ${monthNames[Number(day.slice(5, 7)) - 1].slice(0, 3)}`;
+}
+
+/** Month grid for a Travel Space: each night coloured by where you sleep, dots for plans, the cities above each month. */
 export function SpaceCalendar({
   start,
   end,
   items,
   coverage,
+  stops = [],
   onPickDay,
 }: {
   start: string;
   end: string;
   items: ItineraryItem[];
   coverage: StayCoverage | null;
+  stops?: TripStop[];
   onPickDay: (day: string) => void;
 }) {
   useScheme();
@@ -76,11 +82,19 @@ export function SpaceCalendar({
         const cells: (string | null)[] = [...Array(lead).fill(null)];
         for (let d = 0; d < length; d += 1) cells.push(addDays(first, d));
         while (cells.length % 7) cells.push(null);
+        const last = addDays(first, length - 1);
+        const cities = stops.filter((stop) => stop.arrive_on <= last && stop.leave_on > first);
+        const startsOn = new Map(stops.map((stop) => [stop.arrive_on, stop.name]));
         return (
           <View key={first} style={styles.month}>
             <Text style={styles.monthTitle}>
               {monthNames[m - 1]} {y}
             </Text>
+            {cities.length ? (
+              <Text style={styles.cities}>
+                {cities.map((stop) => `${stop.name} ${dayLabel(stop.arrive_on)}–${dayLabel(stop.leave_on)}`).join(' · ')}
+              </Text>
+            ) : null}
             <View style={styles.week}>
               {heads.map((head, index) => (
                 <Text key={`${head}-${index}`} style={styles.head}>
@@ -96,13 +110,20 @@ export function SpaceCalendar({
                   const status = day === end ? 'last' : nightStatus.get(day);
                   const colours = inTrip && status ? tone()[status] : null;
                   const count = plans.get(day) ?? 0;
+                  const arrives = inTrip ? startsOn.get(day) : undefined;
                   return (
                     <Pressable
                       key={day}
                       disabled={!inTrip}
                       onPress={() => onPickDay(day)}
+                      accessibilityLabel={arrives ? `${dayLabel(day)}, arrive in ${arrives}` : dayLabel(day)}
                       style={[styles.cell, colours && { backgroundColor: colours.bg }, !inTrip && styles.outside]}>
                       <Text style={[styles.dayNum, colours && { color: colours.fg }]}>{Number(day.slice(8, 10))}</Text>
+                      {arrives ? (
+                        <Text numberOfLines={1} style={[styles.arrive, colours && { color: colours.fg }]}>
+                          {arrives.slice(0, 3)}
+                        </Text>
+                      ) : null}
                       {count > 0 ? <View style={[styles.dot, colours && { backgroundColor: colours.fg }]} /> : null}
                     </Pressable>
                   );
@@ -112,7 +133,7 @@ export function SpaceCalendar({
           </View>
         );
       })}
-      <Muted>Tap a day to open it in the itinerary. A dot means something is planned that day.</Muted>
+      <Muted>Tap a day to open it in the itinerary. A dot means something is planned that day; a short city name marks the day you arrive there.</Muted>
     </View>
   );
 }
@@ -128,5 +149,7 @@ const styles = createStyles(() => ({
   cell: { flex: 1, aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   outside: { opacity: 0.35 },
   dayNum: { color: theme.ink, fontWeight: '600' },
+  cities: { color: theme.muted, fontSize: 13, marginBottom: 4 },
+  arrive: { color: theme.muted, fontSize: 9, fontWeight: '700', textTransform: 'uppercase' },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: theme.moss, marginTop: 2 },
 }));

@@ -4,7 +4,7 @@
 ## What it does (for users)
 - The itinerary lists everything on a trip in date order: bookings, stays you arranged yourself, journeys and simple plans. You can view it as a list, a calendar or on a map.
 - The hub tells you how many nights are sorted ("N of M nights sorted"). Each night with no stay shows as a gap: "I'm staying somewhere" (add your own stay), "Find a place to book" (provider search links) or "I've sorted this" (dismiss).
-- Each day of the itinerary shows the city you are in ("In Goa", "Goa → Mumbai" on a travel day, "Leaving Mumbai" on the last day) and the next city ahead, from the trip's booked and planned cities (see [Trip cities](trip-cities.md)).
+- Each day of the itinerary, and the sheet that opens when you tap an item, shows the city you are in ("In Goa", "Goa → Mumbai" on a travel day, "Leaving Mumbai" on the last day) and the next city ahead, from the trip's booked and planned cities (see [Trip cities](trip-cities.md)).
 - When you change city between two nights, the app asks how you are getting there ("Travel to Salzburg"). Moving to another hotel in the same city, or staying at your own place, never asks. You can add the travel or dismiss the question.
 - You can add a simple plan (a title and a day) to the trip without making a booking.
 - Dismissals are personal: dismissing a gap hides it for you only.
@@ -28,7 +28,7 @@
 
 ## Screens and components
 - `apps/mobile/app/spaces/[id].tsx`: summary line, gap cards, move cards ("Travel to {city}", "From {city}", Add travel, which opens the journey form with both cities filled in), the city on each itinerary row, the city line on each day (from `GET /travel-spaces/{id}/days`), the Cities card (`components/TripCitiesBar.tsx`) above the summary, remove buttons for your own stay, journey and plan, a departure-day note and the empty state "Nothing on the itinerary yet."
-- `apps/mobile/components/SpaceCalendar.tsx`: month grid with a dot for days with something planned, tap a day, nights coloured by status.
+- `apps/mobile/components/SpaceCalendar.tsx`: month grid with a dot for days with something planned, tap a day, nights coloured by status, each month's cities above the grid and a short city name on arrival days.
 - `apps/mobile/components/StaySearchSheet.tsx`: city field, "Search providers", disclosure text.
 - `apps/mobile/components/StayCard.tsx` and `apps/mobile/app/add-stay.tsx`: show and add an own stay, prefilled from a gap.
 
@@ -58,6 +58,7 @@ n/a. The 400-night limit is a constant in code.
 - `apps/api/tests/test_timezones.py`, `test_pending_bookings.py`, `test_booking_reviews.py`: itinerary dates and cancellation effects.
 
 ## History
+- PENDING 2026-12-07 City line in the item sheet; cities on the calendar.
 - 2403f9a 2026-12-07 City line on every day; planned city changes also ask how you get there.
 - b33cc9a 2026-12-07 Travel prompts only between different cities; city on itinerary rows.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
@@ -77,4 +78,4 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 2403f9a.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

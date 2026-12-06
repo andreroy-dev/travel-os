@@ -530,6 +530,7 @@ export default function SpaceDetailScreen() {
           end={space.end_date}
           items={items}
           coverage={coverage}
+          stops={dayPlan?.stops ?? []}
           onPickDay={(value) => {
             setDay(value);
             setTab('Itinerary');
@@ -548,6 +549,20 @@ export default function SpaceDetailScreen() {
       <Sheet visible={openItem != null} title={openItem?.title ?? ''} onClose={() => setOpenItem(null)}>
         {openItem ? (
           <View style={{ gap: 10 }}>
+            {(() => {
+              const where = openItem.starts_on ? cityByDate.get(openItem.starts_on) : undefined;
+              if (!where?.city) return null;
+              return (
+                <View style={styles.dayCity}>
+                  <Text style={styles.dayCityName}>
+                    {where.from_city ? `${where.from_city} → ${where.city}` : where.departure ? `Leaving ${where.city}` : `In ${where.city}`}
+                  </Text>
+                  {openItem.city && openItem.city !== where.city && openItem.city !== where.from_city ? (
+                    <Text style={styles.dayCityNext}>{`This plan is in ${openItem.city}`}</Text>
+                  ) : null}
+                </View>
+              );
+            })()}
             <Muted>
               {[
                 openItem.kind === 'accommodation' ? 'Check-in' : openItem.kind.replaceAll('_', ' '),
