@@ -16,7 +16,7 @@ from app.models.entities import User
 _PATTERN = re.compile(r"^[a-z][a-z0-9._]{2,29}$")
 RESERVED = {
     "admin", "administrator", "api", "app", "help", "me", "mod", "moderator", "null",
-    "owner", "root", "security", "settings", "staff", "support", "system", "travelos",
+    "owner", "root", "security", "settings", "staff", "support", "system", "travelos", "vyago",
     "travel_os", "travel.os", "undefined", "you",
 }
 

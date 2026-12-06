@@ -28,7 +28,7 @@ export default function YourDataScreen() {
         link.click();
         URL.revokeObjectURL(url);
       } else {
-        await Share.share({ title: 'Travel OS export', message: json });
+        await Share.share({ title: 'Vyago export', message: json });
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not export your data.');

@@ -15,7 +15,7 @@ export function loadGmail(token: string) {
  */
 export async function connectGmail(token: string): Promise<{ gmail: Integration; added: string | null }> {
   const before = await loadGmail(token).catch(() => null);
-  const returnTo = Linking.createURL('/gmail');
+  const returnTo = Linking.createURL('/gmail', { scheme: 'vyago' });
   const result = await api<{ authorization_url: string }>('/integrations/gmail/connect', {
     method: 'POST',
     token,

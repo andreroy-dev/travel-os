@@ -221,10 +221,10 @@ Fonts: bold system sans for titles (`serif` export kept but unused) and SpaceMon
 
 ## 9. Deep links and invite links
 
-- The URL scheme is `travelos` (`app.json`). Links made with `Linking.createURL(...)` are `exp://...` in Expo Go and `travelos://...` in a build.
+- The app registers two URL schemes (`app.json`): `vyago` and `travelos`. Invite and Gmail links pass `{ scheme: 'vyago' }` to `Linking.createURL(...)`, so they are `exp://...` in Expo Go and `vyago://...` in a build. `travelos://` stays registered so links from older builds still open.
 - An invite share message (from `/people/[id]`) contains the link `invite/<code>` and repeats the code. Opening the link goes to `/invite/[token]`. In Expo Go, tapping an `exp://` link opens it in Expo Go; if the recipient has no link handler, they can paste the code on `/join`, which replaces to `/invite/<code>`.
 - `/invite/[token]` shows a preview, then accepts. The preview says the joiner joins as a viewer (the owner sets the role later). Unknown (404) and used or expired (410) codes show friendly messages.
-- Gmail connect and sign-in return links use `Linking.createURL('/gmail')` and `travelos://auth-callback`.
+- Gmail connect returns to `Linking.createURL('/gmail', { scheme: 'vyago' })`. Google sign-in still returns to `travelos://auth-callback` until `vyago://**` is allowed in Supabase.
 - `scripts/dev-remote.sh` (repo root) starts the API on port 8002, publishes it through a Cloudflare quick tunnel, starts Metro with an Expo tunnel and sets `EXPO_PUBLIC_API_URL`, so Expo Go works on any network. It refuses to start with a weak JWT secret.
 
 ## 10. Offline and caching behaviour
@@ -255,9 +255,9 @@ Fonts: bold system sans for titles (`serif` export kept but unused) and SpaceMon
 
 `app.json`:
 
-- `name` Travel OS, `slug` travel-os, `version` 1.0.0, `orientation` portrait, `scheme` travelos, `userInterfaceStyle` light.
-- iOS: `bundleIdentifier` set, `supportsTablet` false, `usesAppleSignIn` true, `ITSAppUsesNonExemptEncryption` false.
-- Android: `package` set, `versionCode` 1, predictive back off. Permissions include storage and media read, `ACCESS_MEDIA_LOCATION`, coarse and fine location; `RECORD_AUDIO` is blocked.
+- `name` Vyago, `slug` travel-os, `version` 1.0.0, `orientation` portrait, `scheme` [`vyago`, `travelos`], `userInterfaceStyle` automatic.
+- iOS: `bundleIdentifier` `app.vyago`, `supportsTablet` false, `usesAppleSignIn` true, `ITSAppUsesNonExemptEncryption` false.
+- Android: `package` `app.vyago`, `versionCode` 1, predictive back off. Permissions include storage and media read, `ACCESS_MEDIA_LOCATION`, coarse and fine location; `RECORD_AUDIO` is blocked.
 - Plugins: `expo-router`, `expo-splash-screen` (background `#f3efe6`), `expo-apple-authentication`, `expo-secure-store`, `expo-status-bar`, `expo-web-browser`, `expo-media-library` (photo permission text, no save-photos permission, access media location, granular photo), `expo-location` (when-in-use text), `expo-sharing`, `expo-image-picker` (camera and photo text, microphone off), `expo-image`.
 - `experiments.typedRoutes` true. `runtimeVersion.policy` appVersion. `extra.eas.projectId` and `owner` are set. `updates.url` points at EAS Update.
 
@@ -305,4 +305,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-06 against commit 451fdbd.*
+*Last reviewed: 2026-12-06 against commit d26f11a + uncommitted.*

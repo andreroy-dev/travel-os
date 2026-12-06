@@ -275,10 +275,10 @@ def gmail_callback(
         return _gmail_page("Gmail was not connected", exc.detail)
     return_to = _app_return_url(read_return_to(state))
     if return_to:
-        return _gmail_page("Gmail is connected", "Returning to Travel OS.", return_to)
+        return _gmail_page("Gmail is connected", "Returning to Vyago.", return_to)
     return _gmail_page(
         "Gmail is connected",
-        "Close this window and return to Travel OS. Open a Travel Space, then sync bookings and itinerary.",
+        "Close this window and return to Vyago. Open a Travel Space, then sync bookings and itinerary.",
     )
 
 
@@ -321,7 +321,7 @@ def _app_return_url(value: str | None) -> str | None:
     if not value or len(value) > 500:
         return None
     parsed = urlparse(value)
-    if parsed.scheme not in {"exp", "exps", "travelos"} or parsed.username or parsed.password:
+    if parsed.scheme not in {"exp", "exps", "vyago", "travelos"} or parsed.username or parsed.password:
         return None
     return value
 
@@ -333,7 +333,7 @@ def _gmail_page(title: str, body: str, return_to: str | None = None) -> HTMLResp
     if return_to:
         href = html.escape(return_to, quote=True)
         target = json.dumps(return_to)
-        jump = f'<p><a href="{href}">Return to Travel OS</a></p><script>window.location.replace({target});</script>'
+        jump = f'<p><a href="{href}">Return to Vyago</a></p><script>window.location.replace({target});</script>'
     page = f"""<!doctype html>
 <html>
 <head>

@@ -2,7 +2,7 @@
 
 > The exact order of work from today's build to a public launch. Each step covers what to build, which APIs it uses, how to test it, and when it counts as done. When the last box in section 10 is ticked, the app is ready for the stores.
 
-**Last reviewed:** 2026-12-06 against commit d82d8c0
+**Last reviewed:** 2026-12-06 against commit d26f11a
 
 Related: [Launch plan](launch-plan.md) (journey, AI test plan, owner's key list), [Email forwarding](features/email-forwarding.md), [Gmail inbox sync](features/gmail-inbox-sync.md), [Onboarding](features/onboarding-and-travel-profile.md).
 
@@ -33,7 +33,7 @@ So the setup screen offers both: **"Set up on this phone"** and **"Faster on a c
 | # | Step | Details | Done when |
 |---|---|---|---|
 | 0.1 | Commit the pending work | Commit the launch-provider links (Discover), the onboarding redesign and the planning docs as separate commits. Keep `.claude/launch.json` and the database backup out. | `git status` shows only those two files |
-| 0.2 | Choose the name and IDs | Name **Vyago**, domain **vyago.app**. Check the App Store, Play Store and trademark search for the name. Change `app.json`: name, slug, scheme `vyago`, iOS bundle ID and Android package `app.vyago`. The ID cannot change after the first store upload. | `app.json` updated; a dev build opens with the new name |
+| 0.2 | Choose the name and IDs | Name **Vyago**, domain **vyago.app**. Check the App Store, Play Store and trademark search for the name. Change `app.json`: name, slug, scheme `vyago`, iOS bundle ID and Android package `app.vyago`. The ID cannot change after the first store upload. | `app.json` updated; a dev build opens with the new name. **Done 2026-12-06 (code):** name Vyago, scheme `vyago` (with `travelos` kept so old links and Google sign-in still work), IDs `app.vyago`. The EAS slug `travel-os` is kept because the project id is tied to it. Still open: store and trademark checks, a new dev build, and adding `vyago://**` to Supabase Redirect URLs. |
 | 0.3 | Buy the domain | Cloudflare Registrar, about $14 a year. Turn on DNSSEC. | Domain shows as active in Cloudflare |
 | 0.4 | Website | Static site in `apps/web/` with Home, Privacy, Terms, Support, Delete my data and `/setup` (the laptop setup page, step 2.6). Host on Cloudflare Pages. | `https://vyago.app` and `/privacy` load |
 | 0.5 | API domain | Point `api.vyago.app` (CNAME) at the Render service and add it as a custom domain in Render. Update `EXPO_PUBLIC_API_URL` and `GOOGLE_REDIRECT_URI`. | `https://api.vyago.app/api/v1/health` answers |
@@ -310,9 +310,9 @@ Run every section of `docs/TEST_SHEET.md` and the nine-step three-phone script i
 ## 10. Launch checklist
 
 **Phase 0: groundwork**
-- [ ] 0.1 Pending work committed
-- [ ] 0.2 Name checked; bundle ID and package `app.vyago` set
-- [ ] 0.3 `vyago.app` bought
+- [x] 0.1 Pending work committed
+- [x] 0.2 Bundle ID and package `app.vyago` set (2026-12-06). Store and trademark checks for the name are still to do by hand.
+- [x] 0.3 `vyago.app` bought (Cloudflare Registrar, 2026-12-06)
 - [ ] 0.4 Site live with privacy, terms, support and delete-data pages
 - [ ] 0.5 `api.vyago.app` serving the API
 - [ ] 0.6 Mail to `…@in.vyago.app` reaches `/emails/inbound`

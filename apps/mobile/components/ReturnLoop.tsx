@@ -101,7 +101,7 @@ export function ReturnLoop({ token, travelSpaceId, onChanged }: { token: string 
           <Text style={styles.title}>Did you book {p.option_title}?</Text>
           <Muted>{`You opened ${p.provider ?? 'the provider'} for ${p.slot_title} on ${p.space_title}.`}</Muted>
           {hint === p.option_id ? (
-            <Muted>Forward the confirmation email to your Travel OS address, or let the next Gmail sync pick it up. It will be matched here for you to confirm.</Muted>
+            <Muted>Forward the confirmation email to your Vyago address, or let the next Gmail sync pick it up. It will be matched here for you to confirm.</Muted>
           ) : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}>

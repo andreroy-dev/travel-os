@@ -338,7 +338,7 @@ export default function DiscoverScreen() {
       {visible.map((listing) => (
         <View key={listing.id} style={styles.card}>
           <Text style={styles.cardTitle}>{listing.name}</Text>
-          <Muted>{listing.category.replaceAll('_', ' ')} · Opens the provider. Travel OS does not make the booking.</Muted>
+          <Muted>{listing.category.replaceAll('_', ' ')} · Opens the provider. Vyago does not make the booking.</Muted>
           <Button label="Open on provider" tone="quiet" onPress={() => openListing(listing)} />
         </View>
       ))}

@@ -51,7 +51,7 @@ export async function uploadWalletFile(
       body,
     });
   } catch {
-    throw new ApiError(0, 'Could not reach Travel OS to upload that file. Check your connection and try again.');
+    throw new ApiError(0, 'Could not reach Vyago to upload that file. Check your connection and try again.');
   }
   const payload = await response.json().catch(() => null);
   if (!response.ok) {

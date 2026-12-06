@@ -323,7 +323,7 @@ export default function LivingScreen() {
       ) : null}
       {section === 'Services' ? (
         <View style={styles.block}>
-          <Muted>A service is a place you already use. Travel OS does not look any up.</Muted>
+          <Muted>A service is a place you already use. Vyago does not look any up.</Muted>
           {services.map((row) => (
             <Text key={row.id} style={styles.cardTitle}>{row.name}</Text>
           ))}

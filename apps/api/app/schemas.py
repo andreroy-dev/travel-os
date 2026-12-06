@@ -681,7 +681,7 @@ class SavedListingOut(BaseModel):
 
 class ListingOpenOut(BaseModel):
     url: str
-    disclosure: str = "This opens the provider. Travel OS does not make the booking."
+    disclosure: str = "This opens the provider. Vyago does not make the booking."
 
 
 class InventoryOut(BaseModel):

@@ -48,7 +48,7 @@ def trip_calendar(session: Session, space: TravelSpace, now: datetime | None = N
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Travel OS//Trip export//EN",
+        "PRODID:-//Vyago//Trip export//EN",
         "CALSCALE:GREGORIAN",
         f"X-WR-CALNAME:{_escape(space.title)}",
     ]

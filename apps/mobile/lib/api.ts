@@ -67,7 +67,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       body: options.body === undefined ? undefined : JSON.stringify(normalizeAmounts(options.body)),
     });
   } catch {
-    throw new ApiError(0, 'Travel OS is unreachable. Start the API and try again.');
+    throw new ApiError(0, 'Vyago is unreachable. Start the API and try again.');
   }
   if (response.status === 204) {
     return undefined as T;
@@ -96,7 +96,7 @@ export async function uploadDocument(
       body,
     });
   } catch {
-    throw new ApiError(0, 'Could not reach Travel OS to import that file. Check your connection and try again.');
+    throw new ApiError(0, 'Could not reach Vyago to import that file. Check your connection and try again.');
   }
   const payload = await response.json().catch(() => null);
   if (!response.ok) {

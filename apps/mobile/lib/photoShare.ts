@@ -83,7 +83,7 @@ async function shareOne(token: string, spaceId: string, asset: GalleryAsset): Pr
       body,
     });
   } catch {
-    throw new ApiError(0, 'Could not reach Travel OS. Check your connection and try again.');
+    throw new ApiError(0, 'Could not reach Vyago. Check your connection and try again.');
   }
   if (response.status === 409) return 'skipped';
   if (!response.ok) {

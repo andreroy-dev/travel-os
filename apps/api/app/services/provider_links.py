@@ -10,7 +10,7 @@ from urllib.parse import quote, urlencode
 
 from app.core.config import get_settings
 
-DISCLOSURE = "Opens the provider's site. Travel OS doesn't make the booking and doesn't see prices."
+DISCLOSURE = "Opens the provider's site. Vyago doesn't make the booking and doesn't see prices."
 
 
 def stay_search_links(city: str, check_in: date, check_out: date, guests: int = 1) -> list[dict]:

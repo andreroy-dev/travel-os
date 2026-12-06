@@ -189,7 +189,7 @@ def _sync_account(
     except _AccessRemoved as exc:
         integration.status = IntegrationStatus.error
         name = integration.external_account or "a Gmail account"
-        message = f"Travel OS lost access to {name}. Reconnect it in Profile → Gmail."
+        message = f"Vyago lost access to {name}. Reconnect it in Profile → Gmail."
         raise AppError(409, message) from exc
     if not integration.external_account:
         integration.external_account = _account_email(access_token)
@@ -405,7 +405,7 @@ def trip_search_query(start: date, end: date) -> str:
     """Ask Gmail for mail that mentions a date inside this trip.
 
     The wording can differ by provider. Gmail matches the date wherever it
-    sits in the message, then Travel OS reads that smaller set.
+    sits in the message, then Vyago reads that smaller set.
     """
     if end < start:
         start, end = end, start

@@ -55,7 +55,7 @@ export default function AppearanceScreen() {
 
   return (
     <Screen>
-      <Text style={styles.intro}>Choose how Travel OS looks on this phone.</Text>
+      <Text style={styles.intro}>Choose how Vyago looks on this phone.</Text>
       <ErrorNote message={error} />
       <View style={styles.previews}>
         {CHOICES.map((c) => (

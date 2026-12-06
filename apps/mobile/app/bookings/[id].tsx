@@ -60,7 +60,7 @@ export default function BookingDetailScreen() {
       'Delete this booking?',
       booking.source === 'gmail'
         ? 'It will be removed from your itinerary. This does not cancel it with the provider, and the next Gmail sync will import it again. To keep it out, edit it and set the status to Cancelled instead.'
-        : 'It will be removed from Travel OS and your itinerary. This does not cancel it with the provider and cannot be undone.',
+        : 'It will be removed from Vyago and your itinerary. This does not cancel it with the provider and cannot be undone.',
       'Delete',
     );
     if (!ok) return;

@@ -15,7 +15,7 @@
 - **Preview** (`GET /invites/{token}`, any signed-in user): returns trip title, who invited, the invitee name, the role and whether you are already a member.
 - **Accepting:** if you already belong to the trip nothing changes and your current role is returned. Otherwise a viewer member is added with `invited_by_id`, the trip becomes a group, a single-use link is marked used (`used_at`, `used_by_id`), the join is audited, and the owner (only) is notified: "choose what they can do on the People screen."
 - **Errors:** 404 if the code does not exist; 410 if expired or withdrawn; 410 if a single-use link was already used by someone else (the same person can reopen their own).
-- **Links on the phone:** `lib/invite.ts` builds the link with `Linking.createURL('invite/<code>')`. That gives `exp://` in Expo Go and `travelos://` in a built app (scheme `travelos` in `app.json`).
+- **Links on the phone:** `lib/invite.ts` builds the link with `Linking.createURL('invite/<code>', { scheme: 'vyago' })`. That gives `exp://` in Expo Go and `vyago://` in a built app. The share text says "join my trip on Vyago". `travelos://` links from older builds still open.
 - **Known gaps:**
   - `InviteOut.role` always says viewer.
   - The 14 day default is a constant (`INVITE_DAYS`) in `routes/slots.py`, not a setting.
@@ -43,7 +43,7 @@ All paths are prefixed with `/api/v1`.
 - Migrations: `f6c0e4a8b2d5` (invites, decision slots, options, votes), `e2a9c7f4b1d8` (invitee_name, single_use, used_at, used_by_id; the database server default for `single_use` is false, the model default is true).
 
 ## Settings
-n/a. `app.json` holds the app link scheme `travelos`.
+n/a. `app.json` holds the app link schemes `vyago` and `travelos`.
 
 ## Tests
 - `apps/api/tests/test_slots_votes.py`: `test_invite_accept_revoke_expire`, `test_personal_link_works_once_and_open_link_for_anyone`.
@@ -62,4 +62,4 @@ n/a. `app.json` holds the app link scheme `travelos`.
 - [Notifications and push](notifications-and-push.md)
 - [Activity feed](activity-feed.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-06 against commit d26f11a + uncommitted.*

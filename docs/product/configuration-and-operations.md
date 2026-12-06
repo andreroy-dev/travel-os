@@ -108,9 +108,9 @@ No secret is stored in GitHub. The API trusts the call only if the token's repos
 
 | Field | Value |
 |---|---|
-| Name, slug, scheme | "Travel OS", `travel-os`, `travelos` |
+| Name, slug, scheme | "Vyago", `travel-os` (kept: the EAS project id is tied to it), schemes `vyago` (first) and `travelos` (kept for old links and Google sign-in) |
 | Version | 1.0.0 (iOS build number 1, Android version code 1) |
-| iOS bundle id, Android package | `com.travelos.app` |
+| iOS bundle id, Android package | `app.vyago` (was `com.travelos.app` until 2026-12-06; builds made before then install as a separate app, and the new IDs need new EAS credentials and a new App Store Connect app) |
 | Sign in with Apple | enabled |
 | Plugins | expo-router, splash, apple-authentication, secure-store, web-browser, media-library, location, sharing, image-picker, image, expo-system-ui |
 | `userInterfaceStyle` | `automatic`: the app follows the phone's light or dark setting. `expo-system-ui` sets the root view background to match. Changing either needs a new build (or an Expo Go restart); system bar colours may not apply in Expo Go. |
@@ -300,7 +300,7 @@ The step-by-step guide to putting the app online. The shape is: the phone app (b
 - **Things to know.** Free Supabase projects pause after a week and have no backups, so move to Pro before real users. Keep the API and database in the same region (Render Virginia with Supabase us-east-1).
 - **Accounts you set up yourself.** Supabase (staging and production projects, each with a private `documents` bucket), Render (Blueprint from `render.yaml`), Expo and EAS, Apple Developer, Google Play (a new personal account needs a closed test with 12 testers for 14 days), a domain, and later the Google OAuth client, an OpenAI key and an inbound email provider.
 - **Where secrets live.** The Render environment, the Supabase dashboard and EAS credentials. `EXPO_PUBLIC_API_URL` lives in `eas.json` and is public.
-- **Current staging.** Render builds `main` and autodeploys from Virginia. The Supabase project is `travel-os-staging-us` in us-east-1 (an older Seoul project is unused). The Gmail callback must be set both in `GOOGLE_REDIRECT_URI` and in Google Cloud. Supabase Auth uses Site URL `travelos://` with a redirect URL of `travelos://**`; Google sign-in returns to `travelos://auth-callback`. Sign in with Apple needs the client ids `host.exp.Exponent` and `com.travelos.app`.
+- **Current staging.** Render builds `main` and autodeploys from Virginia. The Supabase project is `travel-os-staging-us` in us-east-1 (an older Seoul project is unused). The Gmail callback must be set both in `GOOGLE_REDIRECT_URI` and in Google Cloud. Supabase Auth uses Site URL `travelos://` with a redirect URL of `travelos://**`; Google sign-in returns to `travelos://auth-callback`; add `vyago://**` to the Redirect URLs before switching sign-in to `vyago://auth-callback`. Sign in with Apple needs the client ids `host.exp.Exponent` and `app.vyago` (`com.travelos.app` for older builds). The API accepts Gmail return links with the schemes `exp`, `exps`, `vyago` and `travelos`.
 - **The database URL.** Use the Supabase Session pooler string, because Render has no IPv6, and change the scheme to `postgresql+psycopg://`.
 - **Order of operations.** Supabase project and `alembic upgrade head`, create the bucket, deploy to Render, check health, set `EXPO_PUBLIC_API_URL` in `eas.json`, run `eas build --profile preview`, invite testers, then repeat for production.
 - **Done in code.** Storage uploads, refusing SQLite in production, dev login forced off in production, migrations on every deploy.
@@ -357,4 +357,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-06 against commit d5677a4.*
+*Last reviewed: 2026-12-06 against commit d26f11a + uncommitted.*

@@ -65,7 +65,7 @@ export default function ConnectedAccountsScreen() {
           />
         </Card>
       ) : null}
-      <Muted>Connect only accounts that are yours. Travel OS reads travel confirmations and nothing else, and you can disconnect any account here at any time.</Muted>
+      <Muted>Connect only accounts that are yours. Vyago reads travel confirmations and nothing else, and you can disconnect any account here at any time.</Muted>
     </Screen>
   );
 }

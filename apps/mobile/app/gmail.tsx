@@ -48,7 +48,7 @@ export default function GmailScreen() {
       } else if (latest.status === 'connected') {
         setNotice('No new account was added. To add another inbox, pick a different Google account on the next screen.');
       } else {
-        setNotice('Google did not finish connecting. Approve access, wait for the Travel OS page, then close it.');
+        setNotice('Google did not finish connecting. Approve access, wait for the Vyago page, then close it.');
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gmail could not be connected.');
@@ -61,7 +61,7 @@ export default function GmailScreen() {
     if (!token) return;
     const ok = await confirmAction(
       `Disconnect ${accountName(account.email)}?`,
-      'Travel OS stops reading this inbox. Bookings already saved from it stay where they are.',
+      'Vyago stops reading this inbox. Bookings already saved from it stay where they are.',
       'Disconnect',
     );
     if (!ok) return;
@@ -84,7 +84,7 @@ export default function GmailScreen() {
     <Screen onRefresh={load}>
       <Text style={styles.title}>Gmail</Text>
       <Muted>
-        Travel OS reads booking confirmations from these inboxes, read-only. Open a Travel Space and tap Sync Gmail to file bookings from every inbox below.
+        Vyago reads booking confirmations from these inboxes, read-only. Open a Travel Space and tap Sync Gmail to file bookings from every inbox below.
       </Muted>
       {gmail && accounts.length === 0 ? (
         <Card>

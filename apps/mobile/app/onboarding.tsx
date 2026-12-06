@@ -253,7 +253,7 @@ export default function OnboardingScreen() {
       <View style={[styles.root, { justifyContent: 'center', alignItems: 'center', gap: 16 }]}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
         <ActivityIndicator color={c.coral} size="large" />
-        <Text style={styles.title}>Setting up Travel OS</Text>
+        <Text style={styles.title}>Setting up Vyago</Text>
         <Text style={styles.sub}>Tuning Discover to the way you travel…</Text>
       </View>
     );
@@ -267,7 +267,7 @@ export default function OnboardingScreen() {
           <Animated.View entering={reduced ? FadeIn.duration(120) : FadeInRight.duration(320)} style={{ gap: 14 }}>
             <Text style={styles.eyebrow}>ALL DONE</Text>
             <Text style={styles.title}>You are set</Text>
-            <Text style={styles.sub}>Here is what Travel OS will use. Add stays, flights, pace and food needs any time from Profile.</Text>
+            <Text style={styles.sub}>Here is what Vyago will use. Add stays, flights, pace and food needs any time from Profile.</Text>
             <View style={styles.summary}>
               <SummaryRow k="Home" v={[prefs.home_city, countryOf('home_country')?.name].filter(Boolean).join(', ')} />
               <SummaryRow k="Travelling" v={[prefs.travelling_party && label(prefs.travelling_party), prefs.group_size ? `${prefs.group_size} people` : ''].filter(Boolean).join(' · ')} />
