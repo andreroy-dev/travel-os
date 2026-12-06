@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 18a3e07 (2026-12-06)
+**Logged through commit:** 338a58b (2026-12-06)
 
 **Pending (uncommitted):** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,8 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| pending | Website light and dark mode: a sun/moon toggle in the header of every page (`assets/theme.js`, loaded in `<head>` so there is no flash), choice saved in `localStorage` (`vyago-theme`), follows the system until the visitor picks one, circular View Transition from the button. Light palette matches the app. Mobile header fixes: beta button hidden, menu opens as one column. | `configuration-and-operations.md`, `architecture.md` |
+| (next) | Logged the light/dark mode commit hash. | `EDIT_LOG.md` |
+| 338a58b | Website light and dark mode: a sun/moon toggle in the header of every page (`assets/theme.js`, loaded in `<head>` so there is no flash), choice saved in `localStorage` (`vyago-theme`), follows the system until the visitor picks one, circular View Transition from the button. Light palette matches the app. Mobile header fixes: beta button hidden, menu opens as one column. | `configuration-and-operations.md`, `architecture.md` |
 | 18a3e07 | Website redesign: new home page with heavy motion (floating hero cards, kinetic marquee, counters, a pinned scroll story through bookings, group planning, wallet, shared costs and the trip map, a typing assistant demo with a working AI switch, feature bento, trust section, beta call to action), new `assets/home.css` and `assets/motion.js`, pill header and new footer on every inner page. CSP unchanged: no inline scripts or styles. | `configuration-and-operations.md`, `architecture.md`, `roadmap-to-launch.md` |
 | 24c07b6 | Website for vyago.app (roadmap 0.4) in `apps/web/`: Home, Privacy, Terms, Support, Delete my data, 404 and the laptop `/setup` page (fills in the forwarding address, code and filters from a one-time link once the 1.7 endpoints exist; text only via `textContent`, links only to Google), `_headers` with a strict CSP, `_redirects`, `robots.txt`; deployed as Cloudflare Workers static assets via `wrangler.jsonc` at the root. Google sign-in now returns to `vyago://auth-callback`. | `configuration-and-operations.md`, `architecture.md`, `roadmap-to-launch.md`, `mobile-app.md`, `features/sign-in-and-account.md`, `features/privacy-and-data.md` |
 | 9321e90 | Logged the Vyago rename commit hash. | `EDIT_LOG.md` |
