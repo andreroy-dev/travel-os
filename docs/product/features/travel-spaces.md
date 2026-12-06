@@ -71,7 +71,7 @@ n/a. No environment variables are specific to this feature.
 - `apps/api/tests/test_e2e_sanity.py` and `test_v1_connections.py`: end-to-end create, read and hub calls.
 
 ## History
-- PENDING 2026-12-07 Wizard asks about several countries and cities, lists cities instead of states, one-box date range; Route card replaced by per-day cities.
+- 2403f9a 2026-12-07 Wizard asks about several countries and cities, lists cities instead of states, one-box date range; Route card replaced by per-day cities.
 - b33cc9a 2026-12-07 Planning until the start date then Active; Domestic/International wizard step; trip cities and the Route card.
 - d27a666 2026-12-06 UI/UX plan build: hub shows six tiles plus a More sheet; one Leave trip action for members.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
@@ -96,4 +96,4 @@ n/a. No environment variables are specific to this feature.
 - [Trip suggestions](trip-suggestions.md)
 - [Map](map.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 2403f9a.*

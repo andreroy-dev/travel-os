@@ -203,7 +203,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 2403f9a.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 33 | `c3e7a9d1f4b2` trip city nights | 2026-12-07 | Adds nullable `nights` to trip_cities. |
 | 32 | `b8d4f2a6c3e7` trip cities | 2026-12-07 | Creates `trip_cities` and adds nullable `city` to itinerary_items. |

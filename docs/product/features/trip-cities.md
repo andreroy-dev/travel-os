@@ -63,7 +63,7 @@ n/a.
 
 ## History
 - b33cc9a 2026-12-07 Add trip cities, the Route card and city-based travel prompts.
-- PENDING 2026-12-07 Cities with nights, a city on every itinerary day, the Cities card and editor, multi-city and multi-country wizard questions, planner stops; Route card removed.
+- 2403f9a 2026-12-07 Cities with nights, a city on every itinerary day, the Cities card and editor, multi-city and multi-country wizard questions, planner stops; Route card removed.
 
 ## Related
 - [Travel Spaces](travel-spaces.md)
@@ -72,4 +72,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Journeys and stays](journeys-and-stays.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 2403f9a.*

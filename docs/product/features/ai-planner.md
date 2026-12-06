@@ -36,9 +36,9 @@ The `AI_*` and `OPENAI_API_KEY` settings, see [AI companion](ai-companion.md). L
 ## History
 - 0b16c83 2026-12-04 Planner brief and draft (PRD v4 A9).
 - 4d3d46f 2026-12-05 Provider queries use the destination country and home currency; live options are price-watched.
-- PENDING 2026-12-07 Brief carries the cities with nights; the draft saves them as the trip's city plan.
+- 2403f9a 2026-12-07 Brief carries the cities with nights; the draft saves them as the trip's city plan.
 
 ## Related
 [Decisions and voting](decisions-and-voting.md), [Trip cities](trip-cities.md), [Discover and providers](discover-and-providers.md), [AI companion](ai-companion.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 2403f9a.*
