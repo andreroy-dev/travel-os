@@ -292,7 +292,7 @@ If any of items 2 to 4 is wrong the app will not start, and the deploy log shows
 
 ### Runbook: website (vyago.app) on Cloudflare
 
-The public site is plain HTML, CSS and one script in `apps/web/`: Home, `/privacy/`, `/terms/`, `/support/`, `/delete-data/`, `/setup/` (the laptop setup page) and `404.html`. There is no build step. It is served as Cloudflare Workers static assets, configured by `wrangler.jsonc` at the repository root (Worker name `vyago`, assets directory `./apps/web`, 404 page on).
+The public site is plain HTML, CSS and two scripts in `apps/web/`: Home, `/privacy/`, `/terms/`, `/support/`, `/delete-data/`, `/setup/` (the laptop setup page) and `404.html`. There is no build step. It is served as Cloudflare Workers static assets, configured by `wrangler.jsonc` at the repository root (Worker name `vyago`, assets directory `./apps/web`, 404 page on).
 
 1. Cloudflare dashboard › Workers & Pages › Create › Import a repository, pick this repository. Name the project `vyago` (it must match `name` in `wrangler.jsonc`).
 2. Root directory: the repository root. Build command: empty. Deploy command: `npx wrangler deploy`. Non-production branch deploy command: `npx wrangler versions upload` (the default). Every push to `main` deploys.
@@ -303,6 +303,7 @@ The public site is plain HTML, CSS and one script in `apps/web/`: Home, `/privac
 Notes:
 - `apps/web/_headers` sets the security headers (a CSP that allows scripts only from the site and API calls only to the Render API, no framing, no referrer) and `no-store` on `/setup/`. `_redirects` maps a few common paths (`/delete-account`, `/help`, ...). `robots.txt` keeps `/setup/` out of search.
 - `/setup/?t=<token>` calls `GET /api/v1/forwarding/setup/public?t=` and links `filters.xml?t=` on the Render API (roadmap 1.7, not built yet). Until then, and for an expired link, the page shows the generic steps with a note. If the API's `CORS_ORIGINS` is narrowed from `*`, it must include `https://vyago.app`. If the API host changes, update `API` in `setup/setup.js` and `connect-src` in `_headers`.
+- Design and motion: `assets/style.css` holds the shared tokens, the floating pill header, footer and inner-page styles; `assets/home.css` holds the home page sections (hero with floating cards, kinetic marquee, numbers, a pinned scroll story with five app scenes, the assistant demo, feature bento, trust and the beta call to action). `assets/motion.js` (loaded on every page) does the scroll reveals, split-word headings, counters, the scroll progress bar, parallax, the story's scroll scrubbing, card tilt, magnetic buttons, the typing chat and the AI switch demo. Because the CSP allows scripts and styles only from the site, there are no inline scripts or `style=""` attributes: the script sets CSS custom properties through `element.style.setProperty`, and the CSS reads them. Everything respects `prefers-reduced-motion` (the story un-pins and every chapter shows) and `prefers-color-scheme`. The design takes its layout cues from a Framer template but all code and artwork are our own.
 - Preview locally with `python3 -m http.server 8090 --directory apps/web` (headers and redirects only apply on Cloudflare). `npx wrangler deploy --dry-run` from the repository root lists the files that would upload.
 - The privacy policy does not yet name the controller's legal name and postal address; add them before store submission.
 
@@ -373,4 +374,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-06 against commit 24c07b6.*
+*Last reviewed: 2026-12-06 against commit 6ecd54d (plus the uncommitted website redesign).*

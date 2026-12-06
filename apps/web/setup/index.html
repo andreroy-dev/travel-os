@@ -8,15 +8,19 @@
 <meta name="theme-color" content="#176B61">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/motion.js" defer></script>
 </head>
 <body>
+<div class="progress" aria-hidden="true"></div>
 <a class="skip" href="#main">Skip to content</a>
-<header class="site"><div class="wrap">
-<a class="brand" href="/">Vyago</a>
-<nav class="site" aria-label="Main"><ul><li><a href="/">Home</a></li><li><a href="/support/">Support</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></nav>
+<header class="site"><div class="nav-pill">
+<a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#176B61"/><path d="M19 21l13 24 13-24" fill="none" stroke="#FFFDF8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Vyago</a>
+<nav class="site" aria-label="Main"><ul><li><a href="/">Home</a></li><li><a href="/#features">Features</a></li><li><a href="/#privacy">Privacy</a></li><li><a href="/support/">Support</a></li></ul></nav>
+<a class="btn small nav-cta" href="/#beta"><span class="roll"><span>Join the beta</span><span aria-hidden="true">Join the beta</span></span></a>
+<button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"><span></span><span></span></button>
 </div></header>
 <main id="main"><div class="wrap">
-<h1>Send bookings to Vyago automatically</h1>
+<h1 class="split" data-split>Send bookings to Vyago automatically</h1>
 <p class="lead">Set up Gmail once on this computer and new booking confirmations arrive in Vyago by themselves. It takes about a minute.</p>
 
 <div class="note" id="status" role="status" aria-live="polite">
@@ -81,7 +85,9 @@
 <li><a href="/delete-data/">Delete my data</a></li>
 </ul>
 <p>Vyago · support@vyago.app</p>
-</div></footer>
+</div>
+<span class="footer-mark" aria-hidden="true">Vyago</span>
+</footer>
 <script src="/setup/setup.js" defer></script>
 </body>
 </html>

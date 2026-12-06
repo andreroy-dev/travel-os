@@ -4,35 +4,257 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vyago – your trips in one place</title>
-<meta name="description" content="Vyago keeps the trip you are planning, the stay you are living and the bookings you already have in one place.">
+<meta name="description" content="Vyago keeps the trip you are planning, the stay you are living and the bookings you already have in one place. Bookings file themselves, friends plan and split costs with you, and your travel papers stay private.">
 <meta name="theme-color" content="#176B61">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/home.css">
+<script src="/assets/motion.js" defer></script>
 </head>
-<body>
+<body class="home">
 <a class="skip" href="#main">Skip to content</a>
-<header class="site"><div class="wrap">
-<a class="brand" href="/">Vyago</a>
-<nav class="site" aria-label="Main"><ul><li><a href="/" aria-current="page">Home</a></li><li><a href="/support/">Support</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></nav>
+<div class="progress" aria-hidden="true"></div>
+<header class="site"><div class="nav-pill">
+<a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#176B61"/><path d="M19 21l13 24 13-24" fill="none" stroke="#FFFDF8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Vyago</a>
+<nav class="site" aria-label="Main"><ul><li><a href="/" aria-current="page">Home</a></li><li><a href="/#features">Features</a></li><li><a href="/#privacy">Privacy</a></li><li><a href="/support/">Support</a></li></ul></nav>
+<a class="btn small nav-cta" href="#beta"><span class="roll"><span>Join the beta</span><span aria-hidden="true">Join the beta</span></span></a>
+<button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"><span></span><span></span></button>
 </div></header>
-<main id="main"><div class="wrap">
-<section class="hero">
-<h1>Your trips, in one place.</h1>
-<p>Vyago keeps the trip you are planning, the stay you are living, and the records you already have together on your phone.</p>
-</section>
 
-<p class="lead">Vyago is in a private beta on iPhone and Android. Store links will appear here when it launches.</p>
+<main id="main" class="home-main">
 
-<div class="grid">
-<div class="card"><h3>Bookings come in by themselves</h3><p>Forward a confirmation email, or set up a Gmail filter once, and the booking is filed into the right trip.</p></div>
-<div class="card"><h3>Plan together</h3><p>Share a trip, suggest places and vote. Everyone sees the same plan.</p></div>
-<div class="card"><h3>A wallet for travel papers</h3><p>Keep passports, visas and tickets on your phone, with your own retention period and an access log.</p></div>
-<div class="card"><h3>You stay in charge of your data</h3><p>Turn the AI off, export everything, or delete your account from the app at any time. <a href="/privacy/">Read the privacy policy</a>.</p></div>
+<!-- HERO -->
+<section class="hero" aria-labelledby="hero-title">
+<div class="hero-bg" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="grid-lines"></span></div>
+<div class="hero-copy">
+<p class="eyebrow reveal"><span class="dot"></span>The calmer way to travel</p>
+<h1 id="hero-title" class="hero-title split" data-split>Every trip, <span class="serif">beautifully in one place.</span></h1>
+<p class="hero-sub reveal">Vyago keeps the trip you are planning, the stay you are living and the bookings you already have together on your phone. Bookings file themselves. Friends plan with you. Your papers stay yours.</p>
+<div class="hero-ctas reveal">
+<a class="btn magnetic" href="#beta"><span class="roll"><span>Join the beta</span><span aria-hidden="true">Join the beta</span></span><span class="arrow" aria-hidden="true">→</span></a>
+<a class="btn light magnetic" href="#features"><span class="roll"><span>See how it works</span><span aria-hidden="true">See how it works</span></span></a>
+</div>
 </div>
 
-<h2>Setting up forwarding on a computer?</h2>
+<div class="hero-stage" aria-hidden="true">
+<div class="phone hero-phone" data-tilt>
+<div class="screen">
+<div class="status"><span>9:41</span><span class="island"></span><span class="sig">●●● ▮</span></div>
+<div class="app-head"><div><small>Next trip</small><strong>Lisbon with friends</strong></div><span class="avatars"><i class="a1">M</i><i class="a2">J</i><i class="a3">S</i><i class="a4">+1</i></span></div>
+<div class="countdown"><div><small>Leaving in</small><b><span data-count="23">23</span> days</b></div><div class="date-chip">12 – 16 May</div></div>
+<div class="tl">
+<div class="tl-item"><span class="ic plane">✈</span><div><b>Flight to Lisbon</b><small>Fri · 08:40 · seat 14C</small></div><em class="tag">Filed</em></div>
+<div class="tl-item"><span class="ic bed">⌂</span><div><b>Casa do Bairro</b><small>Check-in 15:00 · 4 nights</small></div></div>
+<div class="tl-item"><span class="ic fork">✦</span><div><b>Dinner in Alfama</b><small>Voted 4 of 4</small></div><em class="tag sun">Plan</em></div>
+<div class="tl-item"><span class="ic tram">◉</span><div><b>Tram 28 at sunrise</b><small>Saturday · 07:10</small></div></div>
+</div>
+<div class="tabbar"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+</div>
+</div>
+
+<div class="float f-mail" data-depth="0.9"><span class="f-ic mail">✉</span><div><small>From your inbox · just now</small><b>Booking filed into Lisbon</b></div><span class="f-check">✓</span></div>
+<div class="float f-vote" data-depth="1.3"><small class="mono">GROUP VOTE</small><b>Sunset at the miradouro</b><div class="bar"><span></span></div><small>3 of 4 said yes</small></div>
+<div class="float f-owe" data-depth="0.6"><small class="mono">SHARED COSTS</small><b class="big">€<span data-count="42.5" data-decimals="2">42.50</span></b><small>You're owed · 4 people</small></div>
+<div class="float f-doc" data-depth="1.1"><span class="f-ic doc">▣</span><div><small>Wallet</small><b>Passport · private</b></div><span class="lock">🔒</span></div>
+</div>
+</section>
+
+<!-- KINETIC WORDS -->
+<section class="kinetic" aria-label="Plan, book, share, split, remember, go">
+<div class="kinetic-track" aria-hidden="true">
+<span>Plan</span><i>✦</i><span>Book</span><i>✦</i><span>Share</span><i>✦</i><span>Split</span><i>✦</i><span>Remember</span><i>✦</i><span>Go</span><i>✦</i>
+<span>Plan</span><i>✦</i><span>Book</span><i>✦</i><span>Share</span><i>✦</i><span>Split</span><i>✦</i><span>Remember</span><i>✦</i><span>Go</span><i>✦</i>
+</div>
+<div class="kinetic-track rev" aria-hidden="true">
+<span class="o">Flights</span><i>•</i><span class="o">Stays</span><i>•</i><span class="o">Trains</span><i>•</i><span class="o">Car hire</span><i>•</i><span class="o">Tours</span><i>•</i><span class="o">Visas</span><i>•</i><span class="o">Tickets</span><i>•</i>
+<span class="o">Flights</span><i>•</i><span class="o">Stays</span><i>•</i><span class="o">Trains</span><i>•</i><span class="o">Car hire</span><i>•</i><span class="o">Tours</span><i>•</i><span class="o">Visas</span><i>•</i><span class="o">Tickets</span><i>•</i>
+</div>
+</section>
+
+<!-- BY THE NUMBERS -->
+<section class="numbers" aria-labelledby="numbers-title">
+<div class="section-head">
+<p class="eyebrow reveal"><span class="dot"></span>Built around you</p>
+<h2 id="numbers-title" class="h2 split" data-split>Less admin. <span class="serif">More trip.</span></h2>
+<p class="reveal">Vyago does the filing, the sums and the remembering, so the people you travel with can get on with the good part.</p>
+</div>
+<div class="stat-grid">
+<article class="stat reveal" data-tilt><header><span class="live"><i></i>Inbox</span><span class="mono">01</span></header><b class="stat-n"><span data-count="1">1</span></b><h3>forward to file a booking</h3><p>Send a confirmation to your Vyago address and it lands in the right trip.</p></article>
+<article class="stat dark reveal" data-tilt><header><span class="live"><i></i>Privacy</span><span class="mono">02</span></header><b class="stat-n"><span data-count="0">0</span></b><h3>ads, and no data sold</h3><p>Your bookings, papers and plans are never the product.</p></article>
+<article class="stat reveal" data-tilt><header><span class="live"><i></i>Together</span><span class="mono">03</span></header><b class="stat-n"><span data-count="1">1</span> plan</b><h3>for the whole group</h3><p>Everyone sees the same bookings, ideas and costs.</p></article>
+<article class="stat clay reveal" data-tilt><header><span class="live"><i></i>Platforms</span><span class="mono">04</span></header><b class="stat-n"><span data-count="2">2</span></b><h3>phones: iPhone and Android</h3><p>Your trip follows you, and your friends, whatever they carry.</p></article>
+</div>
+</section>
+
+<!-- STICKY FEATURE STORY -->
+<section class="story" id="features" aria-labelledby="story-title">
+<div class="story-sticky">
+<div class="story-copy">
+<p class="eyebrow"><span class="dot"></span>How Vyago works</p>
+<h2 id="story-title" class="h2">One app for the <span class="serif">whole journey.</span></h2>
+<ol class="chapters">
+<li class="chapter on" data-chapter="0"><span class="ch-n mono">01</span><div><h3>Bookings come in by themselves</h3><p>Forward a confirmation email, or set up a Gmail filter once, and flights, stays and tickets are filed into the right trip.</p></div><span class="ch-bar"><i></i></span></li>
+<li class="chapter" data-chapter="1"><span class="ch-n mono">02</span><div><h3>Plan it together</h3><p>Share a trip, suggest places and vote. Everyone sees the same plan, and the favourites rise to the top.</p></div><span class="ch-bar"><i></i></span></li>
+<li class="chapter" data-chapter="2"><span class="ch-n mono">03</span><div><h3>A wallet for travel papers</h3><p>Passports, visas and tickets on your phone, kept for as long as you choose, with a log of every time one is opened or shared.</p></div><span class="ch-bar"><i></i></span></li>
+<li class="chapter" data-chapter="3"><span class="ch-n mono">04</span><div><h3>Split costs without the spreadsheet</h3><p>Log shared expenses, split them your way and see who owes whom. Personal spending stays personal.</p></div><span class="ch-bar"><i></i></span></li>
+<li class="chapter" data-chapter="4"><span class="ch-n mono">05</span><div><h3>Every place on one map</h3><p>Your stays, plans and saved places pinned on the trip map, with directions one tap away.</p></div><span class="ch-bar"><i></i></span></li>
+</ol>
+</div>
+
+<div class="story-stage" aria-hidden="true">
+<div class="halo"></div>
+<div class="phone story-phone">
+<div class="screen">
+<div class="status"><span>9:41</span><span class="island"></span><span class="sig">●●● ▮</span></div>
+
+<!-- 0: inbox -->
+<div class="scene s0 on">
+<div class="scene-title">Lisbon with friends</div>
+<div class="mail-card"><span class="f-ic mail">✉</span><div><small>Fwd: Your stay is confirmed</small><b>Casa do Bairro · 4 nights</b></div></div>
+<div class="filed"><span class="ic bed">⌂</span><div><b>Casa do Bairro</b><small>12 – 16 May · ref saved</small></div><span class="f-check">✓</span></div>
+<div class="ghost-row"><span class="ic plane">✈</span><div><b>Flight to Lisbon</b><small>Fri · 08:40</small></div></div>
+<div class="ghost-row"><span class="ic tram">◉</span><div><b>Train to Sintra</b><small>Sat · 10:15</small></div></div>
+<p class="scene-foot">Filed automatically from your inbox</p>
+</div>
+
+<!-- 1: votes -->
+<div class="scene s1">
+<div class="scene-title">Ideas · 4 travellers</div>
+<div class="vote"><div class="vote-top"><b>Sunset at the miradouro</b><span class="mono">4</span></div><div class="vbar"><i class="v1"></i></div></div>
+<div class="vote"><div class="vote-top"><b>Pastéis in Belém</b><span class="mono">3</span></div><div class="vbar"><i class="v2"></i></div></div>
+<div class="vote"><div class="vote-top"><b>Day trip to Sintra</b><span class="mono">3</span></div><div class="vbar"><i class="v3"></i></div></div>
+<div class="vote"><div class="vote-top"><b>Fado night</b><span class="mono">2</span></div><div class="vbar"><i class="v4"></i></div></div>
+<div class="suggest">+ Suggest a place</div>
+</div>
+
+<!-- 2: wallet -->
+<div class="scene s2">
+<div class="scene-title">Wallet</div>
+<div class="docs">
+<div class="docc d1"><small class="mono">PASSPORT</small><b>Valid for 6 more years</b><span class="chip"></span></div>
+<div class="docc d2"><small class="mono">E-VISA</small><b>Single entry</b><span class="chip"></span></div>
+<div class="docc d3"><small class="mono">BOARDING PASS</small><b>Seat 14C · Gate B12</b><span class="chip"></span></div>
+</div>
+<div class="access"><small class="mono">ACCESS LOG</small><div><i></i>Opened by you · today 09:12</div><div><i></i>Kept until you delete it</div></div>
+</div>
+
+<!-- 3: expenses -->
+<div class="scene s3">
+<div class="scene-title">Shared costs</div>
+<div class="owe"><div class="pie"></div><div><small>You're owed</small><b class="big">€<span class="owe-n">42.50</span></b></div></div>
+<div class="ledger">
+<div class="lrow"><span class="ic bed">⌂</span><div><b>Casa do Bairro</b><small>Split 4 ways</small></div><em>€480</em></div>
+<div class="lrow"><span class="ic fork">✦</span><div><b>Dinner in Alfama</b><small>You paid</small></div><em>€96</em></div>
+<div class="lrow"><span class="ic tram">◉</span><div><b>Tram passes</b><small>Split 4 ways</small></div><em>€26</em></div>
+</div>
+</div>
+
+<!-- 4: map -->
+<div class="scene s4">
+<div class="scene-title">Trip map</div>
+<div class="map">
+<svg viewBox="0 0 240 300" preserveAspectRatio="xMidYMid slice">
+<path class="river" d="M-10 250 C 60 230, 120 260, 250 210 L 250 320 L -10 320 Z"/>
+<path class="street" d="M20 40 L 220 90 M 40 0 L 90 300 M 150 0 L 120 300 M 0 150 L 240 170"/>
+<path class="route" d="M50 230 C 70 170, 140 190, 130 130 S 190 70, 180 50"/>
+</svg>
+<span class="pin p1"><i>⌂</i></span><span class="pin p2"><i>✦</i></span><span class="pin p3"><i>◉</i></span>
+<div class="map-card"><b>Miradouro · 12 min walk</b><small>Directions</small></div>
+</div>
+</div>
+
+<div class="tabbar"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- AI -->
+<section class="ai" aria-labelledby="ai-title">
+<div class="section-head">
+<p class="eyebrow reveal"><span class="dot"></span>Vyago assistant</p>
+<h2 id="ai-title" class="h2 split" data-split>A travel companion that <span class="serif">knows your trip.</span></h2>
+<p class="reveal">Ask about your bookings, get a plan for a rainy afternoon, or let the planner sketch your days. And if you'd rather not, switch it off: Vyago works from your saved records alone.</p>
+</div>
+<div class="ai-stage">
+<div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="phone ai-phone" aria-hidden="true">
+<div class="screen">
+<div class="status"><span>9:41</span><span class="island"></span><span class="sig">●●● ▮</span></div>
+<div class="ai-head"><span class="spark">✦</span><div><b>Vyago assistant</b><small class="ai-state">Looking at your trip…</small></div></div>
+<div class="chat">
+<div class="bubble me" data-type="When does my flight leave on Friday?"></div>
+<div class="bubble bot" data-type="08:40 from gate B12. Your seat is 14C, and check-in opens 24 hours before."></div>
+<div class="bubble me" data-type="Any ideas if it rains on Saturday?"></div>
+<div class="bubble bot" data-type="The tile museum in the morning, then lunch at the market hall. Both are about ten minutes from Casa do Bairro."></div>
+</div>
+<div class="ask">Ask anything about your trip…<span>↑</span></div>
+</div>
+</div>
+<div class="ai-chip c1 reveal"><small class="mono">YOU DECIDE</small><div class="toggle-row"><b>Use AI features</b><button class="switch on" type="button" aria-pressed="true" aria-label="Demo switch: AI features"><i></i></button></div><small class="toggle-note">On · only what a question needs is sent</small></div>
+<div class="ai-chip c2 reveal"><small class="mono">NEVER SHARED</small><b>Passport numbers, documents and card numbers stay out of every AI request.</b></div>
+<div class="ai-chip c3 reveal"><small class="mono">PLANNER</small><b>Sketch your days from what you like</b></div>
+</div>
+</section>
+
+<!-- BENTO -->
+<section class="bento-wrap" aria-labelledby="more-title">
+<div class="section-head">
+<p class="eyebrow reveal"><span class="dot"></span>And the rest</p>
+<h2 id="more-title" class="h2 split" data-split>Small things that make <span class="serif">a big trip easy.</span></h2>
+</div>
+<div class="bento">
+<article class="tile t-cal reveal" data-spot><div class="tile-art cal" aria-hidden="true"><div class="cal-grid"><i></i><i></i><i></i><i class="hl"></i><i class="hl"></i><i class="hl"></i><i class="hl"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><h3>Calendar export</h3><p>Download any trip as an .ics file for Apple Calendar, Google Calendar or Outlook.</p></article>
+<article class="tile t-mem reveal" data-spot><div class="tile-art mem" aria-hidden="true"><i class="ph1"></i><i class="ph2"></i><i class="ph3"></i></div><h3>Memories</h3><p>Keep the photos from each trip with the trip, not lost in your camera roll.</p></article>
+<article class="tile t-disc reveal" data-spot><div class="tile-art disc" aria-hidden="true"><span>Hotels</span><span>Food</span><span>Tours</span><span>Views</span><span>Museums</span></div><h3>Discover</h3><p>Ideas for places to stay, eat and see near where you'll be. Bookings happen on the provider's own site.</p></article>
+<article class="tile t-abroad reveal" data-spot><div class="tile-art abroad" aria-hidden="true"><b>Living abroad?</b><small>Day 214 in Berlin</small></div><h3>Living abroad</h3><p>Not just holidays: Vyago keeps the records of a longer stay in a new country together too.</p></article>
+<article class="tile t-inv reveal" data-spot><div class="tile-art inv" aria-hidden="true"><span class="a1">M</span><span class="a2">J</span><span class="a3">S</span><span class="plus">+</span></div><h3>Invite with a link</h3><p>Send one link and your friends are in the trip, seeing what you see.</p></article>
+<article class="tile t-dark reveal" data-spot><div class="tile-art darkmode" aria-hidden="true"><i class="sun-moon"></i></div><h3>Light and dark</h3><p>Follow your phone, or choose. Easy on the eyes on a night flight.</p></article>
+</div>
+</section>
+
+<!-- PRIVACY -->
+<section class="trust" id="privacy" aria-labelledby="trust-title">
+<div class="trust-inner">
+<div class="shield" aria-hidden="true">
+<svg viewBox="0 0 120 140"><path class="shield-path" d="M60 6 L108 24 V66 C108 98 88 122 60 134 C32 122 12 98 12 66 V24 Z"/><path class="shield-tick" d="M38 70 L54 86 L84 54"/></svg>
+</div>
+<div class="section-head left">
+<p class="eyebrow reveal"><span class="dot"></span>Your data, your call</p>
+<h2 id="trust-title" class="h2 split" data-split>Built for your papers, <span class="serif">not for ads.</span></h2>
+<p class="reveal">Vyago holds things that matter: passports, bookings, who you travel with. So we keep it simple. We don't sell your data and we don't show ads.</p>
+</div>
+<ul class="trust-list">
+<li class="reveal"><b>Read-only Gmail</b><span>If you connect Gmail (beta), Vyago only reads it to find bookings. It never sends, changes or deletes mail.</span></li>
+<li class="reveal"><b>An access log</b><span>Every time a wallet document is opened or shared, it's written down where you can see it.</span></li>
+<li class="reveal"><b>You set how long</b><span>Choose how long each document is kept.</span></li>
+<li class="reveal"><b>AI off switch</b><span>Turn the assistant off and nothing is sent to an AI provider.</span></li>
+<li class="reveal"><b>Export everything</b><span>Download all your data as JSON from the app.</span></li>
+<li class="reveal"><b>Delete in the app</b><span>Delete your account and data yourself, any time.</span></li>
+</ul>
+<p class="trust-link reveal"><a href="/privacy/">Read the privacy policy</a> · <a href="/delete-data/">Delete my data</a></p>
+</div>
+</section>
+
+<!-- CTA -->
+<section class="cta" id="beta" aria-labelledby="cta-title">
+<div class="cta-card">
+<div class="cta-glow" aria-hidden="true"></div>
+<p class="eyebrow light reveal"><span class="dot"></span>Private beta</p>
+<h2 id="cta-title" class="h2 split" data-split>Your next trip, <span class="serif">already organised.</span></h2>
+<p class="reveal">Vyago is in a private beta on iPhone and Android. Store links will appear here when it launches. Want in early? Write to us and tell us where you're going.</p>
+<div class="hero-ctas reveal">
+<a class="btn moss-on magnetic" href="mailto:support@vyago.app?subject=Vyago%20beta"><span class="roll"><span>Ask to join the beta</span><span aria-hidden="true">Ask to join the beta</span></span><span class="arrow" aria-hidden="true">→</span></a>
+</div>
+<div class="setup-note reveal">
+<b>Setting up forwarding on a computer?</b>
 <p>Open <strong>Profile › Bring your bookings in automatically › Faster on a computer</strong> in the app. It gives you a link to <a href="/setup/">vyago.app/setup</a> that works for 30 minutes.</p>
-</div></main>
+</div>
+</div>
+</section>
+
+</main>
 <footer class="site"><div class="wrap">
 <ul>
 <li><a href="/privacy/">Privacy policy</a></li>
@@ -41,7 +263,8 @@
 <li><a href="/delete-data/">Delete my data</a></li>
 </ul>
 <p>Vyago · support@vyago.app</p>
-</div></footer>
-
+</div>
+<span class="footer-mark" aria-hidden="true">Vyago</span>
+</footer>
 </body>
 </html>
