@@ -10,8 +10,10 @@ from app.models.entities import (
     ItineraryStatus,
     Journey,
     Stay,
+    TravelSpace,
 )
 from app.services.timezones import local_date
+from app.services.trip_cities import city_label, sync_trip_cities
 
 _CATEGORY_KIND = {
     BookingCategory.flight: ItineraryKind.flight,
@@ -63,8 +65,13 @@ def sync_booking_itinerary(session: Session, booking: Booking) -> ItineraryItem 
     item.timezone = booking.timezone
     item.end_timezone = booking.end_timezone
     item.location_label = booking.location_label
+    item.city = city_label(booking)
     item.latitude = booking.latitude
     item.longitude = booking.longitude
+    if booking.travel_space_id is not None:
+        space = session.get(TravelSpace, booking.travel_space_id)
+        if space is not None:
+            sync_trip_cities(session, space)
     return item
 
 

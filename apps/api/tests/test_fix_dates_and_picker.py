@@ -23,7 +23,15 @@ def _booking(client, h, space, **kw):
     return r.json()
 
 
-def test_date_suggestion_from_bookings_then_applied():
+def test_booking_inside_trip_never_shrinks_it():
+    with TestClient(create_app()) as client:
+        h = _login(client, "fixd-c@travelos.test")
+        space = client.post(f"{API}/travel-spaces", json={"title": "Goa", "kind": "holiday", "start_date": "2027-12-09", "end_date": "2027-12-13"}, headers=h).json()["id"]
+        _booking(client, h, space, category="bus", starts_at="2027-12-09T16:00:00Z", ends_at="2027-12-10T02:30:00Z")
+        assert client.get(f"{API}/travel-spaces/{space}/date-suggestion", headers=h).json() == {"suggestion": None}
+
+
+def test_date_suggestion_extends_to_cover_bookings_then_applied():
     with TestClient(create_app()) as client:
         h = _login(client, "fixd-a@travelos.test")
         space = client.post(f"{API}/travel-spaces", json={"title": "Old", "kind": "holiday", "start_date": "2026-10-16", "end_date": "2026-10-17"}, headers=h).json()["id"]
@@ -32,9 +40,10 @@ def test_date_suggestion_from_bookings_then_applied():
         _booking(client, h, space, category="flight", starts_at="2027-02-28T08:00:00Z", ends_at="2027-02-28T12:00:00Z")
         _booking(client, h, space, starts_at="2030-01-01T10:00:00Z", ends_at="2030-01-02T10:00:00Z", status="cancelled")
         s = client.get(f"{API}/travel-spaces/{space}/date-suggestion", headers=h).json()
-        assert s["suggestion"]["start_date"] == "2027-02-28" and s["suggestion"]["end_date"] == "2027-03-04"
+        # Widened to cover the bookings, keeping the trip's own start: never shrunk.
+        assert s["suggestion"] == {"start_date": "2026-10-16", "end_date": "2027-03-04", "bookings": 2}
         assert s["current"]["start_date"] == "2026-10-16"
-        patched = client.patch(f"{API}/travel-spaces/{space}", json={"start_date": "2027-02-28", "end_date": "2027-03-04"}, headers=h)
+        patched = client.patch(f"{API}/travel-spaces/{space}", json={"start_date": "2026-10-16", "end_date": "2027-03-04"}, headers=h)
         assert patched.status_code == 200
         assert client.get(f"{API}/travel-spaces/{space}/date-suggestion", headers=h).json() == {"suggestion": None}
 

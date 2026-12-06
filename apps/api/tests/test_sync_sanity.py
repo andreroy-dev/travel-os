@@ -50,11 +50,20 @@ def test_upcoming_trip_covering_today_becomes_active():
 
 
 def test_traveller_choices_stay_put():
-    for status in (TravelSpaceStatus.planning, TravelSpaceStatus.completed):
-        space = _space(status, date(2026, 10, 16), date(2026, 10, 20))
-        assert roll_status(space, TODAY) is False and space.status == status
+    done = _space(TravelSpaceStatus.completed, date(2026, 10, 16), date(2026, 10, 20))
+    assert roll_status(done, TODAY) is False and done.status == TravelSpaceStatus.completed
+    paused = _space(TravelSpaceStatus.paused, TODAY - timedelta(days=1), TODAY + timedelta(days=3))
+    assert roll_status(paused, TODAY) is False and paused.status == TravelSpaceStatus.paused
     early = _space(TravelSpaceStatus.active, TODAY + timedelta(days=2), TODAY + timedelta(days=5))
     assert roll_status(early, TODAY) is False and early.status == TravelSpaceStatus.active
+
+
+def test_planning_trip_turns_active_on_day_one():
+    space = _space(TravelSpaceStatus.planning, TODAY + timedelta(days=7), TODAY + timedelta(days=12))
+    assert roll_status(space, TODAY) is False and space.status == TravelSpaceStatus.planning
+    assert roll_status(space, TODAY + timedelta(days=7)) is True and space.status == TravelSpaceStatus.active
+    undated = _space(TravelSpaceStatus.planning, None, None)
+    assert roll_status(undated, TODAY) is False
 
 
 def test_review_questions_flag_past_and_long_bookings():
@@ -100,7 +109,7 @@ def test_trip_from_past_booking_is_completed_and_long_span_ignored():
             assert space.status == TravelSpaceStatus.completed
             bad = _booking(s, user, today + timedelta(days=10), today + timedelta(days=176))
             trip = create_space_for(s, user.id, bad)
-            assert trip.status == TravelSpaceStatus.upcoming
+            assert trip.status == TravelSpaceStatus.planning
             assert trip.end_date == trip.start_date  # the 166-night end date is not trusted
             s.rollback()
 

@@ -21,6 +21,7 @@ from app.models.entities import (
     Stay,
     TravelSpace,
     TravelSpaceStatus,
+    TripCity,
 )
 from app.models.wallet import TravelDocument
 from app.schemas import (
@@ -40,6 +41,9 @@ from app.schemas import (
     TravelSpaceIn,
     TravelSpaceOut,
     TravelSpacePatch,
+    TripCityIn,
+    TripCityOut,
+    TripCityPatch,
 )
 from app.services import plans
 from app.services.catalog import find_or_create_destination
@@ -48,8 +52,9 @@ from app.services.dashboard_situation import booked_costs, build_situation
 from app.services.itinerary_sync import sync_journey_itinerary, sync_stay_itinerary
 from app.services.provider_links import DISCLOSURE, stay_search_links
 from app.services.space_merge import merge_spaces
-from app.services.space_status import roll_statuses, status_from_dates
+from app.services.space_status import roll_status, roll_statuses, status_from_dates
 from app.services.stay_coverage import compute_coverage
+from app.services.trip_cities import norm, sync_trip_cities
 from app.services.validation import ensure_date_order
 
 router = APIRouter()
@@ -154,20 +159,101 @@ def create_space(
     session.add(space)
     session.flush()
     session.add(TripMember(travel_space_id=space.id, user_id=user.id, role=Role.owner))
+    seen: set[str] = set()
+    for index, city in enumerate(payload.cities):
+        if norm(city.name) in seen:
+            continue
+        seen.add(norm(city.name))
+        session.add(_manual_city(space, city, index))
     session.commit()
     session.refresh(space)
     return _space_out(space)
 
 
-@router.get("/travel-spaces/{space_id}", response_model=TravelSpaceOut)
-def read_space(space_id: UUID, user: CurrentUser, session: DbSession) -> TravelSpaceOut:
+def _manual_city(space: TravelSpace, city: TripCityIn, position: int) -> TripCity:
+    ensure_date_order(city.arrive_on, city.leave_on)
+    return TripCity(
+        travel_space_id=space.id,
+        name=city.name.strip(),
+        country_code=city.country_code.upper() if city.country_code else None,
+        arrive_on=city.arrive_on,
+        leave_on=city.leave_on,
+        position=position,
+        source="manual",
+    )
+
+
+@router.get("/travel-spaces/{space_id}/cities", response_model=list[TripCityOut])
+def list_cities(space_id: UUID, user: CurrentUser, session: DbSession) -> list[TripCityOut]:
+    """The trip's route: cities from its bookings, plus ones the traveller plans to visit."""
     space = owned(session, TravelSpace, space_id, user.id)
+    cities = sync_trip_cities(session, space)
+    session.commit()
+    return [TripCityOut.model_validate(c) for c in cities]
+
+
+@router.post("/travel-spaces/{space_id}/cities", response_model=list[TripCityOut], status_code=201)
+def add_city(space_id: UUID, payload: TripCityIn, user: CurrentUser, session: DbSession) -> list[TripCityOut]:
+    space = owned(session, TravelSpace, space_id, user.id)
+    existing = sync_trip_cities(session, space)
+    if any(norm(c.name) == norm(payload.name) for c in existing):
+        raise AppError(409, f"{payload.name.strip()} is already on this trip.")
+    session.add(_manual_city(space, payload, len(existing)))
+    session.flush()
+    cities = sync_trip_cities(session, space)
+    session.commit()
+    return [TripCityOut.model_validate(c) for c in cities]
+
+
+def _owned_city(session, space: TravelSpace, city_id: UUID) -> TripCity:
+    city = session.get(TripCity, city_id)
+    if city is None or city.travel_space_id != space.id:
+        raise AppError(404, "City not found.")
+    if city.source == "booking":
+        raise AppError(409, "This city comes from a booking. Change or remove the booking instead.")
+    return city
+
+
+@router.patch("/travel-spaces/{space_id}/cities/{city_id}", response_model=list[TripCityOut])
+def update_city(
+    space_id: UUID, city_id: UUID, payload: TripCityPatch, user: CurrentUser, session: DbSession
+) -> list[TripCityOut]:
+    space = owned(session, TravelSpace, space_id, user.id)
+    city = _owned_city(session, space, city_id)
+    sent = payload.model_fields_set
+    if "name" in sent and payload.name:
+        city.name = payload.name.strip()
+    for name in ("arrive_on", "leave_on", "position"):
+        if name in sent and (name != "position" or payload.position is not None):
+            setattr(city, name, getattr(payload, name))
+    ensure_date_order(city.arrive_on, city.leave_on)
+    session.flush()
+    cities = sync_trip_cities(session, space)
+    session.commit()
+    return [TripCityOut.model_validate(c) for c in cities]
+
+
+@router.delete("/travel-spaces/{space_id}/cities/{city_id}", status_code=204)
+def delete_city(space_id: UUID, city_id: UUID, user: CurrentUser, session: DbSession) -> None:
+    space = owned(session, TravelSpace, space_id, user.id)
+    session.delete(_owned_city(session, space, city_id))
+    session.flush()
+    sync_trip_cities(session, space)
+    session.commit()
+
+
+@router.get("/travel-spaces/{space_id}", response_model=TravelSpaceOut)
+def read_space(space_id: UUID, user: CurrentUser, session: DbSession, today: Today) -> TravelSpaceOut:
+    space = owned(session, TravelSpace, space_id, user.id)
+    if roll_status(space, today):
+        session.commit()
+        session.refresh(space)
     return _space_out(space)
 
 
 @router.patch("/travel-spaces/{space_id}", response_model=TravelSpaceOut)
 def update_space(
-    space_id: UUID, payload: TravelSpacePatch, user: CurrentUser, session: DbSession
+    space_id: UUID, payload: TravelSpacePatch, user: CurrentUser, session: DbSession, today: Today
 ) -> TravelSpaceOut:
     space = owned(session, TravelSpace, space_id, user.id)
     sent = payload.model_fields_set
@@ -197,6 +283,9 @@ def update_space(
                 session, payload.destination_name, payload.country_code
             )
             space.destination_id = destination.id if destination else None
+    if "status" not in sent:
+        # New dates can start or finish a trip: Planning until day one, then Active.
+        roll_status(space, today)
     session.commit()
     session.refresh(space)
     return _space_out(space)
@@ -238,12 +327,15 @@ def restore_space(space_id: UUID, user: CurrentUser, session: DbSession, today: 
 
 @router.get("/travel-spaces/{space_id}/date-suggestion")
 def date_suggestion(space_id: UUID, user: CurrentUser, session: DbSession) -> dict:
-    """One-tap fix for old or wrong trip dates: the span of the trip's live bookings, when it differs.
+    """Offer to stretch the trip when a live booking falls outside its dates.
 
-    Returns `{"suggestion": null}` when the dates already match or there is nothing to go on.
-    Apply it with `PATCH /travel-spaces/{id}` (start_date, end_date).
+    A booking never shrinks a trip: the trip can be longer than its bookings. The suggestion is
+    the trip's dates widened just enough to cover every live booking, or null when they all fit
+    (or the trip has no dates to compare). Apply it with `PATCH /travel-spaces/{id}`.
     """
     space = owned(session, TravelSpace, space_id, user.id)
+    if space.start_date is None or space.end_date is None:
+        return {"suggestion": None}
     starts, ends = [], []
     for b in session.scalars(select(Booking).where(Booking.travel_space_id == space.id)).all():
         if b.status.value == "cancelled" or b.starts_at is None:
@@ -252,15 +344,13 @@ def date_suggestion(space_id: UUID, user: CurrentUser, session: DbSession) -> di
         ends.append((b.ends_at or b.starts_at).date())
     if not starts:
         return {"suggestion": None}
-    start, end = min(starts), max(ends)
-    if (space.start_date, space.end_date) == (start, end):
+    outside = sum(1 for s, e in zip(starts, ends, strict=True) if s < space.start_date or e > space.end_date)
+    if not outside:
         return {"suggestion": None}
+    start, end = min(space.start_date, *starts), max(space.end_date, *ends)
     return {
-        "suggestion": {"start_date": start.isoformat(), "end_date": end.isoformat(), "bookings": len(starts)},
-        "current": {
-            "start_date": space.start_date.isoformat() if space.start_date else None,
-            "end_date": space.end_date.isoformat() if space.end_date else None,
-        },
+        "suggestion": {"start_date": start.isoformat(), "end_date": end.isoformat(), "bookings": outside},
+        "current": {"start_date": space.start_date.isoformat(), "end_date": space.end_date.isoformat()},
     }
 
 

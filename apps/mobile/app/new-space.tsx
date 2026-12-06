@@ -5,8 +5,13 @@ import { Pressable, Share, Text, View } from 'react-native';
 import { DateField, dateFromIso, isoDate } from '@/components/DateField';
 import { TripSuggestions } from '@/components/TripSuggestions';
 import { CurrencyPicker } from '@/components/Pickers';
+import { PickerField, SearchPicker, type PickItem } from '@/components/SearchPicker';
 import { Button, Card, ErrorNote, Field, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { prettyDay } from '@/lib/dates';
+import { citiesOf } from '@/lib/places';
+import { ALL_COUNTRIES, countryName, regionsOf } from '@/lib/regions';
+import { success } from '@/lib/haptics';
 import { pushNotAskedYet } from '@/lib/push';
 import { inviteMessage } from '@/lib/invite';
 import { useSession } from '@/lib/session';
@@ -140,33 +145,46 @@ const START_OPTIONS: { key: StartMode; title: string; body: string }[] = [
   { key: 'both', title: 'A bit of both', body: 'Add what exists, then plan the rest. Booked and planned stay separate.' },
 ];
 
-const PLACES = [
-  { name: 'Spain', code: 'ES' },
-  { name: 'Portugal', code: 'PT' },
-  { name: 'Japan', code: 'JP' },
-  { name: 'Italy', code: 'IT' },
-];
+type Scope = 'domestic' | 'international';
+type Picking = 'region' | 'country' | 'city' | null;
 
 const STATUS_LABEL: Record<string, string> = { planning: 'Planning', upcoming: 'Upcoming', active: 'Active', completed: 'Completed' };
 
 const shortDay = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 
+const bookedSpan = (b: { from: string; to: string }) => (b.to && b.to !== b.from ? `${prettyDay(b.from)} → ${prettyDay(b.to)}` : prettyDay(b.from));
+
+type FromBookings = { ids: string[]; title: string; place: string; from: string; to: string; headline: string };
+
+/** "Yes, create it" on a trip suggestion opens this wizard with the bookings to file on the new trip. */
+function useFromBookings(): FromBookings | null {
+  const p = useLocalSearchParams<{ bookings?: string; title?: string; place?: string; booked_from?: string; booked_to?: string; headline?: string }>();
+  const ids = (p.bookings ?? '').split(',').filter(Boolean);
+  if (!ids.length) return null;
+  return { ids, title: p.title ?? '', place: p.place ?? '', from: p.booked_from ?? '', to: p.booked_to ?? p.booked_from ?? '', headline: p.headline ?? '' };
+}
+
 function Wizard() {
   useScheme();
   const { token } = useSession();
   const router = useRouter();
+  const fromBookings = useFromBookings();
   const [step, setStep] = useState(1);
-  const [mode, setMode] = useState<StartMode>('planning');
-  const [place, setPlace] = useState('');
+  const [mode, setMode] = useState<StartMode>(fromBookings ? 'booked' : 'planning');
+  const [place, setPlace] = useState(fromBookings?.place ?? '');
   const [code, setCode] = useState<string | null>(null);
+  const [home, setHome] = useState<string | null>(null);
+  const [scope, setScope] = useState<Scope>('international');
+  const [picking, setPicking] = useState<Picking>(null);
+  const [cities, setCities] = useState<string[]>([]);
   const [dateMode, setDateMode] = useState<DateMode>('fixed');
   const [start, setStart] = useState<Date | null>(null);
   const [end, setEnd] = useState<Date | null>(null);
   const [month, setMonth] = useState<string | null>(null);
   const [picked, setCurrency] = useState('');
   const [pickCurrency, setPickCurrency] = useState(false);
-  const [title, setTitle] = useState('');
-  const [titleEdited, setTitleEdited] = useState(false);
+  const [title, setTitle] = useState(fromBookings?.title ?? '');
+  const [titleEdited, setTitleEdited] = useState(!!fromBookings?.title);
   const [inviteName, setInviteName] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -174,6 +192,57 @@ function Wizard() {
 
   const fixedStart = dateMode === 'fixed' ? start : null;
   const fixedEnd = dateMode === 'fixed' ? end : null;
+
+  // Domestic or international is measured against the home country saved in onboarding.
+  useEffect(() => {
+    if (!token) return;
+    api<{ home_country: string | null }>('/preferences', { token })
+      .then((p) => {
+        const h = p.home_country?.toUpperCase() ?? null;
+        setHome(h);
+        const booked = fromBookings?.place?.trim().toLowerCase();
+        const atHome = !!h && (!booked || regionsOf(h).some((r) => r.toLowerCase() === booked) || citiesOf(h).some((c) => booked.includes(c.city.toLowerCase())));
+        if (atHome) {
+          setScope('domestic');
+          if (booked) setCode(h);
+        } else if (booked) {
+          const match = ALL_COUNTRIES.find((c) => c.name.toLowerCase() === booked);
+          if (match) setCode(match.code);
+        }
+      })
+      .catch(() => {});
+  }, [token, fromBookings?.place]);
+
+  const homeName = countryName(home);
+  const pickItems = useMemo((): PickItem[] => {
+    if (picking === 'region') return regionsOf(home).map((r) => ({ key: r, label: r }));
+    if (picking === 'country') return ALL_COUNTRIES.filter((c) => c.code !== home).map((c) => ({ key: c.code, label: c.name }));
+    if (picking === 'city') return citiesOf(code).filter((c) => !cities.includes(c.city)).map((c) => ({ key: c.city, label: c.city }));
+    return [];
+  }, [picking, home, code, cities]);
+
+  function choose(item: PickItem) {
+    const typed = item.key.startsWith('typed:');
+    if (picking === 'region') {
+      setPlace(item.label);
+      setCode(home);
+    } else if (picking === 'country') {
+      setPlace(item.label);
+      setCode(typed ? null : item.key);
+      setCities([]);
+    } else if (picking === 'city') {
+      setCities((c) => (c.includes(item.label) ? c : [...c, item.label]));
+    }
+    setPicking(null);
+  }
+
+  function switchScope(next: Scope) {
+    if (next === scope) return;
+    setScope(next);
+    setPlace('');
+    setCode(null);
+    setCities([]);
+  }
 
   // The server decides what the trip would start as, whether Schengen applies and the local currency.
   useEffect(() => {
@@ -204,7 +273,11 @@ function Wizard() {
     setError(null);
     if (step === 2) {
       if (!place.trim()) return setError('Choose where you are going.');
-      if (dateMode === 'fixed' && (!start || !end)) return setError('Pick both dates, or choose Flexible or Open-ended.');
+      if (dateMode === 'fixed' && (!start || !end)) return setError(fromBookings ? 'Pick the dates of the whole trip.' : 'Pick both dates, or choose Flexible or Open-ended.');
+      // The trip can be longer than the booking, but it has to include it.
+      if (fromBookings?.from && start && end && (isoDate(start) > fromBookings.from || isoDate(end) < fromBookings.to)) {
+        return setError(`The trip has to include the booking (${bookedSpan(fromBookings)}). Pick a start on or before ${prettyDay(fromBookings.from)} and an end on or after ${prettyDay(fromBookings.to)}.`);
+      }
       if (dateMode === 'flexible' && !month) return setError('Pick a month.');
     }
     setStep(step + 1);
@@ -223,6 +296,7 @@ function Wizard() {
           title: shownTitle.trim(),
           destination_name: place.trim(),
           country_code: code,
+          cities: cities.map((name) => ({ name, country_code: code })),
           start_date: fixedStart ? isoDate(fixedStart) : null,
           end_date: fixedEnd ? isoDate(fixedEnd) : null,
           approx_month: dateMode === 'flexible' ? month : null,
@@ -231,18 +305,26 @@ function Wizard() {
           is_group: inviteName !== null,
         },
       });
+      if (fromBookings) {
+        for (const id of fromBookings.ids) {
+          await api(`/bookings/${id}/add-to-itinerary`, { token, method: 'POST', body: { travel_space_id: space.id } });
+        }
+        success();
+      }
+      // From a suggestion, land on the new trip; otherwise go back to where the person started.
+      const leave = () => (fromBookings ? router.replace(`/spaces/${space.id}`) : router.back());
       if (inviteName !== null) {
         const invite = await api<{ token: string; invitee_name: string | null }>(`/travel-spaces/${space.id}/invites`, {
           token,
           method: 'POST',
           body: inviteName.trim() ? { invitee_name: inviteName.trim(), days: 7 } : { open: true, days: 7 },
         });
-        router.back();
+        leave();
         await Share.share({ message: inviteMessage(invite.token, invite.invitee_name) });
         if (await pushNotAskedYet()) router.push('/notify-prime' as never);
         return;
       }
-      router.back();
+      leave();
       if (await pushNotAskedYet()) router.push('/notify-prime' as never);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create the trip.');
@@ -268,6 +350,15 @@ function Wizard() {
         </View>
         <Text style={styles.stepText}>Step {step} of 3</Text>
       </View>
+      {fromBookings ? (
+        <Card>
+          <Text style={styles.optionTitle}>{fromBookings.headline || `${fromBookings.ids.length} booking${fromBookings.ids.length === 1 ? '' : 's'} to file`}</Text>
+          <Text style={styles.sub}>
+            {fromBookings.from ? `Booked ${bookedSpan(fromBookings)}. ` : ''}
+            {fromBookings.ids.length === 1 ? 'It goes' : 'They go'} on this trip when you create it. The trip can start earlier and end later.
+          </Text>
+        </Card>
+      ) : null}
 
       {step === 1 ? (
         <>
@@ -288,17 +379,53 @@ function Wizard() {
       {step === 2 ? (
         <>
           <Text style={styles.h1}>Where and when?</Text>
-          <Text style={styles.sub}>Dates decide whether it starts Upcoming, Active or Completed.</Text>
-          <Field label="Destination" value={place} onChangeText={(t) => { setPlace(t); setCode(PLACES.find((x) => x.name.toLowerCase() === t.trim().toLowerCase())?.code ?? null); }} placeholder="Spain" />
-          <View style={styles.pills}>
-            {PLACES.map((x) => (
-              <Pressable key={x.code} onPress={() => { setPlace(x.name); setCode(x.code); }} style={[styles.pill, place === x.name && styles.pillOn]}>
-                <Text style={[styles.pillText, place === x.name && styles.pillTextOn]}>{x.name}</Text>
+          <Text style={styles.sub}>It stays Planning until the first day, then turns Active.</Text>
+          <View style={styles.segment}>
+            {([['domestic', homeName ? `Within ${homeName}` : 'Domestic'], ['international', 'International']] as const).map(([k, label]) => (
+              <Pressable key={k} onPress={() => switchScope(k)} style={[styles.segItem, scope === k && styles.segOn]}>
+                <Text style={[styles.pillText, scope === k && styles.pillTextOn]}>{label}</Text>
               </Pressable>
             ))}
           </View>
+          {scope === 'domestic' && !home ? (
+            <Text style={styles.hint}>Add your home country in Profile to pick a state or region. You can still type one.</Text>
+          ) : null}
+          {scope === 'domestic' ? (
+            <PickerField
+              label={home && regionsOf(home).length ? 'State or region' : 'Where in the country'}
+              value={place}
+              placeholder={homeName ? `Choose a place in ${homeName}` : 'Choose a place'}
+              onPress={() => setPicking('region')}
+            />
+          ) : (
+            <PickerField label="Country" value={place} placeholder="Choose a country" onPress={() => setPicking('country')} />
+          )}
+          {place.trim() ? (
+            <>
+              <Text style={styles.label}>Cities you plan to visit (optional)</Text>
+              <View style={styles.pills}>
+                {cities.map((c) => (
+                  <Pressable key={c} onPress={() => setCities((all) => all.filter((x) => x !== c))} style={[styles.pill, styles.pillOn]} accessibilityLabel={`Remove ${c}`}>
+                    <Text style={[styles.pillText, styles.pillTextOn]}>{c} ✕</Text>
+                  </Pressable>
+                ))}
+                <Pressable onPress={() => setPicking('city')} style={styles.pill}>
+                  <Text style={styles.pillText}>+ Add a city</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.hint}>Cities from your bookings are added to the trip on their own.</Text>
+            </>
+          ) : null}
+          <SearchPicker
+            visible={picking !== null}
+            title={picking === 'region' ? (homeName ? `Where in ${homeName}?` : 'Where?') : picking === 'country' ? 'Choose a country' : 'Add a city'}
+            items={pickItems}
+            allowTyped
+            onPick={choose}
+            onClose={() => setPicking(null)}
+          />
           <View style={styles.segment}>
-            {([['fixed', 'Fixed dates'], ['flexible', 'Flexible'], ['open_ended', 'Open-ended']] as const).map(([k, label]) => (
+            {(fromBookings?.from ? ([['fixed', 'Trip dates']] as const) : ([['fixed', 'Fixed dates'], ['flexible', 'Flexible'], ['open_ended', 'Open-ended']] as const)).map(([k, label]) => (
               <Pressable key={k} onPress={() => setDateMode(k)} style={[styles.segItem, dateMode === k && styles.segOn]}>
                 <Text style={[styles.pillText, dateMode === k && styles.pillTextOn]}>{label}</Text>
               </Pressable>
@@ -306,8 +433,8 @@ function Wizard() {
           </View>
           {dateMode === 'fixed' ? (
             <>
-              <DateField label="From" value={start} onChange={setStart} placeholder="Start date" />
-              <DateField label="To" value={end} onChange={setEnd} placeholder="End date" minimumDate={start} />
+              <DateField label="From" value={start} onChange={setStart} placeholder={fromBookings?.from ? `On or before ${prettyDay(fromBookings.from)}` : 'Start date'} />
+              <DateField label="To" value={end} onChange={setEnd} placeholder={fromBookings?.to ? `On or after ${prettyDay(fromBookings.to)}` : 'End date'} minimumDate={start} />
             </>
           ) : null}
           {dateMode === 'flexible' ? (

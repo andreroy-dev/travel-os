@@ -11,14 +11,14 @@
 ## How it works
 **Choosing the mode** (`determine_dashboard` in `services/dashboard.py`). Archived trips are ignored. The "current" trip is picked by status rank: active, then paused, then upcoming, then planning; trips whose dates have started and not ended count as active. Then:
 - planning status: `planning`, headline "Planning <title>".
-- upcoming status with a start date in the future (or no start date): `upcoming`.
+- upcoming status with a start date in the future (or no start date): `upcoming`. Trips are no longer given this status (a future trip stays planning), so this mode only appears for an old row before its first roll.
 - paused: `paused`.
 - otherwise, if the trip is a long stay: `long_stay`, headline "Living in <place>"; else `short_holiday`, headline "Today in <place>".
 - With no current trip: if the most recently completed trip ended within 14 days (`POST_TRIP_DAYS`), mode is `post_trip` ("Back from <place>"); else `at_home`.
 
 A trip counts as a long stay when its kind is `long_stay`, `relocation` or `open_ended`, when it has no end date, or when it lasts more than 21 days (`SHORT_STAY_DAYS`).
 
-**Status rolling.** Before choosing, `roll_statuses` moves trips on by date: upcoming becomes active when the start date arrives, and upcoming or active becomes completed after the end date. Planning, paused, completed and archived trips never move on their own. An active trip never moves back to upcoming. Changes are saved on the dashboard request.
+**Status rolling.** Before choosing, `roll_statuses` (`services/space_status.py`) moves trips on by date: a planning or upcoming trip becomes active when its start date arrives (an upcoming trip whose start is still ahead becomes planning), and any of them becomes completed after the end date. Paused, completed and archived trips never move on their own. An active trip never moves back to planning. Changes are saved on the dashboard request.
 
 **Today's date.** The date comes from the `X-Timezone` request header (the phone's zone), then the user's saved time zone, then UTC (see [Time zones](time-zones.md)). Invalid zone names are ignored.
 
@@ -78,4 +78,4 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 
 **Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Since 2026-12-06 that banner shows only when AI features are on (`useAiEnabled()`). Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-06 against commit d27a666.*
+*Last reviewed: 2026-12-07 against commit (next).*

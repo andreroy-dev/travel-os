@@ -7,7 +7,6 @@ import { Button, ErrorNote, Field, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import { loadGmail } from '@/lib/gmail';
-import { success } from '@/lib/haptics';
 import type { TripSuggestion } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
@@ -35,7 +34,6 @@ export function TripSuggestions({
   const [note, setNote] = useState<string | null>(null);
   const [naming, setNaming] = useState<TripSuggestion | null>(null);
   const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -87,26 +85,23 @@ export function TripSuggestions({
     setError(null);
   }
 
-  async function create() {
-    if (!token || !naming || !name.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const filed = await api<{ travel_space_id: string }[]>('/trips/suggestions/accept', {
-        method: 'POST',
-        token,
-        body: { booking_ids: naming.booking_ids, title: name.trim() },
-      });
-      success();
-      setNaming(null);
-      await load();
-      onCreated?.();
-      if (filed[0]) router.replace(`/spaces/${filed[0].travel_space_id}`);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create the travel space.');
-    } finally {
-      setBusy(false);
-    }
+  // The name is all we ask here; the full new-trip form collects the rest (destination, the
+  // trip's own dates, currency, invites). The booking's dates are a floor, not the trip's length.
+  function next() {
+    if (!naming || !name.trim()) return;
+    const item = naming;
+    setNaming(null);
+    router.push({
+      pathname: '/new-space',
+      params: {
+        bookings: item.booking_ids.join(','),
+        title: name.trim(),
+        place: item.destination ?? '',
+        booked_from: item.start_date ?? '',
+        booked_to: item.end_date ?? '',
+        headline: item.headline,
+      },
+    });
   }
 
   if (!withSync && items.length === 0) return null;
@@ -135,11 +130,11 @@ export function TripSuggestions({
       ))}
       <Sheet visible={naming !== null} title="Name your trip" onClose={() => setNaming(null)}>
         <Text style={styles.meta}>
-          {naming?.headline}. Everything else — dates, bookings, itinerary — is filled in for you.
+          {naming?.headline}. Next, set where and when the whole trip is. It can run longer than the booking.
         </Text>
         <Field label="Trip name" value={name} onChangeText={setName} placeholder="Vienna with Sam" />
         <ErrorNote message={error} />
-        <Button label="Create travel space" onPress={() => void create()} busy={busy} />
+        <Button label="Continue" onPress={next} />
       </Sheet>
     </View>
   );

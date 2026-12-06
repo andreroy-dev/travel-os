@@ -12,9 +12,9 @@ type Suggestion = {
 };
 
 /**
- * One-tap fix for old or wrong trip dates. The dates come from the trip's own live bookings
- * (earliest start to latest end). Shown only to the owner and only when they differ; nothing
- * changes until the person taps.
+ * Shown when a live booking falls outside the trip's dates: offers to stretch the trip just
+ * enough to cover it. A booking never shrinks a trip (the trip can be longer than its bookings).
+ * Owner only; nothing changes until the person taps.
  */
 export function FixDates({ token, spaceId, version, onFixed }: { token: string | null; spaceId: string; version: string; onFixed: () => void }) {
   useScheme();
@@ -32,7 +32,7 @@ export function FixDates({ token, spaceId, version, onFixed }: { token: string |
   const s = data?.suggestion;
   if (!s) return null;
   const cur = data?.current;
-  const was = cur?.start_date ? `${prettyDay(cur.start_date)}${cur.end_date ? ` → ${prettyDay(cur.end_date)}` : ''}` : 'no dates';
+  const was = cur?.start_date && cur.end_date ? `${prettyDay(cur.start_date)} → ${prettyDay(cur.end_date)}` : 'no dates';
 
   async function apply() {
     if (!s) return;
@@ -51,12 +51,10 @@ export function FixDates({ token, spaceId, version, onFixed }: { token: string |
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Trip dates look off</Text>
-      <Muted>
-        {`Your ${s.bookings === 1 ? 'booking runs' : `${s.bookings} bookings run`} ${prettyDay(s.start_date)} → ${prettyDay(s.end_date)}, but the trip says ${was}.`}
-      </Muted>
+      <Text style={styles.title}>{s.bookings === 1 ? 'A booking falls outside this trip' : `${s.bookings} bookings fall outside this trip`}</Text>
+      <Muted>{`The trip runs ${was}. Stretch it to ${prettyDay(s.start_date)} → ${prettyDay(s.end_date)} so everything fits?`}</Muted>
       <ErrorNote message={error} />
-      <Button label={`Use ${prettyDay(s.start_date)} → ${prettyDay(s.end_date)}`} busy={busy} onPress={() => void apply()} />
+      <Button label={`Extend to ${prettyDay(s.start_date)} → ${prettyDay(s.end_date)}`} busy={busy} onPress={() => void apply()} />
     </View>
   );
 }

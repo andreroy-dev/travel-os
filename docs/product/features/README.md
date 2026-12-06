@@ -37,6 +37,7 @@ One page per feature. Copy an existing page for the template (summary, What it d
 | [Premium and costs](premium-and-costs.md) | Free and premium plans with server-enforced limits, a Plan and usage screen and an owner-only cost view. |
 | [Privacy and Data](privacy-and-data.md) | One place to switch AI off, see who opened or shared your documents, manage connected accounts, set retention, and export or delete everything. |
 | [Trip Members and Roles](trip-members-and-roles.md) | Share a trip with friends and family and decide, person by person, who can look, who can suggest and who can change things. |
+| [Trip cities](trip-cities.md) | The towns a trip visits, in order, worked out from its bookings, with planned stops you add yourself. |
 | [Trip suggestions](trip-suggestions.md) | The app notices bookings that belong together and offers to create a trip for them. |
 | [Usernames](usernames.md) | Pick a short handle so friends can find and add you. |
 | [Visa Day Tracking](visa-day-tracking.md) | Count the days you have stayed against a limit you choose, such as the Schengen 90/180 rule or a fixed visa allowance. |

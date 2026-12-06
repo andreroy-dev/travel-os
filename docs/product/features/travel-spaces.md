@@ -7,17 +7,20 @@
 - If you do not know the dates yet, pick an approximate month ("Still planning? Pick a month").
 - The trip hub shows a hero line ("In 12 days", "Day 3 of 10", "Around March", "No dates yet"), quick actions (Add booking, Import) and at most six tiles for the main areas of the trip (Money is always first: the shared ledger on a group trip, the spending overview on a solo trip; Plan with AI is hidden when AI is off). The other areas sit behind "More", which opens a "More for this trip" sheet. The "..." menu holds edit, merge, archive and restore for the owner, and a single "Leave trip" for other members.
 - Trips can be archived (hidden from the list, nothing deleted) and restored later. Two trips can be merged into one.
-- The trip status (planning, upcoming, active, completed) follows the dates on its own.
+- The trip status follows the dates on its own: Planning until the first day of the trip, Active from that day, Completed after the last.
+- The trip page has a Route card listing the cities the trip visits, in order. Cities come from bookings by themselves; you can add the ones you plan to visit.
 
 ## How it works
-- **Kinds:** holiday, long_stay, relocation, open_ended, business, other. **Statuses:** planning, upcoming, active, paused, completed, archived.
-- **Status from dates** (`services/space_status.py`): no start date gives planning; start after today gives upcoming; end before today gives completed; otherwise active. The list call rolls statuses forward and saves any change. Only upcoming and active trips are rolled; planning, paused, completed and archived are never changed automatically, and an active trip never goes back to upcoming.
+- **Kinds:** holiday, long_stay, relocation, open_ended, business, other. **Statuses:** planning, active, paused, completed, archived (`upcoming` still exists in the enum for older rows but is no longer produced).
+- **Status from dates** (`services/space_status.py`): no start date or a start after today gives planning; end before today gives completed; otherwise active. Reads roll statuses forward and save any change. Planning, upcoming and active trips are rolled (an old upcoming trip becomes planning or active); paused, completed and archived are never changed automatically, and an active trip never goes back to planning.
 - **Creating:** the creator becomes an owner `TripMember`. The destination is found or created by name and country code. `approx_month` ("YYYY-MM") is only kept when there is no start date. Dates must be in order.
 - **Editing (PATCH):** needs editor role. `title`, `kind` and `status` cannot be set to null (422). Setting `is_group` to false on a trip with more than one member row fails with 409 "This trip already has other people on it."
 - **Archive and restore:** owner only. Archive sets status to archived and deletes nothing. `DELETE /travel-spaces/{id}` does the same as archive (204). Restore sets the status back from the dates.
 - **Merge:** the owner of both trips can bring one trip (`from_space_id`) into another. It moves the source owner's bookings, stays, journeys, itinerary items and conversations, and saved places (a saved place already at that location in the target is dropped). Target dates widen to cover both trips, the target takes the source destination if it has none, and the source is archived. Same trip on both sides gives 422.
 - **Permissions:** reads need viewer, writes need editor, owner-only actions are listed in the API table. A non-member gets 404; a member with too low a role gets 403.
-- **Fix dates:** `GET /travel-spaces/{id}/date-suggestion` (owner) returns the span of the trip's live bookings (earliest start to latest end, cancelled ignored) when it differs from the trip's dates, else `{suggestion: null}`. The trip page shows a "Trip dates look off" card (`FixDates.tsx`) with one button that applies it through `PATCH /travel-spaces/{id}`. Nothing changes until the tap; trips with no dated bookings get no card.
+- **Bookings outside the trip:** a booking never sets or shrinks a trip's dates; the trip can be longer than its bookings. `GET /travel-spaces/{id}/date-suggestion` (owner) returns a suggestion only when a live booking (cancelled ignored) starts before the trip or ends after it: the trip's dates widened just enough to cover every booking, with `bookings` = how many fall outside. Otherwise, or when the trip has no dates, `{suggestion: null}`. The trip page shows "A booking falls outside this trip" (`FixDates.tsx`) with an "Extend to …" button that applies it through `PATCH /travel-spaces/{id}`. Nothing changes until the tap.
+- **Cities (route):** see [Trip cities](trip-cities.md). The wizard can send `cities` on create; bookings add and update their own cities.
+- **Overnight travel nights** on the trip page use a neutral ⇢ icon, whatever the transport.
 - **Summary:** `GET /travel-spaces/{id}/summary` returns the live hub counts, plus a document count (documents in this trip or with no trip) and booked costs.
 - **Known gaps:**
   - Merge does not move members, decision slots, shared-ledger expenses or invites, and it is not written to the activity feed.
@@ -44,14 +47,17 @@ All paths are prefixed with `/api/v1`.
 | POST | `/travel-spaces/{id}/archive` | Archive (204) | Owner |
 | POST | `/travel-spaces/{id}/restore` | Restore an archived trip | Owner |
 | GET | `/travel-spaces/{id}/summary` | Hub counts, documents, booked costs | Viewer and above |
+| GET, POST | `/travel-spaces/{id}/cities` | The trip's cities in order; add a planned one (409 if already on the route) | Viewer / Editor |
+| PATCH, DELETE | `/travel-spaces/{id}/cities/{city_id}` | Edit or remove a planned city (409 for a booked one) | Editor and above |
 
 ## Data
 - Model `TravelSpace` (table `travel_spaces`): id, user_id (creator), title (200), kind, status, start_date, end_date, destination_id, summary, approx_month (String 7), ledger_currency (legacy, unused), is_group, created_at, updated_at.
+- `TripCity` (table `trip_cities`): the cities on the trip; see [Trip cities](trip-cities.md).
 - `TripMember` links people to a trip (see Trip members and roles). The creator is always treated as owner even without a member row.
-- Migrations in `apps/api/migrations/versions`: `c767c642008b` (initial), `a7d1f5b9c3e6` (approx_month), `e9c3b7a5d1f2` (is_group), `b8e2a6c4d0f7` (ledger_currency).
+- Migrations in `apps/api/migrations/versions`: `c767c642008b` (initial), `a7d1f5b9c3e6` (approx_month), `e9c3b7a5d1f2` (is_group), `b8e2a6c4d0f7` (ledger_currency), `b8d4f2a6c3e7` (trip_cities).
 
 ## New-trip wizard
-Creating a trip is three steps: how you are starting (booked, planning or both, stored as `start_mode`), where and when (destination, Fixed dates, Flexible month or Open-ended, and a trip currency that defaults to the destination's), then name it and optionally create a personal invite link. `GET /travel-spaces/preview` tells the screen what the trip will start as (Upcoming, Active or Completed from its dates, Planning without), the length in days, whether Schengen applies and the suggested currency (`services/countries.py`). The server applies the same rule on create. Editing a trip keeps the single form. Migration `c3d7e1f5a9b4`; tests in `apps/api/tests/test_trip_wizard.py`.
+Creating a trip is three steps: how you are starting (booked, planning or both, stored as `start_mode`), where and when (Domestic or International, worked out against your home country: Domestic opens a searchable list of your country's states and regions, International a searchable list of countries, both accepting a typed name; then Fixed dates, Flexible month or Open-ended, and a trip currency that defaults to the destination's; the picked region is posted as the first of `cities`), then name it and optionally create a personal invite link. `GET /travel-spaces/preview` tells the screen what the trip will start as (Planning before its start date or without dates, Active or Completed from its dates), the length in days, whether Schengen applies and the suggested currency (`services/countries.py`). The server applies the same rule on create. `start_mode` only changes the wording of the wizard's final summary; it does not change the trip's status, screens or any logic. Editing a trip keeps the single form. Migration `c3d7e1f5a9b4`; tests in `apps/api/tests/test_trip_wizard.py`.
 
 ## Settings
 n/a. No environment variables are specific to this feature.
@@ -59,9 +65,12 @@ n/a. No environment variables are specific to this feature.
 ## Tests
 - `apps/api/tests/test_trip_members.py`: access rules by role on trips.
 - `apps/api/tests/test_stay_coverage.py`: restoring an archived trip sets the status from the dates.
+- `apps/api/tests/test_trip_wizard.py` and `test_sync_sanity.py`: a future trip stays Planning and rolls to Active on its start date.
+- `apps/api/tests/test_trip_cities.py`: cities from bookings and the cities endpoints.
 - `apps/api/tests/test_e2e_sanity.py` and `test_v1_connections.py`: end-to-end create, read and hub calls.
 
 ## History
+- (next) 2026-12-07 Planning until the start date then Active; Domestic/International wizard step; trip cities and the Route card.
 - d27a666 2026-12-06 UI/UX plan build: hub shows six tiles plus a More sheet; one Leave trip action for members.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
@@ -75,6 +84,7 @@ n/a. No environment variables are specific to this feature.
 - 662e5b6 2026-12-02 Fix the 2 December test findings: sync sanity checks, expense splits, place on home, usernames and a cleaner profile.
 
 ## Related
+- [Trip cities](trip-cities.md)
 - [Itinerary and stay gaps](itinerary-and-stay-gaps.md)
 - [Journeys and stays](journeys-and-stays.md)
 - [Trip members and roles](trip-members-and-roles.md)
@@ -84,4 +94,4 @@ n/a. No environment variables are specific to this feature.
 - [Trip suggestions](trip-suggestions.md)
 - [Map](map.md)
 
-*Last reviewed: 2026-12-06 against commit d27a666.*
+*Last reviewed: 2026-12-07 against commit (next).*

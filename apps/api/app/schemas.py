@@ -187,6 +187,13 @@ class PreferenceOut(PreferenceIn):
         return bool(self.home_country and self.passport_nationality)
 
 
+class TripCityIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    country_code: str | None = Field(default=None, min_length=2, max_length=2)
+    arrive_on: date | None = None
+    leave_on: date | None = None
+
+
 class TravelSpaceIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     kind: TravelSpaceKind = TravelSpaceKind.holiday
@@ -200,6 +207,26 @@ class TravelSpaceIn(BaseModel):
     is_group: bool = False
     start_mode: Literal["booked", "planning", "both"] | None = None
     currency: str | None = Field(default=None, min_length=3, max_length=3)
+    cities: list[TripCityIn] = Field(default_factory=list, max_length=30)
+
+
+class TripCityPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    arrive_on: date | None = None
+    leave_on: date | None = None
+    position: int | None = Field(default=None, ge=0, le=100)
+
+
+class TripCityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    name: str
+    country_code: str | None
+    arrive_on: date | None
+    leave_on: date | None
+    position: int
+    source: str
+    booking_ids: list[str] | None = None
 
 
 class TravelSpacePatch(BaseModel):
@@ -421,6 +448,7 @@ class NightOut(BaseModel):
     stay_id: UUID | None = None
     night_index: int | None = None
     night_count: int | None = None
+    city: str | None = None
 
 
 class GapOut(BaseModel):
@@ -436,6 +464,8 @@ class MoveOut(BaseModel):
     from_title: str
     to_title: str
     has_transport: bool
+    from_city: str | None = None
+    to_city: str | None = None
 
 
 class StayCoverageOut(BaseModel):
@@ -464,6 +494,7 @@ class ItineraryOut(BaseModel):
     timezone: str | None
     end_timezone: str | None = None
     location_label: str | None
+    city: str | None = None
     latitude: float | None
     longitude: float | None
 

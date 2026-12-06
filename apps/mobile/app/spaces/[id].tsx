@@ -9,6 +9,7 @@ import { Sheet } from '@/components/Sheet';
 import { FixDates } from '@/components/FixDates';
 import { BookingReviews } from '@/components/BookingReviews';
 import { TripSuggestions } from '@/components/TripSuggestions';
+import { TripRoute } from '@/components/TripRoute';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
 import { SpaceHub, type SpaceSummary } from '@/components/SpaceHub';
 import { SpacePlaces } from '@/components/SpacePlaces';
@@ -257,7 +258,9 @@ export default function SpaceDetailScreen() {
   function addJourney(move?: StayMove) {
     router.push({
       pathname: '/add-journey',
-      params: move ? { spaceId: id, date: move.date, from: move.from_title, to: move.to_title } : { spaceId: id },
+      params: move
+        ? { spaceId: id, date: move.date, from: move.from_city ?? move.from_title, to: move.to_city ?? move.to_title }
+        : { spaceId: id },
     });
   }
 
@@ -293,6 +296,14 @@ export default function SpaceDetailScreen() {
         <SkeletonList count={2} />
       )}
       {space ? <FixDates token={token} spaceId={space.id} version={`${space.start_date}|${space.end_date}|${bookings.length}`} onFixed={() => void load()} /> : null}
+      {space ? (
+        <TripRoute
+          token={token}
+          spaceId={space.id}
+          countryCode={space.country_code}
+          version={`${bookings.map((b) => b.id).join(',')}|${items.length}`}
+        />
+      ) : null}
       <TripSuggestions token={token} reloadKey={suggestKey} />
       <View style={styles.segment}>
         {tabs.map((item) => (
@@ -372,8 +383,8 @@ export default function SpaceDetailScreen() {
                 </View>
                 {move && !move.has_transport ? (
                   <View style={styles.prompt}>
-                    <Text style={styles.itemTitle}>Travel to {move.to_title}</Text>
-                    <Muted>From {move.from_title}</Muted>
+                    <Text style={styles.itemTitle}>Travel to {move.to_city ?? move.to_title}</Text>
+                    <Muted>From {move.from_city ?? move.from_title}</Muted>
                     <View style={styles.promptActions}>
                       <Button label="Add travel" onPress={() => addJourney(move)} />
                       <Button label="I've sorted this" tone="quiet" onPress={() => dismissPrompt('move', move.date)} />
@@ -398,6 +409,7 @@ export default function SpaceDetailScreen() {
                       <Muted>
                         {item.kind === 'accommodation' ? 'Check-in' : item.kind.replaceAll('_', ' ')}
                         {item.location_label ? ` · ${item.location_label}` : ''}
+                        {item.city && !(item.location_label ?? '').toLowerCase().includes(item.city.toLowerCase()) ? ` · ${item.city}` : ''}
                       </Muted>
                       <View style={styles.tags}>
                         <View style={[styles.tag, item.booking_id ? styles.tagBooked : item.status === 'confirmed' ? styles.tagConfirmed : styles.tagPlanned]}>
@@ -580,7 +592,7 @@ function NightRow({ night, onOpen, onRemove }: { night: CoverageNight; onOpen: (
         : `Staying at ${night.title}`;
   return (
     <PressableScale onPress={night.status === 'own_stay' ? undefined : onOpen} style={styles.night}>
-      <Text style={styles.nightIcon}>{night.status === 'transit' ? '✈︎' : '☾'}</Text>
+      <Text style={styles.nightIcon}>{night.status === 'transit' ? '⇢' : '☾'}</Text>
       <View style={{ flex: 1 }}>
         <Text style={styles.nightTitle}>{label}</Text>
         <Muted>{night.status === 'own_stay' ? `Added by you${progress}` : `Tonight${progress}`}</Muted>

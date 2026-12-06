@@ -124,6 +124,8 @@ export type ItineraryItem = {
   kind: string;
   status: string;
   title: string;
+  /** The town this item takes place in, when known. */
+  city?: string | null;
   starts_on: string | null;
   ends_on: string | null;
   starts_at: string | null;
@@ -234,7 +236,27 @@ export type CoverageNight = {
 
 export type StayGap = { start: string; end: string; nights: number };
 
-export type StayMove = { date: string; from_title: string; to_title: string; has_transport: boolean };
+/** A change of hotel between two different cities; same-city hotel changes never produce one. */
+export type StayMove = {
+  date: string;
+  from_title: string;
+  to_title: string;
+  from_city?: string | null;
+  to_city?: string | null;
+  has_transport: boolean;
+};
+
+/** A town on the trip's route: from bookings ("booking") or added by the traveller ("manual"). */
+export type TripCity = {
+  id: string;
+  name: string;
+  country_code: string | null;
+  arrive_on: string | null;
+  leave_on: string | null;
+  position: number;
+  source: 'booking' | 'manual';
+  booking_ids: string[];
+};
 
 export type StayCoverage = {
   nights: CoverageNight[];

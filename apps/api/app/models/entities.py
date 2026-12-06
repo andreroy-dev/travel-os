@@ -518,8 +518,32 @@ class ItineraryItem(Base):
     timezone: Mapped[str | None] = mapped_column(String(64))
     end_timezone: Mapped[str | None] = mapped_column(String(64))
     location_label: Mapped[str | None] = mapped_column(String(240))
+    city: Mapped[str | None] = mapped_column(String(120))  # the town this item happens in, for grouping by city
     latitude: Mapped[float | None]
     longitude: Mapped[float | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TripCity(Base):
+    """A city on a trip's route, in visiting order.
+
+    Rows with source "booking" are rebuilt from the trip's bookings; "manual" rows
+    are ones the traveller added and are never touched by the rebuild.
+    """
+
+    __tablename__ = "trip_cities"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    travel_space_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("travel_spaces.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    country_code: Mapped[str | None] = mapped_column(String(2))
+    arrive_on: Mapped[date | None] = mapped_column(Date)
+    leave_on: Mapped[date | None] = mapped_column(Date)
+    position: Mapped[int] = mapped_column(default=0)
+    source: Mapped[str] = mapped_column(String(16), default="manual")
+    booking_ids: Mapped[list | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

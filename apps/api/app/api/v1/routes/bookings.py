@@ -23,6 +23,7 @@ from app.schemas import (
 from app.services.audit import record_audit
 from app.services.booking_details import field_catalog, rekind_details
 from app.services.itinerary_sync import sync_booking_itinerary
+from app.services.trip_cities import sync_trip_cities
 from app.services.pending import (
     clear_pending_notifications,
     dismiss,
@@ -298,5 +299,9 @@ def delete_booking(booking_id: UUID, user: CurrentUser, session: DbSession) -> N
         session, user.id, "booking", booking.id, "deleted",
         travel_space_id=booking.travel_space_id, summary=f"Deleted {booking.provider}",
     )
+    space = session.get(TravelSpace, booking.travel_space_id) if booking.travel_space_id else None
     session.delete(booking)
+    if space is not None:
+        session.flush()
+        sync_trip_cities(session, space)
     session.commit()

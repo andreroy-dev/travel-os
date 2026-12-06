@@ -25,7 +25,7 @@ def test_wizard_preview_and_create():
         )
         assert r.status_code == 200, r.text
         body = r.json()
-        assert body["status"] == "upcoming" and body["nights"] == 14 and body["days"] == 15
+        assert body["status"] == "planning" and body["nights"] == 14 and body["days"] == 15
         assert body["schengen"] is True and body["currency"] == "EUR"
         none = c.get("/api/v1/travel-spaces/preview", headers=h).json()
         assert none["status"] == "planning" and none["nights"] is None and none["schengen"] is False
@@ -53,7 +53,7 @@ def test_wizard_preview_and_create():
         )
         assert made.status_code == 201, made.text
         out = made.json()
-        assert out["status"] == "upcoming" and out["currency"] == "EUR"
+        assert out["status"] == "planning" and out["currency"] == "EUR"
         assert out["start_mode"] == "both" and out["date_mode"] == "fixed"
 
         flex = c.post("/api/v1/travel-spaces", json={"title": "Someday", "approx_month": "2027-05", "currency": "jpy"}, headers=h).json()

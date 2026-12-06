@@ -90,7 +90,7 @@ Trips ("travel spaces"), stays, journeys, destinations, saved places. Source: `r
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
 | GET | `/api/v1/travel-spaces` | List trips you own or joined. Rolls statuses forward by date. | Signed-in user | query `archived=false` (true lists only archived) | `TravelSpaceOut[]` |
-| POST | `/api/v1/travel-spaces` | Create a trip; you become owner. | Signed-in user | `TravelSpaceIn`: `title, kind = holiday, status = planning, start_date?, end_date?, destination_name?, country_code?, summary?, approx_month? (YYYY-MM), is_group = false, start_mode? (booked, planning, both), currency?` | `TravelSpaceOut` (201). A trip with a start date and the default status starts Upcoming, Active or Completed by its dates; currency defaults to the destination country's. |
+| POST | `/api/v1/travel-spaces` | Create a trip; you become owner. | Signed-in user | `TravelSpaceIn`: `title, kind = holiday, status = planning, start_date?, end_date?, destination_name?, country_code?, summary?, approx_month? (YYYY-MM), is_group = false, start_mode? (booked, planning, both), currency?, cities? ([{name, country_code?}])` | `TravelSpaceOut` (201). A trip with the default status starts Planning before its start date, then Active or Completed by its dates; `cities` become planned stops on the route; currency defaults to the destination country's. |
 | GET | `/api/v1/travel-spaces/preview` | What a new trip would start as, for the wizard. | Signed-in user | query `start_date?, end_date?, country_code?` | `{status, nights, days, schengen, currency}`; 422 if the end is before the start |
 | GET | `/api/v1/travel-spaces/{space_id}` | Read one trip. | Trip viewer | none | `TravelSpaceOut` |
 | PATCH | `/api/v1/travel-spaces/{space_id}` | Edit a trip. | Trip editor | `TravelSpacePatch` (same fields as create, all optional) | `TravelSpaceOut` (adds `start_mode`, `currency`, `date_mode` = fixed, flexible or open_ended) |
@@ -98,8 +98,12 @@ Trips ("travel spaces"), stays, journeys, destinations, saved places. Source: `r
 | DELETE | `/api/v1/travel-spaces/{space_id}` | Archive the trip (same handler as the archive route; nothing is deleted). | Trip owner | none | 204 |
 | POST | `/api/v1/travel-spaces/{space_id}/archive` | Archive the trip. | Trip owner | none | 204 |
 | POST | `/api/v1/travel-spaces/{space_id}/restore` | Restore an archived trip; status is recomputed from dates and today. | Trip owner | none | `TravelSpaceOut` |
-| GET | `/api/v1/travel-spaces/{space_id}/date-suggestion` | Trip dates taken from the live bookings, when they differ from the trip's. | Trip owner | none | `{suggestion: {start_date, end_date, bookings} or null, current}` |
-| GET | `/api/v1/travel-spaces/{space_id}/coverage` | Night-by-night stay coverage. | Trip viewer | none | `StayCoverageOut`: `nights[], gaps[], moves[], total_nights, covered_nights` |
+| GET | `/api/v1/travel-spaces/{space_id}/date-suggestion` | The trip's dates widened to cover its live bookings, only when a booking falls outside them (never shrinks). | Trip owner | none | `{suggestion: {start_date, end_date, bookings} or null, current}` |
+| GET | `/api/v1/travel-spaces/{space_id}/coverage` | Night-by-night stay coverage. | Trip viewer | none | `StayCoverageOut`: `nights[]` (each with `city`), `gaps[]`, `moves[]` (each with `from_city`, `to_city`; only between two different known cities), `total_nights, covered_nights` |
+| GET | `/api/v1/travel-spaces/{space_id}/cities` | The cities the trip visits, in order (rebuilt from bookings). | Trip viewer | none | `TripCityOut[]`: `id, name, country_code, arrive_on, leave_on, source (booking or manual), position, booking_ids` |
+| POST | `/api/v1/travel-spaces/{space_id}/cities` | Add a planned city. | Trip editor | `{name, country_code?, arrive_on?, leave_on?}` | `TripCityOut[]` (201); 409 if already on the route |
+| PATCH | `/api/v1/travel-spaces/{space_id}/cities/{city_id}` | Edit a planned city. | Trip editor | `TripCityPatch` (same fields, optional) | `TripCityOut`; 404 if missing, 409 for a booked city |
+| DELETE | `/api/v1/travel-spaces/{space_id}/cities/{city_id}` | Remove a planned city. | Trip editor | none | 204; 404 if missing, 409 for a booked city |
 | GET | `/api/v1/travel-spaces/{space_id}/summary` | Trip summary. | Trip viewer | none | JSON object |
 | GET | `/api/v1/travel-spaces/{space_id}/stay-search` | Provider search links for a gap's dates (no listings or prices). | Trip viewer | query `start, end (after start), city? (max 160)` | `{city, links, disclosure}`; 422 if no city can be found |
 | POST | `/api/v1/travel-spaces/{space_id}/prompts/dismiss` | Dismiss a gap or move prompt. | Trip viewer | `{kind: "gap" or "move", key (10-32 chars)}` | 204 |
@@ -129,7 +133,7 @@ Bookings, the pending-bookings queue and trip suggestions. Source: `routes/booki
 | POST | `/api/v1/bookings/{booking_id}/add-to-itinerary` | File one pending booking to a trip (a suggested one if none is given). | Booking owner, or editor on its trip; trip editor if a trip is named | `{travel_space_id?}` | `FiledBookingOut` |
 | POST | `/api/v1/bookings/{booking_id}/dismiss-pending` | Dismiss a pending booking. | Booking owner or trip editor | none | 204 |
 | GET | `/api/v1/trips/suggestions` | Suggested new trips grouped from unfiled bookings. | Signed-in user | none | `TripSuggestionOut[]`: `booking_ids, destination, start_date, end_date, booking_count, headline, suggested_title` |
-| POST | `/api/v1/trips/suggestions/accept` | Create a trip from a suggestion and file its bookings. | Signed-in user | `{booking_ids (min 1), title}` | `FiledBookingOut[]` (201) |
+| POST | `/api/v1/trips/suggestions/accept` | Create a trip from a suggestion and file its bookings. The app now uses the full new-trip form plus `add-to-itinerary` instead. | Signed-in user | `{booking_ids (min 1), title}` | `FiledBookingOut[]` (201) |
 | GET | `/api/v1/bookings` | List bookings: for one trip, or all of yours. | Signed-in user; trip viewer if filtered | query `travel_space_id?` | `BookingOut[]` |
 | POST | `/api/v1/bookings` | Create a booking. | Trip editor if `travel_space_id` is set, otherwise private | `BookingIn`: `travel_space_id?, category, provider, confirmation_reference? (max 64), status = confirmed, starts_at?, ends_at?, timezone?, end_timezone?, location_label?, latitude?, longitude?, price_amount?, price_currency?, cancellation_policy?, notes?, details?` (details over 20,000 characters gives 422) | `BookingOut` (201) |
 | GET | `/api/v1/bookings/{booking_id}` | Read a booking with where it came from. | Booking owner or trip viewer | none | `BookingDetailOut` = `BookingOut` plus `sources[]` (`kind, subject, received_at, url`) |
@@ -382,7 +386,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit 84bbf30.*
+*Last reviewed: 2026-12-07 against commit (next).*
 
 ## Booking return loop
 

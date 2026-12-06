@@ -5,6 +5,10 @@ the 3rd to the 5th covers the nights of the 3rd and the 4th; the traveller
 checks out on the 5th, so the 5th itself needs a new place only if the trip
 continues. The last day of the space is the day you leave, so it has no night.
 
+Switching to a new place to stay only asks "how will you get there?" when the
+new place is in a different city. Two hotels in the same town need no travel,
+and when either town is unknown we stay quiet rather than nag.
+
 An overnight flight, train, bus or cruise covers the night it departs on when
 it arrives on a later date. Stays the traveller adds themselves (a friend's
 place, their own flat) count the same way as bookings.
@@ -16,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from app.models.entities import Booking, BookingCategory, BookingStatus, Journey, Stay
+from app.services.trip_cities import city_label, norm
 
 MAX_NIGHTS = 400
 
@@ -39,6 +44,7 @@ class Night:
     stay_id: object | None = None
     night_index: int | None = None
     night_count: int | None = None
+    city: str | None = None
 
 
 @dataclass
@@ -56,6 +62,8 @@ class Move:
     from_title: str
     to_title: str
     has_transport: bool
+    from_city: str | None = None
+    to_city: str | None = None
 
 
 @dataclass
@@ -75,6 +83,7 @@ class _Cover:
     title: str
     booking_id: object | None = None
     stay_id: object | None = None
+    city: str | None = None
 
 
 def _day(value: datetime | date | None) -> date | None:
@@ -103,7 +112,9 @@ def _covers(bookings: list[Booking], stays: list[Stay]) -> list[_Cover]:
         if start is None or end is None or end <= start:
             continue
         if booking.category == BookingCategory.accommodation:
-            covers.append(_Cover(start, end, "booked", _booking_title(booking), booking_id=booking.id))
+            covers.append(
+                _Cover(start, end, "booked", _booking_title(booking), booking_id=booking.id, city=city_label(booking))
+            )
         elif booking.category in _TRANSIT:
             covers.append(_Cover(start, end, "transit", _booking_title(booking), booking_id=booking.id))
     for stay in stays:
@@ -144,6 +155,7 @@ def compute_coverage(
                 stay_id=match.stay_id,
                 night_index=(night - match.start).days + 1,
                 night_count=(match.end - match.start).days,
+                city=match.city,
             )
         )
 
@@ -170,12 +182,17 @@ def compute_coverage(
         same = (previous.booking_id, previous.stay_id) == (current.booking_id, current.stay_id)
         if same or previous.title == current.title:
             continue
+        # Travel is only needed between towns: a second hotel down the road is not a journey.
+        if not previous.city or not current.city or norm(previous.city) == norm(current.city):
+            continue
         moves.append(
             Move(
                 date=current.date,
                 from_title=previous.title or "",
                 to_title=current.title or "",
                 has_transport=current.date in travel_days,
+                from_city=previous.city,
+                to_city=current.city,
             )
         )
 

@@ -118,7 +118,8 @@ export default function TripsScreen() {
 
   const visible = (filter === 'archived' ? archived : spaces).filter((space) => {
     if (filter === 'all' || filter === 'archived') return true;
-    if (filter === 'active') return space.status === 'active' || space.status === 'upcoming';
+    // Planning until the first day of the trip, Active from then (older trips may still say "upcoming").
+    if (filter === 'planning') return space.status === 'planning' || space.status === 'upcoming';
     return space.status === filter;
   });
 
@@ -169,7 +170,7 @@ export default function TripsScreen() {
               <Appear key={space.id} index={index}>
                 <PressableScale onPress={() => router.push(`/spaces/${space.id}`)} style={[styles.card, featured && styles.featured]}>
                   <View style={styles.row}>
-                    <Text style={[styles.badge, featured && styles.badgeOn]}>{space.status}</Text>
+                    <Text style={[styles.badge, featured && styles.badgeOn]}>{space.status === 'upcoming' ? 'planning' : space.status}</Text>
                     <Text style={[styles.meta, featured && styles.onDark]}>{space.start_date ? prettyDate(space.start_date) : space.approx_month ? `Around ${monthName(space.approx_month)}` : 'No dates yet'}</Text>
                   </View>
                   <SharedTitle tag={`space-${space.id}`} style={[styles.cardTitle, featured && styles.onDark]}>

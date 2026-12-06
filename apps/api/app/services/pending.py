@@ -117,7 +117,7 @@ def create_space_for(session: Session, user_id: uuid.UUID, booking: Booking) -> 
         user_id=user_id,
         title=f"Trip: {label}"[:200],
         kind=TravelSpaceKind.holiday,
-        status=TravelSpaceStatus.upcoming,
+        status=TravelSpaceStatus.planning,
     )
     if booking.starts_at is not None:
         space.start_date, space.end_date = _span(booking)
@@ -207,10 +207,10 @@ def _grow_space(space: TravelSpace, booking: Booking) -> None:
         space.start_date = start
     if space.end_date is None:
         space.end_date = end
-    if space.status in (TravelSpaceStatus.upcoming, TravelSpaceStatus.active):
+    if space.status in (TravelSpaceStatus.planning, TravelSpaceStatus.upcoming, TravelSpaceStatus.active):
         space.start_date = min(space.start_date, start)
         space.end_date = max(space.end_date, end)
-    # A trip set up from emails takes its status from its dates, not a fixed "upcoming".
+    # A trip takes its status from its dates: Planning until day one, then Active.
     roll_status(space, datetime.now(UTC).date())
 
 
@@ -282,7 +282,7 @@ def accept_trip(
         user_id=user_id,
         title=title.strip()[:200],
         kind=TravelSpaceKind.holiday,
-        status=TravelSpaceStatus.upcoming,
+        status=TravelSpaceStatus.planning,
     )
     session.add(space)
     session.flush()
