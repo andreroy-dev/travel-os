@@ -62,4 +62,4 @@ n/a. `app.json` holds the app link schemes `vyago` and `travelos`.
 - [Notifications and push](notifications-and-push.md)
 - [Activity feed](activity-feed.md)
 
-*Last reviewed: 2026-12-06 against commit d26f11a + uncommitted.*
+*Last reviewed: 2026-12-06 against commit aa96e55.*
