@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 97fd3bb (2026-12-07)
+**Logged through commit:** a6be6e8 (2026-12-07)
 
 **Pending (uncommitted):** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,8 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| (next) | The API moves to `https://api.vyago.app`: app builds (`eas.json`), the website's `/setup` page and its CSP `connect-src`. Roadmap 0.4 (support and privacy mail now forwards) and 0.5 ticked. | `roadmap-to-launch.md`, `configuration-and-operations.md`, `HOSTING_SETUP.md`, `TEST_SHEET.md`, `EDIT_LOG.md` |
+| (next) | Logged the API domain commit hash. | `EDIT_LOG.md` |
+| a6be6e8 | The API moves to `https://api.vyago.app`: app builds (`eas.json`), the website's `/setup` page and its CSP `connect-src`. Roadmap 0.4 (support and privacy mail now forwards) and 0.5 ticked. | `roadmap-to-launch.md`, `configuration-and-operations.md`, `HOSTING_SETUP.md`, `TEST_SHEET.md`, `EDIT_LOG.md` |
 | 97fd3bb | Logged the favicon commit hash. | `EDIT_LOG.md` |
 | 1a73d97 | Favicon is now the bare mark (mint ring, salmon spark, transparent background) on the website and the app's web build; the Apple touch icon stays the full teal app icon. | `configuration-and-operations.md`, `mobile-app.md`, `EDIT_LOG.md` |
 | 1a20d88 | Logged the logo commit hash. | `EDIT_LOG.md` |
