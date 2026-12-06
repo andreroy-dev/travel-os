@@ -2,9 +2,17 @@
 
 This page describes the Expo / React Native app in `apps/mobile`, based only on the code at the commit named at the bottom. Where the code did not settle a detail, it is marked **Unclear** or **Not verified**. No secrets or IDs are recorded here; settings are named, not valued.
 
-## App icon
+## App icon, splash and logo
 
-Placeholder icon (K3 concept A): teal ground, cream compass ring, coral four-point spark, no letters. `apps/mobile/scripts/make-icons.py` (Pillow) redraws `icon.png`, the Android adaptive layers (teal background, foreground and monochrome inside the safe zone), `splash-icon.png` and `favicon.png`. Splash background is cream. The dark and tinted iOS variants are not generated yet.
+The brand files are the designer's final logo set (ring-and-spark mark with the lowercase "vyago" wordmark, light and dark versions), cut into app assets in `assets/images/`:
+
+- **iOS icon:** `ios.icon` has `light` (`icon.png`: teal ground, cream ring, coral spark) and `dark` (`icon-dark.png`: near-black ground, mint ring, salmon spark). Both are full-bleed 1024 px squares; iOS rounds the corners. No tinted variant yet.
+- **Android adaptive icon:** teal `android-icon-background.png`, the cream-and-coral mark alone in `android-icon-foreground.png` (inside the safe zone), and a black `android-icon-monochrome.png` for themed icons.
+- **Splash:** the stacked lockup (mark above the wordmark), `splash-icon.png` on cream `#F5F5ED` and `splash-icon-dark.png` on `#101513` in dark mode, 200 px wide.
+- **Sign-in screen:** the horizontal lockup from `assets/images/brand/lockup-light.png` or `lockup-dark.png`, picked by `useScheme()`, 180 px wide (replaces the old "Vyago" text heading).
+- **Web favicon:** `favicon.png` (48 px).
+
+`brand/stacked-light.png` and `brand/stacked-dark.png` are there for future screens (about, empty states). `scripts/make-icons.py` draws the old placeholder icon; do not run it, it would overwrite the real artwork.
 
 ## Motion
 
@@ -258,7 +266,7 @@ Fonts: bold system sans for titles (`serif` export kept but unused) and SpaceMon
 - `name` Vyago, `slug` travel-os, `version` 1.0.0, `orientation` portrait, `scheme` [`vyago`, `travelos`], `userInterfaceStyle` automatic.
 - iOS: `bundleIdentifier` `app.vyago`, `supportsTablet` false, `usesAppleSignIn` true, `ITSAppUsesNonExemptEncryption` false.
 - Android: `package` `app.vyago`, `versionCode` 1, predictive back off. Permissions include storage and media read, `ACCESS_MEDIA_LOCATION`, coarse and fine location; `RECORD_AUDIO` is blocked.
-- Plugins: `expo-router`, `expo-splash-screen` (background `#f3efe6`), `expo-apple-authentication`, `expo-secure-store`, `expo-status-bar`, `expo-web-browser`, `expo-media-library` (photo permission text, no save-photos permission, access media location, granular photo), `expo-location` (when-in-use text), `expo-sharing`, `expo-image-picker` (camera and photo text, microphone off), `expo-image`.
+- Plugins: `expo-router`, `expo-splash-screen` (stacked lockup, cream `#F5F5ED`; dark image and `#101513` in dark mode), `expo-apple-authentication`, `expo-secure-store`, `expo-status-bar`, `expo-web-browser`, `expo-media-library` (photo permission text, no save-photos permission, access media location, granular photo), `expo-location` (when-in-use text), `expo-sharing`, `expo-image-picker` (camera and photo text, microphone off), `expo-image`.
 - `experiments.typedRoutes` true. `runtimeVersion.policy` appVersion. `extra.eas.projectId` and `owner` are set. `updates.url` points at EAS Update.
 
 `eas.json`:
@@ -305,4 +313,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-06 against commit 24c07b6.*
+*Last reviewed: 2026-12-07 against commit dc5871e (plus the logo change).*

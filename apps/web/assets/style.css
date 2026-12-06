@@ -83,8 +83,16 @@ header.site { position: fixed; top: 14px; left: 0; right: 0; z-index: 50; paddin
 @keyframes navIn { from { opacity: 0; transform: translateY(-24px) scale(0.96); } to { opacity: 1; transform: none; } }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 800; color: var(--ink); text-decoration: none; letter-spacing: -0.4px; }
 .brand:hover { color: var(--ink); }
-.brand svg { width: 30px; height: 30px; border-radius: 9px; transition: transform 0.6s var(--ease-spring); }
-.brand:hover svg { transform: rotate(-12deg) scale(1.08); }
+.brand .logo { display:block; height:34px; width:auto; transition: transform 0.6s var(--ease-spring); }
+.brand:hover .logo { transform: translateY(-1px) scale(1.03); }
+/* Two lockups: dark text for light backgrounds, light text for dark ones. */
+.brand .logo-on-dark { display:none; }
+:root[data-theme="dark"] .brand .logo-on-light { display:none; }
+:root[data-theme="dark"] .brand .logo-on-dark { display:block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand .logo-on-light { display:none; }
+  :root:not([data-theme="light"]) .brand .logo-on-dark { display:block; }
+}
 nav.site ul { list-style: none; display: flex; gap: 4px; margin: 0; padding: 0; flex-wrap: wrap; }
 nav.site a { display: block; font-size: 15px; font-weight: 500; text-decoration: none; color: var(--muted); padding: 7px 12px; border-radius: 10px; transition: color 0.2s, background 0.2s; }
 nav.site a[aria-current="page"], nav.site a:hover { color: var(--ink); background: var(--muted-bg); }
@@ -181,9 +189,9 @@ footer.site a { color: var(--muted); font-weight: 500; text-decoration: none; }
 footer.site a:hover { color: var(--moss); }
 footer.site p { margin: 0; color: var(--faint); }
 .footer-mark {
-  display: block; text-align: center; font-weight: 800; letter-spacing: -0.06em; line-height: 0.78; user-select: none;
-  font-size: clamp(110px, 27vw, 380px); margin: 30px 0 -0.08em; pointer-events: none;
-  background: linear-gradient(180deg, var(--moss) 0%, var(--mint) 85%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  display: block; width: min(92%, 1100px); aspect-ratio: 1200 / 327; margin: 40px auto -6px; user-select: none; pointer-events: none;
+  background: linear-gradient(180deg, var(--moss) 0%, var(--mint) 85%);
+  -webkit-mask: url(/assets/brand/wordmark-mask.png) center / contain no-repeat; mask: url(/assets/brand/wordmark-mask.png) center / contain no-repeat;
 }
 
 /* Reveal on scroll (JS adds .js to <html>; without JS everything is visible) */

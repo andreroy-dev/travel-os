@@ -1,4 +1,5 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -12,8 +13,13 @@ import { createStyles, useScheme } from '@/components/theme';
 
 WebBrowser.maybeCompleteAuthSession();
 
+const LOGO = {
+  light: require('@/assets/images/brand/lockup-light.png'),
+  dark: require('@/assets/images/brand/lockup-dark.png'),
+};
+
 export default function SignInScreen() {
-  useScheme();
+  const scheme = useScheme();
   const { signIn } = useSession();
   const [devAllowed, setDevAllowed] = useState(supabase === null);
   const [showDev, setShowDev] = useState(supabase === null);
@@ -128,7 +134,7 @@ export default function SignInScreen() {
       >
       <Appear>
       <View style={styles.column}>
-        <Text style={styles.mark}>Vyago</Text>
+        <Image source={LOGO[scheme]} style={styles.mark} contentFit="contain" accessibilityLabel="Vyago" />
         <Text style={styles.lead}>
           One place for the trip you are planning, the stay you are living, and the records you already have.
         </Text>
@@ -195,7 +201,7 @@ const styles = createStyles(() => ({
   // animated wrapper shrink to its content, so the 100%-wide column overflowed the screen on the left.
   scroll: { flexGrow: 1, padding: 24, justifyContent: 'center' },
   column: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 14 },
-  mark: { fontSize: 42, fontWeight: '800', color: theme.ink },
+  mark: { width: 180, aspectRatio: 900 / 247, marginBottom: 4 },
   lead: { color: theme.muted, fontSize: 17, lineHeight: 24, marginBottom: 8 },
   apple: { width: '100%', height: 50 },
   or: { color: theme.muted, textAlign: 'center', marginVertical: 4 },
