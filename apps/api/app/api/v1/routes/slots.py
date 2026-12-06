@@ -596,7 +596,7 @@ def bookable(slot_id: UUID, session: DbSession, user: CurrentUser) -> list[dict]
 
 _KIND_CATEGORIES = {
     "stay": {"accommodation"},
-    "transport": {"flight", "train", "bus", "transfer", "cruise", "car_rental"},
+    "transport": {"flight", "train", "bus", "ferry", "transfer", "cruise", "car_rental"},
     "activity": {"activity"},
     "restaurant": {"restaurant"},
 }

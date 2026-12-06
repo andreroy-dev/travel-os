@@ -6,25 +6,28 @@
 - A booking records what you have reserved: category, provider, confirmation reference, status, start and end time, place, price, cancellation policy, notes and type-specific details.
 - Add one by hand, import it (Gmail, forwarded email, pasted text, PDF, screenshot) or let the app find it.
 - Open a booking to see where it came from, with a link back to the original Gmail message when it came from Gmail.
-- Edit any field, change its status, move it to another trip, or delete it.
+- Edit any field, change its type or status, move it to another trip, or delete it.
+- Everything you travel by sits under one **Travel** type: flight, bus, train, ferry, cruise, transfer and car rental. When you add or edit a booking you pick the type (Travel, Stay, Tour or activity, Restaurant, Insurance, Other), and for Travel you then pick how you travel. Bus, train, ferry, cruise and transfer bookings get From and To fields.
+- Changing the type (for example a bus that was imported as a flight) keeps what still fits the new type, drops what doesn't (flight number, flight segments) and carries the airline across as the operator.
 - On a group trip, a priced booking that is not cancelled shows "Split this with the group", which opens the trip ledger's add sheet filled with the booking's name, amount, currency and category, linked by `booking_id`.
 - Bookings show per trip and in a full list, cancelled ones marked as such.
 
 ## How it works
-- Categories: flight, accommodation, activity, restaurant, car_rental, train, bus, transfer, cruise, insurance, other. Statuses: confirmed, modified, cancelled, completed, planned. Sources: manual, gmail, upload, screenshot, forward.
+- Categories: flight, accommodation, activity, restaurant, car_rental, train, bus, ferry, transfer, cruise, insurance, other. The travel categories (`TRAVEL_CATEGORIES` in `booking_details.py`: flight, train, bus, ferry, cruise, transfer, car_rental) form the Travel group; `category_group()` maps each category to its group and the field catalog carries it as `group`. The category is still stored per booking, so a bus stays a bus; the group is only for display and forms. Statuses: confirmed, modified, cancelled, completed, planned. Sources: manual, gmail, upload, screenshot, forward.
 - Times are stored as real instants (UTC) with the IANA zone of the start place (`timezone`) and end place (`end_timezone`, defaulting to the start zone). Start and end calendar days are computed in those zones, see [Time zones](time-zones.md).
-- Create (`POST /bookings`, 201) validates the trip with the ownership check, applies the fields, updates the itinerary and writes an audit entry "created". Update (`PATCH`) changes only the fields sent; category, provider and status cannot be emptied (422); timezone, currency and date order are validated; the itinerary is re-synced and an audit entry records a field diff (details are shown as "changed"). Delete returns 204 and writes an audit entry "deleted".
+- Create (`POST /bookings`, 201) validates the trip with the ownership check, applies the fields, updates the itinerary and writes an audit entry "created". Update (`PATCH`) changes only the fields sent; category, provider and status cannot be emptied (422); timezone, currency and date order are validated; the itinerary is re-synced and an audit entry records a field diff (details are shown as "changed"). When `category` changes, `rekind_details()` reshapes the details for the new type: segments are kept only for flights, keys that belonged only to the old type are dropped, and airline and operator carry across. Delete returns 204 and writes an audit entry "deleted".
 - Confirmation references are trimmed and upper-cased. Oversized `details` are rejected.
 - `GET /bookings/fields` returns the field catalog per category, so the app builds its forms from the server. Details are cleaned by category: unknown keys are dropped, values trimmed to 240 characters, flights can carry segments.
 - Identity fields added with booking identity work: `source_channel`, `sender_domain`, `booking_url` and `dedup_key` (a hash of provider, reference, surname and start date) for finding duplicates.
+- Detection of the type from email (bus, train, ferry signals, overnight arrivals, invoices that must not move a ticket's dates) is described in [Gmail inbox sync](gmail-inbox-sync.md#how-it-works).
 - Booking detail lists sources: the kind (prefix of the email id, or "email"), subject, received time and, for Gmail, a link `mail.google.com/mail/u/0/#all/<id>`.
 - Known gaps:
   - Role rules for editing a booking on a shared trip were not traced here; creation checks trip access, and see [Trip members and roles](trip-members-and-roles.md).
   - `completed` and `planned` statuses exist in the model; where they get set was not traced.
 
 ## Screens and components
-- `apps/mobile/app/bookings/[id].tsx` (detail, "Edit, change status or move", "Delete booking", "Open original email").
-- `apps/mobile/app/new-booking.tsx` (add or edit), `apps/mobile/app/trip-bookings.tsx` (per trip list), `apps/mobile/app/import-confirmation.tsx` (paste, PDF, screenshot import).
+- `apps/mobile/app/bookings/[id].tsx` (detail; the kicker reads "Travel · Bus" for travel kinds; "Edit, change type, status or trip", "Delete booking", "Open original email").
+- `apps/mobile/app/new-booking.tsx` (add or edit, with the Type and "Travel by" pickers), `apps/mobile/app/trip-bookings.tsx` (per trip list), `apps/mobile/app/import-confirmation.tsx` (paste, PDF, screenshot import).
 - `apps/mobile/components/FlightCard.tsx`, `StayCard.tsx`.
 
 ## API
@@ -40,15 +43,16 @@
 Under `/api/v1`, in `apps/api/app/api/v1/routes/bookings.py`. Pending and filing routes are in [Pending bookings](pending-bookings.md).
 
 ## Data
-`bookings` (see fields above plus latitude, longitude, notes, details JSON). Migration `b7d1e4a9c302_booking_identity_fields`. Details rules: `apps/api/app/services/booking_details.py`.
+`bookings` (see fields above plus latitude, longitude, notes, details JSON). Bus details: operator, origin, destination, boarding_point, dropping_point, departure_time, arrival_time, seat, ticket_number, bus_type, passengers. Ferry details: operator, vessel, origin, destination, departure_time, arrival_time, seat, passengers. Migration `b7d1e4a9c302_booking_identity_fields`. Details rules: `apps/api/app/services/booking_details.py`.
 
 ## Settings
 n/a
 
 ## Tests
-`test_booking_identity.py`, `test_e2e_sanity.py`, `test_audit_log.py` in `apps/api/tests`.
+`test_travel_types.py` (bus not read as a flight, overnight dates, train and ferry detection, invoice guard, type change), `test_booking_identity.py`, `test_e2e_sanity.py`, `test_audit_log.py` in `apps/api/tests`.
 
 ## History
+- (next) 2026-12-07 Travel group with flight, bus, train, ferry, cruise, transfer and car rental; type picker; details reshaped on a type change; better bus, train and ferry detection from email.
 - d27a666 2026-12-06 UI/UX plan build: "Split this with the group" on priced bookings in group trips.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
@@ -61,4 +65,4 @@ n/a
 ## Related
 [Gmail inbox sync](gmail-inbox-sync.md), [Email forwarding](email-forwarding.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Activity feed](activity-feed.md), [Time zones](time-zones.md), [Wallet and documents](wallet-and-documents.md)
 
-*Last reviewed: 2026-12-06 against commit d27a666.*
+*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the Travel booking types).*

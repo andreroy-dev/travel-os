@@ -11,6 +11,7 @@ Travel OS has three parts in one repository:
 - `apps/mobile`: an Expo (React Native) app, built with expo-router. It runs on iOS and Android, and has a web build for development.
 - `apps/api`: a FastAPI backend, version 0.1.0, served under `/api/v1`. It is one deployable application (a modular monolith), not a set of services.
 - `apps/web`: the static public website for vyago.app (privacy, terms, support, delete-data and the laptop `/setup` page), served as Cloudflare Workers static assets (`wrangler.jsonc` at the root).
+- `workers/inbound-mail`: a Cloudflare Email Worker that passes mail sent to `<code>@in.vyago.app` to the API's `/emails/inbound` endpoint, with retries for a sleeping API.
 
 The mobile app talks to the API over HTTPS with JSON. The API stores data in Postgres (Supabase) in production and in SQLite on a developer machine. Sign-in goes through Supabase Auth. Everything else (Gmail, push notifications, document storage, the nightly sync) hangs off the API.
 
@@ -207,4 +208,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-06 against commit a09522f.*
+*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the inbound Email Worker).*

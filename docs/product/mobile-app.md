@@ -73,7 +73,7 @@ All API paths below are under `/api/v1`.
 
 | Route | File | Purpose | Main API calls |
 |---|---|---|---|
-| `/` (Home) | `app/(tabs)/index.tsx` | Dashboard: situation panel, reminders strip, bell to notifications, shortcuts, current trip, booking categories that open `/trip-bookings`. Also schedules local reminder notifications and runs a throttled background photo sync for the current trip. | `GET /dashboard` (cached as `home:<token>`), `GET /reminders`, `GET /preferences` |
+| `/` (Home) | `app/(tabs)/index.tsx` | Dashboard: situation panel, reminders strip, bell to notifications, shortcuts, current trip, booking sections that open `/trip-bookings` (Travel first, covering every travel kind; with one travel booking the tile shows its kind and route). Also schedules local reminder notifications and runs a throttled background photo sync for the current trip. | `GET /dashboard` (cached as `home:<token>`), `GET /reminders`, `GET /preferences` |
 | `/discover` | `app/(tabs)/discover.tsx` | Stay-gap finder, saved listings, provider inventory search, "Save a link". Live results show a provider badge, how long ago the price was updated ("Price on the provider" when there is none) and the provider's live-price caveat. A provider that fails gets a line "{Provider} didn't respond, try again." "No results yet" shows only after a search finishes. "Send to trip" opens "Send to which trip?" and passes the provider ids, search query and listing details so the option is price-watched; it confirms "Sent to {trip}". | `GET /travel-spaces`, `GET /saved-listings`, `GET /inventory/search`, `GET /travel-spaces/{id}/coverage`, `POST /saved-listings` (inferred from the save flow), `POST /saved-listings/{id}/open` |
 | `/companion` | `app/(tabs)/companion.tsx` | AI Travel Companion chat. The assistant proposes an action (add stay, add plan, save place); the user confirms and the app writes it. When AI is off it shows "AI is turned off" with an Open Privacy button. | `POST /ai/chat` (sends message, `conversation_id`, `travel_space_id`; returns reply and optional proposal), `GET /travel-spaces`, then on confirm `POST /stays`, `POST /itinerary/plans`, `POST /saved-places` |
 | `/trips` | `app/(tabs)/trips.tsx` | List of Travel Spaces (active and archived), restore, Connect Gmail, "Join a trip with an invite link" (opens `/join`). | `GET /travel-spaces`, `GET /travel-spaces?archived=true` (cached as `trips:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological&travel_space_id=`, `POST /travel-spaces/{id}/restore` |
@@ -96,9 +96,9 @@ All API paths below are under `/api/v1`.
 | `/compare/[id]` | `app/compare/[id].tsx` | Compare a decision's options: sort chips, score, tags, Vote for this. | `GET /slots/{id}/compare`, `POST /slots/{id}/vote` |
 | `/sync` | `app/sync.tsx` | "Sync paused" / "Waiting to sync": the queue of changes made offline, Try again, Remove, and a no-duplicates note. | none directly (replays queued writes) |
 | `/spaces/[id]` | `app/spaces/[id].tsx` | Space hub: calendar, bookings by section, itinerary (tapping a plan or journey row opens a detail sheet with Show on map and a Remove button), coverage gaps, Gmail sync, archive/restore (owner) or leave (non-owners), dismiss prompts. Uses BookingReviews, TripSuggestions, SpaceCalendar, SpaceHub, SpacePlaces, StaySearchSheet. | `GET /travel-spaces/{id}`, `/coverage`, `/summary` (cached as `space:<id>:<token>`), `GET /bookings?travel_space_id=`, `GET /itinerary?view=chronological`, `GET /integrations/gmail`, `POST /integrations/gmail/sync?travel_space_id=`, `POST /travel-spaces/{id}/archive`, `/restore`, `/leave`, `/prompts/dismiss`, `GET /travel-spaces/{id}/members`, `DELETE /itinerary/plans/{id}`, `/journeys/{id}`, `/stays/{id}` |
-| `/new-booking` | `app/new-booking.tsx` | Add or edit a booking. | `POST`/`PATCH /bookings`, `GET /bookings/{id}`, `GET /travel-spaces` |
-| `/bookings/[id]` | `app/bookings/[id].tsx` | Booking detail with its sources. | `GET`/`DELETE /bookings/{id}` |
-| `/trip-bookings` | `app/trip-bookings.tsx` | All bookings of one category, optionally for one trip. | `GET /bookings` (optional `travel_space_id`) |
+| `/new-booking` | `app/new-booking.tsx` | Add or edit a booking: Type picker (Travel, Stay, Tour or activity, Restaurant, Insurance, Other), a "Travel by" picker for Travel, From and To for bus, train, ferry, cruise and transfer. | `POST`/`PATCH /bookings`, `GET /bookings/{id}`, `GET /travel-spaces` |
+| `/bookings/[id]` | `app/bookings/[id].tsx` | Booking detail with its sources; kicker "Travel · Bus" for travel kinds; "Edit, change type, status or trip". | `GET`/`DELETE /bookings/{id}` |
+| `/trip-bookings` | `app/trip-bookings.tsx` | All bookings of one section (`travel` covers every travel kind), optionally for one trip; travel rows show the kind, route and departure time. | `GET /bookings` (optional `travel_space_id`) |
 | `/import-confirmation` | `app/import-confirmation.tsx` | Import a booking: paste text, or pick a PDF, text, `.eml` file or a photo. | `POST /emails/import`, `POST /documents` (multipart, via `uploadDocument`) |
 | `/gmail` | `app/gmail.tsx` | Manage connected Gmail inboxes. | `GET /integrations/gmail`, `POST /integrations/gmail/connect` (via `connectGmail` and the in-app browser), `DELETE /integrations/gmail/{id}` |
 | `/add-journey` | `app/add-journey.tsx` | Add a flight, train or similar journey. | `POST /journeys` |
@@ -184,10 +184,10 @@ The file names above follow the route names; the `File` column gives the expecte
 | `appearance.ts` | System, Light or Dark choice on iPhone and Android: `applyAppearance(choice)` calls `Appearance.setColorScheme` (skipped on web) and caches the choice on the device (`travelos.appearance`) so it applies from the first frame next launch. Set from the Appearance switch in `app/settings.tsx` or the `app/appearance.tsx` screen. |
 | `haptics.ts` | One haptic per meaning: `select`, `light`, `medium`, `success`, `warning`, `error` (`tap` is an alias of `select`). Silent on web and when the Profile Haptics switch is off (stored on the device as `travelos.haptics.enabled`). |
 | `categories.ts` | Spending categories with label, SF Symbol and tint; `tripCategories`, `livingCategories`, `category(id)`, `categoryName(id)`. Unknown or older ids fall back to Other. |
-| `currentBooking.ts` | Picks one booking per category: in progress, else next, else latest non-cancelled. Exports `categoryNames`. |
+| `currentBooking.ts` | Picks one booking per category or group (`travel`): in progress, else next, else latest non-cancelled. Exports `categoryNames`. |
 | `dates.ts` | Time-zone-aware date formatting. Booking times are UTC instants plus a zone. |
 | `display.ts` | Money display helpers. |
-| `bookingFields.ts` | Category labels, sections and form fields. |
+| `bookingFields.ts` | Category labels, sections and form fields. `travelKinds`, `travelCategories`, `otherKinds`, `isTravel`, `categoryGroup`, `kindLabel`, `groupCategories`. |
 | `countries.ts`, `currencies.ts` | Static lists. |
 | `types.ts` | API response types, including the live-price fields on slot options. |
 | `aiEnabled.ts` | Stores the AI on/off preference; `useAiEnabled()` hides AI entry points (Companion tab, planner tile, planner and companion screens). Updated by the Privacy switch. |
@@ -313,4 +313,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-07 against commit 1a20d88 (plus the favicon change).*
+*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the Travel booking types).*

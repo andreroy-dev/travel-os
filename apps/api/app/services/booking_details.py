@@ -57,6 +57,20 @@ CATEGORY_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("arrival_time", "Arrives"),
         ("seat", "Seat"),
         ("passengers", "Passengers"),
+        ("boarding_point", "Boarding point"),
+        ("dropping_point", "Dropping point"),
+        ("ticket_number", "Ticket number"),
+        ("bus_type", "Bus type"),
+    ),
+    "ferry": (
+        ("operator", "Operator"),
+        ("vessel", "Vessel"),
+        ("origin", "From"),
+        ("destination", "To"),
+        ("departure_time", "Departs"),
+        ("arrival_time", "Arrives"),
+        ("seat", "Seat"),
+        ("passengers", "Passengers"),
     ),
     "car_rental": (
         ("vehicle", "Vehicle"),
@@ -96,6 +110,7 @@ CATEGORY_LABELS = {
     "activity": "Tours and guides",
     "train": "Trains",
     "bus": "Buses",
+    "ferry": "Ferries",
     "car_rental": "Car rentals",
     "transfer": "Transfers",
     "cruise": "Cruises",
@@ -104,12 +119,21 @@ CATEGORY_LABELS = {
     "other": "Other",
 }
 
+# Every way of getting from one place to another. The app shows these together
+# under "Travel" and lets the user switch a booking between them.
+TRAVEL_CATEGORIES = frozenset({"flight", "train", "bus", "ferry", "cruise", "transfer", "car_rental"})
+
+
+def category_group(category: str) -> str:
+    return "travel" if category in TRAVEL_CATEGORIES else category
+
 
 def field_catalog() -> list[dict]:
     return [
         {
             "category": category,
             "label": CATEGORY_LABELS[category],
+            "group": category_group(category),
             "fields": [{"key": key, "label": label} for key, label in fields],
         }
         for category, fields in CATEGORY_FIELDS.items()
@@ -133,6 +157,28 @@ def normalize_details(category: str, raw: dict) -> dict:
         if text:
             cleaned[key] = text[:240]
     return cleaned
+
+
+_CARRY_OVER = {"airline": "operator", "operator": "airline"}
+
+
+def rekind_details(old: str | None, new: str, details: dict) -> dict:
+    """Details for a booking whose type changed from `old` to `new`."""
+    old_keys = {key for key, _ in CATEGORY_FIELDS.get(old or "", ())}
+    new_keys = {key for key, _ in CATEGORY_FIELDS.get(new, ())} | {"title"}
+    result: dict = {}
+    for key, value in details.items():
+        if key == "segments":
+            if new == "flight":
+                result[key] = value
+            continue
+        if key in old_keys and key not in new_keys:
+            target = _CARRY_OVER.get(key)
+            if target in new_keys and not details.get(target):
+                result[target] = value
+            continue
+        result[key] = value
+    return result
 
 
 def _clean_segments(value: object) -> list[dict[str, str]]:

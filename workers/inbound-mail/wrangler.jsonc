@@ -1,0 +1,18 @@
+// Cloudflare Email Worker for forwarding addresses (<code>@in.vyago.app).
+// Deploy from this folder: `npx wrangler deploy`. Set the secret once with
+// `npx wrangler secret put INBOUND_EMAIL_SECRET` (the same value as on Render).
+// This is a separate Worker from the website (the root wrangler.jsonc).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "vyago-inbound-mail",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "vars": {
+    "API_URL": "https://api.vyago.app/api/v1/emails/inbound",
+    // Optional: a verified Email Routing destination that receives a message
+    // the API could not take after every retry, so it is never lost. Empty = off.
+    "FALLBACK_ADDRESS": ""
+  }
+}

@@ -123,7 +123,7 @@ Bookings, the pending-bookings queue and trip suggestions. Source: `routes/booki
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/bookings/fields` | Catalogue of per-category detail fields for booking forms. | Public (no auth dependency) | none | list of field definitions |
+| GET | `/api/v1/bookings/fields` | Catalogue of per-category detail fields for booking forms. | Public (no auth dependency) | none | list of `{category, label, group, fields[]}`; `group` is `travel` for flight, train, bus, ferry, cruise, transfer and car_rental, otherwise the category |
 | GET | `/api/v1/bookings/pending` | Bookings read from email that are not yet filed to a trip. | Signed-in user | none | `PendingBookingOut[]` (`BookingOut` plus `suggested_space_id, suggested_space_title, questions[]`) |
 | POST | `/api/v1/bookings/pending/add-all` | File every pending booking to a trip. | Signed-in user | none | `FiledBookingOut[]`: `booking_id, travel_space_id, travel_space_title, created_space` |
 | POST | `/api/v1/bookings/{booking_id}/add-to-itinerary` | File one pending booking to a trip (a suggested one if none is given). | Booking owner, or editor on its trip; trip editor if a trip is named | `{travel_space_id?}` | `FiledBookingOut` |
@@ -133,7 +133,7 @@ Bookings, the pending-bookings queue and trip suggestions. Source: `routes/booki
 | GET | `/api/v1/bookings` | List bookings: for one trip, or all of yours. | Signed-in user; trip viewer if filtered | query `travel_space_id?` | `BookingOut[]` |
 | POST | `/api/v1/bookings` | Create a booking. | Trip editor if `travel_space_id` is set, otherwise private | `BookingIn`: `travel_space_id?, category, provider, confirmation_reference? (max 64), status = confirmed, starts_at?, ends_at?, timezone?, end_timezone?, location_label?, latitude?, longitude?, price_amount?, price_currency?, cancellation_policy?, notes?, details?` (details over 20,000 characters gives 422) | `BookingOut` (201) |
 | GET | `/api/v1/bookings/{booking_id}` | Read a booking with where it came from. | Booking owner or trip viewer | none | `BookingDetailOut` = `BookingOut` plus `sources[]` (`kind, subject, received_at, url`) |
-| PATCH | `/api/v1/bookings/{booking_id}` | Partial update; only sent fields change. | Booking owner or trip editor | `BookingPatch` (same fields as create, all optional) | `BookingOut` |
+| PATCH | `/api/v1/bookings/{booking_id}` | Partial update; only sent fields change. Changing `category` reshapes `details` for the new type (flight-only keys and segments dropped, airline and operator carried across), also when `details` is sent. | Booking owner or trip editor | `BookingPatch` (same fields as create, all optional) | `BookingOut` |
 | DELETE | `/api/v1/bookings/{booking_id}` | Delete a booking. | Booking owner or trip editor | none | 204 |
 
 ## itinerary
@@ -382,7 +382,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-06 against commit d27a666.*
+*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the Travel booking types).*
 
 ## Booking return loop
 

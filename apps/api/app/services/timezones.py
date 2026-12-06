@@ -240,7 +240,7 @@ def zones_for_booking(
             or zone_for_iata(last.get("destination_code"))
             or place("destination")
         )
-    elif category in ("train", "bus", "transfer"):
+    elif category in ("train", "bus", "ferry", "transfer"):
         start = place("origin", "pickup_location")
         end = place("destination", "dropoff_location")
     elif category == "car_rental":

@@ -10,7 +10,7 @@ import { BookingReviews } from '@/components/BookingReviews';
 import { FlightCard } from '@/components/FlightCard';
 import { StayCard } from '@/components/StayCard';
 import { ApiError, api } from '@/lib/api';
-import { categoryFields, categoryLabels } from '@/lib/bookingFields';
+import { categoryFields, categoryLabels, isTravel, kindLabel } from '@/lib/bookingFields';
 import { useSession } from '@/lib/session';
 import type { BookingDetail, TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
@@ -121,7 +121,9 @@ export default function BookingDetailScreen() {
 
   return (
     <Screen>
-      <Text style={styles.kicker}>{categoryLabels[booking?.category ?? 'other'] ?? 'Booking'}</Text>
+      <Text style={styles.kicker}>
+        {isTravel(booking?.category) ? `Travel · ${kindLabel(booking!.category)}` : categoryLabels[booking?.category ?? 'other'] ?? 'Booking'}
+      </Text>
       {booking?.category === 'flight' && segments.length > 0 ? null : booking?.category === 'accommodation' ? null : (
         <Text style={styles.title}>{booking?.location_label || booking?.provider || 'Booking'}</Text>
       )}
@@ -190,7 +192,7 @@ export default function BookingDetailScreen() {
               }
             />
           ) : null}
-          <Button label="Edit, change status or move" onPress={() => router.push({ pathname: '/new-booking', params: { id: booking.id } })} />
+          <Button label="Edit, change type, status or trip" onPress={() => router.push({ pathname: '/new-booking', params: { id: booking.id } })} />
           <Button label="Delete booking" tone="quiet" onPress={remove} />
         </View>
       ) : null}

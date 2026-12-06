@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.entities import (
     Booking,
+    BookingCategory,
     BookingReview,
     BookingSourceKind,
     BookingStatus,
@@ -20,7 +21,7 @@ from app.models.entities import (
 from app.services.push import queue_push
 from app.services.association import match_travel_space
 from app.services.timezones import local_date, localize
-from app.services.extraction import ExtractedBooking, classify_email, extract_booking, is_promotion
+from app.services.extraction import ExtractedBooking, classify_email, extract_booking, is_invoice, is_promotion
 from app.services.return_loop import offer_for_new_booking
 from app.services.itinerary_sync import sync_booking_itinerary
 from app.services.pending import PENDING_KIND
@@ -400,32 +401,42 @@ def _apply_extracted(
         if near is not None:
             existing.details = {**(existing.details or {}), "possible_duplicate_of": str(near.id)}
 
-    existing.dedup_key = key or existing.dedup_key
+    # An invoice or receipt for a booking we already hold only fills gaps: its
+    # dates are the payment date and its wording rarely says what was booked.
+    supplement = not is_new and is_invoice(message.subject or "")
+    existing.dedup_key = existing.dedup_key or key if supplement else key or existing.dedup_key
     existing.booking_url = existing.booking_url or message.booking_url
     existing.sender_domain = existing.sender_domain or message.sender_domain
-    existing.category = extracted.category
-    existing.provider = extracted.provider or existing.provider
-    if extracted.confirmation_reference:
+    if not supplement and not (
+        extracted.category == BookingCategory.other and existing.category != BookingCategory.other
+    ):
+        existing.category = extracted.category
+    if not supplement or existing.provider in (None, "", "Unknown provider"):
+        existing.provider = extracted.provider or existing.provider
+    if extracted.confirmation_reference and (not supplement or not existing.confirmation_reference):
         existing.confirmation_reference = extracted.confirmation_reference
     if classification == EmailClassification.confirmation:
         existing.status = BookingStatus.confirmed
     elif classification == EmailClassification.modification:
         existing.status = BookingStatus.modified
     # The extractor returns the email's wall-clock times; store them as UTC instants.
-    if extracted.start_timezone:
-        existing.timezone = extracted.start_timezone
-        existing.end_timezone = extracted.end_timezone or extracted.start_timezone
-    if extracted.starts_at:
-        existing.starts_at = localize(extracted.starts_at, extracted.start_timezone)
-    if extracted.ends_at:
-        existing.ends_at = localize(extracted.ends_at, extracted.end_timezone or extracted.start_timezone)
-    if extracted.location_label:
+    if not supplement or existing.starts_at is None:
+        if extracted.start_timezone:
+            existing.timezone = extracted.start_timezone
+            existing.end_timezone = extracted.end_timezone or extracted.start_timezone
+        if extracted.starts_at:
+            existing.starts_at = localize(extracted.starts_at, extracted.start_timezone)
+        if extracted.ends_at:
+            existing.ends_at = localize(extracted.ends_at, extracted.end_timezone or extracted.start_timezone)
+    if extracted.location_label and (not supplement or not existing.location_label):
         existing.location_label = extracted.location_label
     if message.source == BookingSourceKind.gmail:
         existing.notes = None
     elif not existing.notes and message.subject:
         existing.notes = message.subject[:500]
-    if extracted.details:
+    if extracted.details and supplement:
+        existing.details = {**extracted.details, **(existing.details or {})}
+    elif extracted.details:
         existing.details = {
             **extracted.details,
             **({"possible_duplicate_of": existing.details["possible_duplicate_of"]}
@@ -434,7 +445,7 @@ def _apply_extracted(
     if extracted.price_amount is not None:
         existing.price_amount = extracted.price_amount
         existing.price_currency = extracted.price_currency
-    if extracted.cancellation_policy:
+    if extracted.cancellation_policy and (not supplement or not existing.cancellation_policy):
         existing.cancellation_policy = extracted.cancellation_policy
     chosen_space = message.travel_space_id or space_id
     if chosen_space is not None and (
@@ -593,10 +604,12 @@ def _find_existing(
             return found
     if not extracted.confirmation_reference:
         return None
+    ref = extracted.confirmation_reference
+    # Older imports kept a leading "-" (MakeMyTrip "booking id -NU…"); match both.
     return session.scalar(
         select(Booking).where(
             Booking.user_id == user_id,
-            Booking.confirmation_reference == extracted.confirmation_reference,
+            Booking.confirmation_reference.in_([ref, f"-{ref}"]),
         )
     )
 

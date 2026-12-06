@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { Appear, PressableScale } from '@/components/motion';
 import { ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { groupCategories, kindLabel } from '@/lib/bookingFields';
 import { categoryNames, currentBooking } from '@/lib/currentBooking';
 import { clock, localDay, nightsBetween, prettyDay, weekday } from '@/lib/dates';
 import { useSession } from '@/lib/session';
@@ -16,10 +17,10 @@ function localToday() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Every booking of one kind on a trip (all flights, all stays…), in date order. */
+/** Every booking of one kind on a trip (all travel, all stays…), in date order. */
 export default function TripBookingsScreen() {
   useScheme();
-  const { space, category = 'flight' } = useLocalSearchParams<{ space?: string; category?: string }>();
+  const { space, category = 'travel' } = useLocalSearchParams<{ space?: string; category?: string }>();
   const { token } = useSession();
   const router = useRouter();
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -29,7 +30,7 @@ export default function TripBookingsScreen() {
     if (!token) return;
     try {
       const rows = await api<Booking[]>(space ? `/bookings?travel_space_id=${space}` : '/bookings', { token });
-      setBookings(rows.filter((b) => b.category === category).sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? '')));
+      setBookings(rows.filter((b) => groupCategories(category).includes(b.category)).sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? '')));
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load bookings.');
@@ -60,10 +61,15 @@ export default function TripBookingsScreen() {
         const past = endDay < today;
         const isCurrent = current?.id === booking.id;
         const cancelled = booking.status === 'cancelled';
-        const title =
-          category === 'flight' && first
-            ? `${first.origin_code ?? first.origin} → ${last?.destination_code ?? last?.destination}`
-            : String(booking.details?.property_name || booking.location_label || booking.provider);
+        const isFlight = booking.category === 'flight' && !!first;
+        const route =
+          booking.details?.origin && booking.details?.destination
+            ? `${booking.details.origin} → ${booking.details.destination}`
+            : null;
+        const title = isFlight
+          ? `${first.origin_code ?? first.origin} → ${last?.destination_code ?? last?.destination}`
+          : String(route || booking.details?.property_name || booking.location_label || booking.provider);
+        const kind = category === 'travel' ? kindLabel(booking.category) : null;
         const nights =
           category === 'accommodation' && booking.starts_at && booking.ends_at
             ? nightsBetween(startDay, endDay)
@@ -82,8 +88,9 @@ export default function TripBookingsScreen() {
               </View>
               <Text style={styles.title}>{title}</Text>
               <Muted>
-                {category === 'flight' && first
+                {isFlight
                   ? [
+                      kind,
                       segments.map((s) => s.flight_number).filter(Boolean).join(' + '),
                       clock(booking.starts_at, startZone) ? `departs ${clock(booking.starts_at, startZone)}` : null,
                       segments.length > 1 ? `${segments.length - 1} stop${segments.length > 2 ? 's' : ''}` : 'direct',
@@ -91,6 +98,8 @@ export default function TripBookingsScreen() {
                       .filter(Boolean)
                       .join(' · ')
                   : [
+                      kind,
+                      clock(booking.starts_at, startZone) && kind ? `departs ${clock(booking.starts_at, startZone)}` : null,
                       nights != null ? `${nights} ${nights === 1 ? 'night' : 'nights'}` : null,
                       booking.ends_at ? `until ${prettyDay(booking.ends_at, endZone)}` : null,
                       booking.provider,

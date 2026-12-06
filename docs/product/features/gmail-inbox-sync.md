@@ -27,6 +27,9 @@
   8. The booking is matched to a trip by dates, or left unfiled, see [Pending bookings](pending-bookings.md). The itinerary is then updated.
   9. A notification is created: "Imported a booking", "Updated a booking", "Marked a booking cancelled", or "A booking isn't on your itinerary yet".
 - Extraction is rule-based (`services/extraction.py` and `provider_parse.py`, with special parsers for booking.com and agoda and a fixed list of 22 airlines). Details are stored in typed form for flight, stay, activity, ground and rental.
+- Telling travel types apart: bus, train and ferry words (bus ticket, boarding point, operator PNR, IRCTC, train no, ferry crossing and similar) win over "e-ticket", which no longer means flight on its own. The flight-number pattern ignores clock times, so "10:30 PM 05" is not read as flight "PM05". Booking references lose a leading "-".
+- Dates: labelled journey, departure and arrival dates are preferred over any other date in the mail, and lines about cancellation, refunds, invoices or booking dates are skipped. Short years ("09 Dec'26") and 12-hour clocks ("10:30 PM") are read. When the arrival clock is earlier than the departure clock on the same day, the arrival moves to the next day (overnight buses and trains).
+- Invoices: a mail whose subject looks like an invoice or receipt (`is_invoice`) and matches a booking already on file only fills blanks and updates the price. It does not change the booking's type, dates or time zone, so an invoice dated the day you paid can't move the trip. The category is never downgraded to `other` by a later mail.
 - Uploaded files (`POST /documents`) use the same pipeline. PDF, text and .eml are read. Other types, such as images, are recorded for review with the message "This image could not be read. Add the booking manually or upload a PDF."
 - The nightly job syncs due inboxes automatically, see [Nightly sync and morning summary](nightly-sync-and-morning-summary.md).
 - Known gaps:
@@ -60,9 +63,10 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`, `GMAIL_SYNC_LIMIT` (default 100).
 
 ## Tests
-`test_marketing_filter.py` (promotions ignored, real confirmations and cancellations kept), `test_gmail_accounts.py`, `test_sync_sanity.py`, `test_e2e_sanity.py`, `test_v1_connections.py` in `apps/api/tests`.
+`test_travel_types.py` (MakeMyTrip-style bus ticket and its invoice, train, ferry, flight), `test_marketing_filter.py` (promotions ignored, real confirmations and cancellations kept), `test_gmail_accounts.py`, `test_sync_sanity.py`, `test_e2e_sanity.py`, `test_v1_connections.py` in `apps/api/tests`.
 
 ## History
+- (next) 2026-12-07 Bus, train and ferry detection, overnight arrivals, invoices no longer overwrite a ticket's type or dates, references lose a leading "-".
 - (uncommitted) 2026-12-04 Boarding-pass barcode and .pkpass ingestion (`services/passes.py`, `POST /documents/barcode`); tests in `test_passes.py`.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
@@ -74,4 +78,4 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 ## Related
 [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Email forwarding](email-forwarding.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Trip suggestions](trip-suggestions.md), [Notifications and push](notifications-and-push.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-04 against commit 49f3b49 + uncommitted.*
+*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the Travel booking types).*

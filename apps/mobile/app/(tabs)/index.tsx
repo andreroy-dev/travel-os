@@ -14,6 +14,7 @@ import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { scheduleReminderNotes } from '@/lib/notify';
 import { syncTripPhotos } from '@/lib/photoSync';
+import { groupCategories, kindLabel } from '@/lib/bookingFields';
 import { categoryNames, currentBooking } from '@/lib/currentBooking';
 import { clock as clockOf, localDay, prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
@@ -85,6 +86,8 @@ function ticketTitle(booking: Booking) {
   if (segment?.origin_code && segment?.destination_code) {
     return `${segment.origin_code} → ${segment.destination_code}`;
   }
+  const { origin, destination } = booking.details ?? {};
+  if (origin && destination) return `${origin} → ${destination}`;
   return booking.location_label ?? booking.provider;
 }
 
@@ -140,9 +143,14 @@ export default function HomeScreen() {
   // Nothing today: show what's coming next, never what already happened.
   const plan = todayItems.length > 0 ? todayItems : items.filter((item) => (item.starts_on ?? '') > today).slice(0, 4);
   // One tile per kind of booking; each shows the one that matters now and opens the full list.
-  const order = ['flight', 'accommodation', 'train', 'bus', 'activity', 'car_rental', 'transfer', 'restaurant', 'cruise', 'insurance', 'other'];
+  // Flights, buses, trains, ferries… share one "Travel" tile.
+  const order = ['travel', 'accommodation', 'activity', 'restaurant', 'insurance', 'other'];
   const groups = order
-    .map((category) => ({ category, count: bookings.filter((b) => b.category === category).length, current: currentBooking(bookings, category) }))
+    .map((category) => ({
+      category,
+      count: bookings.filter((b) => groupCategories(category).includes(b.category)).length,
+      current: currentBooking(bookings, category),
+    }))
     .filter((group) => group.count > 0 && group.current);
 
   return (
@@ -225,7 +233,7 @@ export default function HomeScreen() {
       {loaded ? <Text style={styles.section}>Tickets & bookings</Text> : null}
       <View style={styles.ticketRow}>
         {groups.map(({ category, count, current }, index) => {
-          const featured = category === 'flight';
+          const featured = category === 'travel';
           const names = categoryNames[category] ?? categoryNames.other;
           const booking = current!;
           const endZone = booking.end_timezone ?? booking.timezone;
@@ -238,7 +246,9 @@ export default function HomeScreen() {
               }
               style={[styles.ticket, featured && styles.ticketOn, index > 1 && styles.ticketSmall]}>
               <Text style={[styles.ticketKind, featured && styles.onDark]}>
-                {count === 1 ? names.one : `${names.many} · ${count}`}
+                {count === 1
+                  ? category === 'travel' ? kindLabel(current!.category) : names.one
+                  : `${names.many} · ${count}`}
               </Text>
               <Text style={[styles.planTitle, featured && styles.onDark]} numberOfLines={2}>
                 {ticketTitle(booking)}

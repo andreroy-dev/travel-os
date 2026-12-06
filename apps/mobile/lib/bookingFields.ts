@@ -4,6 +4,7 @@ export const categoryLabels: Record<string, string> = {
   activity: 'Tours and guides',
   train: 'Trains',
   bus: 'Buses',
+  ferry: 'Ferries',
   car_rental: 'Car rentals',
   transfer: 'Transfers',
   cruise: 'Cruises',
@@ -12,13 +13,53 @@ export const categoryLabels: Record<string, string> = {
   other: 'Other',
 };
 
+/** Every way of getting from A to B. Shown together as "Travel"; a booking can switch between them. */
+export const travelKinds: { value: string; label: string }[] = [
+  { value: 'flight', label: 'Flight' },
+  { value: 'bus', label: 'Bus' },
+  { value: 'train', label: 'Train' },
+  { value: 'ferry', label: 'Ferry' },
+  { value: 'cruise', label: 'Cruise' },
+  { value: 'transfer', label: 'Transfer' },
+  { value: 'car_rental', label: 'Car rental' },
+];
+
+export const travelCategories = travelKinds.map((kind) => kind.value);
+
+/** The other types, beside Travel, in the order the type picker shows them. */
+export const otherKinds: { value: string; label: string }[] = [
+  { value: 'accommodation', label: 'Stay' },
+  { value: 'activity', label: 'Tour or activity' },
+  { value: 'restaurant', label: 'Restaurant' },
+  { value: 'insurance', label: 'Insurance' },
+  { value: 'other', label: 'Other' },
+];
+
+export function isTravel(category: string | null | undefined) {
+  return !!category && travelCategories.includes(category);
+}
+
+/** "travel" for any travel kind, otherwise the category itself. */
+export function categoryGroup(category: string) {
+  return isTravel(category) ? 'travel' : category;
+}
+
+/** One word for a single booking's kind: "Bus", "Flight", "Stay"… */
+export function kindLabel(category: string) {
+  return [...travelKinds, ...otherKinds].find((kind) => kind.value === category)?.label ?? 'Booking';
+}
+
+/** Categories a group stands for: "travel" means every travel kind. */
+export function groupCategories(group: string) {
+  return group === 'travel' ? travelCategories : [group];
+}
+
 export const bookingSections: { label: string; categories: string[]; always: boolean }[] = [
-  { label: 'Flights', categories: ['flight'], always: true },
+  { label: 'Travel', categories: travelCategories, always: true },
   { label: 'Accommodation', categories: ['accommodation'], always: true },
   { label: 'Tours and guides', categories: ['activity'], always: true },
-  { label: 'Trains, buses and transfers', categories: ['train', 'bus', 'transfer', 'car_rental'], always: false },
   { label: 'Restaurants', categories: ['restaurant'], always: false },
-  { label: 'Insurance and cruises', categories: ['insurance', 'cruise'], always: false },
+  { label: 'Insurance', categories: ['insurance'], always: false },
   { label: 'Other', categories: ['other'], always: false },
 ];
 
@@ -68,6 +109,20 @@ export const categoryFields: Record<string, { key: string; label: string }[]> = 
   ],
   bus: [
     { key: 'operator', label: 'Operator' },
+    { key: 'origin', label: 'From' },
+    { key: 'destination', label: 'To' },
+    { key: 'departure_time', label: 'Departs' },
+    { key: 'arrival_time', label: 'Arrives' },
+    { key: 'seat', label: 'Seat' },
+    { key: 'passengers', label: 'Passengers' },
+    { key: 'boarding_point', label: 'Boarding point' },
+    { key: 'dropping_point', label: 'Dropping point' },
+    { key: 'ticket_number', label: 'Ticket number' },
+    { key: 'bus_type', label: 'Bus type' },
+  ],
+  ferry: [
+    { key: 'operator', label: 'Operator' },
+    { key: 'vessel', label: 'Vessel' },
     { key: 'origin', label: 'From' },
     { key: 'destination', label: 'To' },
     { key: 'departure_time', label: 'Departs' },

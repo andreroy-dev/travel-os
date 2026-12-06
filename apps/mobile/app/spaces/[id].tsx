@@ -15,7 +15,7 @@ import { SpacePlaces } from '@/components/SpacePlaces';
 import { StaySearchSheet } from '@/components/StaySearchSheet';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
-import { bookingSections } from '@/lib/bookingFields';
+import { bookingSections, isTravel, kindLabel } from '@/lib/bookingFields';
 import { confirmAction } from '@/lib/confirm';
 import { clock, localDay, prettyDay, weekday } from '@/lib/dates';
 import { success, tap } from '@/lib/haptics';
@@ -476,6 +476,7 @@ export default function SpaceDetailScreen() {
                     <Text style={styles.itemTitle}>{booking.location_label || booking.provider}</Text>
                     <Muted>
                       {[
+                        isTravel(booking.category) ? kindLabel(booking.category) : null,
                         booking.provider,
                         bookingRange(booking),
                         booking.confirmation_reference,

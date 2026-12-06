@@ -66,6 +66,7 @@ class BookingCategory(str, enum.Enum):
     car_rental = "car_rental"
     train = "train"
     bus = "bus"
+    ferry = "ferry"
     transfer = "transfer"
     cruise = "cruise"
     insurance = "insurance"

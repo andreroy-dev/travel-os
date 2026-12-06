@@ -35,7 +35,7 @@ MATCH_KIND = "return_loop_match"
 KIND_CATEGORIES: dict[SlotKind, set[BookingCategory]] = {
     SlotKind.stay: {BookingCategory.accommodation},
     SlotKind.transport: {
-        BookingCategory.flight, BookingCategory.train, BookingCategory.bus,
+        BookingCategory.flight, BookingCategory.train, BookingCategory.bus, BookingCategory.ferry,
         BookingCategory.transfer, BookingCategory.car_rental, BookingCategory.cruise,
     },
     SlotKind.activity: {BookingCategory.activity},

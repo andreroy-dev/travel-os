@@ -5,22 +5,12 @@ import { DateField, isoDate } from '@/components/DateField';
 import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
 import { Button, ErrorNote, Field, Screen } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { categoryGroup, isTravel, otherKinds, travelKinds } from '@/lib/bookingFields';
 import { useSession } from '@/lib/session';
 import type { Booking, TravelSpace } from '@/lib/types';
 
-const categories = [
-  'flight',
-  'accommodation',
-  'activity',
-  'restaurant',
-  'car_rental',
-  'train',
-  'bus',
-  'transfer',
-  'cruise',
-  'insurance',
-  'other',
-] as const;
+// Travel first, then the other types; picking Travel opens the second picker (Flight, Bus, Train…).
+const groups = [{ value: 'travel', label: 'Travel' }, ...otherKinds];
 const statuses = ['confirmed', 'modified', 'planned', 'completed', 'cancelled'] as const;
 
 function toDate(value: string | null): Date | null {
@@ -45,8 +35,10 @@ export default function NewBookingScreen() {
   const [status, setStatus] = useState<(typeof statuses)[number]>('confirmed');
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
   const [spaceId, setSpaceId] = useState(params.space ?? '');
-  const [category, setCategory] = useState<(typeof categories)[number]>('flight');
+  const [category, setCategory] = useState<string>('flight');
   const [provider, setProvider] = useState('');
+  const [origin, setOrigin] = useState('');
+  const [destination, setDestination] = useState('');
   const [reference, setReference] = useState('');
   const [location, setLocation] = useState('');
   const [starts, setStarts] = useState<Date | null>(null);
@@ -64,7 +56,9 @@ export default function NewBookingScreen() {
       .then((booking) => {
         setOriginal(booking);
         setSpaceId(booking.travel_space_id ?? '');
-        setCategory(booking.category as (typeof categories)[number]);
+        setCategory(booking.category);
+        setOrigin(String(booking.details?.origin ?? ''));
+        setDestination(String(booking.details?.destination ?? ''));
         setProvider(booking.provider);
         setReference(booking.confirmation_reference ?? '');
         setLocation(booking.location_label ?? '');
@@ -76,6 +70,20 @@ export default function NewBookingScreen() {
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load this booking.'));
   }, [token, params.id]);
+
+  const travel = isTravel(category);
+  // From/To are asked for ground and sea travel; flights keep their segments.
+  const askRoute = travel && category !== 'flight' && category !== 'car_rental';
+
+  function routeDetails(base: Booking['details']) {
+    if (!askRoute) return undefined;
+    const next = { ...(base ?? {}) } as Record<string, unknown>;
+    if (origin.trim()) next.origin = origin.trim();
+    else delete next.origin;
+    if (destination.trim()) next.destination = destination.trim();
+    else delete next.destination;
+    return next;
+  }
 
   async function save() {
     if (!token) return;
@@ -97,6 +105,7 @@ export default function NewBookingScreen() {
             price_amount: amount.trim() || null,
             price_currency: amount.trim() ? currency : null,
             status,
+            ...(askRoute ? { details: routeDetails(original.details) } : {}),
           },
         });
         router.back();
@@ -115,6 +124,7 @@ export default function NewBookingScreen() {
           price_amount: amount.trim() || null,
           price_currency: amount.trim() ? currency : null,
           status: 'confirmed',
+          ...(askRoute ? { details: routeDetails(null) } : {}),
         },
       });
       router.back();
@@ -128,19 +138,28 @@ export default function NewBookingScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: editing ? 'Edit booking' : 'Add booking' }} />
+      <ChoicePicker
+        label="Type"
+        value={categoryGroup(category)}
+        options={groups}
+        onChange={(value) => setCategory(value === 'travel' ? (travel ? category : 'flight') : value)}
+      />
+      {travel ? (
+        <ChoicePicker label="Travel by" value={category} options={travelKinds} onChange={setCategory} />
+      ) : null}
       <Field label="Provider" value={provider} onChangeText={setProvider} placeholder="Airline, hotel, or operator" />
+      {askRoute ? (
+        <>
+          <Field label="From" value={origin} onChangeText={setOrigin} placeholder="Bangalore" />
+          <Field label="To" value={destination} onChangeText={setDestination} placeholder="Chennai" />
+        </>
+      ) : null}
       <Field label="Confirmation" value={reference} onChangeText={setReference} placeholder="ABC123" />
       <Field label="Location" value={location} onChangeText={setLocation} placeholder="LIS → CDG" />
       <DateField label="Starts" value={starts} onChange={setStarts} placeholder="Choose a start date" />
       <DateField label="Ends" value={ends} onChange={setEnds} placeholder="Choose an end date" />
       <Field label="Amount" value={amount} onChangeText={setAmount} placeholder="240" keyboardType="decimal-pad" />
       <CurrencyPicker value={currency} onChange={setCurrency} />
-      <ChoicePicker
-        label="Category"
-        value={category}
-        options={categories.map((option) => ({ value: option, label: option.replaceAll('_', ' ') }))}
-        onChange={(value) => setCategory(value as (typeof categories)[number])}
-      />
       {editing ? (
         <ChoicePicker
           label="Status"

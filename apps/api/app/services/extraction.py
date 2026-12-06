@@ -1,12 +1,12 @@
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from dateutil import parser as date_parser
 
 from app.models.entities import BookingCategory, BookingStatus, EmailClassification
-from app.services.booking_details import normalize_details
+from app.services.booking_details import TRAVEL_CATEGORIES, normalize_details
 
 _PROMO_PHRASES = (
     "unsubscribe",
@@ -26,7 +26,8 @@ _PROMO_PHRASES = (
     "still available",
 )
 _CONFIRMED_SUBJECT = ("confirmed", "confirmation", "e-ticket", "eticket", "itinerary", "boarding pass", "booking reference")
-_FLIGHT_NUMBER = re.compile(r"\b([A-Z]{2})\s?(\d{2,4})\b")
+# Two letters then 2-4 digits, but never "PM 05" or "AM10" from a clock.
+_FLIGHT_NUMBER = re.compile(r"\b(?!(?:AM|PM)\s?\d)([A-Z]{2})\s?(\d{2,4})\b")
 _ROUTE = re.compile(
     r"(?:from|depart(?:s|ing)?(?:\s+from)?)\s+"
     r"([A-Z][A-Za-z .'-]{1,40}?)"
@@ -140,6 +141,7 @@ _DATE = re.compile(
         | \d{{1,2}}\s+(?:{_MONTH})\s+\d{{4}}
         | (?:{_MONTH})\s+\d{{1,2}},?\s+\d{{4}}
         | \d{{1,2}}(?:{_MONTH})\d{{4}}
+        | \d{{1,2}}\s*(?:{_MONTH})\s*[’']\s?\d{{2}}(?!\d)
         | \d{{1,2}}\s*(?:{_MONTH})(?!\w)
     )""",
     re.IGNORECASE | re.VERBOSE,
@@ -158,6 +160,12 @@ _LABELED = {
     ),
     "provider": re.compile(r"(?:provider|booked with|airline|operator)\s*[:\-]\s*(.+)", re.IGNORECASE),
 }
+# A flattened line runs on into the next label ("Operator: X Ticket Number: Y"): stop there.
+_NEXT_LABEL = re.compile(
+    r"\s+(?:\(|(?:ticket|booking|operator|bus|seat|pnr|boarding|dropping|contact|phone|email|reference|confirmation)"
+    r"\b[^:\n]{0,25}:)",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -277,16 +285,23 @@ def classify_email(subject: str, body: str) -> EmailClassification:
 
 
 def extract_booking(subject: str, body: str, classification: EmailClassification) -> ExtractedBooking:
-    text = f"{subject}\n{body}"
+    # Forwarded plain-text mail marks bold as *text*; the asterisks hide labels and names.
+    text = re.sub(r"\*+", " ", f"{subject}\n{body}")
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = "\n".join(line.strip() for line in text.split("\n"))
     extracted = ExtractedBooking(category=_category_from_text(text))
     confirmation = _CONFIRMATION.search(text)
     if confirmation:
-        extracted.confirmation_reference = confirmation.group(1).strip().upper()
+        extracted.confirmation_reference = confirmation.group(1).strip(" -").upper() or None
 
     labeled_start, labeled_end, dates = _travel_dates(text)
     extracted.mentioned_dates = dates
-    extracted.starts_at = labeled_start or (dates[0] if dates else None)
-    extracted.ends_at = labeled_end or (dates[1] if len(dates) > 1 else None)
+    if is_invoice(subject):
+        # An invoice's dates are when it was paid, not when you travel.
+        extracted.starts_at, extracted.ends_at = labeled_start, labeled_end
+    else:
+        extracted.starts_at = labeled_start or (dates[0] if dates else None)
+        extracted.ends_at = labeled_end or (dates[1] if len(dates) > 1 else None)
 
     money = _MONEY.search(text)
     if money:
@@ -302,7 +317,9 @@ def extract_booking(subject: str, body: str, classification: EmailClassification
         match = pattern.search(text)
         if not match:
             continue
-        value = match.group(1).strip()
+        value = _NEXT_LABEL.split(match.group(1), maxsplit=1)[0].strip(" .,;-")
+        if not value:
+            continue
         if key == "location":
             extracted.location_label = value[:240]
         else:
@@ -338,6 +355,12 @@ def extract_booking(subject: str, body: str, classification: EmailClassification
     return extracted
 
 
+def is_invoice(subject: str) -> bool:
+    """A tax invoice or receipt for a booking: it confirms money, not travel dates."""
+    lowered = subject.lower()
+    return any(word in lowered for word in ("invoice", "receipt")) and "ticket" not in lowered
+
+
 def is_promotion(subject: str, body: str) -> bool:
     """Marketing mail mentions a trip date without being a confirmation."""
     subject_lower = subject.lower()
@@ -353,20 +376,56 @@ def is_promotion(subject: str, body: str) -> bool:
     return any(phrase in text for phrase in _PROMO_PHRASES)
 
 
+_BUS_SIGNALS = (
+    "bus e-ticket",
+    "bus ticket",
+    "bus booking",
+    "bus journey",
+    "boarding point",
+    "dropping point",
+    "operator pnr",
+    "redbus",
+    "abhibus",
+    "flixbus",
+    "roadways",
+)
+_TRAIN_SIGNALS = ("irctc", "train no", "train number", "train ticket", "train e-ticket", "berth", "railway", "trainline")
+_FERRY_SIGNALS = ("ferry", "ferries", "boat ticket", "catamaran")
+_CRUISE_SIGNALS = ("cruise", "embarkation", "stateroom")
+_GROUND_AND_SEA = (
+    (_BUS_SIGNALS, BookingCategory.bus),
+    (_TRAIN_SIGNALS, BookingCategory.train),
+    (_FERRY_SIGNALS, BookingCategory.ferry),
+    (_CRUISE_SIGNALS, BookingCategory.cruise),
+)
+_FLIGHT_CONTEXT = ("flight", "airline", "airport", "boarding pass", "terminal")
+
+
 def _category_from_text(text: str) -> BookingCategory:
+    """Pick the kind of booking.
+
+    Bus, train, ferry and cruise tickets also say "e-ticket", "boarding" and
+    "departure", so their own signals are checked before a flight is assumed,
+    and a flight needs a real flight word, not just two letters and digits.
+    """
     lowered = text.lower()
-    has_flight_number = _FLIGHT_NUMBER.search(text) is not None
-    if has_flight_number and any(word in lowered for word in ("flight", "depart", "airline", "boarding", "arrive")):
+    head = lowered[:400]  # the subject and first lines say what the mail is about
+    for signals, category in _GROUND_AND_SEA:
+        if any(word in head for word in signals):
+            return category
+    flight_number = _FLIGHT_NUMBER.search(text) is not None
+    flight_context = any(word in lowered for word in _FLIGHT_CONTEXT) or _airline(text) is not None
+    if flight_context and (flight_number or "boarding pass" in lowered or "flight" in head):
         return BookingCategory.flight
-    if any(word in lowered for word in ("boarding pass", "e-ticket", "eticket")):
-        return BookingCategory.flight
+    for signals, category in _GROUND_AND_SEA:
+        if any(word in lowered for word in signals):
+            return category
     rules = (
         (("hotel", "hostel", "apartment", "check-in", "check-out", "airbnb"), BookingCategory.accommodation),
         (("train", "rail"), BookingCategory.train),
-        (("bus", "flixbus"), BookingCategory.bus),
+        (("bus",), BookingCategory.bus),
         (("car rental", "rental car"), BookingCategory.car_rental),
         (("transfer",), BookingCategory.transfer),
-        (("cruise",), BookingCategory.cruise),
         (("insurance",), BookingCategory.insurance),
         (("restaurant", "dinner reservation"), BookingCategory.restaurant),
         (("tour", "activity", "ticket"), BookingCategory.activity),
@@ -387,7 +446,7 @@ def _structured_details(text: str, extracted: ExtractedBooking) -> dict:
         details.update(_stay_details(text, extracted, people))
     elif category == BookingCategory.activity:
         details.update(_activity_details(text, extracted, people))
-    elif category in (BookingCategory.train, BookingCategory.bus):
+    elif category in (BookingCategory.train, BookingCategory.bus, BookingCategory.ferry):
         details.update(_ground_details(text, extracted, people, category))
     elif category == BookingCategory.car_rental:
         details.update(_rental_details(text))
@@ -473,17 +532,30 @@ def _activity_details(text: str, extracted: ExtractedBooking, people: str | None
     }
 
 
+def _operator_before_ticket(text: str) -> str | None:
+    # MakeMyTrip prints "<Operator name> Ticket Number: ..." with no label.
+    match = re.search(r"^([A-Z][^\n:]{2,60}?)\s+Ticket (?:Number|No)\.?\s*:", text, re.MULTILINE)
+    return match.group(1).strip() if match else None
+
+
 def _ground_details(text: str, extracted: ExtractedBooking, people: str | None, category: BookingCategory) -> dict:
     origin, origin_code, destination, destination_code = _route_parts(text)
     details = {
-        "operator": _labeled(text, ("operator", "carrier")),
+        "operator": _labeled(text, ("operator", "carrier")) or _operator_before_ticket(text),
         "origin": origin,
         "destination": destination,
-        "departure_time": _clock_after(text, ("departure", "departs")),
-        "arrival_time": _clock_after(text, ("arrival", "arrives")),
-        "seat": _labeled(text, ("seat",)),
+        "departure_time": _clock_after(text, ("departure", "departs", "boarding time", "reporting time")),
+        "arrival_time": _clock_after(text, ("arrival", "arrives", "dropping time", "reaching")),
+        "seat": _labeled(text, ("seat number", "seat no", "seats", "seat")),
         "passengers": people,
     }
+    if category == BookingCategory.bus:
+        details["boarding_point"] = _labeled(text, ("boarding point", "pickup point", "pick-up point"))
+        details["dropping_point"] = _labeled(text, ("dropping point", "drop point", "drop-off point"))
+        details["ticket_number"] = _labeled(text, ("ticket number", "ticket no"))
+        details["bus_type"] = _labeled(text, ("bus type", "coach type"))
+    if category == BookingCategory.ferry:
+        details["vessel"] = _labeled(text, ("vessel", "ship", "boat"))
     if category == BookingCategory.train:
         number = re.search(r"\b(?:train|service)\s*[:#]?\s*([A-Z]{0,3}\s?\d{2,5})\b", text, re.IGNORECASE)
         details["train_number"] = number.group(1).upper().replace(" ", "") if number else None
@@ -510,9 +582,15 @@ def _title_for(category: BookingCategory, details: dict, extracted: ExtractedBoo
         return details.get("property_name") or extracted.provider
     if category == BookingCategory.activity:
         return details.get("experience_name") or extracted.provider
-    if category in (BookingCategory.train, BookingCategory.bus, BookingCategory.transfer, BookingCategory.cruise):
+    if category in (
+        BookingCategory.train,
+        BookingCategory.bus,
+        BookingCategory.ferry,
+        BookingCategory.transfer,
+        BookingCategory.cruise,
+    ):
         route = _route_label(details)
-        return route or details.get("ship") or extracted.location_label or extracted.provider
+        return route or details.get("ship") or details.get("operator") or extracted.provider
     if category == BookingCategory.car_rental:
         return details.get("vehicle") or extracted.provider
     if category == BookingCategory.restaurant:
@@ -546,7 +624,8 @@ def _labeled(text: str, labels: tuple[str, ...]) -> str | None:
     match = re.search(rf"(?:{pattern})\s*[:\-]\s*([^\n]+)", text, re.IGNORECASE)
     if not match:
         return None
-    value = re.split(r"\s{2,}", match.group(1).strip())[0].strip(" .")
+    value = re.split(r"\s{2,}", match.group(1).strip())[0]
+    value = _NEXT_LABEL.split(value, maxsplit=1)[0].strip(" .,;-")
     if not value or len(value) > 160:
         return None
     return value
@@ -594,10 +673,12 @@ def _cabin(text: str) -> str | None:
 def _clock_after(text: str, labels: tuple[str, ...]) -> str | None:
     ordered = tuple(sorted(labels, key=len, reverse=True))
     pattern = "|".join(re.escape(label) for label in ordered)
-    match = re.search(rf"(?:{pattern})[^\n]{{0,40}}?(\d{{1,2}}:\d{{2}})", text, re.IGNORECASE)
+    match = re.search(
+        rf"(?:{pattern})[^\n]{{0,40}}?(\d{{1,2}}:\d{{2}})(?:\s*([ap]\.?m\.?)(?![a-z]))?", text, re.IGNORECASE
+    )
     if not match:
         return None
-    return _clock(match.group(1))
+    return _clock(match.group(1), match.group(2))
 
 
 def _stay_clock(text: str, which: str) -> str | None:
@@ -612,8 +693,11 @@ def _stay_clock(text: str, which: str) -> str | None:
     return _clock(match.group(1)) if match else None
 
 
-def _clock(value: str) -> str | None:
+def _clock(value: str, meridiem: str | None = None) -> str | None:
     hour, minute = (int(part) for part in value.split(":"))
+    if meridiem and 1 <= hour <= 12:
+        pm = meridiem.lower().startswith("p")
+        hour = (hour % 12) + (12 if pm else 0)
     if hour > 23 or minute > 59:
         return None
     return f"{hour:02d}:{minute:02d}"
@@ -627,11 +711,27 @@ def _apply_clocks(extracted: ExtractedBooking) -> None:
     elif extracted.category == BookingCategory.accommodation:
         extracted.starts_at = _with_clock(extracted.starts_at, details.get("check_in_time"))
         extracted.ends_at = _with_clock(extracted.ends_at, details.get("check_out_time"))
-    elif extracted.category in (BookingCategory.train, BookingCategory.bus):
+    elif extracted.category in (BookingCategory.train, BookingCategory.bus, BookingCategory.ferry):
         extracted.starts_at = _with_clock(extracted.starts_at, details.get("departure_time"))
         extracted.ends_at = _with_clock(extracted.ends_at, details.get("arrival_time"))
+    if getattr(extracted.category, "value", extracted.category) in TRAVEL_CATEGORIES:
+        _overnight(extracted)
     elif extracted.category == BookingCategory.activity:
         extracted.starts_at = _with_clock(extracted.starts_at, details.get("start_time"))
+
+
+def _overnight(extracted: ExtractedBooking) -> None:
+    """An overnight bus or train arrives the next morning: never before it leaves."""
+    start, end = extracted.starts_at, extracted.ends_at
+    arrival = extracted.details.get("arrival_time")
+    if start is None:
+        return
+    if end is None and isinstance(arrival, str):
+        hour, minute = (int(part) for part in arrival.split(":"))
+        end = start.replace(hour=hour, minute=minute)
+    if end is not None and end < start and (start - end) < timedelta(days=1):
+        end += timedelta(days=1)
+    extracted.ends_at = end
 
 
 def _localize(extracted: ExtractedBooking) -> None:
@@ -692,42 +792,71 @@ def _place_from_subject(subject: str) -> str | None:
     return place
 
 
+_DAY_NAME = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)[a-z]*"
+_START_LABELS = (
+    r"check[- ]?in|departure(?:\s+date)?|depart(?:s|ing)?|boarding(?:\s+(?:date|time))?|journey\s+date|"
+    r"date\s+of\s+journey|travel\s+date|date\s+of\s+travel|pick[- ]?up"
+)
+_END_LABELS = r"check[- ]?out|arrival(?:\s+date)?|arriv(?:es|ed|e|ing)|dropping(?:\s+(?:date|time))?|reaching|drop[- ]?off"
+_LABELLED_DATE = re.compile(
+    rf"\b(?P<label>{_START_LABELS}|{_END_LABELS})\b[^\n\d]{{0,30}}?"
+    rf"(?:{_DAY_NAME},?\s+)?"
+    r"(?P<date>\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{2,4}"
+    rf"|\d{{1,2}}\s*(?:{_MONTH})[a-z]*\s*(?:[’']\s?\d{{2}}|,?\s*\d{{4}})?(?![a-z])"
+    rf"|(?:{_MONTH})[a-z]*\s+\d{{1,2}}(?:,?\s+\d{{4}})?)"
+    rf"(?:[,\s]+(?:{_DAY_NAME},?\s*)?(?P<clock>\d{{1,2}}:\d{{2}})(?:\s*(?P<ampm>[ap]\.?m\.?)(?![a-z]))?)?",
+    re.IGNORECASE,
+)
+# Lines whose dates are about money or paperwork, never about travel.
+_NOT_TRAVEL_LINE = re.compile(
+    r"cancel|refund|booked on|booking date|date of booking|invoice|issued|payment|paid on|transaction|"
+    r"before \d|deadline|valid (?:till|until)",
+    re.IGNORECASE,
+)
+
+
 def _travel_dates(text: str) -> tuple[datetime | None, datetime | None, list[datetime]]:
     labeled_start = None
     labeled_end = None
-    for match in re.finditer(
-        r"(check[- ]?in|check[- ]?out|departure|depart(?:s|ure)?|arrival|arrive[sd]?)"
-        r"[\s:.\-–]*"
-        r"(?:(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?"
-        r"(\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})",
-        text,
-        re.IGNORECASE,
-    ):
-        parsed = _parse_date(match.group(2))
+    years = [int(item) for item in re.findall(r"\b(20\d{2})\b", text)]
+    for match in _LABELLED_DATE.finditer(text):
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line_end = text.find("\n", match.end())
+        line = text[line_start : line_end if line_end != -1 else len(text)]
+        if _NOT_TRAVEL_LINE.search(line):
+            continue
+        parsed = _parse_date(match.group("date"), years[0] if years else None)
         if parsed is None:
             continue
-        label = match.group(1).lower()
-        if label.startswith("check-o") or label.startswith("check o") or label.startswith("arriv"):
+        if match.group("clock"):
+            clock = _clock(match.group("clock"), match.group("ampm"))
+            if clock:
+                hour, minute = (int(part) for part in clock.split(":"))
+                parsed = parsed.replace(hour=hour, minute=minute)
+        label = match.group("label").lower()
+        if re.match(_END_LABELS, label, re.IGNORECASE):
             labeled_end = labeled_end or parsed
         else:
             labeled_start = labeled_start or parsed
     found: list[datetime] = []
     seen: set[str] = set()
-    years = [int(item) for item in re.findall(r"\b(20\d{2})\b", text)]
-    for raw in _DATE.findall(text):
-        parsed_dates = [_parse_date(raw)]
-        if re.fullmatch(rf"\d{{1,2}}\s*(?:{_MONTH})", raw.strip(), re.IGNORECASE):
-            parsed_dates = [_parse_date(raw, year) for year in years] or parsed_dates
-        for parsed in parsed_dates:
-            if parsed is None:
-                continue
-            key = parsed.date().isoformat()
-            if key in seen:
-                continue
-            seen.add(key)
-            found.append(parsed)
-            if len(found) == 12:
-                return labeled_start, labeled_end, found
+    for line in text.splitlines():
+        if _NOT_TRAVEL_LINE.search(line):
+            continue
+        for raw in _DATE.findall(line):
+            parsed_dates = [_parse_date(raw)]
+            if re.fullmatch(rf"\d{{1,2}}\s*(?:{_MONTH})", raw.strip(), re.IGNORECASE):
+                parsed_dates = [_parse_date(raw, year) for year in years] or parsed_dates
+            for parsed in parsed_dates:
+                if parsed is None:
+                    continue
+                key = parsed.date().isoformat()
+                if key in seen:
+                    continue
+                seen.add(key)
+                found.append(parsed)
+                if len(found) == 12:
+                    return labeled_start, labeled_end, found
     return labeled_start, labeled_end, found
 
 
@@ -740,10 +869,12 @@ def _provider_from_subject(subject: str) -> str | None:
 
 def _parse_date(value: str, year: int | None = None) -> datetime | None:
     raw = value.strip()
+    # "09 Dec'26" (MakeMyTrip, Indian rail) means 9 December 2026.
+    raw = re.sub(r"\s*[’']\s?(\d{2})$", r" 20\1", raw)
     compact = re.match(rf"(\d{{1,2}})({_MONTH})(\d{{4}})", raw, re.IGNORECASE)
     if compact:
         raw = f"{compact.group(1)} {compact.group(2)} {compact.group(3)}"
-    elif year and re.fullmatch(rf"\d{{1,2}}\s*(?:{_MONTH})", raw, re.IGNORECASE):
+    elif year and re.search(_MONTH, raw, re.IGNORECASE) and not re.search(r"\d{4}", raw):
         raw = f"{raw} {year}"
     dayfirst = bool(re.match(r"\d{1,2}[./]\d{1,2}[./]", raw))
     try:

@@ -308,6 +308,19 @@ Notes:
 - Preview locally with `python3 -m http.server 8090 --directory apps/web` (headers and redirects only apply on Cloudflare). `npx wrangler deploy --dry-run` from the repository root lists the files that would upload.
 - The privacy policy does not yet name the controller's legal name and postal address; add them before store submission.
 
+### Runbook: inbound mail (`in.vyago.app`)
+
+The forwarding addresses (`<code>@in.vyago.app`) reach the API through Cloudflare Email Routing and the Email Worker in `workers/inbound-mail` (a separate Worker from the website).
+
+1. Render: set `INBOUND_EMAIL_DOMAIN` to `in.vyago.app` and `INBOUND_EMAIL_SECRET` to a long random value (for example `openssl rand -hex 32`). Save and redeploy.
+2. Deploy the Worker from `workers/inbound-mail`: `npx wrangler login`, then `npx wrangler secret put INBOUND_EMAIL_SECRET` (the same value as on Render), then `npx wrangler deploy`. `API_URL` and the optional `FALLBACK_ADDRESS` (a verified Email Routing destination that receives mail the API could not take) are plain variables in its `wrangler.jsonc`.
+3. Cloudflare, `vyago.app` zone, Email Routing > Settings: add the subdomain `in.vyago.app`. Cloudflare adds its MX and SPF records for the subdomain.
+4. Email Routing > Routing rules: edit the **catch-all** rule for `in.vyago.app` to **Send to a Worker** > `vyago-inbound-mail`, and enable it. The `vyago.app` catch-all stays off.
+5. Test: in the app, open the forwarding address, then from your own Gmail send a booking confirmation to it. Watch the Worker's logs (Workers & Pages > `vyago-inbound-mail` > Logs) and the API logs on Render.
+6. Read the first real message's `Authentication-Results` header: its first word is Cloudflare's authserv-id. Set `INBOUND_AUTHSERV_ID` to it on Render so only Cloudflare's verdicts are trusted.
+
+Rotating the secret: change it on Render and with `wrangler secret put` at the same time; mail that arrives in between gets 401 and is not retried (it goes to `FALLBACK_ADDRESS` if set).
+
 ## Hosting and launch documents, summarised
 
 ### Hosting setup ([HOSTING_SETUP.md](../HOSTING_SETUP.md))
@@ -375,4 +388,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-07 against commit 97fd3bb (plus the API domain switch).*
+*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the inbound Email Worker).*

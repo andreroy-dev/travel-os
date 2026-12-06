@@ -1,4 +1,5 @@
 import { localDay } from '@/lib/dates';
+import { groupCategories } from '@/lib/bookingFields';
 import type { Booking } from '@/lib/types';
 
 function localToday() {
@@ -10,10 +11,12 @@ function localToday() {
  * The booking that matters right now in a category: the one in progress today,
  * else the next one coming up, else the most recent one. Cancelled bookings are ignored.
  * Every screen uses this, so "your stay" means the same hotel everywhere.
+ * `category` may be a group: "travel" covers flights, buses, trains and the rest.
  */
 export function currentBooking(bookings: Booking[], category: string, today = localToday()): Booking | null {
+  const wanted = groupCategories(category);
   const rows = bookings
-    .filter((b) => b.category === category && b.status !== 'cancelled' && b.starts_at)
+    .filter((b) => wanted.includes(b.category) && b.status !== 'cancelled' && b.starts_at)
     .sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''));
   if (rows.length === 0) return null;
   const start = (b: Booking) => localDay(b.starts_at!, b.timezone);
@@ -29,6 +32,8 @@ export const categoryNames: Record<string, { one: string; many: string }> = {
   accommodation: { one: 'Stay', many: 'Stays' },
   train: { one: 'Train', many: 'Trains' },
   bus: { one: 'Bus', many: 'Buses' },
+  ferry: { one: 'Ferry', many: 'Ferries' },
+  travel: { one: 'Travel', many: 'Travel' },
   activity: { one: 'Activity', many: 'Activities' },
   car_rental: { one: 'Car rental', many: 'Car rentals' },
   transfer: { one: 'Transfer', many: 'Transfers' },

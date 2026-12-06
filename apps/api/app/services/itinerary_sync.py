@@ -20,6 +20,7 @@ _CATEGORY_KIND = {
     BookingCategory.restaurant: ItineraryKind.restaurant,
     BookingCategory.train: ItineraryKind.transport,
     BookingCategory.bus: ItineraryKind.transport,
+    BookingCategory.ferry: ItineraryKind.transport,
     BookingCategory.car_rental: ItineraryKind.transport,
     BookingCategory.transfer: ItineraryKind.transport,
     BookingCategory.cruise: ItineraryKind.transport,

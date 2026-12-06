@@ -21,7 +21,7 @@ from app.schemas import (
     reject_large_details,
 )
 from app.services.audit import record_audit
-from app.services.booking_details import field_catalog
+from app.services.booking_details import field_catalog, rekind_details
 from app.services.itinerary_sync import sync_booking_itinerary
 from app.services.pending import (
     clear_pending_notifications,
@@ -269,6 +269,12 @@ def update_booking(
         if before != value:
             changes[name] = {"from": _plain(before), "to": _plain(value)}
         setattr(booking, name, value)
+    if "category" in changes:
+        # Switching type (say flight to bus) keeps the facts both types share
+        # and drops the ones that no longer apply, such as a flight number.
+        old = changes["category"]["from"]
+        booking.details = rekind_details(old, _plain(booking.category), booking.details or {})
+        changes["details"] = "changed"
     ensure_datetime_order(booking.starts_at, booking.ends_at)
     sync_booking_itinerary(session, booking)
     if changes:

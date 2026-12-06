@@ -23,6 +23,7 @@ _TRANSIT = {
     BookingCategory.flight,
     BookingCategory.train,
     BookingCategory.bus,
+    BookingCategory.ferry,
     BookingCategory.cruise,
 }
 

@@ -50,7 +50,7 @@ def _upcoming(spaces: list[TravelSpace], today: date) -> list[dict]:
     ]
 
 
-_TRAVEL = {"flight", "train", "bus", "cruise", "transfer"}
+_TRAVEL = {"flight", "train", "bus", "ferry", "cruise", "transfer"}
 
 
 def _town(label: str | None) -> str | None:
