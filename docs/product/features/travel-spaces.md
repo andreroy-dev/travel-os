@@ -96,4 +96,4 @@ n/a. No environment variables are specific to this feature.
 - [Trip suggestions](trip-suggestions.md)
 - [Map](map.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 29e0ade.*

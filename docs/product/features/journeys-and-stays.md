@@ -56,4 +56,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Discover and providers](discover-and-providers.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 29e0ade.*
