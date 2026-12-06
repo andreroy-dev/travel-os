@@ -5,7 +5,7 @@
 // Google's own hosts.
 (function () {
   'use strict';
-  var API = 'https://travel-os-mh5v.onrender.com/api/v1';
+  var API = 'https://api.vyago.app/api/v1';
   var token = new URLSearchParams(window.location.search).get('t');
   // Keep the token out of the address bar, history and any Referer once it has been read.
   if (token && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname);

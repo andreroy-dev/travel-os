@@ -2,7 +2,7 @@
 
 > The exact order of work from today's build to a public launch. Each step covers what to build, which APIs it uses, how to test it, and when it counts as done. When the last box in section 10 is ticked, the app is ready for the stores.
 
-**Last reviewed:** 2026-12-06 against commit 18a3e07
+**Last reviewed:** 2026-12-07 against commit 97fd3bb (plus the API domain switch)
 
 Related: [Launch plan](launch-plan.md) (journey, AI test plan, owner's key list), [Email forwarding](features/email-forwarding.md), [Gmail inbox sync](features/gmail-inbox-sync.md), [Onboarding](features/onboarding-and-travel-profile.md).
 
@@ -36,7 +36,7 @@ So the setup screen offers both: **"Set up on this phone"** and **"Faster on a c
 | 0.2 | Choose the name and IDs | Name **Vyago**, domain **vyago.app**. Check the App Store, Play Store and trademark search for the name. Change `app.json`: name, slug, scheme `vyago`, iOS bundle ID and Android package `app.vyago`. The ID cannot change after the first store upload. | `app.json` updated; a dev build opens with the new name. **Done 2026-12-06 (code):** name Vyago, scheme `vyago` (with `travelos` kept so old links and Google sign-in still work), IDs `app.vyago`. The EAS slug `travel-os` is kept because the project id is tied to it. Still open: store and trademark checks and a new dev build. Supabase allows `vyago://**` and Google sign-in returns to `vyago://auth-callback` (2026-12-06). |
 | 0.3 | Buy the domain | Cloudflare Registrar, about $14 a year. Turn on DNSSEC. | Domain shows as active in Cloudflare |
 | 0.4 | Website | Static site in `apps/web/` with Home, Privacy, Terms, Support, Delete my data and `/setup` (the laptop setup page, step 2.6). Host on Cloudflare (Workers static assets). | `https://vyago.app` and `/privacy` load. **Built 2026-12-06:** all pages plus `/setup` in `apps/web/`, with security headers; home page redesigned the same day with scroll-driven motion (pinned feature story, animated app mock-ups). Deploys as Cloudflare Workers static assets (`wrangler.jsonc`); live once the repository is connected, the domain added and the support and privacy addresses exist (see the website runbook in configuration-and-operations). |
-| 0.5 | API domain | Point `api.vyago.app` (CNAME) at the Render service and add it as a custom domain in Render. Update `EXPO_PUBLIC_API_URL` and `GOOGLE_REDIRECT_URI`. | `https://api.vyago.app/api/v1/health` answers |
+| 0.5 | API domain | Point `api.vyago.app` (CNAME) at the Render service and add it as a custom domain in Render. Update `EXPO_PUBLIC_API_URL` and `GOOGLE_REDIRECT_URI`. | `https://api.vyago.app/api/v1/health` answers. **Done 2026-12-07:** custom domain on Render, CNAME in Cloudflare (DNS only); the app builds (`eas.json`), the website's `/setup` page and its CSP now use `api.vyago.app`. The Google OAuth client lists both redirect URIs; `GOOGLE_REDIRECT_URI` on Render moves to the new host. |
 | 0.6 | Inbound mail | Cloudflare Email Routing on `in.vyago.app`: a catch-all rule that sends mail to an **Email Worker**. The Worker base64-encodes the raw message and POSTs it to `/api/v1/emails/inbound` with the `X-Inbound-Secret` header. Set `INBOUND_EMAIL_DOMAIN=in.vyago.app`, `INBOUND_EMAIL_SECRET`, and `INBOUND_AUTHSERV_ID` (the host name Cloudflare writes in `Authentication-Results`; read it off the first real message). | A mail sent from your own Gmail to your address appears as a booking or a held sender |
 | 0.7 | Keep the API awake | Render's free plan sleeps after 15 minutes, and a cold start can outlast the Worker's request. Either have the Worker retry three times with a back-off, plus a GitHub Actions ping every 10 minutes, or move to Starter ($7 a month). | 10 mails sent after an hour idle all arrive |
 | 0.8 | Outbound mail | A Resend account (free: 3,000 mails a month, 100 a day) with `vyago.app` verified (SPF, DKIM, DMARC records in Cloudflare). It sends the setup test mail (step 1.5) and support replies. New settings: `OUTBOUND_EMAIL_API_KEY`, `OUTBOUND_EMAIL_FROM`. | A test mail from `setup@vyago.app` reaches Gmail's inbox, not Spam |
@@ -313,8 +313,8 @@ Run every section of `docs/TEST_SHEET.md` and the nine-step three-phone script i
 - [x] 0.1 Pending work committed
 - [x] 0.2 Bundle ID and package `app.vyago` set (2026-12-06). Store and trademark checks for the name are still to do by hand.
 - [x] 0.3 `vyago.app` bought (Cloudflare Registrar, 2026-12-06)
-- [ ] 0.4 Site live with privacy, terms, support and delete-data pages (built in `apps/web/` 2026-12-06; waiting on the Cloudflare deploy)
-- [ ] 0.5 `api.vyago.app` serving the API
+- [x] 0.4 Site live with privacy, terms, support and delete-data pages; `support@` and `privacy@` forward through Cloudflare Email Routing (2026-12-07)
+- [x] 0.5 `api.vyago.app` serving the API (2026-12-07)
 - [ ] 0.6 Mail to `…@in.vyago.app` reaches `/emails/inbound`
 - [ ] 0.7 Cold-start test passed (F13)
 - [ ] 0.8 Mail from `setup@vyago.app` lands in the Gmail inbox

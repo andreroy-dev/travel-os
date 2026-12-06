@@ -1,7 +1,7 @@
 # Test sheet: time zones, nightly sync, cancellation reviews, forwarding, travel profile
 
 What shipped in this round, and what to check. Section 5 covers Phase 2 C1 (profile fields).
-Staging API: https://travel-os-mh5v.onrender.com. Use Expo Go against staging unless a row says "local".
+Staging API: https://api.vyago.app. Use Expo Go against staging unless a row says "local".
 
 Tick each box. Write anything odd in the Notes column.
 
@@ -9,7 +9,7 @@ Tick each box. Write anything odd in the Notes column.
 
 | # | Do this | Expect | ✓ | Notes |
 |---|---|---|---|---|
-| 0.1 | Open https://travel-os-mh5v.onrender.com/api/v1/health | `ok` (first load may take ~1 min while it wakes) | ☐ | |
+| 0.1 | Open https://api.vyago.app/api/v1/health | `ok` (first load may take ~1 min while it wakes) | ☐ | |
 | 0.2 | Run the time zone backfill once against staging (see "Backfill" below), first with `--dry-run` | The dry run lists your old imported bookings with their zone and new time; the real run says "Updated N bookings" | ☐ | |
 | 0.3 | Reload the app in Expo Go on each phone | It opens, signs in, trips load | ☐ | |
 

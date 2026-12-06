@@ -66,9 +66,9 @@ Never commit a secret. The `service_role` key bypasses row level security and mu
   server until it is merged into `main`. The Render service runs in Virginia.
 - Supabase: project `travel-os-staging-us` in `us-east-1`, beside the Render service, with the private `documents`
   bucket. The first project, `travel-os-staging` in Seoul, is no longer used.
-- API on Render: `https://travel-os-mh5v.onrender.com` (health: `/api/v1/health`). Both the `preview` and
-  `production` profiles in `apps/mobile/eas.json` point here until a custom domain exists.
-- Gmail sign-in returns to `https://travel-os-mh5v.onrender.com/api/v1/integrations/gmail/callback`. Put that in
+- API on Render: `https://api.vyago.app` (custom domain, CNAME to `travel-os-mh5v.onrender.com`; health:
+  `/api/v1/health`). Both the `preview` and `production` profiles in `apps/mobile/eas.json` point here.
+- Gmail sign-in returns to `https://api.vyago.app/api/v1/integrations/gmail/callback`. Put that in
   `GOOGLE_REDIRECT_URI` on Render and in the Google Cloud OAuth client's authorized redirect URIs.
 - Supabase Auth > URL Configuration: Site URL `travelos://`, Redirect URLs must include `travelos://**`. Google
   sign-in always returns to `travelos://auth-callback`, also in Expo Go: Supabase refuses `exp://` addresses, and the
@@ -116,4 +116,3 @@ Production refuses to start without `DATABASE_URL` (Postgres), `JWT_SECRET`, `SU
 
 - Row level security policies on Supabase tables (applied when the prod project exists).
 - Supabase Auth keys, Apple and Google sign-in provider setup.
-- Custom domain (`api.<domain>`) to replace the `onrender.com` address in `eas.json` and `GOOGLE_REDIRECT_URI`.

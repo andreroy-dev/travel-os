@@ -32,7 +32,7 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `DEV_LOGIN_ENABLED` | Allows email-only dev login. Default true, but it only works when `ENVIRONMENT=development`. | Optional | `.env` locally |
 | `GOOGLE_CLIENT_ID` | Google OAuth client for the Gmail connection. | Required for Gmail | Render dashboard; `.env` locally |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret. | Required for Gmail | Render dashboard; `.env` locally |
-| `GOOGLE_REDIRECT_URI` | Where Google sends people back after connecting Gmail (`/api/v1/integrations/gmail/callback` on the API's public URL). Must also be listed under Authorized redirect URIs in Google Cloud Console. | Required for Gmail | Render dashboard; `.env` locally; set automatically by `scripts/dev-remote.sh` |
+| `GOOGLE_REDIRECT_URI` | Where Google sends people back after connecting Gmail (`/api/v1/integrations/gmail/callback` on the API's public URL, `https://api.vyago.app` in production). Must also be listed under Authorized redirect URIs in Google Cloud Console. | Required for Gmail | Render dashboard; `.env` locally; set automatically by `scripts/dev-remote.sh` |
 | `GMAIL_SYNC_LIMIT` | Maximum messages read per inbox per sync. Default 100. | Optional | Environment only |
 | `OPENAI_API_KEY` | Key for the assistant and email extraction. | Required for the assistant | Render dashboard; `.env` locally |
 | `VIATOR_API_KEY` | Viator Partner API (affiliate) key. Turns on live activity listings; empty keeps Viator as a link card only. `VIATOR_BASE_URL` overrides the API address. | Optional | Render dashboard |
@@ -121,8 +121,8 @@ No secret is stored in GitHub. The API trusts the call only if the token's repos
 | Profile | Behaviour |
 |---|---|
 | `development` | Development client, internal distribution, `APP_VARIANT=development`. It also has a stray `NOTE` key in `env` (see Gaps). |
-| `preview` | Internal distribution, update channel `preview`, `EXPO_PUBLIC_API_URL` set to the staging API on Render. |
-| `production` | Auto-incrementing build number, channel `production`, `EXPO_PUBLIC_API_URL` set to the same staging API (see Gaps). |
+| `preview` | Internal distribution, update channel `preview`, `EXPO_PUBLIC_API_URL` set to `https://api.vyago.app` (the Render API). |
+| `production` | Auto-incrementing build number, channel `production`, `EXPO_PUBLIC_API_URL` set to the same API, `https://api.vyago.app` (see Gaps). |
 | `submit.production` | Android track `internal`; iOS empty. |
 
 Other fields: CLI version `>=16`, `appVersionSource: remote`.
@@ -301,8 +301,8 @@ The public site is plain HTML, CSS and three scripts in `apps/web/`: Home, `/pri
 5. Check `https://vyago.app` and `https://vyago.app/privacy/` load.
 
 Notes:
-- `apps/web/_headers` sets the security headers (a CSP that allows scripts only from the site and API calls only to the Render API, no framing, no referrer) and `no-store` on `/setup/`. `_redirects` maps a few common paths (`/delete-account`, `/help`, ...). `robots.txt` keeps `/setup/` out of search.
-- `/setup/?t=<token>` calls `GET /api/v1/forwarding/setup/public?t=` and links `filters.xml?t=` on the Render API (roadmap 1.7, not built yet). Until then, and for an expired link, the page shows the generic steps with a note. If the API's `CORS_ORIGINS` is narrowed from `*`, it must include `https://vyago.app`. If the API host changes, update `API` in `setup/setup.js` and `connect-src` in `_headers`.
+- `apps/web/_headers` sets the security headers (a CSP that allows scripts only from the site and API calls only to `https://api.vyago.app`, no framing, no referrer) and `no-store` on `/setup/`. `_redirects` maps a few common paths (`/delete-account`, `/help`, ...). `robots.txt` keeps `/setup/` out of search.
+- `/setup/?t=<token>` calls `GET /api/v1/forwarding/setup/public?t=` and links `filters.xml?t=` on the API (`api.vyago.app`) (roadmap 1.7, not built yet). Until then, and for an expired link, the page shows the generic steps with a note. If the API's `CORS_ORIGINS` is narrowed from `*`, it must include `https://vyago.app`. If the API host changes, update `API` in `setup/setup.js` and `connect-src` in `_headers`.
 - Design and motion: `assets/style.css` holds the shared tokens, the floating pill header, footer and inner-page styles; `assets/home.css` holds the home page sections (hero with floating cards, kinetic marquee, numbers, a pinned scroll story with five app scenes, the assistant demo, feature bento, trust and the beta call to action). `assets/motion.js` (loaded on every page) does the scroll reveals, split-word headings, counters, the scroll progress bar, parallax, the story's scroll scrubbing, card tilt, magnetic buttons, the typing chat and the AI switch demo. Because the CSP allows scripts and styles only from the site, there are no inline scripts or `style=""` attributes: the script sets CSS custom properties through `element.style.setProperty`, and the CSS reads them. Everything respects `prefers-reduced-motion` (the story un-pins and every chapter shows). Light and dark mode: `assets/theme.js` is loaded in `<head>` without `defer` on every page, so the theme is set on `<html data-theme>` before the first paint (no flash). A sun/moon button in the header (`.theme-btn`, left of the menu button and the beta button) switches it; the choice is saved in `localStorage` under `vyago-theme`, and with no saved choice the site follows the system setting, live. The switch grows a circle of the new theme from the button using the View Transitions API (skipped under reduced motion or where the API is missing). The light palette is the app's light palette; dark tokens apply under `[data-theme="dark"]` or, before the script runs, under `prefers-color-scheme: dark` unless `data-theme="light"` is set. The browser `theme-color` meta follows the theme. The design takes its layout cues from a Framer template but all code and artwork are our own.
 - Branding: `apps/web/assets/brand/` holds the logo set. The header shows `lockup-light.webp` or `lockup-dark.webp` (CSS swaps them by `data-theme` and the system setting), the favicon is `icon-64.png` (the mint ring and salmon spark on a transparent background, so it sits on the browser's own tab colour) with `apple-touch-icon.png` (the full teal app icon) for iOS home screens, and the large footer wordmark is a CSS mask (`wordmark-mask.png`) filled with the moss-to-mint gradient. All are same-origin, so the CSP needs no change.
 - Preview locally with `python3 -m http.server 8090 --directory apps/web` (headers and redirects only apply on Cloudflare). `npx wrangler deploy --dry-run` from the repository root lists the files that would upload.
@@ -375,4 +375,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-07 against commit 1a20d88 (plus the favicon change).*
+*Last reviewed: 2026-12-07 against commit 97fd3bb (plus the API domain switch).*
