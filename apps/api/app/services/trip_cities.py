@@ -299,7 +299,15 @@ def day_plan(session: Session, space: TravelSpace) -> dict:
     cities = sync_trip_cities(session, space)
     span = _span(session, space, cities)
     if span is None:
-        return {"days": [], "stops": []}
+        # No dates yet: the cities still show, in order, with whatever nights were planned.
+        return {
+            "days": [],
+            "stops": [
+                {"name": c.name, "country_code": c.country_code, "source": c.source, "city_id": c.id,
+                 "arrive_on": None, "leave_on": None, "nights": c.nights}
+                for c in cities
+            ],
+        }
     start, end = span
     city_of = lay_out(start, end, cities)
 

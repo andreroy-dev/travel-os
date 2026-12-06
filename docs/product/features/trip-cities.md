@@ -4,7 +4,7 @@
 
 ## What it does (for users)
 - **Every itinerary day shows its city**: "In Goa", "Goa → Mumbai" on a travel day, "Leaving Mumbai" on the last day, plus "Next: Mumbai from Thu 10" when a change is coming. The same city line heads the sheet that opens when you tap an item ("This plan is in …" when the item itself is elsewhere). The Calendar tab lists each month's cities ("Goa 1 Dec–4 Dec · Mumbai 4 Dec–6 Dec") and marks the day you arrive in a city with its first three letters. All of these update as soon as the Cities card is saved.
-- **Cities card** above the itinerary: "Goa 3n · Mumbai 2n". Edit opens "Cities on this trip": the cities from your bookings (read only, with their dates) and your planned cities, in order, each with a − nights + stepper, ↑ to move it earlier, ✕ to remove and "+ Add a city" (cities of the trip's countries, or any typed name). Nights left blank take an even share of the free nights (shown in grey). The editor warns when the plan has more nights than the trip.
+- **Cities card** above the itinerary: "Goa 3n · Mumbai 2n", or just "Madrid · Lisbon" when the trip has no dates or nights yet (the cities chosen when the trip was made always show). A trip with exactly one city has no Cities card: every day simply reads "In Goa". The card shows when no city is set yet or when there are two or more. Edit opens "Cities on this trip": the cities from your bookings (read only, with their dates) and your planned cities, in order, each with a − nights + stepper, ↑ to move it earlier, ✕ to remove and "+ Add a city" (cities of the trip's countries, or any typed name). Nights left blank take an even share of the free nights (shown in grey). The editor warns when the plan has more nights than the trip.
 - **New-trip wizard** asks, for an international trip, "More than one country?" and then, for every trip, "Going to more than one city?". One city is a single picker; several cities use the same nights editor. A domestic trip lists your home country's **cities** (India no longer lists states). See [Travel Spaces](travel-spaces.md#new-trip-wizard).
 - **Imported bookings** (Gmail, forwarding, typed) set their own cities: where a flight, train, bus or ferry arrives, where a hotel is, where a rental car is dropped off. A booked city takes the nights its bookings cover; planned cities fill the other nights.
 - **AI planner**: a request like "3 nights in Lisbon and 2 nights in Porto" becomes a city plan with nights, saved when the draft is made (see [AI planner](ai-planner.md)).
@@ -17,7 +17,7 @@
   - `sync_trip_cities` rebuilds the `booking` rows and keeps `manual` ones, removing a manual city a booking now covers.
   - `replace_plan` replaces every `manual` row with the given list (name, country_code, nights, optional dates), in order; booked rows are untouched and a repeated name keeps its first place. Used by `PUT /cities`, trip create and the planner draft.
   - `lay_out` gives each night of the trip one city: (1) booked cities take the nights from arrival to leaving (to the next booked arrival or the trip end when they have no leave date); (2) a planned city with dates and no nights keeps those nights if free; (3) other planned cities fill the free nights in order, each its `nights` or an even share of what is left; (4) a night still empty stays in the previous night's city. At most 400 days.
-  - `day_plan` returns every day of the trip (start to end inclusive) with `city`, `country_code`, `source`, `from_city` (set on a day you change city), `departure` (last day, no night) and `next_city`/`next_on`, plus `stops`: consecutive nights in one city merged into dated stops with their night counts. With no trip dates it uses the span of the booked cities; with neither it is empty.
+  - `day_plan` returns every day of the trip (start to end inclusive) with `city`, `country_code`, `source`, `from_city` (set on a day you change city), `departure` (last day, no night) and `next_city`/`next_on`, plus `stops`: consecutive nights in one city merged into dated stops with their night counts. With no trip dates it uses the span of the booked cities; with neither, `days` is empty and `stops` lists every city in order with no dates and `nights` only where planned.
   - `night_cities` feeds stay coverage, so planned cities also make "how are you getting there" prompts.
 - Sync runs whenever a booking's itinerary item is synced (`services/itinerary_sync.py`, which also sets `itinerary_items.city`) and when a booking is deleted; `GET /days` also syncs before laying out.
 - Names are compared with `norm` (lower case, accents and punctuation dropped).
@@ -28,7 +28,7 @@
   - The city list in the pickers is the bundled `lib/places.ts` list; other towns are typed.
 
 ## Screens and components
-- `apps/mobile/components/TripCitiesBar.tsx`: the Cities card and its editor sheet, above the coverage summary on the Itinerary tab of `app/spaces/[id].tsx`.
+- `apps/mobile/components/TripCitiesBar.tsx`: the Cities card and its editor sheet, above the coverage summary on the Itinerary tab of `app/spaces/[id].tsx`, which hides it when the `/days` stops name exactly one city.
 - `apps/mobile/components/CityPlan.tsx`: the ordered city list with nights steppers (or a single picker), `shownNights` and `planLine` ("Goa 3n · Mumbai 2n"). Used by the wizard and the Cities card.
 - `apps/mobile/app/spaces/[id].tsx`: the city line on each itinerary day and in the item sheet, from `GET /days` (reloaded after the Cities card saves).
 - `apps/mobile/components/SpaceCalendar.tsx`: month city lines and arrival-day labels from the `/days` stops.
@@ -42,7 +42,7 @@ All paths are prefixed with `/api/v1`.
 |---|---|---|---|
 | GET | `/travel-spaces/{id}/cities` | The trip's cities in order (booked and planned, with `nights`) | Viewer and above |
 | PUT | `/travel-spaces/{id}/cities` | Replace the planned cities: `{cities: [{name, country_code?, nights?, arrive_on?, leave_on?}]}` | Editor and above |
-| GET | `/travel-spaces/{id}/days` | Every day with its city, and the dated stops | Viewer and above |
+| GET | `/travel-spaces/{id}/days` | Every day with its city, and the stops (undated on a trip without dates) | Viewer and above |
 | POST | `/travel-spaces/{id}/cities` | Add one planned city (201; 409 if already on the trip) | Editor and above |
 | PATCH | `/travel-spaces/{id}/cities/{city_id}` | Edit a planned city (404 missing, 409 booked) | Editor and above |
 | DELETE | `/travel-spaces/{id}/cities/{city_id}` | Remove a planned city (204; 404 missing, 409 booked) | Editor and above |
@@ -59,13 +59,14 @@ n/a.
 
 ## Tests
 - `apps/api/tests/test_trip_cities.py`: name normalising, city from each booking type, route merging and home-city drop, create with cities, add/edit/remove, a booking taking over a planned city, 409 and 404 cases.
-- `apps/api/tests/test_trip_days.py`: planned nights in order, even shares and leftovers, booked cities winning, a planned change of city asking for travel, `/days` from the wizard plan and `PUT /cities`, an imported booking setting its days' city, the planner draft saving the plan.
+- `apps/api/tests/test_trip_days.py`: planned nights in order, even shares and leftovers, booked cities winning, a planned change of city asking for travel, `/days` from the wizard plan and `PUT /cities`, an imported booking setting its days' city, the planner draft saving the plan, an undated trip still listing its cities.
 - `apps/api/tests/test_stay_coverage.py`: moves only between different known cities.
 
 ## History
 - b33cc9a 2026-12-07 Add trip cities, the Route card and city-based travel prompts.
 - 2403f9a 2026-12-07 Cities with nights, a city on every itinerary day, the Cities card and editor, multi-city and multi-country wizard questions, planner stops; Route card removed.
 - 7801d97 2026-12-07 City line in the item sheet; cities on the Calendar tab.
+- PENDING 2026-12-07 Cities show on trips without dates or nights; no Cities card on one-city trips.
 
 ## Related
 - [Travel Spaces](travel-spaces.md)
@@ -74,4 +75,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Journeys and stays](journeys-and-stays.md)
 
-*Last reviewed: 2026-12-07 against commit 7801d97.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

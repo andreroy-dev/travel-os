@@ -43,7 +43,7 @@ export function SpaceCalendar({
   end,
   items,
   coverage,
-  stops = [],
+  stops: allStops = [],
   onPickDay,
 }: {
   start: string;
@@ -54,6 +54,7 @@ export function SpaceCalendar({
   onPickDay: (day: string) => void;
 }) {
   useScheme();
+  const stops = allStops.filter((s): s is TripStop & { arrive_on: string; leave_on: string } => !!s.arrive_on && !!s.leave_on);
   const nightStatus = new Map((coverage?.nights ?? []).map((night) => [night.date, night.status]));
   const plans = new Map<string, number>();
   for (const item of items) {

@@ -266,9 +266,9 @@ export type TripStop = {
   country_code: string | null;
   source: 'booking' | 'manual';
   city_id: string | null;
-  arrive_on: string;
-  leave_on: string;
-  nights: number;
+  arrive_on: string | null;
+  leave_on: string | null;
+  nights: number | null;
 };
 
 /** Where the person is on one day of the trip. */

@@ -134,3 +134,21 @@ def test_planner_draft_saves_the_city_plan():
         assert [s["city"] for s in r.json()["stops"]] == ["Goa", "Mumbai"]
         days = c.get(f"{API}/travel-spaces/{sid}/days", headers=h).json()["days"]
         assert [d["city"] for d in days] == ["Goa", "Goa", "Mumbai", "Mumbai", "Mumbai"]
+
+
+def test_trip_without_dates_still_lists_its_cities():
+    with TestClient(create_app()) as c:
+        h = _login(c, "undated@t.test")
+        r = c.post(
+            f"{API}/travel-spaces",
+            json={
+                "title": "Spain and Portugal",
+                "date_mode": "flexible",
+                "cities": [{"name": "Madrid", "country_code": "ES"}, {"name": "Lisbon", "country_code": "PT", "nights": 3}],
+            },
+            headers=h,
+        )
+        assert r.status_code in (200, 201), r.text
+        plan = c.get(f"{API}/travel-spaces/{r.json()['id']}/days", headers=h).json()
+        assert plan["days"] == []
+        assert [(s["name"], s["nights"], s["arrive_on"]) for s in plan["stops"]] == [("Madrid", None, None), ("Lisbon", 3, None)]

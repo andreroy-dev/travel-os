@@ -83,7 +83,7 @@ export function TripCitiesBar({
     }
   }
 
-  const bookedNights = stops.filter((s) => s.source === 'booking').reduce((n, s) => n + s.nights, 0);
+  const bookedNights = stops.filter((s) => s.source === 'booking').reduce((n, s) => n + (s.nights ?? 0), 0);
   const free = total == null ? null : Math.max(0, total - bookedNights);
   const countries = Array.from(new Set([space.country_code ?? null, ...stops.map((s) => s.country_code), ...plan.map((s) => s.country_code)]));
 
@@ -93,7 +93,7 @@ export function TripCitiesBar({
         <Text style={styles.title}>Cities</Text>
         {stops.length ? (
           <Text style={styles.line}>
-            {stops.map((s) => `${s.name} ${s.nights}n`).join(' · ')}
+            {stops.map((s) => (s.nights ? `${s.name} ${s.nights}n` : s.name)).join(' · ')}
           </Text>
         ) : (
           <Muted>{total ? 'Add the cities you are staying in, and the nights in each.' : 'Add the cities you plan to stay in.'}</Muted>

@@ -102,7 +102,7 @@ Trips ("travel spaces"), stays, journeys, destinations, saved places. Source: `r
 | GET | `/api/v1/travel-spaces/{space_id}/coverage` | Night-by-night stay coverage. | Trip viewer | none | `StayCoverageOut`: `nights[]` (each with `city`), `gaps[]`, `moves[]` (each with `from_city`, `to_city`; only between two different known cities, booked or planned), `total_nights, covered_nights` |
 | GET | `/api/v1/travel-spaces/{space_id}/cities` | The cities the trip visits, in order (booked ones rebuilt from bookings). | Trip viewer | none | `TripCityOut[]`: `id, name, country_code, arrive_on, leave_on, nights, source (booking or manual), position, booking_ids` |
 | PUT | `/api/v1/travel-spaces/{space_id}/cities` | Replace the planned cities, in order (booked ones untouched). | Trip editor | `TripCityPlanIn`: `{cities: [{name, country_code?, nights?, arrive_on?, leave_on?}]}` | `TripCityOut[]` |
-| GET | `/api/v1/travel-spaces/{space_id}/days` | Each day of the trip with its city. | Trip viewer | none | `TripDaysOut`: `days[]` (`date, city, country_code, source, from_city, departure, next_city, next_on`), `stops[]` (`name, country_code, source, city_id, arrive_on, leave_on, nights`) |
+| GET | `/api/v1/travel-spaces/{space_id}/days` | Each day of the trip with its city. | Trip viewer | none | `TripDaysOut`: `days[]` (`date, city, country_code, source, from_city, departure, next_city, next_on`), `stops[]` (`name, country_code, source, city_id, arrive_on, leave_on, nights`; on a trip with no dates `days` is empty and stops come back in order with null dates and `nights` only if planned) |
 | POST | `/api/v1/travel-spaces/{space_id}/cities` | Add a planned city. | Trip editor | `{name, country_code?, nights?, arrive_on?, leave_on?}` | `TripCityOut[]` (201); 409 if already on the trip |
 | PATCH | `/api/v1/travel-spaces/{space_id}/cities/{city_id}` | Edit a planned city. | Trip editor | `TripCityPatch` (same fields, optional) | `TripCityOut`; 404 if missing, 409 for a booked city |
 | DELETE | `/api/v1/travel-spaces/{space_id}/cities/{city_id}` | Remove a planned city. | Trip editor | none | 204; 404 if missing, 409 for a booked city |
@@ -388,7 +388,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit 2403f9a.*
+*Last reviewed: 2026-12-07 against commit PENDING.*
 
 ## Booking return loop
 

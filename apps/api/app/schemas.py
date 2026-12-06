@@ -239,15 +239,18 @@ class TripCityOut(BaseModel):
 
 
 class TripStopOut(BaseModel):
-    """A city laid over the trip's days: first night to the day you leave."""
+    """A city laid over the trip's days: first night to the day you leave.
+
+    On a trip with no dates yet the cities still come back, in order, with no dates
+    and `nights` only when the traveller planned them."""
 
     name: str
     country_code: str | None = None
     source: str
     city_id: UUID | None = None
-    arrive_on: date
-    leave_on: date
-    nights: int
+    arrive_on: date | None = None
+    leave_on: date | None = None
+    nights: int | None = None
 
 
 class TripDayOut(BaseModel):

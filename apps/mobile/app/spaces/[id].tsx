@@ -352,7 +352,10 @@ export default function SpaceDetailScreen() {
               </PressableScale>
             ))}
           </ScrollView>
-          {space ? <TripCitiesBar token={token} space={space} stops={dayPlan?.stops ?? []} onSaved={() => void load()} /> : null}
+          {/* One city only: no Cities card, every day simply reads "In <city>". None yet, or several: show it. */}
+          {space && dayPlan && new Set(dayPlan.stops.map((s) => s.name.toLowerCase())).size !== 1 ? (
+            <TripCitiesBar token={token} space={space} stops={dayPlan.stops} onSaved={() => void load()} />
+          ) : null}
           {coverage && coverage.total_nights > 0 ? (
             <View style={[styles.summary, coverage.gaps.length > 0 && styles.summaryWarn]}>
               <Text style={styles.itemTitle}>

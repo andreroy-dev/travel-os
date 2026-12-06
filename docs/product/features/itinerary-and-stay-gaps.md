@@ -27,7 +27,7 @@
   - Existing itinerary rows get their `city` the next time their booking is synced.
 
 ## Screens and components
-- `apps/mobile/app/spaces/[id].tsx`: summary line, gap cards, move cards ("Travel to {city}", "From {city}", Add travel, which opens the journey form with both cities filled in), the city on each itinerary row, the city line on each day (from `GET /travel-spaces/{id}/days`), the Cities card (`components/TripCitiesBar.tsx`) above the summary, remove buttons for your own stay, journey and plan, a departure-day note and the empty state "Nothing on the itinerary yet."
+- `apps/mobile/app/spaces/[id].tsx`: summary line, gap cards, move cards ("Travel to {city}", "From {city}", Add travel, which opens the journey form with both cities filled in), the city on each itinerary row, the city line on each day (from `GET /travel-spaces/{id}/days`), the Cities card (`components/TripCitiesBar.tsx`) above the summary (not shown on a one-city trip), remove buttons for your own stay, journey and plan, a departure-day note and the empty state "Nothing on the itinerary yet."
 - `apps/mobile/components/SpaceCalendar.tsx`: month grid with a dot for days with something planned, tap a day, nights coloured by status, each month's cities above the grid and a short city name on arrival days.
 - `apps/mobile/components/StaySearchSheet.tsx`: city field, "Search providers", disclosure text.
 - `apps/mobile/components/StayCard.tsx` and `apps/mobile/app/add-stay.tsx`: show and add an own stay, prefilled from a gap.
@@ -78,4 +78,4 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 7801d97.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

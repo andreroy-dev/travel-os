@@ -260,7 +260,7 @@ def build_draft(session: Session, user: User, space: TravelSpace, brief_in: dict
         space.start_date, space.end_date = start, end
     plan = day_plan(session, space)
     city_on = {d["date"]: d["city"] for d in plan["days"]}
-    stops = [s for s in plan["stops"] if start <= s["arrive_on"] <= end] or [
+    stops = [s for s in plan["stops"] if s["arrive_on"] and start <= s["arrive_on"] <= end] or [
         {"name": brief["destination"], "arrive_on": start, "leave_on": end, "country_code": None}
     ]
     for stop in stops:
