@@ -49,7 +49,7 @@ n/a.
 - `apps/api/tests/test_stay_coverage.py`: moves only between different known cities.
 
 ## History
-- (next) 2026-12-07 Add trip cities, the Route card and city-based travel prompts.
+- b33cc9a 2026-12-07 Add trip cities, the Route card and city-based travel prompts.
 
 ## Related
 - [Travel Spaces](travel-spaces.md)
@@ -57,4 +57,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Journeys and stays](journeys-and-stays.md)
 
-*Last reviewed: 2026-12-07 against commit (next).*
+*Last reviewed: 2026-12-07 against commit b33cc9a.*

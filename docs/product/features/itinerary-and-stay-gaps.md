@@ -56,7 +56,7 @@ n/a. The 400-night limit is a constant in code.
 - `apps/api/tests/test_timezones.py`, `test_pending_bookings.py`, `test_booking_reviews.py`: itinerary dates and cancellation effects.
 
 ## History
-- (next) 2026-12-07 Travel prompts only between different cities; city on itinerary rows.
+- b33cc9a 2026-12-07 Travel prompts only between different cities; city on itinerary rows.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
 - fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
@@ -74,4 +74,4 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit (next).*
+*Last reviewed: 2026-12-07 against commit b33cc9a.*

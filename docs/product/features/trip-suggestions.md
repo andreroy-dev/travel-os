@@ -38,10 +38,10 @@ n/a
 No test dedicated to suggestions was found. Related coverage is in `apps/api/tests/test_pending_bookings.py` (not checked for suggestion cases).
 
 ## History
-- (next) 2026-12-07 "Yes, create it" goes through the full new-trip form; the booking's dates are a floor for the trip's dates, not its length.
+- b33cc9a 2026-12-07 "Yes, create it" goes through the full new-trip form; the booking's dates are a floor for the trip's dates, not its length.
 - 10a3593 2026-11-29 Make creating a trip effortless: name-only form, modal dates with approximate month, and Gmail-based trip suggestions.
 
 ## Related
 [Pending bookings](pending-bookings.md), [Gmail inbox sync](gmail-inbox-sync.md), [Travel spaces](travel-spaces.md), [Bookings](bookings.md)
 
-*Last reviewed: 2026-12-07 against commit (next).*
+*Last reviewed: 2026-12-07 against commit b33cc9a.*
