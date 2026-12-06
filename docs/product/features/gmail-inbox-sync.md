@@ -66,7 +66,7 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 `test_travel_types.py` (MakeMyTrip-style bus ticket and its invoice, train, ferry, flight), `test_marketing_filter.py` (promotions ignored, real confirmations and cancellations kept), `test_gmail_accounts.py`, `test_sync_sanity.py`, `test_e2e_sanity.py`, `test_v1_connections.py` in `apps/api/tests`.
 
 ## History
-- (next) 2026-12-07 Bus, train and ferry detection, overnight arrivals, invoices no longer overwrite a ticket's type or dates, references lose a leading "-".
+- 84bbf30 2026-12-07 Bus, train and ferry detection, overnight arrivals, invoices no longer overwrite a ticket's type or dates, references lose a leading "-".
 - (uncommitted) 2026-12-04 Boarding-pass barcode and .pkpass ingestion (`services/passes.py`, `POST /documents/barcode`); tests in `test_passes.py`.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
@@ -78,4 +78,4 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 ## Related
 [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Email forwarding](email-forwarding.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Trip suggestions](trip-suggestions.md), [Notifications and push](notifications-and-push.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the Travel booking types).*
+*Last reviewed: 2026-12-07 against commit 84bbf30.*

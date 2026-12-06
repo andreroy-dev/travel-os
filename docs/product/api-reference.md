@@ -382,7 +382,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the Travel booking types).*
+*Last reviewed: 2026-12-07 against commit 84bbf30.*
 
 ## Booking return loop
 

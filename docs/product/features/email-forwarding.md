@@ -49,7 +49,7 @@ Under `/api/v1`, in `routes/forwarding.py` and `routes/inbox.py`.
 `test_forwarding.py`, `test_travel_types.py`, `test_v1_connections.py` in `apps/api/tests`.
 
 ## History
-- (next) 2026-12-07 Forwarded mail uses the same travel-type detection as Gmail (bus, train, ferry, overnight dates, invoice guard); see [Gmail inbox sync](gmail-inbox-sync.md#how-it-works).
+- 84bbf30 2026-12-07 Forwarded mail uses the same travel-type detection as Gmail (bus, train, ferry, overnight dates, invoice guard); see [Gmail inbox sync](gmail-inbox-sync.md#how-it-works).
 - 2026-12-07 Added the Cloudflare Email Worker for `in.vyago.app` (`workers/inbound-mail`).
 - 92e6f04 2026-12-02 Add place time zones, the nightly Gmail sync, the cancellation review flow and a forwarding address with sender checks.
 
