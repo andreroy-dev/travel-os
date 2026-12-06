@@ -66,7 +66,7 @@ n/a.
 - b33cc9a 2026-12-07 Add trip cities, the Route card and city-based travel prompts.
 - 2403f9a 2026-12-07 Cities with nights, a city on every itinerary day, the Cities card and editor, multi-city and multi-country wizard questions, planner stops; Route card removed.
 - 7801d97 2026-12-07 City line in the item sheet; cities on the Calendar tab.
-- PENDING 2026-12-07 Cities show on trips without dates or nights; no Cities card on one-city trips.
+- 7846aa3 2026-12-07 Cities show on trips without dates or nights; no Cities card on one-city trips.
 
 ## Related
 - [Travel Spaces](travel-spaces.md)
@@ -75,4 +75,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Journeys and stays](journeys-and-stays.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 7846aa3.*

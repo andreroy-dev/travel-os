@@ -388,7 +388,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 7846aa3.*
 
 ## Booking return loop
 
