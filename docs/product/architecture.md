@@ -207,4 +207,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-06 against commit 6ecd54d (plus the uncommitted website redesign).*
+*Last reviewed: 2026-12-06 against commit 18a3e07.*
