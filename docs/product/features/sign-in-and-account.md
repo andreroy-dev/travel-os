@@ -20,7 +20,7 @@
 - Known gaps:
   - Account deletion does not state in code what happens to a trip shared with other members; read `app/services/account_data.py` before promising anything here.
   - The Google sign-in redirect in Expo Go was fixed in 735bd6a; behaviour in standalone builds was not checked for this page.
-  - Google sign-in returns to `travelos://auth-callback` (the app registers both `vyago` and `travelos`). Switch it to `vyago://auth-callback` only after `vyago://**` is added to Supabase's Redirect URLs. Apple sign-in in the renamed build needs `app.vyago` among Supabase's Apple client ids.
+  - Google sign-in returns to `vyago://auth-callback` (switched 2026-12-06 once Supabase allowed `vyago://**`; the app still registers `travelos` for old links). Apple sign-in in the renamed build needs `app.vyago` among Supabase's Apple client ids.
 
 ## Screens and components
 - `apps/mobile/app/sign-in.tsx` (sign-in screen) and `apps/mobile/app/auth-callback.tsx` (OAuth return).
@@ -63,4 +63,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-06 against commit aa96e55.*
+*Last reviewed: 2026-12-06 against commit 9321e90 (uncommitted changes on top).*

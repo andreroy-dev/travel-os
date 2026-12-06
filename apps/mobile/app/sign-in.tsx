@@ -79,11 +79,9 @@ export default function SignInScreen() {
     run('google', async () => {
       if (!supabase) return;
       // Always return to the app's own scheme, even in Expo Go: Supabase refuses exp:// redirect
-      // URLs, and the iOS sign-in sheet catches travelos:// itself without the scheme being installed.
-      // Supabase must allow it under Authentication > URL Configuration > Redirect URLs (travelos://**).
-      // Still the old travelos:// scheme (the app registers both): switch to vyago:// only after
-      // vyago://** is added to Supabase's Redirect URLs, or Google sign-in stops returning to the app.
-      const redirectTo = 'travelos://auth-callback';
+      // URLs, and the iOS sign-in sheet catches vyago:// itself without the scheme being installed.
+      // Supabase must allow it under Authentication > URL Configuration > Redirect URLs (vyago://**).
+      const redirectTo = 'vyago://auth-callback';
       const { data, error: failure } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo, skipBrowserRedirect: true },

@@ -6,10 +6,11 @@ This page describes what the code does today. Where the code does not settle a q
 
 ## System overview
 
-Travel OS has two codebases in one repository:
+Travel OS has three parts in one repository:
 
 - `apps/mobile`: an Expo (React Native) app, built with expo-router. It runs on iOS and Android, and has a web build for development.
 - `apps/api`: a FastAPI backend, version 0.1.0, served under `/api/v1`. It is one deployable application (a modular monolith), not a set of services.
+- `apps/web`: the static public website for vyago.app (privacy, terms, support, delete-data and the laptop `/setup` page), served as Cloudflare Workers static assets (`wrangler.jsonc` at the root).
 
 The mobile app talks to the API over HTTPS with JSON. The API stores data in Postgres (Supabase) in production and in SQLite on a developer machine. Sign-in goes through Supabase Auth. Everything else (Gmail, push notifications, document storage, the nightly sync) hangs off the API.
 
@@ -68,6 +69,7 @@ The inbound email provider is not named in the code I read. The API has a forwar
 | OpenAI | Powers the assistant and email extraction (default model `gpt-4o-mini`, capped at 30 requests per user per day). | `app/services/assistant.py`, `extraction.py` |
 | Nightly sync | A GitHub Actions workflow that calls the API on a schedule. | `.github/workflows/daily-sync.yml` |
 | Hosting | Render web service built from the Dockerfile. | `render.yaml`, `apps/api/Dockerfile` |
+| Website | Static HTML, CSS and one script served as Cloudflare Workers static assets at vyago.app; no build step. | `apps/web`, `wrangler.jsonc` |
 | App delivery | EAS Build for store builds, EAS Update for over-the-air JavaScript updates. | `apps/mobile/eas.json`, `app.json` |
 
 ## Request flow
@@ -205,4 +207,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-06 against commit 451fdbd.*
+*Last reviewed: 2026-12-06 against commit 9321e90 (uncommitted changes on top).*

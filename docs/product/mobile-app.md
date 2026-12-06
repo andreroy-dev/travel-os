@@ -81,7 +81,7 @@ All API paths below are under `/api/v1`.
 | `/premium/compare` | `app/premium/compare.tsx` | Free vs Premium table with real limits. | `GET /plan` |
 | `/premium/welcome` | `app/premium/welcome.tsx` | Welcome to Premium. | none |
 | `/plan` | `app/plan.tsx` | Plan and usage: meters for AI today and this month, shared photo storage and active trips against the plan's limits, a Premium card with Raise my limits, and for Premium users a Subscription card (Redeem a code, Open App Store settings). Linked from the Profile tab's Plan group. | `GET /plan` |
-| `/auth-callback` | `app/auth-callback.tsx` | Landing for `travelos://auth-callback`; redirects to `/`. | none |
+| `/auth-callback` | `app/auth-callback.tsx` | Landing for `vyago://auth-callback`; redirects to `/`. | none |
 | `/join` | `app/join.tsx` | Paste an invite link or code, then replaces to `/invite/{code}`. | none |
 | `/invite/[token]` | `app/invite/[token].tsx` | Preview and accept an invite. Says the joiner joins as a viewer. 404 and 410 show friendly messages. On accept, goes to `/spaces/{id}`. | `GET /invites/{code}`, `POST /invites/{code}/accept` |
 | `/new-space` | `app/new-space.tsx` | Create a trip in three steps (Where are you starting, Where and when with fixed, flexible or open-ended dates and a trip currency, Name it and invite with an optional invite link), or edit one in a single form. | `GET /travel-spaces/preview`, `GET /travel-spaces/{id}`, `POST /travel-spaces` (create), `POST /travel-spaces/{id}/invites`, `/travel-spaces/{id}` (edit; method inferred as PATCH, not verified) |
@@ -209,7 +209,7 @@ Fonts: bold system sans for titles (`serif` export kept but unused) and SpaceMon
 4. After sign-in, unless onboarding was skipped this launch, the layout calls `GET /preferences`. If `onboarding_complete === false` it replaces the route with `/onboarding`.
 5. Onboarding saves each answer with `PUT /preferences` (partial), resumes from `onboarding_step`, needs home country and passport to count as complete (first run is 6 steps; the rest is under Finish your profile), and can be skipped; the skip lasts until the app process closes (in-memory flag in `onboarding.ts`).
 6. The layout then registers for push (`registerForPush`, respecting `notifications_enabled`).
-7. OAuth returns to `travelos://auth-callback`, which immediately redirects to `/`.
+7. OAuth returns to `vyago://auth-callback`, which immediately redirects to `/`.
 
 ## 8. Web variants (`.web.tsx`)
 
@@ -224,7 +224,7 @@ Fonts: bold system sans for titles (`serif` export kept but unused) and SpaceMon
 - The app registers two URL schemes (`app.json`): `vyago` and `travelos`. Invite and Gmail links pass `{ scheme: 'vyago' }` to `Linking.createURL(...)`, so they are `exp://...` in Expo Go and `vyago://...` in a build. `travelos://` stays registered so links from older builds still open.
 - An invite share message (from `/people/[id]`) contains the link `invite/<code>` and repeats the code. Opening the link goes to `/invite/[token]`. In Expo Go, tapping an `exp://` link opens it in Expo Go; if the recipient has no link handler, they can paste the code on `/join`, which replaces to `/invite/<code>`.
 - `/invite/[token]` shows a preview, then accepts. The preview says the joiner joins as a viewer (the owner sets the role later). Unknown (404) and used or expired (410) codes show friendly messages.
-- Gmail connect returns to `Linking.createURL('/gmail', { scheme: 'vyago' })`. Google sign-in still returns to `travelos://auth-callback` until `vyago://**` is allowed in Supabase.
+- Gmail connect returns to `Linking.createURL('/gmail', { scheme: 'vyago' })`. Google sign-in returns to `vyago://auth-callback` (Supabase allows `vyago://**`).
 - `scripts/dev-remote.sh` (repo root) starts the API on port 8002, publishes it through a Cloudflare quick tunnel, starts Metro with an Expo tunnel and sets `EXPO_PUBLIC_API_URL`, so Expo Go works on any network. It refuses to start with a weak JWT secret.
 
 ## 10. Offline and caching behaviour
@@ -305,4 +305,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-06 against commit aa96e55.*
+*Last reviewed: 2026-12-06 against commit 9321e90 (uncommitted changes on top).*

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up forwarding – Vyago</title>
+<meta name="description" content="Send your booking emails to Vyago automatically from Gmail on a computer.">
+<meta name="theme-color" content="#176B61">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><div class="wrap">
+<a class="brand" href="/">Vyago</a>
+<nav class="site" aria-label="Main"><ul><li><a href="/">Home</a></li><li><a href="/support/">Support</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li></ul></nav>
+</div></header>
+<main id="main"><div class="wrap">
+<h1>Send bookings to Vyago automatically</h1>
+<p class="lead">Set up Gmail once on this computer and new booking confirmations arrive in Vyago by themselves. It takes about a minute.</p>
+
+<div class="note" id="status" role="status" aria-live="polite">
+<p id="status-text">Open this page from the link in the app: <strong>Profile › Bring your bookings in automatically › Faster on a computer</strong>. The link works for 30 minutes and fills in your own address and filter below.</p>
+</div>
+
+<ol class="steps">
+<li class="card" id="step-a">
+<h2><span class="step-letter">A</span>Copy your Vyago address</h2>
+<p>This is your private forwarding address.</p>
+<div class="copyrow"><code id="address">Your address appears here when you open the link from the app.</code><button class="button" type="button" data-copy="address" disabled>Copy</button></div>
+</li>
+
+<li class="card" id="step-b">
+<h2><span class="step-letter">B</span>Add it in Gmail</h2>
+<p>In Gmail: <strong>Settings › See all settings › Forwarding and POP/IMAP › Add a forwarding address</strong>. Paste the address, then <strong>Next › Proceed</strong>.</p>
+<p><a class="button quiet" id="link-forwarding" href="https://mail.google.com/mail/#settings/fwdandpop" target="_blank" rel="noopener">Open Gmail forwarding</a></p>
+<p class="meta">You don't need to switch forwarding on for all mail. The filter in step E forwards only booking emails.</p>
+</li>
+
+<li class="card" id="step-c">
+<h2><span class="step-letter">C</span>Confirm</h2>
+<p>Gmail sends a confirmation code to Vyago. The app shows it, and asks whether the Gmail address is yours. Tap <strong>Yes</strong> in the app.</p>
+<div id="code-box" hidden>
+<div class="copyrow"><code id="code"></code><button class="button" type="button" data-copy="code">Copy code</button></div>
+<p><a class="button quiet" id="confirm-link" href="#" target="_blank" rel="noopener" hidden>Confirm in one click</a></p>
+</div>
+</li>
+
+<li class="card" id="step-d">
+<h2><span class="step-letter">D</span>Copy the filter</h2>
+<p>It catches confirmations from the booking sites and airlines you use, and nothing else.</p>
+<div id="filters"><div class="copyrow"><code>Your filter appears here when you open the link from the app.</code></div></div>
+<p>Or, instead of steps D and E: <a class="button quiet" id="filter-file" href="#" hidden download="vyago-filter.xml">Download filter file</a> <span id="filter-file-hint">and import it in Gmail under <strong>Settings › Filters and Blocked Addresses › Import filters</strong>. Tick <strong>Forward it to</strong> your Vyago address before you create it.</span></p>
+</li>
+
+<li class="card" id="step-e">
+<h2><span class="step-letter">E</span>Make the filter</h2>
+<ol>
+<li>Paste the filter into the Gmail search box and open <strong>Show search options</strong>.</li>
+<li>Click <strong>Create filter</strong>.</li>
+<li>Tick <strong>Forward it to</strong> and choose your Vyago address. Tick <strong>Never send it to Spam</strong>.</li>
+<li>Click <strong>Create filter</strong>.</li>
+</ol>
+<p><a class="button quiet" id="link-search" href="https://mail.google.com/mail/" target="_blank" rel="noopener">Open Gmail</a></p>
+</li>
+
+<li class="card" id="step-f">
+<h2><span class="step-letter">F</span>Check it works</h2>
+<p>Go back to the app and tap <strong>I've created it</strong>. Vyago sends a test email; when it comes back through your filter, the app shows a tick.</p>
+</li>
+</ol>
+
+<h2>Not using Gmail?</h2>
+<p>Outlook and iCloud Mail can forward with a rule too. Make a rule that forwards mail from your booking sites to your Vyago address. Or just forward each confirmation by hand.</p>
+</div></main>
+<footer class="site"><div class="wrap">
+<ul>
+<li><a href="/privacy/">Privacy policy</a></li>
+<li><a href="/terms/">Terms of use</a></li>
+<li><a href="/support/">Support</a></li>
+<li><a href="/delete-data/">Delete my data</a></li>
+</ul>
+<p>Vyago · support@vyago.app</p>
+</div></footer>
+<script src="/setup/setup.js" defer></script>
+</body>
+</html>

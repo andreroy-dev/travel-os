@@ -9,6 +9,8 @@
 - **Access log:** your history of documents viewed, granted and removed, role changes and account connections, filterable All, Documents, Roles, Accounts.
 - **Your data:** export everything as JSON, or delete the account after typing DELETE and confirming.
 
+The public privacy policy is at `https://vyago.app/privacy/` and the deletion instructions at `/delete-data/` (source in `apps/web/`).
+
 ## How it works
 - `UserPreference.ai_enabled` (default true), changed with `PUT /preferences {ai_enabled}`; `null` is ignored. `services/gateway.check_quota` (the single choke point for model calls) raises 403 "AI features are turned off. Turn them on in Privacy and data." when it is false.
 - `GET /users/me/access-log?kind=&limit=` reads the caller's audit rows: `kind` is documents, roles or accounts (anything else 422). Entries carry `kind, action, summary, actor, is_you, at`. Document entries include the caller's own document actions and other people's views of the caller's documents. Gmail connect and disconnect are audited.
@@ -26,4 +28,4 @@ Known gaps:
 ## Tests
 - `apps/api/tests/test_privacy_controls.py`: timed grants lapse and renew, access log filters and privacy, retention 180 and delete-all, AI switch.
 
-Last reviewed: 2026-12-04, commit 1f7f22e (uncommitted changes on top)
+Last reviewed: 2026-12-06 against commit 9321e90 (uncommitted changes on top)

@@ -290,6 +290,22 @@ Before and after a production deploy:
 
 If any of items 2 to 4 is wrong the app will not start, and the deploy log shows a `RuntimeError`. This is covered by `tests/test_production_safety.py`.
 
+### Runbook: website (vyago.app) on Cloudflare
+
+The public site is plain HTML, CSS and one script in `apps/web/`: Home, `/privacy/`, `/terms/`, `/support/`, `/delete-data/`, `/setup/` (the laptop setup page) and `404.html`. There is no build step. It is served as Cloudflare Workers static assets, configured by `wrangler.jsonc` at the repository root (Worker name `vyago`, assets directory `./apps/web`, 404 page on).
+
+1. Cloudflare dashboard › Workers & Pages › Create › Import a repository, pick this repository. Name the project `vyago` (it must match `name` in `wrangler.jsonc`).
+2. Root directory: the repository root. Build command: empty. Deploy command: `npx wrangler deploy`. Non-production branch deploy command: `npx wrangler versions upload` (the default). Every push to `main` deploys.
+3. After the first deploy, the Worker's Settings › Domains & Routes › Add › Custom domain: `vyago.app` (and `www.vyago.app`). The domain is already on Cloudflare, so DNS is set automatically.
+4. Email Routing on the `vyago.app` zone: create `support@vyago.app` and `privacy@vyago.app` and forward them to the owner's inbox. The site and the privacy policy name both addresses.
+5. Check `https://vyago.app` and `https://vyago.app/privacy/` load.
+
+Notes:
+- `apps/web/_headers` sets the security headers (a CSP that allows scripts only from the site and API calls only to the Render API, no framing, no referrer) and `no-store` on `/setup/`. `_redirects` maps a few common paths (`/delete-account`, `/help`, ...). `robots.txt` keeps `/setup/` out of search.
+- `/setup/?t=<token>` calls `GET /api/v1/forwarding/setup/public?t=` and links `filters.xml?t=` on the Render API (roadmap 1.7, not built yet). Until then, and for an expired link, the page shows the generic steps with a note. If the API's `CORS_ORIGINS` is narrowed from `*`, it must include `https://vyago.app`. If the API host changes, update `API` in `setup/setup.js` and `connect-src` in `_headers`.
+- Preview locally with `python3 -m http.server 8090 --directory apps/web` (headers and redirects only apply on Cloudflare). `npx wrangler deploy --dry-run` from the repository root lists the files that would upload.
+- The privacy policy does not yet name the controller's legal name and postal address; add them before store submission.
+
 ## Hosting and launch documents, summarised
 
 ### Hosting setup ([HOSTING_SETUP.md](../HOSTING_SETUP.md))
@@ -300,7 +316,7 @@ The step-by-step guide to putting the app online. The shape is: the phone app (b
 - **Things to know.** Free Supabase projects pause after a week and have no backups, so move to Pro before real users. Keep the API and database in the same region (Render Virginia with Supabase us-east-1).
 - **Accounts you set up yourself.** Supabase (staging and production projects, each with a private `documents` bucket), Render (Blueprint from `render.yaml`), Expo and EAS, Apple Developer, Google Play (a new personal account needs a closed test with 12 testers for 14 days), a domain, and later the Google OAuth client, an OpenAI key and an inbound email provider.
 - **Where secrets live.** The Render environment, the Supabase dashboard and EAS credentials. `EXPO_PUBLIC_API_URL` lives in `eas.json` and is public.
-- **Current staging.** Render builds `main` and autodeploys from Virginia. The Supabase project is `travel-os-staging-us` in us-east-1 (an older Seoul project is unused). The Gmail callback must be set both in `GOOGLE_REDIRECT_URI` and in Google Cloud. Supabase Auth uses Site URL `travelos://` with a redirect URL of `travelos://**`; Google sign-in returns to `travelos://auth-callback`; add `vyago://**` to the Redirect URLs before switching sign-in to `vyago://auth-callback`. Sign in with Apple needs the client ids `host.exp.Exponent` and `app.vyago` (`com.travelos.app` for older builds). The API accepts Gmail return links with the schemes `exp`, `exps`, `vyago` and `travelos`.
+- **Current staging.** Render builds `main` and autodeploys from Virginia. The Supabase project is `travel-os-staging-us` in us-east-1 (an older Seoul project is unused). The Gmail callback must be set both in `GOOGLE_REDIRECT_URI` and in Google Cloud. Supabase Auth Redirect URLs include `vyago://**` (and `travelos://**` for older builds); Google sign-in returns to `vyago://auth-callback`. Sign in with Apple needs the client ids `host.exp.Exponent` and `app.vyago` (`com.travelos.app` for older builds). The API accepts Gmail return links with the schemes `exp`, `exps`, `vyago` and `travelos`.
 - **The database URL.** Use the Supabase Session pooler string, because Render has no IPv6, and change the scheme to `postgresql+psycopg://`.
 - **Order of operations.** Supabase project and `alembic upgrade head`, create the bucket, deploy to Render, check health, set `EXPO_PUBLIC_API_URL` in `eas.json`, run `eas build --profile preview`, invite testers, then repeat for production.
 - **Done in code.** Storage uploads, refusing SQLite in production, dev login forced off in production, migrations on every deploy.
@@ -357,4 +373,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-06 against commit aa96e55.*
+*Last reviewed: 2026-12-06 against commit 9321e90 (uncommitted changes on top).*
