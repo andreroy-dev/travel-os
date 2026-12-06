@@ -256,7 +256,36 @@ export type TripCity = {
   position: number;
   source: 'booking' | 'manual';
   booking_ids: string[];
+  /** Planned nights in this city (manual cities); null means an even share of the free nights. */
+  nights?: number | null;
 };
+
+/** One stop of the trip's day plan, from GET /travel-spaces/{id}/days. */
+export type TripStop = {
+  name: string;
+  country_code: string | null;
+  source: 'booking' | 'manual';
+  city_id: string | null;
+  arrive_on: string;
+  leave_on: string;
+  nights: number;
+};
+
+/** Where the person is on one day of the trip. */
+export type TripDay = {
+  date: string;
+  city: string | null;
+  country_code: string | null;
+  source: 'booking' | 'manual' | null;
+  /** Set on a travel day: the city of the night before. */
+  from_city: string | null;
+  /** The last day of the trip (heading home). */
+  departure: boolean;
+  next_city: string | null;
+  next_on: string | null;
+};
+
+export type TripDays = { days: TripDay[]; stops: TripStop[] };
 
 export type StayCoverage = {
   nights: CoverageNight[];

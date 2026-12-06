@@ -4,6 +4,7 @@
 ## What it does (for users)
 - The itinerary lists everything on a trip in date order: bookings, stays you arranged yourself, journeys and simple plans. You can view it as a list, a calendar or on a map.
 - The hub tells you how many nights are sorted ("N of M nights sorted"). Each night with no stay shows as a gap: "I'm staying somewhere" (add your own stay), "Find a place to book" (provider search links) or "I've sorted this" (dismiss).
+- Each day of the itinerary shows the city you are in ("In Goa", "Goa → Mumbai" on a travel day, "Leaving Mumbai" on the last day) and the next city ahead, from the trip's booked and planned cities (see [Trip cities](trip-cities.md)).
 - When you change city between two nights, the app asks how you are getting there ("Travel to Salzburg"). Moving to another hotel in the same city, or staying at your own place, never asks. You can add the travel or dismiss the question.
 - You can add a simple plan (a title and a day) to the trip without making a booking.
 - Dismissals are personal: dismissing a gap hides it for you only.
@@ -16,7 +17,7 @@
   - A night is identified by its start date. An accommodation booking from the 3rd to the 5th covers nights 3 and 4. The last day of the trip has no night.
   - An overnight flight, train, bus or cruise arriving on a later date counts as "transit". Your own stays count as "own_stay". Order of strength: booked, own_stay, transit. Cancelled bookings are ignored.
   - A gap is a run of consecutive uncovered nights (start, end = the morning after, number of nights).
-  - A move is a change of city between two consecutive covered nights. Each booked night's city comes from its hotel (`services/trip_cities.py`), compared in a normalised form (case, accents and punctuation ignored). A night without a known city (an own stay, transit, a hotel with no town) never makes a move. Moves carry `from_city` and `to_city`; nights carry `city`. `has_transport` is true if a transfer, car rental, flight, train, bus or cruise booking starts that day, or a journey departs that day.
+  - A move is a change of city between two consecutive covered nights. Each booked night's city comes from its hotel (`services/trip_cities.py`), compared in a normalised form (case, accents and punctuation ignored). A night with no booked city uses the trip's planned city for that night (`trip_cities.night_cities`), so a planned change of city also asks how you are getting there. A night with no city either way never makes a move. Moves carry `from_city` and `to_city`; nights carry `city`. `has_transport` is true if a transfer, car rental, flight, train, bus or cruise booking starts that day, or a journey departs that day.
   - With no dates, or an end on or before the start, the result is empty. Maximum 400 nights are considered.
   - Gaps and moves you dismissed are filtered out for you.
 - **Stay search:** `GET /travel-spaces/{id}/stay-search` returns provider search links and a disclosure text only. No listings, prices or availability are fetched. 422 if end is not after start, or "Add the city you want to stay in." when there is no city and no destination.
@@ -26,7 +27,7 @@
   - Existing itinerary rows get their `city` the next time their booking is synced.
 
 ## Screens and components
-- `apps/mobile/app/spaces/[id].tsx`: summary line, gap cards, move cards ("Travel to {city}", "From {city}", Add travel, which opens the journey form with both cities filled in), the city on each itinerary row, remove buttons for your own stay, journey and plan, a departure-day note and the empty state "Nothing on the itinerary yet."
+- `apps/mobile/app/spaces/[id].tsx`: summary line, gap cards, move cards ("Travel to {city}", "From {city}", Add travel, which opens the journey form with both cities filled in), the city on each itinerary row, the city line on each day (from `GET /travel-spaces/{id}/days`), the Cities card (`components/TripCitiesBar.tsx`) above the summary, remove buttons for your own stay, journey and plan, a departure-day note and the empty state "Nothing on the itinerary yet."
 - `apps/mobile/components/SpaceCalendar.tsx`: month grid with a dot for days with something planned, tap a day, nights coloured by status.
 - `apps/mobile/components/StaySearchSheet.tsx`: city field, "Search providers", disclosure text.
 - `apps/mobile/components/StayCard.tsx` and `apps/mobile/app/add-stay.tsx`: show and add an own stay, prefilled from a gap.
@@ -39,7 +40,8 @@ All paths are prefixed with `/api/v1`.
 | GET | `/itinerary?travel_space_id&view=chronological\|calendar\|map` | Itinerary items in the chosen view | Viewer and above on the trip; own items without a trip |
 | POST | `/itinerary/plans` | Add a plan (title, starts_on, location_label) | Editor and above |
 | DELETE | `/itinerary/plans/{id}` | Remove a plan (409 if from a booking, stay or journey) | Editor and above |
-| GET | `/travel-spaces/{id}/coverage` | Night-by-night coverage, gaps and moves | Viewer and above |
+| GET | `/travel-spaces/{id}/coverage` | Night-by-night coverage, gaps and moves (booked and planned city changes) | Viewer and above |
+| GET | `/travel-spaces/{id}/days` | Each day's city, the city it came from, the next city | Viewer and above |
 | POST | `/travel-spaces/{id}/prompts/dismiss` | Dismiss a gap or move (`kind` gap or move, `key` ISO date), 204 | Viewer and above (personal) |
 | GET | `/travel-spaces/{id}/stay-search?start&end&city` | Provider search links and disclosure | Viewer and above |
 
@@ -56,6 +58,7 @@ n/a. The 400-night limit is a constant in code.
 - `apps/api/tests/test_timezones.py`, `test_pending_bookings.py`, `test_booking_reviews.py`: itinerary dates and cancellation effects.
 
 ## History
+- PENDING 2026-12-07 City line on every day; planned city changes also ask how you get there.
 - b33cc9a 2026-12-07 Travel prompts only between different cities; city on itinerary rows.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
@@ -74,4 +77,4 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit b33cc9a.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

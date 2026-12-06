@@ -16,6 +16,8 @@ type Brief = {
   budget_level: string | null;
   pace: string | null;
   interests: string[];
+  /** Cities in visiting order with their nights; the draft saves them as the trip's city plan. */
+  stops?: { city: string; nights: number | null; country_code?: string | null }[];
 };
 
 export default function PlannerScreen() {
@@ -53,14 +55,14 @@ export default function PlannerScreen() {
     setBusy('draft');
     setError(null);
     try {
-      const r = await api<{ created: number; skipped: number }>(`/travel-spaces/${id}/planner/draft`, {
+      const r = await api<{ created: number; skipped: number; stops?: { city: string }[] }>(`/travel-spaces/${id}/planner/draft`, {
         method: 'POST',
         token,
         body: { brief },
       });
       setDone(
         r.created
-          ? `${r.created} proposals added to Decisions. Nothing is booked.`
+          ? `${r.created} proposals added to Decisions.${r.stops && r.stops.length > 1 ? ` Cities saved: ${r.stops.map((s) => s.city).join(' → ')}.` : ''} Nothing is booked.`
           : 'Nothing new to add: those decisions already exist or no listings were found.',
       );
     } catch (e) {
@@ -73,6 +75,9 @@ export default function PlannerScreen() {
   const rows: [string, string][] = brief
     ? [
         ['Where', brief.destination],
+        ...(brief.stops && brief.stops.length > 1
+          ? ([['Cities', brief.stops.map((s) => (s.nights ? `${s.city} ${s.nights}n` : s.city)).join(' → ')]] as [string, string][])
+          : []),
         ['Dates', brief.start_date && brief.end_date ? `${brief.start_date} to ${brief.end_date}` : 'Add dates on the trip first'],
         ['Travellers', String(brief.travellers)],
         ['Budget', brief.budget_level ?? 'Not set'],
@@ -95,7 +100,7 @@ export default function PlannerScreen() {
     <Screen>
       <Title>Plan with AI</Title>
       <Muted>Describe the trip. The planner proposes stays and a theme for each day from real listings. Your group votes; nothing is booked.</Muted>
-      <Field label="Your request" value={request} onChangeText={setRequest} placeholder="5 days in Lisbon from 2027-05-10, food and walking" multiline />
+      <Field label="Your request" value={request} onChangeText={setRequest} placeholder="3 nights in Lisbon and 2 nights in Porto from 2027-05-10, food and walking" multiline />
       <Button label="Make a brief" onPress={makeBrief} busy={busy === 'brief'} />
       <ErrorNote message={error} />
       {brief && (

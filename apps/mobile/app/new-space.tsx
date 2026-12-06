@@ -2,15 +2,17 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 
-import { DateField, dateFromIso, isoDate } from '@/components/DateField';
+import { CityPlan, planLine, type PlanStop } from '@/components/CityPlan';
+import { dateFromIso, isoDate } from '@/components/DateField';
+import { DateRangeField, nightsBetween } from '@/components/DateRangeField';
 import { TripSuggestions } from '@/components/TripSuggestions';
 import { CurrencyPicker } from '@/components/Pickers';
 import { PickerField, SearchPicker, type PickItem } from '@/components/SearchPicker';
 import { Button, Card, ErrorNote, Field, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
-import { citiesOf } from '@/lib/places';
-import { ALL_COUNTRIES, countryName, regionsOf } from '@/lib/regions';
+import { citiesOf, findCity } from '@/lib/places';
+import { ALL_COUNTRIES, countryName } from '@/lib/regions';
 import { success } from '@/lib/haptics';
 import { pushNotAskedYet } from '@/lib/push';
 import { inviteMessage } from '@/lib/invite';
@@ -112,8 +114,16 @@ function EditSpace({ id }: { id: string }) {
           </Text>
         </View>
       ) : null}
-      <DateField label="Starts" value={start} onChange={setStart} placeholder="Not decided yet" />
-      <DateField label="Ends" value={end} onChange={setEnd} placeholder="Not decided yet" minimumDate={start} />
+      <DateRangeField
+        label="Trip dates"
+        start={start}
+        end={end}
+        onChange={(from, to) => {
+          setStart(from);
+          setEnd(to);
+        }}
+        placeholder="Not decided yet"
+      />
       {!start ? (
         <View style={{ gap: 8 }}>
           <Text style={styles.label}>Still planning? Pick a month</Text>
@@ -146,7 +156,13 @@ const START_OPTIONS: { key: StartMode; title: string; body: string }[] = [
 ];
 
 type Scope = 'domestic' | 'international';
-type Picking = 'region' | 'country' | 'city' | null;
+type Country = { code: string | null; name: string };
+
+/** The destination line of a trip: one name, or the first few joined. */
+function joinNames(names: string[]) {
+  if (names.length <= 3) return names.join(', ');
+  return `${names.slice(0, 3).join(', ')} +${names.length - 3}`;
+}
 
 const STATUS_LABEL: Record<string, string> = { planning: 'Planning', upcoming: 'Upcoming', active: 'Active', completed: 'Completed' };
 
@@ -171,12 +187,13 @@ function Wizard() {
   const fromBookings = useFromBookings();
   const [step, setStep] = useState(1);
   const [mode, setMode] = useState<StartMode>(fromBookings ? 'booked' : 'planning');
-  const [place, setPlace] = useState(fromBookings?.place ?? '');
-  const [code, setCode] = useState<string | null>(null);
   const [home, setHome] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>('international');
-  const [picking, setPicking] = useState<Picking>(null);
-  const [cities, setCities] = useState<string[]>([]);
+  const [countries, setCountries] = useState<Country[]>([]);
+  const [multiCountry, setMultiCountry] = useState(false);
+  const [multiCity, setMultiCity] = useState(false);
+  const [stops, setStops] = useState<PlanStop[]>([]);
+  const [pickingCountry, setPickingCountry] = useState(false);
   const [dateMode, setDateMode] = useState<DateMode>('fixed');
   const [start, setStart] = useState<Date | null>(null);
   const [end, setEnd] = useState<Date | null>(null);
@@ -192,6 +209,7 @@ function Wizard() {
 
   const fixedStart = dateMode === 'fixed' ? start : null;
   const fixedEnd = dateMode === 'fixed' ? end : null;
+  const fixedNights = fixedStart && fixedEnd ? nightsBetween(fixedStart, fixedEnd) : null;
 
   // Domestic or international is measured against the home country saved in onboarding.
   useEffect(() => {
@@ -200,49 +218,78 @@ function Wizard() {
       .then((p) => {
         const h = p.home_country?.toUpperCase() ?? null;
         setHome(h);
-        const booked = fromBookings?.place?.trim().toLowerCase();
-        const atHome = !!h && (!booked || regionsOf(h).some((r) => r.toLowerCase() === booked) || citiesOf(h).some((c) => booked.includes(c.city.toLowerCase())));
-        if (atHome) {
+        const booked = fromBookings?.place?.trim() ?? '';
+        const lower = booked.toLowerCase();
+        const homeCity = h ? citiesOf(h).find((c) => lower.includes(c.city.toLowerCase())) : undefined;
+        const country = ALL_COUNTRIES.find((c) => c.name.toLowerCase() === lower);
+        const city = findCity(booked);
+        if (h && (!booked || homeCity || country?.code === h)) {
           setScope('domestic');
-          if (booked) setCode(h);
+          if (homeCity) setStops([{ name: homeCity.city, country_code: h, nights: null }]);
+        } else if (country) {
+          setCountries([{ code: country.code, name: country.name }]);
+        } else if (city) {
+          setCountries([{ code: city.country, name: countryName(city.country) ?? city.country }]);
+          setStops([{ name: city.city, country_code: city.country, nights: null }]);
         } else if (booked) {
-          const match = ALL_COUNTRIES.find((c) => c.name.toLowerCase() === booked);
-          if (match) setCode(match.code);
+          setCountries([{ code: null, name: booked }]);
         }
       })
       .catch(() => {});
   }, [token, fromBookings?.place]);
 
   const homeName = countryName(home);
-  const pickItems = useMemo((): PickItem[] => {
-    if (picking === 'region') return regionsOf(home).map((r) => ({ key: r, label: r }));
-    if (picking === 'country') return ALL_COUNTRIES.filter((c) => c.code !== home).map((c) => ({ key: c.code, label: c.name }));
-    if (picking === 'city') return citiesOf(code).filter((c) => !cities.includes(c.city)).map((c) => ({ key: c.city, label: c.city }));
-    return [];
-  }, [picking, home, code, cities]);
+  const countryItems = useMemo(
+    (): PickItem[] =>
+      ALL_COUNTRIES.filter((c) => c.code !== home && !countries.some((x) => x.code === c.code)).map((c) => ({ key: c.code, label: c.name })),
+    [home, countries],
+  );
 
-  function choose(item: PickItem) {
+  function chooseCountry(item: PickItem) {
+    setPickingCountry(false);
     const typed = item.key.startsWith('typed:');
-    if (picking === 'region') {
-      setPlace(item.label);
-      setCode(home);
-    } else if (picking === 'country') {
-      setPlace(item.label);
-      setCode(typed ? null : item.key);
-      setCities([]);
-    } else if (picking === 'city') {
-      setCities((c) => (c.includes(item.label) ? c : [...c, item.label]));
+    const next: Country = { code: typed ? null : item.key, name: item.label };
+    if (multiCountry) {
+      setCountries((all) => [...all, next]);
+    } else {
+      setCountries([next]);
+      setStops([]);
     }
-    setPicking(null);
+  }
+
+  function removeCountry(index: number) {
+    const gone = countries[index];
+    setCountries((all) => all.filter((_, i) => i !== index));
+    setStops((all) => all.filter((s) => !gone.code || s.country_code !== gone.code));
   }
 
   function switchScope(next: Scope) {
     if (next === scope) return;
     setScope(next);
-    setPlace('');
-    setCode(null);
-    setCities([]);
+    setCountries([]);
+    setStops([]);
+    setMultiCountry(false);
+    setMultiCity(false);
   }
+
+  function setSeveralCountries(on: boolean) {
+    setMultiCountry(on);
+    if (on) setMultiCity(true);
+    else {
+      setCountries((all) => all.slice(0, 1));
+      setStops((all) => all.filter((s) => !countries[0]?.code || s.country_code === countries[0].code));
+    }
+  }
+
+  function setSeveralCities(on: boolean) {
+    setMultiCity(on);
+    if (!on) setStops((all) => all.slice(0, 1).map((s) => ({ ...s, nights: null })));
+  }
+
+  // What the trip is called by: the cities at home, the country (or countries) abroad.
+  const place = scope === 'domestic' ? joinNames(stops.map((s) => s.name)) : joinNames(countries.map((c) => c.name));
+  const code = scope === 'domestic' ? home : countries[0]?.code ?? null;
+  const cityCountries = scope === 'domestic' ? [home] : countries.map((c) => c.code);
 
   // The server decides what the trip would start as, whether Schengen applies and the local currency.
   useEffect(() => {
@@ -272,7 +319,13 @@ function Wizard() {
   function next() {
     setError(null);
     if (step === 2) {
-      if (!place.trim()) return setError('Choose where you are going.');
+      if (scope === 'domestic' && !stops.length) return setError(multiCity ? 'Add the cities you are going to.' : 'Choose the city you are going to.');
+      if (scope === 'international' && !countries.length) return setError('Choose the country you are going to.');
+      if (multiCountry && countries.length < 2) return setError('Add the countries you are going to, or choose One country.');
+      if (multiCity && stops.length === 1) return setError('Add another city, or choose One city.');
+      if (multiCity && fixedNights != null && stops.reduce((n, s) => n + (s.nights ?? 0), 0) > fixedNights) {
+        return setError(`The cities add up to more than the trip's ${fixedNights} nights.`);
+      }
       if (dateMode === 'fixed' && (!start || !end)) return setError(fromBookings ? 'Pick the dates of the whole trip.' : 'Pick both dates, or choose Flexible or Open-ended.');
       // The trip can be longer than the booking, but it has to include it.
       if (fromBookings?.from && start && end && (isoDate(start) > fromBookings.from || isoDate(end) < fromBookings.to)) {
@@ -296,7 +349,7 @@ function Wizard() {
           title: shownTitle.trim(),
           destination_name: place.trim(),
           country_code: code,
-          cities: cities.map((name) => ({ name, country_code: code })),
+          cities: stops.map((s) => ({ name: s.name, country_code: s.country_code, nights: stops.length > 1 ? s.nights : null })),
           start_date: fixedStart ? isoDate(fixedStart) : null,
           end_date: fixedEnd ? isoDate(fixedEnd) : null,
           approx_month: dateMode === 'flexible' ? month : null,
@@ -388,42 +441,50 @@ function Wizard() {
             ))}
           </View>
           {scope === 'domestic' && !home ? (
-            <Text style={styles.hint}>Add your home country in Profile to pick a state or region. You can still type one.</Text>
+            <Text style={styles.hint}>Add your home country in Profile to see its cities. You can still type a city.</Text>
           ) : null}
-          {scope === 'domestic' ? (
-            <PickerField
-              label={home && regionsOf(home).length ? 'State or region' : 'Where in the country'}
-              value={place}
-              placeholder={homeName ? `Choose a place in ${homeName}` : 'Choose a place'}
-              onPress={() => setPicking('region')}
-            />
-          ) : (
-            <PickerField label="Country" value={place} placeholder="Choose a country" onPress={() => setPicking('country')} />
-          )}
-          {place.trim() ? (
+          {scope === 'international' ? (
             <>
-              <Text style={styles.label}>Cities you plan to visit (optional)</Text>
-              <View style={styles.pills}>
-                {cities.map((c) => (
-                  <Pressable key={c} onPress={() => setCities((all) => all.filter((x) => x !== c))} style={[styles.pill, styles.pillOn]} accessibilityLabel={`Remove ${c}`}>
-                    <Text style={[styles.pillText, styles.pillTextOn]}>{c} ✕</Text>
+              <Question
+                label="More than one country?"
+                options={[['One country', !multiCountry, () => setSeveralCountries(false)], ['Several countries', multiCountry, () => setSeveralCountries(true)]]}
+              />
+              {multiCountry ? (
+                <View style={styles.pills}>
+                  {countries.map((c, i) => (
+                    <Pressable key={`${c.code}|${c.name}`} onPress={() => removeCountry(i)} style={[styles.pill, styles.pillOn]} accessibilityLabel={`Remove ${c.name}`}>
+                      <Text style={[styles.pillText, styles.pillTextOn]}>{c.name} ✕</Text>
+                    </Pressable>
+                  ))}
+                  <Pressable onPress={() => setPickingCountry(true)} style={styles.pill}>
+                    <Text style={styles.pillText}>+ Add a country</Text>
                   </Pressable>
-                ))}
-                <Pressable onPress={() => setPicking('city')} style={styles.pill}>
-                  <Text style={styles.pillText}>+ Add a city</Text>
-                </Pressable>
-              </View>
-              <Text style={styles.hint}>Cities from your bookings are added to the trip on their own.</Text>
+                </View>
+              ) : (
+                <PickerField label="Country" value={countries[0]?.name ?? ''} placeholder="Choose a country" onPress={() => setPickingCountry(true)} />
+              )}
+              <SearchPicker visible={pickingCountry} title="Choose a country" items={countryItems} allowTyped onPick={chooseCountry} onClose={() => setPickingCountry(false)} />
             </>
           ) : null}
-          <SearchPicker
-            visible={picking !== null}
-            title={picking === 'region' ? (homeName ? `Where in ${homeName}?` : 'Where?') : picking === 'country' ? 'Choose a country' : 'Add a city'}
-            items={pickItems}
-            allowTyped
-            onPick={choose}
-            onClose={() => setPicking(null)}
-          />
+          {scope === 'domestic' || countries.length ? (
+            <>
+              {multiCountry ? null : (
+                <Question
+                  label="Going to more than one city?"
+                  options={[['One city', !multiCity, () => setSeveralCities(false)], ['Several cities', multiCity, () => setSeveralCities(true)]]}
+                />
+              )}
+              <CityPlan
+                stops={stops}
+                onChange={setStops}
+                countries={cityCountries}
+                totalNights={fixedNights}
+                single={!multiCity}
+                label={multiCity ? 'Cities, in the order you visit them' : scope === 'domestic' ? 'City' : 'City (optional)'}
+              />
+              <Text style={styles.hint}>Each day of the itinerary shows the city you are in. Cities from your bookings are added on their own.</Text>
+            </>
+          ) : null}
           <View style={styles.segment}>
             {(fromBookings?.from ? ([['fixed', 'Trip dates']] as const) : ([['fixed', 'Fixed dates'], ['flexible', 'Flexible'], ['open_ended', 'Open-ended']] as const)).map(([k, label]) => (
               <Pressable key={k} onPress={() => setDateMode(k)} style={[styles.segItem, dateMode === k && styles.segOn]}>
@@ -433,8 +494,17 @@ function Wizard() {
           </View>
           {dateMode === 'fixed' ? (
             <>
-              <DateField label="From" value={start} onChange={setStart} placeholder={fromBookings?.from ? `On or before ${prettyDay(fromBookings.from)}` : 'Start date'} />
-              <DateField label="To" value={end} onChange={setEnd} placeholder={fromBookings?.to ? `On or after ${prettyDay(fromBookings.to)}` : 'End date'} minimumDate={start} />
+              <DateRangeField
+                label="Trip dates"
+                start={start}
+                end={end}
+                onChange={(from, to) => {
+                  setStart(from);
+                  setEnd(to);
+                }}
+                placeholder={fromBookings?.from ? `Include ${bookedSpan(fromBookings)}` : 'Tap the first day, then the last'}
+                clearable={false}
+              />
             </>
           ) : null}
           {dateMode === 'flexible' ? (
@@ -472,6 +542,7 @@ function Wizard() {
           <Field label="Trip name" value={shownTitle} onChangeText={(t) => { setTitle(t); setTitleEdited(true); }} placeholder="Spain in March" />
           <Card>
             <Text style={styles.optionTitle}>{place}</Text>
+            {stops.length > 1 ? <Text style={styles.sub}>{planLine(stops, fixedNights)}</Text> : null}
             <Text style={styles.sub}>
               {preview ? `${STATUS_LABEL[preview.status] ?? preview.status}` : ''}
               {mode === 'booked' ? ' · add your bookings next' : mode === 'both' ? ' · booked and planned together' : ' · open the overview to plan'}
@@ -509,6 +580,23 @@ function Wizard() {
       <ErrorNote message={error} />
       {step < 3 ? <Button label="Continue" onPress={next} /> : <Button label="Create Travel Space" onPress={create} busy={busy} />}
     </Screen>
+  );
+}
+
+/** A one-line question answered by two pills. */
+function Question({ label, options }: { label: string; options: [string, boolean, () => void][] }) {
+  useScheme();
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.pills}>
+        {options.map(([text, on, press]) => (
+          <Pressable key={text} onPress={press} style={[styles.pill, on && styles.pillOn]} accessibilityState={{ selected: on }}>
+            <Text style={[styles.pillText, on && styles.pillTextOn]}>{text}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }
 

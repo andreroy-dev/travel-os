@@ -11,6 +11,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -525,10 +526,13 @@ class ItineraryItem(Base):
 
 
 class TripCity(Base):
-    """A city on a trip's route, in visiting order.
+    """A city the trip stays in, in visiting order.
 
     Rows with source "booking" are rebuilt from the trip's bookings; "manual" rows
-    are ones the traveller added and are never touched by the rebuild.
+    are the traveller's plan (from the new-trip wizard, the city editor or the AI
+    planner) and are never touched by the rebuild. A planned city lasts `nights`
+    nights; `services/trip_cities.day_plan` lays the cities over the trip's days so
+    every day knows which city the traveller is in.
     """
 
     __tablename__ = "trip_cities"
@@ -541,6 +545,7 @@ class TripCity(Base):
     country_code: Mapped[str | None] = mapped_column(String(2))
     arrive_on: Mapped[date | None] = mapped_column(Date)
     leave_on: Mapped[date | None] = mapped_column(Date)
+    nights: Mapped[int | None] = mapped_column(Integer)
     position: Mapped[int] = mapped_column(default=0)
     source: Mapped[str] = mapped_column(String(16), default="manual")
     booking_ids: Mapped[list | None] = mapped_column(JSON)

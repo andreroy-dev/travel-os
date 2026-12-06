@@ -3033,3 +3033,14 @@ export function airportsInCountry(country: string | null | undefined): string[] 
 export function airportLabel(code: string): string {
   return AIRPORT_NAMES[code] ? `${code} · ${AIRPORT_NAMES[code]}` : code;
 }
+
+/** The curated city with this name, and its country, if there is one. */
+export function findCity(name: string | null | undefined): { city: string; country: string } | null {
+  const want = (name ?? '').trim().toLowerCase();
+  if (!want) return null;
+  for (const [country, places] of Object.entries(PLACES)) {
+    const hit = places.find((p) => p.city.toLowerCase() === want);
+    if (hit) return { city: hit.city, country };
+  }
+  return null;
+}

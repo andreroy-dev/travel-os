@@ -9,7 +9,7 @@ import { Sheet } from '@/components/Sheet';
 import { FixDates } from '@/components/FixDates';
 import { BookingReviews } from '@/components/BookingReviews';
 import { TripSuggestions } from '@/components/TripSuggestions';
-import { TripRoute } from '@/components/TripRoute';
+import { TripCitiesBar } from '@/components/TripCitiesBar';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
 import { SpaceHub, type SpaceSummary } from '@/components/SpaceHub';
 import { SpacePlaces } from '@/components/SpacePlaces';
@@ -32,6 +32,8 @@ import type {
   StayGap,
   StayMove,
   TravelSpace,
+  TripDay,
+  TripDays,
 } from '@/lib/types';
 
 const tabs = ['Itinerary', 'Calendar', 'Bookings', 'Places'] as const;
@@ -81,6 +83,7 @@ export default function SpaceDetailScreen() {
   const [items, setItems] = useState<ItineraryItem[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [coverage, setCoverage] = useState<StayCoverage | null>(null);
+  const [dayPlan, setDayPlan] = useState<TripDays | null>(null);
   const [tab, setTab] = useState<SpaceTab>('Itinerary');
   const [summary, setSummary] = useState<SpaceSummary | null>(null);
   const [day, setDay] = useState<string | null>(null);
@@ -123,7 +126,7 @@ export default function SpaceDetailScreen() {
     if (!token || !id) return;
     setRefreshing(true);
     try {
-      const [nextSpace, nextBookings, plan, integration, nextCoverage] = await loadCached(
+      const [nextSpace, nextBookings, plan, integration, nextCoverage, nextDays] = await loadCached(
         `space:${id}:${token}`,
         () =>
           Promise.all([
@@ -132,10 +135,12 @@ export default function SpaceDetailScreen() {
             api<{ items: ItineraryItem[] }>(`/itinerary?view=chronological&travel_space_id=${id}`, { token }),
             api<Integration>('/integrations/gmail', { token }),
             api<StayCoverage>(`/travel-spaces/${id}/coverage`, { token }),
+            api<TripDays>(`/travel-spaces/${id}/days`, { token }),
           ]),
       );
       setGmail(integration.status);
       setCoverage(nextCoverage);
+      setDayPlan(nextDays ?? null);
       setSpace(nextSpace);
       setBookings(nextBookings);
       setItems(plan.items ?? []);
@@ -192,6 +197,7 @@ export default function SpaceDetailScreen() {
   const nightByDate = new Map<string, CoverageNight>((coverage?.nights ?? []).map((night) => [night.date, night]));
   const gapByStart = new Map<string, StayGap>((coverage?.gaps ?? []).map((gap) => [gap.start, gap]));
   const moveByDate = new Map<string, StayMove>((coverage?.moves ?? []).map((move) => [move.date, move]));
+  const cityByDate = new Map<string, TripDay>((dayPlan?.days ?? []).map((d) => [d.date, d]));
 
   async function archive() {
     if (!token || !id || !space) return;
@@ -296,14 +302,6 @@ export default function SpaceDetailScreen() {
         <SkeletonList count={2} />
       )}
       {space ? <FixDates token={token} spaceId={space.id} version={`${space.start_date}|${space.end_date}|${bookings.length}`} onFixed={() => void load()} /> : null}
-      {space ? (
-        <TripRoute
-          token={token}
-          spaceId={space.id}
-          countryCode={space.country_code}
-          version={`${bookings.map((b) => b.id).join(',')}|${items.length}`}
-        />
-      ) : null}
       <TripSuggestions token={token} reloadKey={suggestKey} />
       <View style={styles.segment}>
         {tabs.map((item) => (
@@ -354,6 +352,7 @@ export default function SpaceDetailScreen() {
               </PressableScale>
             ))}
           </ScrollView>
+          {space ? <TripCitiesBar token={token} space={space} stops={dayPlan?.stops ?? []} onSaved={() => void load()} /> : null}
           {coverage && coverage.total_nights > 0 ? (
             <View style={[styles.summary, coverage.gaps.length > 0 && styles.summaryWarn]}>
               <Text style={styles.itemTitle}>
@@ -374,6 +373,7 @@ export default function SpaceDetailScreen() {
             const night = nightByDate.get(dayKey);
             const gap = gapByStart.get(dayKey);
             const move = moveByDate.get(dayKey);
+            const where = cityByDate.get(dayKey);
             const lastDay = space?.end_date === dayKey;
             return (
               <View key={dayKey} style={styles.dayCard}>
@@ -381,6 +381,16 @@ export default function SpaceDetailScreen() {
                   <Text style={styles.dayName}>{weekday(dayKey)}</Text>
                   <Text style={styles.dayDate}>{prettyDate(dayKey)}</Text>
                 </View>
+                {where?.city ? (
+                  <View style={styles.dayCity}>
+                    <Text style={styles.dayCityName}>
+                      {where.from_city ? `${where.from_city} → ${where.city}` : where.departure ? `Leaving ${where.city}` : `In ${where.city}`}
+                    </Text>
+                    {where.next_city && where.next_on && !where.departure ? (
+                      <Text style={styles.dayCityNext}>{`Next: ${where.next_city} from ${weekday(where.next_on).slice(0, 3)} ${Number(where.next_on.slice(8))}`}</Text>
+                    ) : null}
+                  </View>
+                ) : null}
                 {move && !move.has_transport ? (
                   <View style={styles.prompt}>
                     <Text style={styles.itemTitle}>Travel to {move.to_city ?? move.to_title}</Text>
@@ -616,6 +626,9 @@ const styles = createStyles(() => ({
   dayHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   dayName: { color: theme.ink, fontSize: 18, fontWeight: '700' },
   dayDate: { color: theme.muted, fontWeight: '600' },
+  dayCity: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, marginTop: -6 },
+  dayCityName: { color: theme.moss, fontWeight: '700' },
+  dayCityNext: { color: theme.muted, fontSize: 13 },
   slot: { flexDirection: 'row', gap: 10, alignItems: 'stretch' },
   slotTime: { width: 48, color: theme.moss, fontWeight: '700', paddingTop: 12 },
   rail: { width: 12, alignItems: 'center' },

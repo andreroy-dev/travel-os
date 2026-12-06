@@ -44,6 +44,8 @@ from app.schemas import (
     TripCityIn,
     TripCityOut,
     TripCityPatch,
+    TripCityPlanIn,
+    TripDaysOut,
 )
 from app.services import plans
 from app.services.catalog import find_or_create_destination
@@ -54,7 +56,7 @@ from app.services.provider_links import DISCLOSURE, stay_search_links
 from app.services.space_merge import merge_spaces
 from app.services.space_status import roll_status, roll_statuses, status_from_dates
 from app.services.stay_coverage import compute_coverage
-from app.services.trip_cities import norm, sync_trip_cities
+from app.services.trip_cities import day_plan, night_cities, norm, replace_plan, sync_trip_cities
 from app.services.validation import ensure_date_order
 
 router = APIRouter()
@@ -176,6 +178,7 @@ def _manual_city(space: TravelSpace, city: TripCityIn, position: int) -> TripCit
         travel_space_id=space.id,
         name=city.name.strip(),
         country_code=city.country_code.upper() if city.country_code else None,
+        nights=city.nights,
         arrive_on=city.arrive_on,
         leave_on=city.leave_on,
         position=position,
@@ -185,11 +188,31 @@ def _manual_city(space: TravelSpace, city: TripCityIn, position: int) -> TripCit
 
 @router.get("/travel-spaces/{space_id}/cities", response_model=list[TripCityOut])
 def list_cities(space_id: UUID, user: CurrentUser, session: DbSession) -> list[TripCityOut]:
-    """The trip's route: cities from its bookings, plus ones the traveller plans to visit."""
+    """The trip's cities: from its bookings, plus the ones the traveller plans to stay in."""
     space = owned(session, TravelSpace, space_id, user.id)
     cities = sync_trip_cities(session, space)
     session.commit()
     return [TripCityOut.model_validate(c) for c in cities]
+
+
+@router.put("/travel-spaces/{space_id}/cities", response_model=list[TripCityOut])
+def replace_cities(space_id: UUID, payload: TripCityPlanIn, user: CurrentUser, session: DbSession) -> list[TripCityOut]:
+    """Save the traveller's whole city plan (name, country, nights, in order). Booked cities stay."""
+    space = owned(session, TravelSpace, space_id, user.id)
+    for city in payload.cities:
+        ensure_date_order(city.arrive_on, city.leave_on)
+    cities = replace_plan(session, space, [c.model_dump() for c in payload.cities])
+    session.commit()
+    return [TripCityOut.model_validate(c) for c in cities]
+
+
+@router.get("/travel-spaces/{space_id}/days", response_model=TripDaysOut)
+def trip_days(space_id: UUID, user: CurrentUser, session: DbSession) -> TripDaysOut:
+    """Which city the traveller is in on each day of the trip, and where they go next."""
+    space = owned(session, TravelSpace, space_id, user.id)
+    plan = day_plan(session, space)
+    session.commit()
+    return TripDaysOut.model_validate(plan)
 
 
 @router.post("/travel-spaces/{space_id}/cities", response_model=list[TripCityOut], status_code=201)
@@ -223,7 +246,7 @@ def update_city(
     sent = payload.model_fields_set
     if "name" in sent and payload.name:
         city.name = payload.name.strip()
-    for name in ("arrive_on", "leave_on", "position"):
+    for name in ("arrive_on", "leave_on", "nights", "position"):
         if name in sent and (name != "position" or payload.position is not None):
             setattr(city, name, getattr(payload, name))
     ensure_date_order(city.arrive_on, city.leave_on)
@@ -372,7 +395,8 @@ def space_coverage(space_id: UUID, user: CurrentUser, session: DbSession) -> Sta
             select(Journey).where(Journey.travel_space_id == space.id)
         ).all()
     )
-    coverage = compute_coverage(space.start_date, space.end_date, bookings, stays, journeys)
+    coverage = compute_coverage(space.start_date, space.end_date, bookings, stays, journeys, night_cities(session, space))
+    session.commit()
     dismissed = session.scalars(
         select(PromptDismissal).where(
             PromptDismissal.user_id == user.id,

@@ -130,7 +130,11 @@ def compute_coverage(
     bookings: list[Booking],
     stays: list[Stay],
     journeys: list[Journey] | None = None,
+    planned: dict[date, str] | None = None,
 ) -> Coverage:
+    """`planned` is the city of each night from the trip's city plan (`trip_cities.night_cities`):
+    a night with no booked city uses it, so a planned change of city also asks how you get there."""
+    planned = planned or {}
     if start is None or end is None or end <= start:
         return Coverage()
     covers = _covers(bookings, stays)
@@ -177,22 +181,22 @@ def compute_coverage(
 
     moves: list[Move] = []
     for previous, current in zip(nights, nights[1:]):
-        if previous.status not in ("booked", "own_stay") or current.status not in ("booked", "own_stay"):
+        same = previous.status != "gap" and (previous.booking_id, previous.stay_id) == (current.booking_id, current.stay_id)
+        if same:
             continue
-        same = (previous.booking_id, previous.stay_id) == (current.booking_id, current.stay_id)
-        if same or previous.title == current.title:
-            continue
+        before = previous.city or planned.get(previous.date)
+        after = current.city or planned.get(current.date)
         # Travel is only needed between towns: a second hotel down the road is not a journey.
-        if not previous.city or not current.city or norm(previous.city) == norm(current.city):
+        if not before or not after or norm(before) == norm(after):
             continue
         moves.append(
             Move(
                 date=current.date,
-                from_title=previous.title or "",
-                to_title=current.title or "",
+                from_title=previous.title or before,
+                to_title=current.title or after,
                 has_transport=current.date in travel_days,
-                from_city=previous.city,
-                to_city=current.city,
+                from_city=before,
+                to_city=after,
             )
         )
 

@@ -190,8 +190,15 @@ class PreferenceOut(PreferenceIn):
 class TripCityIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
+    nights: int | None = Field(default=None, ge=1, le=365)
     arrive_on: date | None = None
     leave_on: date | None = None
+
+
+class TripCityPlanIn(BaseModel):
+    """The traveller's whole city plan, in visiting order. Replaces every planned city."""
+
+    cities: list[TripCityIn] = Field(default_factory=list, max_length=30)
 
 
 class TravelSpaceIn(BaseModel):
@@ -212,6 +219,7 @@ class TravelSpaceIn(BaseModel):
 
 class TripCityPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
+    nights: int | None = Field(default=None, ge=1, le=365)
     arrive_on: date | None = None
     leave_on: date | None = None
     position: int | None = Field(default=None, ge=0, le=100)
@@ -224,9 +232,40 @@ class TripCityOut(BaseModel):
     country_code: str | None
     arrive_on: date | None
     leave_on: date | None
+    nights: int | None = None
     position: int
     source: str
     booking_ids: list[str] | None = None
+
+
+class TripStopOut(BaseModel):
+    """A city laid over the trip's days: first night to the day you leave."""
+
+    name: str
+    country_code: str | None = None
+    source: str
+    city_id: UUID | None = None
+    arrive_on: date
+    leave_on: date
+    nights: int
+
+
+class TripDayOut(BaseModel):
+    """Where the traveller is on one day of the trip, and where they go next."""
+
+    date: date
+    city: str | None = None
+    country_code: str | None = None
+    source: str | None = None
+    from_city: str | None = None
+    departure: bool = False
+    next_city: str | None = None
+    next_on: date | None = None
+
+
+class TripDaysOut(BaseModel):
+    days: list[TripDayOut]
+    stops: list[TripStopOut]
 
 
 class TravelSpacePatch(BaseModel):
