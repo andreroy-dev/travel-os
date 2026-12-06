@@ -285,7 +285,17 @@ export type TripDay = {
   next_on: string | null;
 };
 
-export type TripDays = { days: TripDay[]; stops: TripStop[] };
+/** Nights where a booked stay is in another city than the plan says (end is the morning after the last night). */
+export type TripConflict = {
+  planned_city: string;
+  booked_city: string;
+  start: string;
+  end: string;
+  nights: number;
+  booking_ids: string[];
+};
+
+export type TripDays = { days: TripDay[]; stops: TripStop[]; conflicts?: TripConflict[] };
 
 export type StayCoverage = {
   nights: CoverageNight[];

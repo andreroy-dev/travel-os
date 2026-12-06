@@ -152,3 +152,65 @@ def test_trip_without_dates_still_lists_its_cities():
         plan = c.get(f"{API}/travel-spaces/{r.json()['id']}/days", headers=h).json()
         assert plan["days"] == []
         assert [(s["name"], s["nights"], s["arrive_on"]) for s in plan["stops"]] == [("Madrid", None, None), ("Lisbon", 3, None)]
+
+
+def test_a_hotel_in_another_city_than_planned_is_a_conflict_and_the_booking_can_win():
+    with TestClient(create_app()) as c:
+        h = _login(c, "conflict@t.test")
+        start = date.today() + timedelta(days=70)
+        sid = c.post(
+            f"{API}/travel-spaces",
+            json={
+                "title": "Germany",
+                "start_date": start.isoformat(),
+                "end_date": (start + timedelta(days=10)).isoformat(),
+                "cities": [{"name": "Berlin", "nights": 3}, {"name": "Munich", "nights": 4}, {"name": "Frankfurt", "nights": 3}],
+            },
+            headers=h,
+        ).json()["id"]
+        # The plan has Munich on nights 4-7, but the hotel for nights 6-7 is in Frankfurt.
+        with Session(get_engine()) as s:
+            user = s.scalar(select(User).where(User.email == "conflict@t.test"))
+            s.add(Booking(
+                id=uuid.uuid4(), user_id=user.id, travel_space_id=uuid.UUID(sid), category=BookingCategory.accommodation,
+                provider="P", source=BookingSourceKind.gmail, details={"property_name": "Moxy Frankfurt East"},
+                starts_at=datetime(*(start + timedelta(days=5)).timetuple()[:3], 15, tzinfo=UTC),
+                ends_at=datetime(*(start + timedelta(days=7)).timetuple()[:3], 11, tzinfo=UTC),
+            ))
+            s.commit()
+        plan = c.get(f"{API}/travel-spaces/{sid}/days", headers=h).json()
+        assert [(x["planned_city"], x["booked_city"], x["nights"]) for x in plan["conflicts"]] == [("Munich", "Frankfurt", 2)]
+        conflict = plan["conflicts"][0]
+        assert conflict["start"] == (start + timedelta(days=5)).isoformat() and len(conflict["booking_ids"]) == 1
+
+        r = c.post(f"{API}/travel-spaces/{sid}/cities/follow-booking", json={"start": conflict["start"], "end": conflict["end"]}, headers=h)
+        assert r.status_code == 200, r.text
+        after = r.json()
+        assert after["conflicts"] == []
+        assert [(x["name"], x["nights"]) for x in after["stops"]] == [("Berlin", 3), ("Munich", 2), ("Frankfurt", 5)]
+        planned = [(x["name"], x["nights"]) for x in c.get(f"{API}/travel-spaces/{sid}/cities", headers=h).json() if x["source"] == "manual"]
+        assert planned == [("Berlin", 3), ("Munich", 2), ("Frankfurt", 5)]
+        again = c.post(f"{API}/travel-spaces/{sid}/cities/follow-booking", json={"start": conflict["start"], "end": conflict["end"]}, headers=h)
+        assert again.status_code == 409
+
+
+def test_an_even_share_plan_never_conflicts():
+    with TestClient(create_app()) as c:
+        h = _login(c, "loose@t.test")
+        start = date.today() + timedelta(days=80)
+        sid = c.post(
+            f"{API}/travel-spaces",
+            json={"title": "Loose", "start_date": start.isoformat(), "end_date": (start + timedelta(days=6)).isoformat(),
+                  "cities": [{"name": "Goa"}, {"name": "Mumbai"}]},
+            headers=h,
+        ).json()["id"]
+        with Session(get_engine()) as s:
+            user = s.scalar(select(User).where(User.email == "loose@t.test"))
+            s.add(Booking(
+                id=uuid.uuid4(), user_id=user.id, travel_space_id=uuid.UUID(sid), category=BookingCategory.accommodation,
+                provider="P", source=BookingSourceKind.gmail, details={}, location_label="Marine Dr, Mumbai, India",
+                starts_at=datetime(*(start + timedelta(days=2)).timetuple()[:3], 15, tzinfo=UTC),
+                ends_at=datetime(*(start + timedelta(days=6)).timetuple()[:3], 11, tzinfo=UTC),
+            ))
+            s.commit()
+        assert c.get(f"{API}/travel-spaces/{sid}/days", headers=h).json()["conflicts"] == []

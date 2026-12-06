@@ -81,7 +81,8 @@ def test_a_whole_trip_back_and_forth(monkeypatch):
         )
         cov = ok(c.get(f"/api/v1/travel-spaces/{sid}/coverage", headers=h))
         assert cov["covered_nights"] == 8 and [g["nights"] for g in cov["gaps"]] == [2]
-        assert len(cov["moves"]) == 0  # the gap sits between the hotels, so no direct move day
+        # The hotels are in Vienna and Salzburg, so the city change asks how you get there.
+        assert [m["to_title"] for m in cov["moves"]] == ["Hostel Salzburg"]
         summary = ok(c.get(f"/api/v1/travel-spaces/{sid}/summary", headers=h))
         assert summary["booked_costs"] == [{"currency": "EUR", "amount": "700.00", "count": 2}]
         assert summary["tonight"]["title"] == "Hotel Wien" and summary["tonight"]["night_index"] == 3

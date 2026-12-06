@@ -19,6 +19,7 @@ function nightsOf(space: TravelSpace) {
 /**
  * The trip's cities above the itinerary ("Goa 3n · Mumbai 2n"), with an editor for the planned ones.
  * Booked cities come from bookings and take the nights they cover; planned cities fill the rest.
+ * The plan is the whole trip: a booked city stays in it, so a booking in another city shows as a conflict.
  */
 export function TripCitiesBar({
   token,
@@ -83,8 +84,6 @@ export function TripCitiesBar({
     }
   }
 
-  const bookedNights = stops.filter((s) => s.source === 'booking').reduce((n, s) => n + (s.nights ?? 0), 0);
-  const free = total == null ? null : Math.max(0, total - bookedNights);
   const countries = Array.from(new Set([space.country_code ?? null, ...stops.map((s) => s.country_code), ...plan.map((s) => s.country_code)]));
 
   return (
@@ -126,8 +125,8 @@ export function TripCitiesBar({
             stops={plan}
             onChange={setPlan}
             countries={countries}
-            totalNights={free}
-            label={booked.length ? 'Planned cities, for the other nights' : 'Cities, in the order you visit them'}
+            totalNights={total}
+            label={booked.length ? 'Your plan, in order (bookings set the dates of the cities they cover)' : 'Cities, in the order you visit them'}
           />
         </View>
       </Sheet>

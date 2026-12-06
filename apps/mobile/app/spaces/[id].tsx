@@ -10,6 +10,7 @@ import { FixDates } from '@/components/FixDates';
 import { BookingReviews } from '@/components/BookingReviews';
 import { TripSuggestions } from '@/components/TripSuggestions';
 import { TripCitiesBar } from '@/components/TripCitiesBar';
+import { TripConflicts } from '@/components/TripConflicts';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
 import { SpaceHub, type SpaceSummary } from '@/components/SpaceHub';
 import { SpacePlaces } from '@/components/SpacePlaces';
@@ -352,6 +353,10 @@ export default function SpaceDetailScreen() {
               </PressableScale>
             ))}
           </ScrollView>
+          {/* A booked stay in another city than the plan: ask which is right. */}
+          {space && dayPlan?.conflicts?.length ? (
+            <TripConflicts token={token} spaceId={space.id} conflicts={dayPlan.conflicts} onResolved={() => void load()} />
+          ) : null}
           {/* One city only: no Cities card, every day simply reads "In <city>". None yet, or several: show it. */}
           {space && dayPlan && new Set(dayPlan.stops.map((s) => s.name.toLowerCase())).size !== 1 ? (
             <TripCitiesBar token={token} space={space} stops={dayPlan.stops} onSaved={() => void load()} />

@@ -74,7 +74,7 @@ erDiagram
 |---|---|---|
 | `travel_spaces` | A trip, stay or long-term base. The app calls it a "space" internally. | `title`, `kind` (holiday, long_stay, relocation, open_ended, business, other), `status` (planning, upcoming (no longer produced), active, paused, completed, archived), `start_date`, `end_date`, `approx_month` (YYYY-MM when dates are undecided), `destination_id`, `summary`, `start_mode` (booked, planning or both), `currency` (trip currency, default for new shared expenses), `ledger_currency` (the one currency the trip's balances use), `is_group`. `user_id` is the creator and always the owner. |
 | `trip_members` | Who else is on a trip, and their role. | `role` (owner, editor, contributor, viewer; default viewer), `invited_by_id`, `joined_at`. Unique per trip and user. The migration created one owner row per existing trip. |
-| `trip_cities` | The cities a trip visits, in order. | `name`, `country_code`, `arrive_on`, `leave_on`, `nights` (planned cities: how many nights; null = an even share of the free nights), `source` (booking: rebuilt from bookings on every booking change; manual: the traveller's plan), `position`, `booking_ids` (JSON). Cascades with the trip. |
+| `trip_cities` | The cities a trip visits, in order. | `name`, `country_code`, `arrive_on`, `leave_on`, `nights` (planned cities: how many nights; null = an even share of the free nights), `source` (booking: rebuilt from bookings on every booking change; manual: the traveller's plan, kept even when a booking covers the same city), `position`, `booking_ids` (JSON). Cascades with the trip. |
 | `trip_invites` | Invite links. | `token` (unique), `role` (default viewer), `invitee_name`, `single_use` (default true), `used_at`, `used_by_id`, `created_by_id`, `expires_at`, `revoked_at`. |
 | `destinations` | A place hierarchy: country, region, city, neighbourhood. | `kind`, `name`, `country_code`, `parent_id` (self-reference), `latitude`, `longitude`. Unique on name, country and kind. |
 | `locations` | A specific place (a restaurant, a viewpoint). | `destination_id`, `created_by_user_id`, `name`, `category` (default place), `address`, `country_code`, coordinates. |
@@ -203,7 +203,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-07 against commit 2403f9a.*
+*Last reviewed: 2026-12-07 against commit PENDING.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 33 | `c3e7a9d1f4b2` trip city nights | 2026-12-07 | Adds nullable `nights` to trip_cities. |
 | 32 | `b8d4f2a6c3e7` trip cities | 2026-12-07 | Creates `trip_cities` and adds nullable `city` to itinerary_items. |

@@ -45,6 +45,7 @@ from app.schemas import (
     TripCityOut,
     TripCityPatch,
     TripCityPlanIn,
+    TripConflictIn,
     TripDaysOut,
 )
 from app.services import plans
@@ -56,7 +57,15 @@ from app.services.provider_links import DISCLOSURE, stay_search_links
 from app.services.space_merge import merge_spaces
 from app.services.space_status import roll_status, roll_statuses, status_from_dates
 from app.services.stay_coverage import compute_coverage
-from app.services.trip_cities import day_plan, night_cities, norm, replace_plan, sync_trip_cities
+from app.services.trip_cities import (
+    NoConflict,
+    day_plan,
+    follow_booking,
+    night_cities,
+    norm,
+    replace_plan,
+    sync_trip_cities,
+)
 from app.services.validation import ensure_date_order
 
 router = APIRouter()
@@ -210,6 +219,20 @@ def replace_cities(space_id: UUID, payload: TripCityPlanIn, user: CurrentUser, s
 def trip_days(space_id: UUID, user: CurrentUser, session: DbSession) -> TripDaysOut:
     """Which city the traveller is in on each day of the trip, and where they go next."""
     space = owned(session, TravelSpace, space_id, user.id)
+    plan = day_plan(session, space)
+    session.commit()
+    return TripDaysOut.model_validate(plan)
+
+
+@router.post("/travel-spaces/{space_id}/cities/follow-booking", response_model=TripDaysOut)
+def follow_booking_route(space_id: UUID, payload: TripConflictIn, user: CurrentUser, session: DbSession) -> TripDaysOut:
+    """A booking and the plan disagree on some nights: the booking is right, so change the plan."""
+    space = owned(session, TravelSpace, space_id, user.id)
+    ensure_date_order(payload.start, payload.end)
+    try:
+        follow_booking(session, space, payload.start, payload.end)
+    except NoConflict as exc:
+        raise AppError(409, str(exc)) from exc
     plan = day_plan(session, space)
     session.commit()
     return TripDaysOut.model_validate(plan)

@@ -266,9 +266,28 @@ class TripDayOut(BaseModel):
     next_on: date | None = None
 
 
+class TripConflictOut(BaseModel):
+    """Nights where a booked stay is in another city than the plan says."""
+
+    planned_city: str
+    booked_city: str
+    start: date
+    end: date
+    nights: int
+    booking_ids: list[str] = []
+
+
+class TripConflictIn(BaseModel):
+    """The nights (first night to the morning after the last) to move to the booked city."""
+
+    start: date
+    end: date
+
+
 class TripDaysOut(BaseModel):
     days: list[TripDayOut]
     stops: list[TripStopOut]
+    conflicts: list[TripConflictOut] = []
 
 
 class TravelSpacePatch(BaseModel):

@@ -20,7 +20,6 @@ No AI: string parsing plus the bundled IATA airport list.
 """
 
 import re
-import unicodedata
 import uuid
 from datetime import date, timedelta
 
@@ -35,6 +34,7 @@ from app.models.entities import (
     TripCity,
     UserPreference,
 )
+from app.services.city_names import canonical, city_in_address, city_in_name, city_key
 from app.services.timezones import _airports
 
 _IATA = re.compile(r"^[A-Z]{3}$")
@@ -47,27 +47,16 @@ _STATION = re.compile(
 
 
 def norm(name: str | None) -> str:
-    """Comparable form of a city name: lower case, accents and punctuation dropped."""
-    text = unicodedata.normalize("NFKD", name or "")
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+    """Comparable form of a city name: lower case, accents and punctuation dropped, local and old
+    names resolved ("München" and "Munich", "Bangalore" and "Bengaluru" compare equal)."""
+    return city_key(name)
 
 
 def _airport_city(code: str) -> tuple[str, str | None] | None:
     airport = _airports().get(code.upper())
     if not airport or not airport.get("city"):
         return None
-    return airport["city"], (airport.get("country") or None)
-
-
-def _town(label: str | None) -> str | None:
-    """The town in an address: "12 Rue X, 75001 Paris, France" -> "Paris"."""
-    parts = [p.strip() for p in (label or "").split(",") if p.strip()]
-    if not parts:
-        return None
-    pick = parts[-2] if len(parts) >= 3 else parts[-1] if len(parts) == 2 else parts[0]
-    pick = re.sub(r"^[\d\s-]+|[\d\s-]+$", "", pick).strip()
-    return (pick or parts[0])[:120] or None
+    return canonical(airport["city"]), (airport.get("country") or None)
 
 
 def _place(value: object) -> tuple[str, str | None] | None:
@@ -79,7 +68,7 @@ def _place(value: object) -> tuple[str, str | None] | None:
         return _airport_city(text)
     first = text.split(",")[0]
     cleaned = re.sub(r"\s+", " ", _STATION.sub("", first)).strip(" -")
-    return (cleaned or first.strip())[:120], None
+    return canonical(cleaned or first.strip())[:120], None
 
 
 def booking_city(booking: Booking) -> tuple[str, str | None] | None:
@@ -101,8 +90,14 @@ def booking_city(booking: Booking) -> tuple[str, str | None] | None:
     if category == BookingCategory.cruise:
         return _place(details.get("disembarkation"))
     if category == BookingCategory.accommodation:
-        town = _town(details.get("address") if isinstance(details.get("address"), str) else None)
-        town = town or _town(booking.location_label)
+        # The town from the address; failing that, a town named in the property's name.
+        # Never the property name itself: "MEININGER Hotel München Olympiapark" is Munich.
+        address = details.get("address") if isinstance(details.get("address"), str) else None
+        town = city_in_address(address) or city_in_address(booking.location_label)
+        for name in (details.get("property_name"), booking.location_label, details.get("title")):
+            if town:
+                break
+            town = city_in_name(name if isinstance(name, str) else None)
         return (town, None) if town else None
     return None
 
@@ -152,7 +147,6 @@ def sync_trip_cities(session: Session, space: TravelSpace) -> list[TripCity]:
     for city in existing:
         if city.source == "booking":
             session.delete(city)
-    covered = {norm(s["name"]) for s in stops}
     built = [
         TripCity(
             travel_space_id=space.id,
@@ -167,12 +161,9 @@ def sync_trip_cities(session: Session, space: TravelSpace) -> list[TripCity]:
     ]
     for city in built:
         session.add(city)
-    # A city the traveller planned that a booking now covers is shown once, as booked.
-    for city in manual:
-        if norm(city.name) in covered:
-            session.delete(city)
-    kept = [c for c in manual if norm(c.name) not in covered]
-    ordered = _order(built + kept)
+    # Planned cities stay even when a booking covers them: they are the plan that a booking
+    # is checked against (see `find_conflicts`). `lay_out` lets the booking set their nights.
+    ordered = _order(built + manual)
     for index, city in enumerate(ordered):
         city.position = index
     session.flush()
@@ -235,7 +226,8 @@ def lay_out(start: date, end: date, cities: list[TripCity]) -> dict[date, TripCi
     """The city of each night from `start` to the night before `end`.
 
     1. Booked cities take the nights from arrival to leaving (to the trip's end when
-       nothing follows).
+       nothing follows). A planned city that is also booked gets its nights from the
+       booking, not from the plan.
     2. A planned city with fixed dates and no length keeps those nights if free.
     3. The other planned cities fill the free nights in order: their `nights`, or an
        even share of what is left when no length was given.
@@ -251,7 +243,8 @@ def lay_out(start: date, end: date, cities: list[TripCity]) -> dict[date, TripCi
         for night in nights:
             if city.arrive_on <= night < until and night not in city_of:
                 city_of[night] = city
-    planned = [c for c in cities if c.source != "booking"]
+    booked_names = {norm(c.name) for c in booked}
+    planned = [c for c in cities if c.source != "booking" and norm(c.name) not in booked_names]
     fixed = [c for c in planned if c.nights is None and c.arrive_on and c.leave_on]
     for city in fixed:
         for night in nights:
@@ -305,11 +298,13 @@ def day_plan(session: Session, space: TravelSpace) -> dict:
             "stops": [
                 {"name": c.name, "country_code": c.country_code, "source": c.source, "city_id": c.id,
                  "arrive_on": None, "leave_on": None, "nights": c.nights}
-                for c in cities
+                for c in _unique(cities)
             ],
+            "conflicts": [],
         }
     start, end = span
     city_of = lay_out(start, end, cities)
+    conflicts = find_conflicts(start, end, cities)
 
     stops: list[dict] = []
     for night in sorted(city_of):
@@ -347,7 +342,113 @@ def day_plan(session: Session, space: TravelSpace) -> dict:
         days.append(entry)
     for stop in stops:
         stop.pop("_city")
-    return {"days": days, "stops": stops}
+    return {"days": days, "stops": stops, "conflicts": conflicts}
+
+
+def _unique(cities: list[TripCity]) -> list[TripCity]:
+    """One entry per city name, the booked one first."""
+    seen: set[str] = set()
+    out: list[TripCity] = []
+    for city in sorted(cities, key=lambda c: 0 if c.source == "booking" else 1):
+        if norm(city.name) not in seen:
+            seen.add(norm(city.name))
+            out.append(city)
+    return [c for c in cities if c in out]
+
+
+def _nights(start: date, end: date) -> list[date]:
+    return [start + timedelta(days=i) for i in range(min(max((end - start).days, 0), MAX_PLAN_DAYS))]
+
+
+def _plan_nights(start: date, end: date, cities: list[TripCity]) -> dict[date, TripCity]:
+    """The traveller's plan on its own, as if nothing were booked."""
+    return lay_out(start, end, [c for c in cities if c.source != "booking"])
+
+
+def _stay_nights(start: date, end: date, cities: list[TripCity]) -> dict[date, TripCity]:
+    """Nights a booked stay covers (hotels and other places with a check-out day)."""
+    out: dict[date, TripCity] = {}
+    for city in cities:
+        if city.source != "booking" or not city.arrive_on or not city.leave_on:
+            continue
+        for night in _nights(start, end):
+            if city.arrive_on <= night < city.leave_on:
+                out.setdefault(night, city)
+    return out
+
+
+def _full_plan(cities: list[TripCity]) -> bool:
+    planned = [c for c in cities if c.source != "booking"]
+    return bool(planned) and all(c.nights or (c.arrive_on and c.leave_on) for c in planned)
+
+
+def find_conflicts(start: date, end: date, cities: list[TripCity]) -> list[dict]:
+    """Nights where a booked stay is in a different city from the one the plan has for them.
+
+    Only checked when every planned city has its nights (or dates) set: a plan of
+    "even shares" is too loose to disagree with a booking. Consecutive nights with
+    the same planned and booked city are one conflict.
+    """
+    if not _full_plan(cities):
+        return []
+    plan = _plan_nights(start, end, cities)
+    out: list[dict] = []
+    for night, booked in sorted(_stay_nights(start, end, cities).items()):
+        planned = plan.get(night)
+        if planned is None or norm(planned.name) == norm(booked.name):
+            continue
+        last = out[-1] if out else None
+        if last and last["_key"] == (planned.id, booked.id) and last["end"] == night:
+            last["end"] = night + timedelta(days=1)
+            last["nights"] += 1
+            continue
+        out.append({
+            "_key": (planned.id, booked.id), "planned_city": planned.name, "booked_city": booked.name,
+            "start": night, "end": night + timedelta(days=1), "nights": 1, "booking_ids": list(booked.booking_ids or []),
+        })
+    for conflict in out:
+        conflict.pop("_key")
+    return out
+
+
+class NoConflict(ValueError):
+    pass
+
+
+def follow_booking(session: Session, space: TravelSpace, start: date, end: date) -> None:
+    """Rewrite the plan so the nights from `start` to `end` are in the booked city.
+
+    The plan becomes the old plan with the booked stays laid over those nights, as a list
+    of cities with nights in order. A city visited twice gets two planned entries.
+    """
+    cities = sync_trip_cities(session, space)
+    span = _span(session, space, cities)
+    if span is None:
+        raise NoConflict("This trip has no dates.")
+    conflicts = [c for c in find_conflicts(*span, cities) if c["start"] < end and c["end"] > start]
+    if not conflicts:
+        raise NoConflict("There is no conflict on those nights.")
+    plan = _plan_nights(*span, cities)
+    stays = _stay_nights(*span, cities)
+    runs: list[list] = []
+    for night in sorted(plan):
+        city = stays[night] if start <= night < end and night in stays else plan[night]
+        if runs and norm(runs[-1][0].name) == norm(city.name):
+            runs[-1][1] += 1
+        else:
+            runs.append([city, 1])
+    countries = {norm(c.name): c.country_code for c in cities if c.country_code}
+    for city in cities:
+        if city.source != "booking":
+            session.delete(city)
+    session.flush()
+    for index, (city, count) in enumerate(runs):
+        session.add(TripCity(
+            travel_space_id=space.id, name=city.name, country_code=countries.get(norm(city.name)),
+            nights=count, position=index, source="manual",
+        ))
+    session.flush()
+    sync_trip_cities(session, space)
 
 
 def night_cities(session: Session, space: TravelSpace) -> dict[date, str]:

@@ -47,7 +47,7 @@ def test_booking_city_reads_codes_and_strips_station_words():
     train = _b(BookingCategory.train, d, details={"destination": "Chennai Central"})
     assert booking_city(train)[0] == "Chennai"
     bus = _b(BookingCategory.bus, d, details={"destination": "Madgaon Bus Stand, Goa"})
-    assert booking_city(bus)[0] == "Madgaon"
+    assert booking_city(bus)[0] == "Goa"  # Madgaon is in Goa
     hotel = _b(BookingCategory.accommodation, d, label="12 Rue X, 75001 Paris, France")
     assert booking_city(hotel)[0] == "Paris"
 
@@ -96,15 +96,32 @@ def test_city_endpoints_and_booking_derived_route():
         assert patched.status_code == 200, patched.text
         assert c.delete(f"{API}/travel-spaces/{sid}/cities/{mysore['id']}", headers=h).status_code in (200, 204)
 
-        # A hotel booking in Goa takes over the planned Goa row.
+        # A hotel booking in Goa sets Goa's dates; the planned Goa row stays as the plan.
         with Session(get_engine()) as s:
             user = s.scalar(select(User).where(User.email == "cities@t.test"))
             s.add(_b(BookingCategory.accommodation, start, start + timedelta(days=3), label="Beach Rd, Goa, India", user_id=user.id, space_id=uuid.UUID(sid)))
             s.commit()
         cities = c.get(f"{API}/travel-spaces/{sid}/cities", headers=h).json()
-        assert [(x["name"], x["source"]) for x in cities] == [("Goa", "booking"), ("Hampi", "manual")]
+        assert [(x["name"], x["source"]) for x in cities] == [("Goa", "booking"), ("Goa", "manual"), ("Hampi", "manual")]
         goa = cities[0]
         assert goa["arrive_on"] == start.isoformat() and len(goa["booking_ids"]) == 1
         assert c.patch(f"{API}/travel-spaces/{sid}/cities/{goa['id']}", json={"name": "X"}, headers=h).status_code == 409
         assert c.delete(f"{API}/travel-spaces/{sid}/cities/{goa['id']}", headers=h).status_code == 409
         assert c.delete(f"{API}/travel-spaces/{sid}/cities/{uuid.uuid4()}", headers=h).status_code == 404
+
+
+def test_city_comes_from_the_address_or_the_property_name_never_the_name_itself():
+    from app.services.city_names import city_in_address, city_in_name
+
+    assert city_in_address("Mauritiuswall 64-66, Köln, Deutschland, 50676") == "Cologne"
+    assert city_in_address("12 Rue X, 75001 Paris, France") == "Paris"
+    assert city_in_address("MeetMe23") is None
+    assert city_in_name("MEININGER Hotel München Olympiapark") == "Munich"
+    assert city_in_name("Zostel Goa") == "Goa"
+    assert city_in_name("The Grand Hotel") is None
+    assert norm("München") == norm("Munich") and norm("Bangalore") == norm("Bengaluru")
+
+    hostel = _b(BookingCategory.accommodation, date(2027, 1, 1), date(2027, 1, 3), details={"property_name": "MEININGER Hotel München Olympiapark"}, label="MEININGER Hotel München Olympiapark")
+    assert booking_city(hostel)[0] == "Munich"
+    unknown = _b(BookingCategory.accommodation, date(2027, 1, 1), date(2027, 1, 3), details={"property_name": "MeetMe23"})
+    assert booking_city(unknown) is None
