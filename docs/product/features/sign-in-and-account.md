@@ -63,4 +63,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-06 against commit 9321e90 (uncommitted changes on top).*
+*Last reviewed: 2026-12-06 against commit 24c07b6.*

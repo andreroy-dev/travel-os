@@ -28,4 +28,4 @@ Known gaps:
 ## Tests
 - `apps/api/tests/test_privacy_controls.py`: timed grants lapse and renew, access log filters and privacy, retention 180 and delete-all, AI switch.
 
-Last reviewed: 2026-12-06 against commit 9321e90 (uncommitted changes on top)
+Last reviewed: 2026-12-06 against commit 24c07b6

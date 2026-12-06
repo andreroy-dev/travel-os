@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 9321e90 (2026-12-06)
+**Logged through commit:** 24c07b6 (2026-12-06)
 
 **Pending (uncommitted):** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| uncommitted | Website for vyago.app (roadmap 0.4) in `apps/web/`: Home, Privacy, Terms, Support, Delete my data, 404 and the laptop `/setup` page (fills in the forwarding address, code and filters from a one-time link once the 1.7 endpoints exist; text only via `textContent`, links only to Google), `_headers` with a strict CSP, `_redirects`, `robots.txt`; deployed as Cloudflare Workers static assets via `wrangler.jsonc` at the root. Google sign-in now returns to `vyago://auth-callback`. | `configuration-and-operations.md`, `architecture.md`, `roadmap-to-launch.md`, `mobile-app.md`, `features/sign-in-and-account.md`, `features/privacy-and-data.md` |
+| 24c07b6 | Website for vyago.app (roadmap 0.4) in `apps/web/`: Home, Privacy, Terms, Support, Delete my data, 404 and the laptop `/setup` page (fills in the forwarding address, code and filters from a one-time link once the 1.7 endpoints exist; text only via `textContent`, links only to Google), `_headers` with a strict CSP, `_redirects`, `robots.txt`; deployed as Cloudflare Workers static assets via `wrangler.jsonc` at the root. Google sign-in now returns to `vyago://auth-callback`. | `configuration-and-operations.md`, `architecture.md`, `roadmap-to-launch.md`, `mobile-app.md`, `features/sign-in-and-account.md`, `features/privacy-and-data.md` |
 | 9321e90 | Logged the Vyago rename commit hash. | `EDIT_LOG.md` |
 | aa96e55 | Renamed to Vyago (roadmap 0.2): app name, iOS bundle ID and Android package `app.vyago`, schemes `vyago` and `travelos` (kept for old links and Google sign-in until Supabase allows `vyago://**`); invite and Gmail links use `vyago://`; user-facing text, API title, assistant prompt, calendar PRODID, provider disclosure and Gmail return pages say Vyago; the API accepts `vyago` Gmail return links; `vyago` is a reserved username. EAS slug unchanged. | `roadmap-to-launch.md`, `mobile-app.md`, `configuration-and-operations.md`, `features/invites.md`, `features/sign-in-and-account.md` |
 | 451fdbd | Light / dark toggle in Settings: an inline System / Light / Dark switch (Profile › More settings › Appearance) that applies at once and saves to preferences, reverting if the save fails; the choice now works on iPhone as well as Android (`appearanceChoiceAvailable` removed); "Android only" note dropped from the Appearance screen, which stays as "Preview and options". | `features/dark-mode-and-appearance.md`, `features/settings-and-calendar-export.md`, `mobile-app.md`, `architecture.md` |
