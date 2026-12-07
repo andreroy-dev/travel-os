@@ -68,7 +68,7 @@ class ViatorLive:
         currency = str(query.preferences.get("currency") or "USD").upper()
         body = {
             "searchTerm": term,
-            "searchTypes": [{"searchType": "PRODUCTS", "pagination": {"start": 1, "count": 12}}],
+            "searchTypes": [{"searchType": "PRODUCTS", "pagination": {"start": 1, "count": 30}}],
             "currency": currency,
         }
         headers = {

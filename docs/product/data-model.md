@@ -90,7 +90,7 @@ erDiagram
 | `itinerary_items` | The timeline the app shows. Each row mirrors one booking, stay or journey (or stands alone as a reminder or activity). | `kind` (flight, accommodation, activity, transport, destination, restaurant, reminder, stay, journey), `status` (planned, confirmed, completed), `title`, date and datetime fields with `timezone` and `end_timezone`, coordinates, and `city` (the town its booking points at). `booking_id`, `stay_id` and `journey_id` are each unique and cascade on delete, so removing the source removes its itinerary row. |
 | `emails` | Every email the sync has processed, so none is handled twice. | `integration_id`, `external_id` (unique per user), `subject`, `classification` (confirmation, modification, cancellation, needs_review, ignored), `booking_id`, `received_at`, `processed_at`. |
 | `booking_reviews` | A cancellation or change found in an email, waiting for the traveller. | `booking_id`, `email_external_id` (unique per user), `email_subject`, `provider`, `kind`, `match` (how sure the match to a booking is), `proposed` (JSON of the change), `status` (default open), `decided_by`, `decided_at`. |
-| `saved_listings` | A bookmarked listing URL (a stay to consider). | `name`, `category` (default accommodation), `url`, `notes`. |
+| `saved_listings` | A bookmarked listing URL (a stay to consider). | `name`, `category` (default accommodation), `url`, `notes`, `city` (nullable; the city it was saved for, so Discover shows it only there). |
 | `listing_clicks` | A tap on a saved listing, for tracking use of provider links. | `saved_listing_id`. |
 
 ## Money
@@ -209,8 +209,9 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-07 against commit ecdfa87.*
+*Last reviewed: 2026-12-07 against commit PENDING.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
+| 36 | `c9e2f4a7d813` saved listing city | 2026-12-07 | Adds nullable `city` (120) to saved_listings. |
 | 35 | `e5b9d3f7a2c4` provider usage | 2026-12-07 | Creates `provider_usage`. |
 | 34 | `d4a8c2e6f1b3` booking travellers and seats | 2026-12-07 | Adds `traveller_ids` and `seats` (JSON, default empty list) to bookings. |
 | 33 | `c3e7a9d1f4b2` trip city nights | 2026-12-07 | Adds nullable `nights` to trip_cities. |

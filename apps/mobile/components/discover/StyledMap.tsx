@@ -8,6 +8,7 @@ import { theme } from '@/components/ui';
 
 export type Pin = { id: string; label: string; latitude: number; longitude: number };
 export type StyledMapHandle = { focus: (pin: Pin) => void };
+export type MapArea = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
 
 /** True when the build was made with a Google Maps key (see app.config.ts). Otherwise Apple Maps. */
 export const googleMapsEnabled = !!Constants.expoConfig?.extra?.googleMaps;
@@ -36,10 +37,19 @@ const DARK: MapStyleElement[] = [
 ];
 
 /** B5 map: price pins in the app's colours. Google's map when the build has a key, Apple Maps otherwise. */
-export const StyledMap = forwardRef<StyledMapHandle, { pins: Pin[]; selected: string | null; onSelect: (id: string) => void; bottomInset?: number }>(
-  function StyledMap({ pins, selected, onSelect, bottomInset = 200 }, ref) {
+export const StyledMap = forwardRef<StyledMapHandle, {
+  pins: Pin[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  bottomInset?: number;
+  /** Called when the visible area settles; `byUser` is true when a finger moved or zoomed the map. */
+  onArea?: (area: MapArea, byUser: boolean) => void;
+}>(
+  function StyledMap({ pins, selected, onSelect, bottomInset = 200, onArea }, ref) {
     const scheme = useScheme();
     const map = useRef<MapView>(null);
+    // Apple Maps does not say whether a move was a gesture, so a touch on the map marks the next move as the user's.
+    const touched = useRef(false);
 
     useImperativeHandle(ref, () => ({
       focus: (pin) => map.current?.animateToRegion({ latitude: pin.latitude, longitude: pin.longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 }, 350),
@@ -67,7 +77,15 @@ export const StyledMap = forwardRef<StyledMapHandle, { pins: Pin[]; selected: st
         customMapStyle={googleMapsEnabled ? (scheme === 'dark' ? DARK : LIGHT) : undefined}
         showsPointsOfInterests={false}
         showsCompass={false}
-        showsUserLocation>
+        showsUserLocation
+        onTouchStart={() => {
+          touched.current = true;
+        }}
+        onRegionChangeComplete={(region, details) => {
+          const byUser = details?.isGesture ?? touched.current;
+          touched.current = false;
+          onArea?.(region, byUser);
+        }}>
         {pins.map((pin) => {
           const on = pin.id === selected;
           return (

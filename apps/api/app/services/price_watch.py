@@ -42,7 +42,7 @@ def query_to_json(query: ListingQuery) -> dict:
         "start_date": query.start_date.isoformat() if query.start_date else None,
         "end_date": query.end_date.isoformat() if query.end_date else None,
         "guests": query.guests, "rooms": query.rooms,
-        "latitude": query.latitude, "longitude": query.longitude,
+        "latitude": query.latitude, "longitude": query.longitude, "radius": query.radius,
         "preferences": {k: v for k, v in (query.preferences or {}).items() if k in ("currency", "nationality")},
     }
 
@@ -55,7 +55,7 @@ def query_from_json(data: dict) -> ListingQuery:
         destination=data.get("destination"), origin=data.get("origin"),
         start_date=day(data.get("start_date")), end_date=day(data.get("end_date")),
         guests=int(data.get("guests") or 1), rooms=int(data.get("rooms") or 1),
-        latitude=data.get("latitude"), longitude=data.get("longitude"),
+        latitude=data.get("latitude"), longitude=data.get("longitude"), radius=data.get("radius"),
         preferences=dict(data.get("preferences") or {}),
     )
 

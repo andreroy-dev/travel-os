@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { SymbolView } from 'expo-symbols';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { Dropdown } from '@/components/Dropdown';
@@ -20,6 +20,8 @@ import { createStyles, useScheme } from '@/components/theme';
 import { Button, Chip, Empty, ErrorNote, Field, IconButton, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
+import { useCurrentTrip } from '@/lib/currentTrip';
+import { SlowSearch, useSlow } from '@/components/discover/SlowSearch';
 import { addDays, prettyDay } from '@/lib/dates';
 import {
   NO_FILTERS,
@@ -46,7 +48,7 @@ import { useSession } from '@/lib/session';
 import { bookableDates, tripTargets, type SearchTarget } from '@/lib/tripTargets';
 import type { StayCoverage, TravelSpace, TripDays, TripStop } from '@/lib/types';
 
-type SavedListing = { id: string; name: string; url: string; category: string; travel_space_id: string | null; notes: string | null };
+type SavedListing = { id: string; name: string; url: string; category: string; travel_space_id: string | null; notes: string | null; city?: string | null };
 type GapRow = { space: string; spaceId: string; start: string; end: string; nights: number };
 type Results = {
   live: Listing[];
@@ -77,7 +79,7 @@ export default function DiscoverScreen() {
   const [from, setFrom] = useState('');
   const [party, setParty] = useState<Party>(DEFAULT_PARTY);
   // null follows the next trip; '' searches anywhere (typed places only).
-  const [tripId, setTripId] = useState<string | null>(null);
+  const [tripId, setTripId] = useCurrentTrip();
   const [cityKey, setCityKey] = useState('all');
   const [stopsFor, setStopsFor] = useState<{ key: string; stops: TripStop[] }>({ key: '', stops: [] });
   // How results are shown. Sorting and filtering run on the phone.
@@ -86,6 +88,8 @@ export default function DiscoverScreen() {
   const [results, setResults] = useState<Results>(EMPTY);
   const [fromCache, setFromCache] = useState(false);
   const [searching, setSearching] = useState(false);
+  // A search that runs past a second swaps the dimmed results for a loading screen.
+  const slow = useSlow(searching);
   const [retry, setRetry] = useState(0);
   const [dismissed, setDismissed] = useState('');
   const [centres, setCentres] = useState<Record<string, { latitude: number; longitude: number }>>({});
@@ -133,6 +137,18 @@ export default function DiscoverScreen() {
     .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
   const trip = tripId === '' ? null : ((tripId ? upcoming.find((space) => space.id === tripId) : null) ?? upcoming[0] ?? null);
   const tripKey = trip ? `${trip.id}:${trip.start_date}:${trip.end_date}` : '';
+  // The trip is shared with Home: a change from either screen starts with all cities and the trip's dates.
+  const lastTrip = useRef<string | null | undefined>(undefined);
+  const keepDates = useRef(false);
+  useEffect(() => {
+    const id = trip?.id ?? '';
+    if (lastTrip.current !== undefined && lastTrip.current !== id) {
+      setCityKey('all');
+      if (!keepDates.current) setParty((p) => ({ ...p, start: null, end: null }));
+    }
+    keepDates.current = false;
+    lastTrip.current = id;
+  }, [trip?.id]);
   useEffect(() => {
     if (!token || !trip?.id || !trip.start_date || !trip.end_date) return;
     let live = true;
@@ -175,8 +191,11 @@ export default function DiscoverScreen() {
         if (kind === 'ground') {
           if (from.trim()) qs.set('origin', from.trim());
           if (country) qs.set('country', country);
-        } else if (kind === 'flight' && origin) qs.set('origin', origin);
-        else if (target.country) qs.set('country', target.country);
+        } else {
+          if (kind === 'flight' && origin) qs.set('origin', origin);
+          // The country tells "Goa" (India) from GOA (Genoa) when flights are looked up.
+          if (target.country) qs.set('country', target.country);
+        }
         if (target.start) qs.set('start', target.start);
         // One-way flights leave the end date out; Aviasales then searches one way.
         if (target.end && !(kind === 'flight' && party.tripType === 'one_way')) qs.set('end', target.end);
@@ -253,7 +272,7 @@ export default function DiscoverScreen() {
   const filtersOn = filterCount(filters);
   const sortLabel = sortsFor(tab).find((s) => s.key === sort)?.label ?? 'Best match';
   const place = targets.map((t) => t.label).join(', ');
-  const openNights = gaps.reduce((total, gap) => total + gap.nights, 0);
+  const openNights = tripGaps.reduce((total, gap) => total + gap.nights, 0);
   const firstDates = targets[0];
   const currency = all.find((l) => l.price_currency)?.price_currency ?? (homeCurrency || 'USD');
   const mappable = shown.filter((l) => l.latitude != null && l.longitude != null);
@@ -300,10 +319,13 @@ export default function DiscoverScreen() {
       } else {
         const created = await api<SavedListing>('/saved-listings', {
           token,
-          body: { name: item.name.slice(0, 200), url: item.booking_url, category: savedCategory(item), travel_space_id: trip?.id ?? null },
+          body: {
+            name: item.name.slice(0, 200), url: item.booking_url, category: savedCategory(item), travel_space_id: trip?.id ?? null,
+            city: targets.find((t) => t.key === item.target)?.place ?? targets[0]?.place ?? null,
+          },
         });
         setSaved((list) => [created, ...list]);
-        setNotice('Saved. Find it under Saved by you.');
+        setNotice(`Saved for ${savedPlace}.`);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save that.');
@@ -314,7 +336,10 @@ export default function DiscoverScreen() {
     if (!token) return;
     setBusy(true);
     try {
-      await api('/saved-listings', { token, body: { name, url, category: tab === 'stay' ? 'accommodation' : tab } });
+      await api('/saved-listings', {
+        token,
+        body: { name, url, category: tab === 'stay' ? 'accommodation' : tab, travel_space_id: trip?.id ?? null, city: targets.length === 1 ? targets[0].place : null },
+      });
       setName('');
       setUrl('');
       setSheet(null);
@@ -346,7 +371,15 @@ export default function DiscoverScreen() {
   }
 
   const title = place ? `${info.label} in ${typed || targets[0]?.label}` : 'Discover';
-  const visibleSaved = saved.filter((s) => !typed || s.name.toLowerCase().includes(typed.toLowerCase()));
+  // Saved links belong to a trip and a city: Goa's stays never show while Nuremberg is picked.
+  // Links saved before cities were kept show for their whole trip.
+  const savedCities = new Set((typed ? [typed] : cityKey === 'all' ? cities.map((c) => c.place) : picked.map((c) => c.place)).map((c) => c.toLowerCase()));
+  const visibleSaved = saved.filter((s) => {
+    if ((s.travel_space_id ?? null) !== (trip?.id ?? null)) return false;
+    if (s.city && savedCities.size && !savedCities.has(s.city.toLowerCase())) return false;
+    return true;
+  });
+  const savedPlace = typed || (picked.length === 1 ? picked[0].place : trip?.title) || 'Anywhere';
 
   return (
     <>
@@ -369,7 +402,7 @@ export default function DiscoverScreen() {
               </PressableScale>
             ) : null}
           </View>
-          {gaps.length > 0 ? (
+          {tripGaps.length > 0 ? (
             <Pressable
               onPress={() => setSheet('gaps')}
               style={styles.round}
@@ -403,11 +436,7 @@ export default function DiscoverScreen() {
                 ...upcoming.map((space) => ({ value: space.id, label: space.title, meta: space.start_date ? prettyDay(space.start_date) : null })),
                 { value: '', label: 'Anywhere', meta: 'Search any city you type' },
               ]}
-              onChange={(id) => {
-                setTripId(id);
-                setCityKey('all');
-                setParty({ ...party, start: null, end: null });
-              }}
+              onChange={setTripId}
             />
             {cities.length > 1 && !typed ? (
               <Dropdown
@@ -493,6 +522,31 @@ export default function DiscoverScreen() {
           />
         ) : null}
 
+        <View style={styles.savedHead}>
+          <Text style={styles.savedTitle}>Saved for {savedPlace}</Text>
+          <PressableScale onPress={() => setSheet('save')} style={styles.savedAdd} accessibilityRole="button" accessibilityLabel="Save a link">
+            <SymbolView name="plus" size={12} tintColor={theme.moss} />
+            <Text style={styles.savedAddText}>Save a link</Text>
+          </PressableScale>
+        </View>
+        {visibleSaved.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {visibleSaved.map((listing) => (
+              <PressableScale key={listing.id} onPress={() => void openSaved(listing)} style={styles.savedTile} accessibilityRole="link">
+                <SymbolView name="bookmark.fill" size={15} tintColor={theme.clayDeep} />
+                <Text style={styles.moreTitle} numberOfLines={2}>
+                  {listing.name}
+                </Text>
+                <Text style={styles.moreBody} numberOfLines={1}>
+                  {[listing.category === 'accommodation' ? 'Stay' : listing.category.replaceAll('_', ' '), listing.city].filter(Boolean).join(' · ')}
+                </Text>
+              </PressableScale>
+            ))}
+          </ScrollView>
+        ) : (
+          <Muted>Nothing saved here yet. Tap the bookmark on a result to keep it for this trip.</Muted>
+        )}
+
         {searchable ? (
           <>
             <View style={styles.resultsHead}>
@@ -516,11 +570,11 @@ export default function DiscoverScreen() {
             {filtersOn ? <FilterChips filters={filters} onChange={setFilters} currency={currency} /> : null}
             {mappable.length > 1 && !flight ? <Button label="View on map" icon="map" variant="secondary" size="md" onPress={openMap} /> : null}
 
-            {searching && !all.length ? <ResultSkeleton /> : null}
+            {slow ? <SlowSearch kind={info.kind} place={targets.map((t) => t.label).join(', ')} /> : searching && !all.length ? <ResultSkeleton /> : null}
             {!liveFlights ? (
               <Muted>Recent fares are economy only. Search {CABINS.find((c) => c.value === party.cabin)?.label.toLowerCase()} on a provider below.</Muted>
             ) : null}
-            {shown.map((item) =>
+            {(slow ? [] : shown).map((item) =>
               item.kind === 'flight' ? (
                 <FlightResult
                   key={listingKey(item)}
@@ -590,23 +644,6 @@ export default function DiscoverScreen() {
           <Muted>Type a city to search, or pick a trip above.</Muted>
         ) : null}
 
-        <Text style={styles.section}>Saved by you</Text>
-        {visibleSaved.length === 0 ? (
-          <Empty icon="bookmark" title="Nothing saved yet" body="Tap the bookmark on a result, or save a link you found elsewhere. A saved link is not a booking." />
-        ) : null}
-        {visibleSaved.map((listing) => (
-          <PressableScale key={listing.id} onPress={() => void openSaved(listing)} style={styles.savedRow} accessibilityRole="link">
-            <SymbolView name="bookmark.fill" size={15} tintColor={theme.clayDeep} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.moreTitle} numberOfLines={1}>
-                {listing.name}
-              </Text>
-              <Text style={styles.moreBody}>{listing.category === 'accommodation' ? 'Stay' : listing.category.replaceAll('_', ' ')} · opens the provider</Text>
-            </View>
-            <SymbolView name="arrow.up.right" size={13} tintColor={theme.muted} />
-          </PressableScale>
-        ))}
-        <Button label="Save a link" variant="secondary" icon="plus" onPress={() => setSheet('save')} />
       </Screen>
 
       <PartySheet
@@ -643,11 +680,11 @@ export default function DiscoverScreen() {
         }}
       />
       {suggestSheet}
-      <Sheet visible={sheet === 'gaps'} title="Nights to book" onClose={() => setSheet(null)}>
+      <Sheet visible={sheet === 'gaps'} title={trip ? `Nights to book · ${trip.title}` : 'Nights to book'} onClose={() => setSheet(null)}>
         <Muted>
           {openNights} {openNights === 1 ? 'night has' : 'nights have'} no stay booked yet.
         </Muted>
-        {gaps.map((gap) => (
+        {tripGaps.map((gap) => (
           <View key={`${gap.spaceId}-${gap.start}`} style={styles.gapRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.moreTitle}>{gap.space}</Text>
@@ -660,6 +697,7 @@ export default function DiscoverScreen() {
               size="sm"
               onPress={() => {
                 setSheet(null);
+                keepDates.current = gap.spaceId !== trip?.id;
                 setTripId(gap.spaceId);
                 setQuery('');
                 setTab('stay');
@@ -765,6 +803,11 @@ const styles = createStyles(() => ({
   moreTitle: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   moreBody: { color: theme.muted, fontSize: 13 },
   section: { fontSize: 18, fontWeight: '800', color: theme.ink, marginTop: 10 },
+  savedHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 },
+  savedTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: theme.ink },
+  savedAdd: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999, backgroundColor: theme.mossSoft },
+  savedAddText: { color: theme.moss, fontSize: 13, fontWeight: '700' },
+  savedTile: { width: 180, gap: 6, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, padding: 12 },
   savedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, padding: 14 },
   gapRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: theme.line },
 }));

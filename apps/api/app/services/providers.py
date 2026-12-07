@@ -74,6 +74,8 @@ class ListingQuery:
     country: str | None = None
     latitude: float | None = None
     longitude: float | None = None
+    # Metres around latitude/longitude ("Search this area" on the map); None keeps each provider's default.
+    radius: int | None = None
     guests: int = 1
     rooms: int = 1
     origin: str | None = None
@@ -84,7 +86,7 @@ class ListingQuery:
 
     def cache_key(self) -> tuple:
         return (
-            self.category, self.query.strip().lower(), self.country, self.latitude, self.longitude,
+            self.category, self.query.strip().lower(), self.country, self.latitude, self.longitude, self.radius,
             self.guests, self.rooms, self.origin, self.destination, self.start_date, self.end_date,
             str(self.preferences.get("currency") or "").upper(),  # live rates are fetched in this currency
         )

@@ -371,3 +371,16 @@ def test_reminders_are_stored_as_notifications():
         again = client.get("/api/v1/notifications", headers=headers).json()
         assert len(again) == len(notes)
 
+
+
+def test_saved_listing_keeps_the_city_it_was_saved_for():
+    with _client() as client:
+        headers = _auth(client, "city@travelos.test")
+        saved = client.post(
+            "/api/v1/saved-listings",
+            json={"name": "Beach hut", "url": "https://www.booking.com/hotel/hut", "city": "  Goa "},
+            headers=headers,
+        )
+        assert saved.status_code == 201 and saved.json()["city"] == "Goa"
+        listed = client.get("/api/v1/saved-listings", headers=headers).json()
+        assert [row["city"] for row in listed] == ["Goa"]

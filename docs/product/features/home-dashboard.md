@@ -4,6 +4,7 @@
 ## What it does (for users)
 - Opening the app shows a Home screen tuned to where you are in your travels. Before a trip it counts down the days and shows open nights, confirmed bookings and packing progress. On a short holiday it shows tonight's stay, spend this month and places to visit. On a long stay it shows the month's spend, the tightest visa count and a shortcut to local life. Back from a trip, it points to memories and spend.
 - **Switch trip (2026-12-07).** With more than one trip still ahead, under way or ended in the last two weeks, the heading itself is the switcher: the trip name with a down arrow. Tapping it opens a menu of those trips (each with its status and start date); picking one puts that trip's name in the heading and reloads the whole screen for it. It starts on the current trip. With one trip the heading is plain text and the status pill shows under it.
+- **Same trip as Discover (2026-12-07).** The trip chosen on Home is the trip Discover searches, and picking a trip on Discover changes Home too. The choice is kept on the phone (`lib/currentTrip.ts`); Discover's Anywhere leaves Home on its own current trip.
 - With no active trip, Home lists your next trips (up to three) and how many trips you have completed, or invites you to create a Travel Space.
 - The heading says the day and the place, for example "Day 7 in Florence". The place is read from where your itinerary says you are today, not only from the trip's destination.
 - Below the situation cards, Home always shows four shortcuts (Map, Expenses, Docs, Memories), today's plan (or what is coming next), one tile per kind of booking, and reminder cards.
@@ -60,6 +61,7 @@ None specific. The time zone logic uses the user's saved preference (see [Time z
 - `apps/api/tests/test_dashboard_situation.py`: long-stay facts (day number, tonight, night coverage, packing, bookings); at-home lists upcoming trips; gap search links carry dates; trip summary counts booking prices and drops cancelled; today follows `X-Timezone` and ignores bad zone names; Home names the place from hotels, then from the latest flight; Home switches to a chosen trip and ignores someone else's (`test_home_switches_to_a_chosen_trip`).
 
 ## History
+- PENDING 2026-12-07 Home and Discover share the chosen trip.
 - 18ad100 2026-12-07 The trip switcher moved into the heading (trip name with a down arrow); the boxed Showing dropdown is gone.
 - 34e06d9 2026-12-07 Showing dropdown to switch Home between trips; `/dashboard?travel_space_id=`.
 - d27a666 2026-12-06 UI/UX plan build: assistant banner hidden when AI is off; colours moved to theme tokens.
@@ -82,4 +84,4 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 
 **Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Since 2026-12-06 that banner shows only when AI features are on (`useAiEnabled()`). Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 18ad100.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

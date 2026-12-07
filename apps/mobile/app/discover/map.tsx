@@ -2,15 +2,17 @@ import * as Location from 'expo-location';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhotoCarousel, Stars } from '@/components/discover/parts';
-import { StyledMap, type Pin, type StyledMapHandle } from '@/components/discover/StyledMap';
+import { StyledMap, type MapArea, type Pin, type StyledMapHandle } from '@/components/discover/StyledMap';
 import { PressableScale } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { Button, Empty, theme } from '@/components/ui';
-import { getStash, km, money, priceLine, putStash, sourceLabel, unitPrice, type Listing } from '@/lib/discover';
+import { ApiError, api } from '@/lib/api';
+import { getStash, km, money, priceLine, putStash, sourceLabel, unitPrice, type Listing, type SearchOut } from '@/lib/discover';
+import { useSession } from '@/lib/session';
 import { appleEta } from '@/modules/apple-place-card';
 
 type Point = { latitude: number; longitude: number };
@@ -32,7 +34,15 @@ export default function DiscoverMapScreen() {
   const insets = useSafeAreaInsets();
   const data = getStash(id);
   const map = useRef<StyledMapHandle>(null);
-  const listings = useMemo(() => (data?.listings ?? []).filter((l) => l.latitude != null && l.longitude != null), [data]);
+  const { token } = useSession();
+  // "Search this area" replaces the list's results with the stays inside the visible map.
+  const [found, setFound] = useState<Listing[] | null>(null);
+  const [area, setArea] = useState<MapArea | null>(null);
+  const [areaBusy, setAreaBusy] = useState(false);
+  const [areaNote, setAreaNote] = useState<string | null>(null);
+  const listings = useMemo(() => (found ?? data?.listings ?? []).filter((l) => l.latitude != null && l.longitude != null), [data, found]);
+  const query = (data?.query ?? null) as Record<string, unknown> | null;
+  const canSearchArea = !!token && !!query && (query.category === 'stay' || data?.context?.tab === 'stay');
   const [selected, setSelected] = useState<string | null>(first ?? listings[0]?.external_id ?? null);
   const [from, setFrom] = useState<{ point: Point; label: string } | null>(data?.context?.centre ? { point: data.context.centre, label: 'from the centre' } : null);
   const [etasFor, setEtasFor] = useState<{ key: string; rows: Eta[] }>({ key: '', rows: [] });
@@ -88,8 +98,49 @@ export default function DiscoverMapScreen() {
     if (pin) map.current?.focus(pin);
   }
 
+  function onArea(next: MapArea, byUser: boolean) {
+    if (byUser) {
+      setArea(next);
+      setAreaNote(null);
+    }
+  }
+
+  async function searchArea() {
+    if (!area || !query || !token) return;
+    // The radius reaches the nearer edge of the visible map, so results stay on screen.
+    const halfHeightKm = (area.latitudeDelta * 111) / 2;
+    const halfWidthKm = (area.longitudeDelta * 111 * Math.cos((area.latitude * Math.PI) / 180)) / 2;
+    const radius = Math.round(Math.max(0.5, Math.min(halfHeightKm, halfWidthKm)) * 1000);
+    const prefs = (query.preferences ?? {}) as Record<string, unknown>;
+    const qs = new URLSearchParams({
+      q: String(query.query ?? ''), category: 'stay', guests: String(query.guests ?? 1), rooms: String(query.rooms ?? 1),
+      latitude: area.latitude.toFixed(5), longitude: area.longitude.toFixed(5), radius: String(radius),
+    });
+    if (query.start_date) qs.set('start', String(query.start_date));
+    if (query.end_date) qs.set('end', String(query.end_date));
+    if (prefs.currency) qs.set('currency', String(prefs.currency));
+    setAreaBusy(true);
+    try {
+      const out = await api<SearchOut>(`/inventory/search?${qs}`, { token });
+      const stays = out.listings.map((l) => ({ ...l, kind: 'stay' as const, category: l.category ?? 'stay' }));
+      const placed = stays.filter((l) => l.latitude != null && l.longitude != null);
+      if (!placed.length) {
+        setAreaNote(query.start_date ? 'No stays with prices in this area. Try zooming out.' : 'Pick dates first to search an area.');
+      } else {
+        setFound(stays);
+        setSelected(placed[0].external_id);
+        setAreaNote(null);
+      }
+      setArea(null);
+    } catch (err) {
+      setAreaNote(err instanceof ApiError ? err.message : 'Could not search this area.');
+    } finally {
+      setAreaBusy(false);
+    }
+  }
+
   function openDetail(listing: Listing) {
-    const next = putStash({ ...data, listing });
+    const next = putStash({ ...data, listings: found ?? data?.listings, listing });
     router.push({ pathname: '/discover/listing', params: { id: next } });
   }
 
@@ -106,7 +157,7 @@ export default function DiscoverMapScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.surface }}>
       {listings.length ? (
-        <StyledMap ref={map} pins={pins} selected={selected} onSelect={pick} bottomInset={260} />
+        <StyledMap ref={map} pins={pins} selected={selected} onSelect={pick} bottomInset={260} onArea={onArea} />
       ) : (
         <View style={{ padding: 20, paddingTop: insets.top + 70 }}>
           <Empty icon="map" title="No locations to show" body="These results did not come with a location." />
@@ -123,11 +174,26 @@ export default function DiscoverMapScreen() {
               {data.context.place}
             </Text>
             <Text style={styles.chipBody} numberOfLines={1}>
-              {listings.length} on the map · {data.context.dates}
+              {listings.length} on the map{found ? ' · this area' : ''} · {data.context.dates}
             </Text>
           </View>
         ) : null}
       </View>
+
+      {canSearchArea && (area || areaBusy || areaNote) ? (
+        <View style={[styles.areaRow, { top: insets.top + 62 }]} pointerEvents="box-none">
+          {areaNote && !area && !areaBusy ? (
+            <View style={styles.areaPill}>
+              <Text style={styles.areaText}>{areaNote}</Text>
+            </View>
+          ) : (
+            <PressableScale onPress={() => void searchArea()} disabled={areaBusy} style={styles.areaPill} accessibilityRole="button" accessibilityLabel="Search stays in this area">
+              {areaBusy ? <ActivityIndicator size="small" color={theme.moss} /> : <SymbolView name="magnifyingglass" size={13} tintColor={theme.moss} />}
+              <Text style={styles.areaText}>{areaBusy ? 'Searching this area…' : 'Search this area'}</Text>
+            </PressableScale>
+          )}
+        </View>
+      ) : null}
 
       {item ? (
         <View style={[styles.card, { bottom: insets.bottom + 12 }]}>
@@ -182,4 +248,10 @@ const styles = createStyles(() => ({
   eta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   etaValue: { color: theme.ink, fontWeight: '700', fontSize: 13 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  areaRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  areaPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.floating, borderRadius: 999, borderWidth: 1, borderColor: theme.line,
+    paddingHorizontal: 16, paddingVertical: 9, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 },
+  },
+  areaText: { color: theme.ink, fontWeight: '800', fontSize: 14 },
 }));

@@ -316,32 +316,24 @@ def test_aviasales_and_liteapi_normalize(monkeypatch):
         calls.append((url, json))
         return httpx.Response(200, json={"data": [], "hotels": []}, request=httpx.Request("POST", url))
 
-    places = {"Rome": [{"placeId": "ChIJrome", "displayName": "Rome"}], "Nowhere": []}
+    def fake_get(*args, **kwargs):
+        raise AssertionError("the paid place lookup must never be called")
 
-    def fake_get(url, params, headers, timeout):
-        assert url.endswith("/data/places")
-        return httpx.Response(200, json={"data": places.get(params["textQuery"], [])}, request=httpx.Request("GET", url))
-
-    liteapi._place_cache.clear()
     monkeypatch.setattr(liteapi.httpx, "post", fake_post)
     monkeypatch.setattr(liteapi.httpx, "get", fake_get)
     monkeypatch.setattr(get_settings(), "liteapi_api_key", None, raising=False)
     q = ListingQuery(category="stay", query="Rome", destination="Rome", country="IT",
-                     start_date=date(2027, 5, 1), end_date=date(2027, 5, 3))
+                     start_date=date(2027, 5, 1), end_date=date(2027, 5, 3), preferences={"nationality": "in"})
     adapter = registry.live_adapter("liteapi")
     assert adapter is not None
     assert not registry.enabled(adapter.record)  # off without a key
     monkeypatch.setattr(get_settings(), "liteapi_api_key", "k", raising=False)
     assert adapter.search(q) == []
-    assert calls and calls[0][0].endswith("/hotels/rates")
-    # a known city goes by place id, so the user's own country never narrows it
-    assert calls[0][1]["placeId"] == "ChIJrome" and "countryCode" not in calls[0][1]
-    calls.clear()
-    adapter.search(ListingQuery(category="stay", query="Nowhere", destination="Nowhere", country="IT",
-                                start_date=date(2027, 5, 1), end_date=date(2027, 5, 3),
-                                preferences={"nationality": "in"}))
-    assert calls[0][1]["cityName"] == "Nowhere" and calls[0][1]["countryCode"] == "IT"
+    assert calls and all(url.endswith("/hotels/rates") for url, _ in calls)
+    # the city name in the trip's country first, then the city's own area when that finds nothing
+    assert calls[0][1]["cityName"] == "Rome" and calls[0][1]["countryCode"] == "IT"
     assert calls[0][1]["guestNationality"] == "IN"
+    assert abs(calls[1][1]["latitude"] - 41.8) < 0.3 and calls[1][1]["radius"] == 25_000
     calls.clear()
     assert adapter.search(ListingQuery(category="stay", query="Nowhere", destination="Nowhere",
                                        start_date=date(2027, 5, 1), end_date=date(2027, 5, 3))) == []

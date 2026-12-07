@@ -44,16 +44,25 @@ def search_inventory(
     origin: str | None = None,
     sort: str = "best",
     currency: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    radius: int | None = None,
 ) -> InventoryOut:
     category = {"accommodation": "stay"}.get(category, category)
     if category not in CATEGORIES:
         raise AppError(422, "Unknown category.")
     if sort not in SORTS:
         raise AppError(422, "Unknown sort.")
+    destination = q or None
+    if category == "flight":
+        # Airport codes, so every flight link names the right city ("Goa" alone opens Genoa).
+        home = session.get(UserPreference, user.id)
+        origin = _airport(origin, home.home_country if home else None)
+        destination = _airport(destination, country)
     query = ListingQuery(
-        category=category, query=q, country=country, destination=q or None, origin=origin,
+        category=category, query=q, country=country, destination=destination, origin=origin,
         start_date=start, end_date=end, guests=max(1, min(guests, 20)), rooms=max(1, min(rooms, 9)),
-        preferences=_preferences(session, user.id, currency),
+        preferences=_preferences(session, user.id, currency), **_area(latitude, longitude, radius),
     )
     registry.timeout = get_settings().provider_timeout_seconds
     to_home = fx.converter(session, query.preferences["currency"])
@@ -95,6 +104,24 @@ def stay_details(
         raise AppError(502, "Hotel details are not available right now. Try again in a moment.") from exc
 
 
+def _area(latitude: float | None, longitude: float | None, radius: int | None) -> dict:
+    """A map area to search ("Search this area"): both coordinates, and a radius kept between 500 m and 50 km."""
+    if latitude is None or longitude is None:
+        return {}
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise AppError(422, "That map area is not valid.")
+    return {"latitude": latitude, "longitude": longitude, "radius": None if radius is None else max(500, min(radius, 50_000))}
+
+
+def _airport(place: str | None, country: str | None) -> str | None:
+    if not place:
+        return place
+    try:
+        return aviasales.iata(place, country) or place
+    except (httpx.HTTPError, ValueError):
+        return place  # the lookup is down: links fall back to the name
+
+
 def _preferences(session, user_id, currency: str | None) -> dict:
     pref = session.get(UserPreference, user_id)
     out = {"currency": (currency or (pref.home_currency if pref else None) or "USD").upper()[:3]}
@@ -131,6 +158,7 @@ def create_saved_listing(payload: SavedListingIn, user: CurrentUser, session: Db
         category=payload.category,
         url=_check_url(payload.url),
         notes=payload.notes,
+        city=(payload.city or "").strip() or None,
     )
     session.add(listing)
     session.commit()

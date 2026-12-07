@@ -813,6 +813,7 @@ class SavedListingIn(BaseModel):
     category: str = Field(default="accommodation", max_length=64)
     travel_space_id: UUID | None = None
     notes: str | None = Field(default=None, max_length=500)
+    city: str | None = Field(default=None, max_length=120)
 
 
 class SavedListingOut(BaseModel):
@@ -823,6 +824,7 @@ class SavedListingOut(BaseModel):
     category: str
     travel_space_id: UUID | None
     notes: str | None
+    city: str | None = None
 
 
 class ListingOpenOut(BaseModel):

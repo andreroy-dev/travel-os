@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
+import { SlowSearch, useSlow } from '@/components/discover/SlowSearch';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Tag } from '@/components/discover/parts';
@@ -130,7 +131,9 @@ export function StayDetails({
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
 
+  const slow = useSlow(loading && !detail);
   if (loading && !detail) {
+    if (slow) return <SlowSearch kind="rooms" compact />;
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={theme.moss} />

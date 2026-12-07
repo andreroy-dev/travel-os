@@ -209,9 +209,9 @@ Provider search and saved listings. Travel OS does not book; opening a listing l
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/inventory/search` | Search provider listings. | Signed-in user | query `q`, `category` (stay, activity, flight, ground, place, event; `accommodation` still accepted), `country`, `start`, `end`, `guests`, `rooms` (1 to 9, default 1), `origin`, `sort` (best, price, rating), `currency` (defaults to the caller's home currency, else USD) | `InventoryOut`: `providers[]`, `listings[]` (ranked, normalised), `cards[]` (link-provider cards with a pre-filled URL and disclosure), `errors{}` (live provider id to reason), `searched[]` (live providers asked), `query` (the search as run; send back as `listing_query` when suggesting). Listing prices are converted to `currency`; the provider's amount is in `details.original_price` |
-| GET | `/api/v1/saved-listings` | List your saved listings. | Signed-in user | none | `SavedListingOut[]`: `id, name, url, category, travel_space_id, notes` |
-| POST | `/api/v1/saved-listings` | Save a listing. | Signed-in user | `SavedListingIn`: `name, url (8-500), category = "accommodation", travel_space_id?, notes? (max 500)` | `SavedListingOut` (201) |
+| GET | `/api/v1/inventory/search` | Search provider listings. | Signed-in user | query `q`, `category` (stay, activity, flight, ground, place, event; `accommodation` still accepted), `country`, `start`, `end`, `guests`, `rooms` (1 to 9, default 1), `origin`, `sort` (best, price, rating), `currency` (defaults to the caller's home currency, else USD), `latitude`, `longitude`, `radius` (a map area for stays: both coordinates or neither, out of range gives 422, radius in metres kept between 500 and 50,000, default 10,000). Flight origin and destination are turned into airport codes (origin in the home country, destination in `country`) | `InventoryOut`: `providers[]`, `listings[]` (ranked, normalised), `cards[]` (link-provider cards with a pre-filled URL and disclosure), `errors{}` (live provider id to reason), `searched[]` (live providers asked), `query` (the search as run; send back as `listing_query` when suggesting). Listing prices are converted to `currency`; the provider's amount is in `details.original_price` |
+| GET | `/api/v1/saved-listings` | List your saved listings. | Signed-in user | none | `SavedListingOut[]`: `id, name, url, category, travel_space_id, notes, city` |
+| POST | `/api/v1/saved-listings` | Save a listing. | Signed-in user | `SavedListingIn`: `name, url (8-500), category = "accommodation", travel_space_id?, notes? (max 500), city? (max 120, trimmed)` | `SavedListingOut` (201) |
 | POST | `/api/v1/saved-listings/{listing_id}/open` | Log a click and get the provider URL. | Listing owner (or trip member if filed to a trip) | none | `{url, disclosure}` |
 | DELETE | `/api/v1/saved-listings/{listing_id}` | Delete a saved listing. | Listing owner (or trip editor) | none | 204 |
 
@@ -399,7 +399,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit b17e68c.*
+*Last reviewed: 2026-12-07 against commit PENDING.*
 
 ## Booking return loop
 

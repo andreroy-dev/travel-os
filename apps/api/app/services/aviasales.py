@@ -19,23 +19,35 @@ PRICE_LABEL = "Recent price, check live"
 API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 PLACES = "https://autocomplete.travelpayouts.com/places2"
 
-_iata_cache: dict[str, str | None] = {}
+_places_cache: dict[str, list[dict]] = {}
 
 
-def iata(place: str | None) -> str | None:
-    """City or airport name to an IATA code. Three capital letters pass through."""
+def iata(place: str | None, country: str | None = None) -> str | None:
+    """City or airport name to an IATA code. Three capital letters pass through.
+
+    Names are matched with care, because a name can also be another city's code: "Goa" is
+    the code for Genoa, Italy. A row in the trip's country wins, then a row whose name is
+    exactly the text typed, and only then the first suggestion.
+    """
     if not place:
         return None
     text = place.strip()
     if len(text) == 3 and text.isalpha() and text.isupper():
         return text
     key = text.lower()
-    if key not in _iata_cache:
+    if key not in _places_cache:
         resp = httpx.get(PLACES, params={"term": text, "locale": "en", "types[]": ["city", "airport"]}, timeout=6)
         resp.raise_for_status()
-        rows = resp.json() or []
-        _iata_cache[key] = (rows[0].get("code") if rows else None)
-    return _iata_cache[key]
+        _places_cache[key] = [r for r in (resp.json() or []) if r.get("code")]
+    rows = _places_cache[key]
+    if not rows:
+        return None
+    named = lambda r: str(r.get("name") or "").strip().lower() == key  # noqa: E731
+    if country:
+        local = [r for r in rows if str(r.get("country_code") or "").upper() == country.upper()]
+        if local:
+            return (next((r for r in local if named(r)), None) or local[0])["code"]
+    return (next((r for r in rows if named(r) and r.get("type") == "city"), None) or next((r for r in rows if named(r)), None) or rows[0])["code"]
 
 
 def _when(value: str | None) -> datetime | None:
@@ -80,13 +92,13 @@ class AviasalesLive:
     )
 
     def search(self, query: ListingQuery) -> list[NormalizedListing]:
-        origin, dest = iata(query.origin), iata(query.destination or query.query)
+        origin, dest = iata(query.origin), iata(query.destination or query.query, query.country)
         if not origin or not dest:
             return []
         currency = str(query.preferences.get("currency") or "USD").lower()
         params = {
             "origin": origin, "destination": dest, "currency": currency, "sorting": "price",
-            "limit": 15, "unique": "false", "token": get_settings().travelpayouts_token or "",
+            "limit": 30, "unique": "false", "token": get_settings().travelpayouts_token or "",
         }
         # Months, not days: these are cached fares, and an exact day rarely has one.
         if query.start_date:
@@ -96,11 +108,18 @@ class AviasalesLive:
             params["one_way"] = "false"
         else:
             params["one_way"] = "true"
-        resp = httpx.get(API, params=params, timeout=8)
-        resp.raise_for_status()
-        payload = resp.json()
+        payload = self._get(params)
+        if not payload.get("data") and "return_at" in params:
+            # Few travellers searched this exact pair of months: any return date still beats nothing.
+            payload = self._get({k: v for k, v in params.items() if k != "return_at"})
         cur = payload.get("currency") or currency
         return [x for x in (normalize(r, cur) for r in payload.get("data") or []) if x]
+
+    @staticmethod
+    def _get(params: dict) -> dict:
+        resp = httpx.get(API, params=params, timeout=8)
+        resp.raise_for_status()
+        return resp.json()
 
 
 registry.register(AviasalesLive())

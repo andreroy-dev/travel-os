@@ -113,27 +113,41 @@ def normalize(entry: dict, hotel: dict, query: ListingQuery) -> NormalizedListin
     )
 
 
-_place_cache: dict[str, str | None] = {}
+def _norm(text: str | None) -> str:
+    return " ".join((text or "").lower().replace(",", " ").split())
 
 
-def place_id(text: str) -> str | None:
-    """Free text ("Lisbon") to a LiteAPI place id, so a city needs no country code."""
-    key = text.strip().lower()
-    if not key:
+def area_of(place: str, country: str | None) -> dict | None:
+    """A city's centre and a radius from the bundled airport list, with no network call.
+
+    LiteAPI's place lookup is a paid call ($0.01 each) and took the first "Goa" it found,
+    so stays use their own data: airports whose city (or state, for "Goa" or "Bali") is the
+    place, in the trip's country when it is known.
+    """
+    from app.services.timezones import _airports
+
+    name = _norm(place.split("(")[0])
+    if not name:
         return None
-    if key not in _place_cache:
-        settings = get_settings()
-        try:
-            resp = httpx.get(
-                f"{settings.liteapi_base_url}/data/places", params={"textQuery": text.strip()},
-                headers={"X-API-Key": settings.liteapi_api_key or "", "accept": "application/json"}, timeout=6,
-            )
-            resp.raise_for_status()
-            rows = resp.json().get("data") or []
-        except (httpx.HTTPError, ValueError):
-            return None  # not cached: the next search tries again; the caller falls back to city + country
-        _place_cache[key] = rows[0].get("placeId") if rows else None
-    return _place_cache[key]
+    rows = list(_airports().values())
+    for field, radius in (("city", 25_000), ("subd", 40_000)):
+        found = [a for a in rows if _norm(a.get(field)) == name and a.get("lat") is not None]
+        if country:
+            found = [a for a in found if (a.get("country") or "").upper() == country.upper()]
+        elif found:
+            # No country given: the country with the most matching airports ("Paris" is France, not Texas).
+            counts: dict[str, int] = {}
+            for a in found:
+                counts[a.get("country") or ""] = counts.get(a.get("country") or "", 0) + 1
+            best = max(counts, key=lambda c: counts[c])
+            found = [a for a in found if (a.get("country") or "") == best]
+        if found:
+            return {
+                "latitude": round(sum(a["lat"] for a in found) / len(found), 5),
+                "longitude": round(sum(a["lon"] for a in found) / len(found), 5),
+                "radius": radius,
+            }
+    return None
 
 
 class LiteApiLive:
@@ -151,7 +165,7 @@ class LiteApiLive:
             "checkin": query.start_date.isoformat(), "checkout": query.end_date.isoformat(),
             "currency": currency, "guestNationality": str(query.preferences.get("nationality") or "US").upper(),
             "occupancies": [{"adults": max(1, query.guests)} for _ in range(max(1, query.rooms))],
-            "includeHotelData": True, "limit": 20, "timeout": 8, **extra,
+            "includeHotelData": True, "limit": 60, "timeout": 8, **extra,
         }
         resp = httpx.post(
             f"{settings.liteapi_base_url}/hotels/rates", json=body,
@@ -170,15 +184,16 @@ class LiteApiLive:
     def search(self, query: ListingQuery) -> list[NormalizedListing]:
         city = (query.destination or query.query).strip()
         if query.latitude is not None and query.longitude is not None:
-            return self._rates(query, {"latitude": query.latitude, "longitude": query.longitude, "radius": 10000})
+            return self._rates(query, {"latitude": query.latitude, "longitude": query.longitude, "radius": query.radius or 10000})
         if not city or not query.start_date or not query.end_date:
             return []
-        found = place_id(city)
-        if found:
-            return self._rates(query, {"placeId": found})
-        if not query.country:
-            return []
-        return self._rates(query, {"cityName": city, "countryCode": query.country.upper()})
+        # Free lookups only: the city name in the trip's country, then the city's area from bundled data.
+        if query.country:
+            found = self._rates(query, {"cityName": city, "countryCode": query.country.upper()})
+            if found:
+                return found
+        area = area_of(city, query.country)
+        return self._rates(query, area) if area else []
 
     def lookup(self, external_id: str, query: ListingQuery) -> NormalizedListing | None:
         found = self._rates(query, {"hotelIds": [external_id]})

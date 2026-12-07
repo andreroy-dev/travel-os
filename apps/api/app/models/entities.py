@@ -584,6 +584,8 @@ class SavedListing(Base):
     category: Mapped[str] = mapped_column(String(64), default="accommodation")
     url: Mapped[str] = mapped_column(String(500))
     notes: Mapped[str | None] = mapped_column(Text)
+    # The city it was saved for ("Goa"), so Discover shows it only with that trip and city.
+    city: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

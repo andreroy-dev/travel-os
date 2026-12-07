@@ -13,6 +13,7 @@ import { Appear, PressableScale, SkeletonList } from '@/components/motion';
 import { Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
+import { useCurrentTrip } from '@/lib/currentTrip';
 import { scheduleReminderNotes } from '@/lib/notify';
 import { syncTripPhotos } from '@/lib/photoSync';
 import { groupCategories, kindLabel } from '@/lib/bookingFields';
@@ -104,7 +105,8 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
   // null shows the current trip; an id shows the trip the person switched to.
-  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [sharedTrip, setChosenId] = useCurrentTrip();
+  const chosenId = sharedTrip || null;
   const [trips, setTrips] = useState<TravelSpace[]>([]);
 
   const load = useCallback(async () => {
