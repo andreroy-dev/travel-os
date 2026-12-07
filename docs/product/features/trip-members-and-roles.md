@@ -45,7 +45,7 @@ n/a. Role rules are in `apps/api/app/api/permissions.py`.
 - `apps/api/tests/test_trip_members.py`: single-member trips unchanged; non-members get 404 everywhere; viewers read but cannot write; contributors are read-only on confirmed items; editors cannot do owner actions; the owner manages members; joined trips appear in the list; leaving keeps personal copies and originals; removing a member revokes access and keeps copies; the migration backfills owner rows.
 
 ## History
-- HASHXXX 2026-12-07 Bookings name the members they are for; gaps for members left out.
+- 88e07aa 2026-12-07 Bookings name the members they are for; gaps for members left out.
 - 8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.
 - a4d9000 2026-11-29 Record who changed what: audit log for bookings and trip members, with a per-trip activity feed.
 - 598ab65 2026-11-29 Add trip invites and shared decisions.
@@ -63,4 +63,4 @@ n/a. Role rules are in `apps/api/app/api/permissions.py`.
 - [Usernames](usernames.md)
 - [Bookings](bookings.md)
 
-*Last reviewed: 2026-12-07 against commit HASHXXX.*
+*Last reviewed: 2026-12-07 against commit 88e07aa.*

@@ -203,7 +203,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-07 against commit HASHXXX.*
+*Last reviewed: 2026-12-07 against commit 88e07aa.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 34 | `d4a8c2e6f1b3` booking travellers and seats | 2026-12-07 | Adds `traveller_ids` and `seats` (JSON, default empty list) to bookings. |
 | 33 | `c3e7a9d1f4b2` trip city nights | 2026-12-07 | Adds nullable `nights` to trip_cities. |

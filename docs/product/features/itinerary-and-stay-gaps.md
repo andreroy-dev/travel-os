@@ -62,7 +62,7 @@ n/a. The 400-night limit is a constant in code.
 - `apps/api/tests/test_timezones.py`, `test_pending_bookings.py`, `test_booking_reviews.py`: itinerary dates and cancellation effects.
 
 ## History
-- HASHXXX 2026-12-07 People gaps on group trips: members with no stay or ride where the others have one.
+- 88e07aa 2026-12-07 People gaps on group trips: members with no stay or ride where the others have one.
 - 7801d97 2026-12-07 City line in the item sheet; cities on the calendar.
 - 2403f9a 2026-12-07 City line on every day; planned city changes also ask how you get there.
 - b33cc9a 2026-12-07 Travel prompts only between different cities; city on itinerary rows.
@@ -83,4 +83,4 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit HASHXXX.*
+*Last reviewed: 2026-12-07 against commit 88e07aa.*

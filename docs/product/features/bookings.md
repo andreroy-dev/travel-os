@@ -55,7 +55,7 @@ n/a
 `test_travel_types.py` (bus not read as a flight, overnight dates, train and ferry detection, invoice guard, type change), `test_booking_identity.py`, `test_e2e_sanity.py`, `test_audit_log.py`, `test_booking_people.py` (only members as travellers, seats tied to travellers, upper-casing) in `apps/api/tests`.
 
 ## History
-- HASHXXX 2026-12-07 Who a booking is for, and booked seats per traveller; flight seats read from email.
+- 88e07aa 2026-12-07 Who a booking is for, and booked seats per traveller; flight seats read from email.
 - 84bbf30 2026-12-07 Travel group with flight, bus, train, ferry, cruise, transfer and car rental; type picker; details reshaped on a type change; better bus, train and ferry detection from email.
 - d27a666 2026-12-06 UI/UX plan build: "Split this with the group" on priced bookings in group trips.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
@@ -69,4 +69,4 @@ n/a
 ## Related
 [Gmail inbox sync](gmail-inbox-sync.md), [Email forwarding](email-forwarding.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Activity feed](activity-feed.md), [Time zones](time-zones.md), [Wallet and documents](wallet-and-documents.md)
 
-*Last reviewed: 2026-12-07 against commit HASHXXX.*
+*Last reviewed: 2026-12-07 against commit 88e07aa.*
