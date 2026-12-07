@@ -239,7 +239,7 @@ export default function ExpensesScreen() {
       </View>
       <Pressable onPress={() => setQuoteOpen(true)} style={styles.hero}>
         <Text style={styles.heroKicker}>
-          {trip?.title ?? 'Trip'} · {scope === 'month' ? monthName() : 'spent so far'}
+          {trip?.title ?? 'Trip'} · {scope === 'month' ? monthName() : trip?.is_group ? 'your spending so far' : 'spent so far'}
         </Text>
         {byCurrency.length === 0 ? <Text style={styles.heroAmount}>Nothing spent yet</Text> : null}
         {byCurrency.map((row) => (
@@ -304,7 +304,7 @@ export default function ExpensesScreen() {
           <Text style={styles.bookedNote}>Payment happens outside the app. This records that it was paid. No money moves here.</Text>
         </View>
       ) : null}
-      {scope === 'trip' && booked.length > 0 ? (
+      {scope === 'trip' && !trip?.is_group && booked.length > 0 ? (
         <Pressable onPress={() => spaceId && router.push(`/spaces/${spaceId}`)} style={styles.card}>
           <Text style={styles.section}>Booked in advance</Text>
           {booked.map((row) => (
@@ -345,7 +345,7 @@ export default function ExpensesScreen() {
       </View>
       <View style={styles.card}>
         <View style={styles.listHead}>
-          <Text style={styles.section}>{scope === 'month' ? 'This month' : 'All expenses'}</Text>
+          <Text style={styles.section}>{scope === 'month' ? 'This month' : trip?.is_group ? 'Your expenses' : 'All expenses'}</Text>
           {shown.length > 8 ? (
             <Pressable onPress={() => setShowAll((value) => !value)}>
               <Text style={styles.link}>{showAll ? 'Show fewer' : `Show all ${shown.length}`}</Text>

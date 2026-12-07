@@ -36,7 +36,7 @@ from app.models.living import (
 )
 from app.services.dashboard_situation import booked_costs
 from app.services.fx import convert, latest_rates
-from app.services.living_summary import month_totals
+from app.services.living_summary import month_totals, my_spend
 from app.services.money import add_by_currency, even_split, month_bounds
 from app.services.permits import default_renewal_opens, permit_status
 from app.services.visa_days import count_stay
@@ -83,13 +83,10 @@ def living_summary(
 @router.get("/living/expenses", response_model=list[RecordOut])
 def list_expenses(user: CurrentUser, session: DbSession, travel_space_id: UUID) -> list[dict]:
     _space(session, travel_space_id, user.id)
-    rows = list(
-        session.scalars(
-            select(Expense)
-            .where(Expense.travel_space_id == travel_space_id)
-            .order_by(Expense.spent_on.desc())
-        ).all()
-    )
+    # Only what this person spent: personal expenses and their own part of shared ones.
+    mine = sorted(my_spend(session, user.id, travel_space_id), key=lambda pair: pair[0].spent_on, reverse=True)
+    rows = [row for row, _ in mine]
+    parts = {row.id: part for row, part in mine}
     splits = list(
         session.scalars(select(ExpenseSplit).where(ExpenseSplit.expense_id.in_([r.id for r in rows]))).all()
     )
@@ -99,7 +96,8 @@ def list_expenses(user: CurrentUser, session: DbSession, travel_space_id: UUID) 
     result = []
     for row in rows:
         data = RecordOut.model_validate(row, from_attributes=True).model_dump()
-        data["splits"] = grouped.get(row.id, [])
+        data["amount"] = parts[row.id]
+        data["splits"] = grouped.get(row.id, []) if row.ledger_amount is None else []
         result.append(data)
     return result
 
@@ -144,16 +142,13 @@ def exchange_totals(
     _space(session, travel_space_id, user.id)
     preference = session.scalar(select(UserPreference).where(UserPreference.user_id == user.id))
     home = preference.home_currency if preference else "USD"
-    expenses = list(
-        session.scalars(
-            select(Expense).where(Expense.travel_space_id == travel_space_id)
-        ).all()
-    )
+    expenses = my_spend(session, user.id, travel_space_id)
     if scope == "month":
         start, end = month_bounds(datetime.now(UTC).year, datetime.now(UTC).month)
-        expenses = [row for row in expenses if start <= row.spent_on <= end]
-    rows = [(row.currency, Decimal(row.amount)) for row in expenses]
-    if scope == "trip" and include_bookings:
+        expenses = [(row, part) for row, part in expenses if start <= row.spent_on <= end]
+    rows = [(row.currency, part) for row, part in expenses]
+    # Prepaid bookings count on a solo trip. On a group trip only the person's own splits count.
+    if scope == "trip" and include_bookings and not _space(session, travel_space_id, user.id).is_group:
         # Prepaid bookings count toward what the trip costs; cancelled ones are excluded.
         rows += [(row["currency"], Decimal(row["amount"])) for row in booked_costs(session, user.id, travel_space_id)]
     amounts = add_by_currency(rows)

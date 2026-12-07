@@ -27,7 +27,7 @@ from app.models import Booking, TravelSpace, TripMember, User
 from app.models.living import CostCategory, Expense, ExpenseSplit, LedgerPayment
 from app.services.audit import record_audit
 from app.services.idempotency import remember, replayed
-from app.services.money import even_split, money_text, weighted_split
+from app.services.money import add_by_currency, even_split, money_text, weighted_split
 from app.services.validation import ensure_currency
 
 router = APIRouter()
@@ -203,7 +203,16 @@ def _view(session, space: TravelSpace, me: UUID) -> dict:
 @router.get("/travel-spaces/{space_id}/ledger")
 def read_ledger(space_id: UUID, user: CurrentUser, session: DbSession) -> dict:
     space = require_space(session, space_id, user.id, Role.viewer)
-    return _view(session, space, user.id)
+    view = _view(session, space, user.id)
+    # Everything split on the trip, whoever paid, per currency. Personal expenses are never in it.
+    shared = session.execute(
+        select(Expense.currency, Expense.amount).where(
+            Expense.travel_space_id == space.id, Expense.ledger_amount.is_not(None)
+        )
+    ).all()
+    totals = add_by_currency([(c, Decimal(x)) for c, x in shared])
+    view["group_total"] = [{"currency": c, "amount": money_text(v)} for c, v in sorted(totals.items())]
+    return view
 
 
 def _split(payload: LedgerExpenseIn, names: dict[UUID, str]) -> list[tuple[UUID, Decimal]]:

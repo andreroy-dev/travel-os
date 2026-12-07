@@ -6,6 +6,8 @@
 - **One tile per person (2026-12-08):** Settle up shows one tile per person, even when they owe in two currencies (one line per currency on the tile, e.g. EUR and INR). Tapping it opens that person's amounts, each with **Mark paid** (records the full amount) and **Part payment** (amount field). Tiles only multiply with more people, never with more currencies.
 - **Personal or group expense (2026-12-08):** the New expense sheet starts with **Group expense / Personal expense**. A personal expense asks for no payer or split; it is saved as your own expense on the trip (`POST /living/expenses`) and counts in your spending, not in the group balances. A group expense splits as before. Editing and booking splits stay group expenses.
 - **A booking is split once (2026-12-08):** only the person who added a booking (flight, stay or activity) sees "Split this with the group", and only until it has been split. The API refuses a second split (409) and a split by anyone else (403).
+- **Spending overview (2026-12-08):** Money > Spending overview shows only your own spending on the trip, per currency: your personal expenses plus your part of each shared expense (see Personal expenses).
+- **Group total (2026-12-08):** a sum icon at the top right of Money opens "Group total": everything split between people on the trip, whoever paid, per currency. Personal expenses (anyone's) are not included. Every member, including viewers, can see it. It comes from `group_total` on `GET /travel-spaces/{id}/ledger`.
 - Your balance card says "all settled up", "Nothing to settle yet", "You are owed X" or "You owe X", per currency.
 - Each person sees only their own position. Expenses you are not in still show, dimmed, with a note that you are not part of them.
 - "Settle up" opens an amount field filled with the full balance; change it to pay part. You then record "I paid" or "they paid me". Payments are visible only to the two people involved, and can be undone.
@@ -39,7 +41,7 @@ All paths are prefixed with `/api/v1`.
 
 | Method | Path | Purpose | Who may call |
 |---|---|---|---|
-| GET | `/travel-spaces/{id}/ledger` | Members, per-currency balances, expenses, your payments, timeline | Viewer and above |
+| GET | `/travel-spaces/{id}/ledger` | Members, per-currency balances, expenses, your payments, timeline, `group_total` (all shared expenses per currency) | Viewer and above |
 | GET | `/travel-spaces/{id}/ledger/bookings/{booking_id}` | `{split, can_split, member_ids}` for a booking (`member_ids` = the people it can be split between) | Viewer and above |
 | POST | `/travel-spaces/{id}/ledger/expenses` | Add a shared expense (201). With `booking_id`: 403 unless you added the booking, 409 if already split | Editor and above |
 | DELETE | `/travel-spaces/{id}/ledger/expenses/{expense_id}` | Delete an expense | The adder or the owner |
@@ -54,7 +56,7 @@ All paths are prefixed with `/api/v1`.
 n/a. `MAX_SHARES = 30` is a constant in code.
 
 ## Tests
-- `apps/api/tests/test_ledger.py`: each person sees only their own position; cents never leak on uneven splits; balances per currency; an expense without you still shows but flagged; payments clear debt and are private to the two people; roles and strangers; only the adder or owner deletes an expense; inviting marks the trip as a group; a booking is split once and only by its owner; split by percent, exact and shares; the activity feed marks expenses you are not in.
+- `apps/api/tests/test_ledger.py`: group total counts every split and no personal expenses; each person sees only their own position; cents never leak on uneven splits; balances per currency; an expense without you still shows but flagged; payments clear debt and are private to the two people; roles and strangers; only the adder or owner deletes an expense; inviting marks the trip as a group; a booking is split once and only by its owner; split by percent, exact and shares; the activity feed marks expenses you are not in.
 
 ## History
 - d27a666 2026-12-06 UI/UX plan build: shared expense sheet with category chips, editing (PATCH), smaller buttons; splits visible to the adder.

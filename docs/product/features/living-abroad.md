@@ -22,7 +22,8 @@
 - **Home.** The long-stay Home card uses the same monthly totals (see [Home dashboard](home-dashboard.md)).
 
 Known gaps:
-- `GET /living/expenses` returns all expenses of the trip, not only the caller's. For trips with several members this is the shared view; the shared ledger fields (`paid_by`, `ledger_amount`, `fx_rate`, `refund_pending`) exist on the model but are set by the ledger routes, not by this feature (see [Shared expense ledger](shared-expense-ledger.md)).
+- **Your spending only (2026-12-08).** `GET /living/expenses`, `/living/summary` and `/living/exchange` now count only what the caller spent on the trip: their personal expenses in full, plus their own part (split) of each shared expense, even when they paid the whole bill. Shared expenses they are not part of, and other people's personal expenses, are left out. What they owe is already inside their splits, so it is not added again. On a group trip prepaid bookings are not added (their split is). Amounts stay in their own currency. The expense list's `amount` is the caller's part.
+- (Superseded by the note above) `GET /living/expenses` returned all expenses of the trip, not only the caller's. For trips with several members this is the shared view; the shared ledger fields (`paid_by`, `ledger_amount`, `fx_rate`, `refund_pending`) exist on the model but are set by the ledger routes, not by this feature (see [Shared expense ledger](shared-expense-ledger.md)).
 - The mobile Services sheet offers only five of the eleven service categories the API accepts (gym, coworking, grocery, cafe, other), and no address or notes fields. Neighbourhood notes in the UI have no accommodation, transport, distance or amenities fields, though the API accepts them.
 - Neighbourhoods, events and services can be created and deleted but not edited. The API has delete routes for all of them.
 - The Visa tab lists every log, but the headline card on the main screen shows only the first one.

@@ -1,4 +1,4 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
@@ -17,6 +17,7 @@ import {
   ErrorNote,
   Fab,
   Field,
+  IconButton,
   IconTile,
   ListRow,
   Money,
@@ -93,6 +94,7 @@ export default function MoneyScreen() {
       : null,
   );
   const [detail, setDetail] = useState<LedgerExpense | null>(null);
+  const [totalOpen, setTotalOpen] = useState(false);
   const [settle, setSettle] = useState<Settle | null>(null);
   const [settleAmount, setSettleAmount] = useState('');
   const [busy, setBusy] = useState(false);
@@ -322,6 +324,13 @@ export default function MoneyScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.paper }}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <IconButton icon="sum" accessibilityLabel="Group total" onPress={() => setTotalOpen(true)} />
+          ),
+        }}
+      />
       <Screen onRefresh={load} refreshing={false}>
         <ScreenState loading={loading && !ledger} error={!ledger ? loadError : null} onRetry={load} rows={4}>
           {ledger ? (
@@ -541,6 +550,20 @@ export default function MoneyScreen() {
           onSubmit={submitExpense}
         />
       ) : null}
+
+      <Sheet visible={totalOpen} title="Group total" size="medium" onClose={() => setTotalOpen(false)}>
+        {ledger?.group_total?.length ? (
+          ledger.group_total.map((row) => (
+            <View key={row.currency} style={styles.balanceLine}>
+              <Text style={styles.balanceLabel}>{row.currency}</Text>
+              <Money amount={Number(row.amount)} currency={row.currency} size="title2" />
+            </View>
+          ))
+        ) : (
+          <Muted>Nothing has been split on this trip yet.</Muted>
+        )}
+        <Muted>Everything split between people on this trip, whoever paid. Personal expenses are not included. Each currency is kept on its own.</Muted>
+      </Sheet>
 
       <Sheet visible={!!detail} title={detail?.name ?? 'Expense'} size="medium" onClose={() => setDetail(null)}>
         {detail ? (

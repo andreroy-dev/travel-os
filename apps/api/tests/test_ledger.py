@@ -268,3 +268,43 @@ def test_a_booking_for_some_people_is_split_only_between_them():
         assert view.status_code == 201
         split = client.get(_url(sid, ""), headers=h["owner"]).json()["expenses"][0]["splits"]
         assert {s["user_id"] for s in split} == {owner, editor}
+
+
+def test_spending_overview_shows_only_my_own_part_per_currency():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led-mine")
+        oid, eid = str(_uid(emails["owner"])), str(_uid(emails["editor"]))
+        # Owner pays 200 EUR for owner + editor (100 each), and 90 EUR for all four (not including the viewer check below).
+        _expense(client, h["owner"], sid, amount="200.00", split_member_ids=[oid, eid])
+        _expense(client, h["owner"], sid, amount="2009.00", currency="ZAR", split_member_ids=[oid, eid], spent_on="2099-03-13")
+        # A personal expense by the editor, and one by the owner.
+        for who, amount in (("editor", "30.00"), ("owner", "12.00")):
+            client.post("/api/v1/living/expenses", json={
+                "travel_space_id": sid, "name": "Coffee", "category": "other", "amount": amount, "currency": "EUR", "spent_on": "2099-03-14",
+            }, headers=h[who])
+
+        def mine(who):
+            rows = client.get(f"/api/v1/living/expenses?travel_space_id={sid}", headers=h[who]).json()
+            out = {}
+            for r in rows:
+                out[r["currency"]] = out.get(r["currency"], Decimal("0")) + Decimal(r["amount"])
+            return out
+
+        assert mine("editor") == {"EUR": Decimal("130.00"), "ZAR": Decimal("1004.50")}
+        assert mine("owner") == {"EUR": Decimal("112.00"), "ZAR": Decimal("1004.50")}
+        assert mine("viewer") == {}
+
+
+def test_group_total_counts_every_split_and_no_personal_expenses():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led-total")
+        oid, eid = str(_uid(emails["owner"])), str(_uid(emails["editor"]))
+        _expense(client, h["owner"], sid, amount="200.00", split_member_ids=[oid, eid])
+        _expense(client, h["editor"], sid, amount="50.00", currency="ZAR", split_member_ids=[oid, eid], spent_on="2099-03-13")
+        for who in ("owner", "editor"):
+            client.post("/api/v1/living/expenses", json={
+                "travel_space_id": sid, "name": "Coffee", "category": "other", "amount": "12.00", "currency": "EUR", "spent_on": "2099-03-14",
+            }, headers=h[who])
+        for who in ("owner", "viewer"):
+            total = client.get(_url(sid), headers=h[who]).json()["group_total"]
+            assert total == [{"currency": "EUR", "amount": "200.00"}, {"currency": "ZAR", "amount": "50.00"}]

@@ -547,6 +547,7 @@ export type Ledger = {
   expenses: LedgerExpense[];
   payments: LedgerPayment[];
   timeline: LedgerEvent[];
+  group_total?: { currency: string; amount: string }[];
 };
 
 export type BookingReview = {

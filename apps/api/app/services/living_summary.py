@@ -6,17 +6,38 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.living import Expense, LocalService, MonthlyBudget, RecurringCost
+from app.models.living import Expense, ExpenseSplit, LocalService, MonthlyBudget, RecurringCost
 from app.services.money import add_by_currency, money_text, month_bounds, recurring_is_active
+
+
+def my_spend(session: Session, user_id, space_id) -> list[tuple[Expense, Decimal]]:
+    """What this person has spent on the trip, as (expense, their part) pairs.
+
+    Personal expenses count in full. A shared expense counts only as this person's split (their part, even when
+    they paid the whole bill); shared expenses they are not part of are left out. What they owe other people is
+    already inside those parts, so it is not added again.
+    """
+    rows = list(session.scalars(select(Expense).where(Expense.travel_space_id == space_id)).all())
+    shared = [row.id for row in rows if row.ledger_amount is not None]
+    parts = {}
+    if shared:
+        for split in session.scalars(
+            select(ExpenseSplit).where(ExpenseSplit.expense_id.in_(shared), ExpenseSplit.member_user_id == user_id)
+        ).all():
+            parts[split.expense_id] = Decimal(split.ledger_amount if split.ledger_amount is not None else split.amount)
+    result = []
+    for row in rows:
+        if row.ledger_amount is None:
+            if row.user_id == user_id:
+                result.append((row, Decimal(row.amount)))
+        elif row.id in parts:
+            result.append((row, parts[row.id]))
+    return result
 
 
 def month_totals(session: Session, user_id, space_id, year: int, month: int) -> list[dict]:
     start, end = month_bounds(year, month)
-    expenses = list(
-        session.scalars(
-            select(Expense).where(Expense.user_id == user_id, Expense.travel_space_id == space_id)
-        ).all()
-    )
+    expenses = my_spend(session, user_id, space_id)
     recurring = list(
         session.scalars(
             select(RecurringCost).where(
@@ -25,7 +46,7 @@ def month_totals(session: Session, user_id, space_id, year: int, month: int) -> 
         ).all()
     )
     spent = add_by_currency(
-        [(row.currency, row.amount) for row in expenses if start <= row.spent_on <= end]
+        [(row.currency, part) for row, part in expenses if start <= row.spent_on <= end]
     )
     monthly = add_by_currency(
         [

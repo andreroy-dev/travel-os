@@ -235,9 +235,9 @@ Long-stay module: monthly costs, shared costs, services, neighbourhoods, events,
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
 | GET | `/api/v1/living/summary` | Month totals by currency. | Trip viewer | query `travel_space_id, year (2000-2100), month (1-12)` | `{year, month, currencies, note}` |
-| GET | `/api/v1/living/expenses` | List expenses on a trip. | Trip viewer | query `travel_space_id` | `RecordOut[]` |
+| GET | `/api/v1/living/expenses` | List the caller's own spending on a trip (personal expenses, plus their part of shared ones as `amount`). | Trip viewer | query `travel_space_id` | `RecordOut[]` |
 | POST | `/api/v1/living/expenses` | Add an expense. | Trip editor | `MoneyIn`: `travel_space_id, name, category = other, amount (> 0), currency (3 letters), spent_on?, starts_on?, ends_on?, split_with[]` | `RecordOut` (201) |
-| GET | `/api/v1/living/exchange` | Expense totals converted to your home currency. | Trip viewer | query `travel_space_id, scope = "trip" (trip or month), include_bookings = true` | JSON totals |
+| GET | `/api/v1/living/exchange` | Your own spending totals converted to your home currency. | Trip viewer | query `travel_space_id, scope = "trip" (trip or month), include_bookings = true` | JSON totals |
 | DELETE | `/api/v1/living/expenses/{record_id}` | Delete an expense. | Trip editor | none | 204 |
 | GET | `/api/v1/living/recurring` | List recurring costs. | Trip viewer | query `travel_space_id` | `RecordOut[]` |
 | POST | `/api/v1/living/recurring` | Add a recurring cost. | Trip editor | `MoneyIn` | `RecordOut` (201) |
@@ -368,7 +368,7 @@ Shared trip ledger: who paid, splits, and payments between people. Every route r
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/travel-spaces/{space_id}/ledger` | Ledger with balances and suggested settlements. | Trip viewer | none | ledger object |
+| GET | `/api/v1/travel-spaces/{space_id}/ledger` | Ledger with balances and suggested settlements, plus `group_total` (every shared expense per currency, personal expenses excluded). | Trip viewer | none | ledger object |
 | GET | `/api/v1/travel-spaces/{space_id}/ledger/bookings/{booking_id}` | Whether a booking is already split, whether you may split it, and who it can be split between (its travellers; just its owner if nobody else was added). `can_split` is false until at least two people are on the booking. A split linked to a booking is rejected (422) for anyone outside those people, or while only the owner is on it. | Trip viewer | none | `{split, can_split, member_ids}` |
 | POST | `/api/v1/travel-spaces/{space_id}/ledger/expenses` | Add a shared expense. With `booking_id`: 403 unless you added the booking, 409 if it is already split. | Trip editor | `LedgerExpenseIn`: `name, category = other, amount (> 0), currency, spent_on, paid_by_user_id?, split_member_ids?, split_mode = "equal" (equal, percent, exact, shares), split_values?, booking_id?` | ledger object (201) |
 | PATCH | `/api/v1/travel-spaces/{space_id}/ledger/expenses/{expense_id}` | Change an expense: details, payer and split are replaced. The amount stays in the currency entered. A former member already on the expense stays valid. | Trip editor; only the person who added it, or the trip owner (otherwise 403) | `LedgerExpenseIn` (as for create) | ledger object |
