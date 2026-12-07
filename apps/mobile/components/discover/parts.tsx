@@ -11,7 +11,7 @@ import { select } from '@/lib/haptics';
 import {
   formatKm,
   priceLine,
-  providerLabel,
+  sourceLabel,
   ratingOutOfFive,
   seenOn,
   unitPrice,
@@ -173,7 +173,7 @@ export function ResultCard({
           {price ? <Text style={styles.priceStrong}>{price}</Text> : <Text style={styles.priceMuted}>Price on the provider</Text>}
           {seen && price ? <Text style={styles.priceMuted}>{` · ${seen}`}</Text> : null}
         </Text>
-        <Tag label={`from ${providerLabel(item.provider)}`} tone="outline" />
+        {sourceLabel(item) ? <Tag label={`from ${sourceLabel(item)}`} tone="outline" /> : null}
       </View>
       <PressableScale onPress={onSuggest} style={styles.outlineButton} accessibilityRole="button">
         <Text style={styles.outlineLabel}>Suggest to a trip</Text>

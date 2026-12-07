@@ -6,13 +6,14 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhotoCarousel, Stars, Tag, listingTags, shortAddress } from '@/components/discover/parts';
+import { StayDetails } from '@/components/discover/StayDetails';
 import { useSuggest } from '@/components/discover/useSuggest';
 import { FloatingToast, PressableScale } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { Button, Empty, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { duration } from '@/lib/dates';
-import { getStash, money, priceLine, providerLabel, putStash, rooms, savedCategory, seenOn } from '@/lib/discover';
+import { getStash, money, priceLine, putStash, rooms, savedCategory, seenOn, sourceLabel, stayQuery, type StayDetail } from '@/lib/discover';
 import { useSession } from '@/lib/session';
 
 type PlacePhotos = {
@@ -23,7 +24,8 @@ type PlacePhotos = {
   attribution: string;
 };
 
-/** B4 listing detail: photos, rating, room types with refund terms, then suggest or open the provider. */
+/** B4 listing detail: photos, rating, room types with refund terms, then suggest or open the provider.
+ * Hotels with live rates also load rooms, reviews, other sites' prices and booking links. */
 export default function ListingScreen() {
   useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -36,6 +38,8 @@ export default function ListingScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [place, setPlace] = useState<PlacePhotos | null>(null);
   const { open: openSuggest, sheet } = useSuggest({ token, defaultSpaceId: null, onDone: setNotice });
+  const [stayResult, setStayResult] = useState<{ key: string; stay?: StayDetail; error?: string } | null>(null);
+  const [stayTry, setStayTry] = useState(0);
 
   const isPlace = item?.kind === 'place';
   const lat = item?.latitude;
@@ -53,6 +57,26 @@ export default function ListingScreen() {
     };
   }, [token, item, isPlace, lat, lng]);
 
+  const isHotel = item?.provider === 'liteapi';
+  const hotelId = item?.external_id;
+  const query = (data?.query ?? null) as Record<string, unknown> | null;
+  const qs = stayQuery(query);
+  const stayKey = isHotel && hotelId ? `${hotelId}?${qs}#${stayTry}` : null;
+  useEffect(() => {
+    if (!token || !stayKey || !hotelId) return;
+    let live = true;
+    api<StayDetail>(`/stays/${encodeURIComponent(hotelId)}?${qs}`, { token })
+      .then((found) => live && setStayResult({ key: stayKey, stay: found }))
+      .catch((err) => live && setStayResult({ key: stayKey, error: err instanceof ApiError ? err.message : 'Could not load this hotel. Check your connection.' }));
+    return () => {
+      live = false;
+    };
+  }, [token, stayKey, hotelId, qs]);
+  const stayCurrent = stayResult?.key === stayKey ? stayResult : null;
+  const stay = stayCurrent?.stay ?? (stayResult?.stay && stayResult.stay.hotel_id === hotelId ? stayResult.stay : null);
+  const stayLoading = !!stayKey && !stayCurrent;
+  const stayError = stayCurrent?.error ?? null;
+
   if (!item) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + 60, padding: 20 }]}>
@@ -61,10 +85,14 @@ export default function ListingScreen() {
     );
   }
 
-  const offers = rooms(item);
-  const price = priceLine(item);
+  const offers = isHotel ? [] : rooms(item);
+  const source = sourceLabel(item);
+  const firstBook = stay?.book[0];
+  const bookUrl = isHotel ? (firstBook?.url ?? item.booking_url) : item.booking_url;
+  const bookLabel = isHotel && firstBook ? `Book on ${firstBook.provider} ↗` : 'View on provider ↗';
+  const price = isHotel && stay?.cheapest ? money(Number(stay.cheapest.amount), stay.cheapest.currency) : priceLine(item);
   const seen = seenOn(item.last_updated);
-  const images = isPlace ? (place?.photos.map((p) => p.url) ?? []) : (item.images ?? []);
+  const images = isPlace ? (place?.photos.map((p) => p.url) ?? []) : stay?.photos.length ? stay.photos : (item.images ?? []);
   const mappable = item.latitude != null && item.longitude != null;
   const others = (data?.listings ?? []).filter((l) => l.external_id !== item.external_id || l.provider !== item.provider);
 
@@ -151,7 +179,7 @@ export default function ListingScreen() {
             </View>
           ) : null}
 
-          {item.description ? (
+          {!isHotel && item.description ? (
             <Text style={styles.description} numberOfLines={6}>
               {item.description}
             </Text>
@@ -180,6 +208,16 @@ export default function ListingScreen() {
             </View>
           ) : null}
 
+          {isHotel ? (
+            <StayDetails
+              detail={stay}
+              loading={stayLoading}
+              error={stayError}
+              datesKnown={typeof query?.start_date === 'string' && typeof query?.end_date === 'string'}
+              onRetry={() => setStayTry((n) => n + 1)}
+            />
+          ) : null}
+
           <View style={styles.links}>
             {mappable ? <Button label="View on map" icon="map" variant="secondary" size="md" onPress={openMap} /> : null}
             {data?.cards?.length ? <Button label="Compare" icon="square.stack" variant="secondary" size="md" onPress={openCompare} /> : null}
@@ -188,8 +226,9 @@ export default function ListingScreen() {
           <View style={styles.note}>
             <SymbolView name="info.circle" size={14} tintColor={theme.muted} />
             <Text style={styles.noteText}>
-              Not verified as bookable. Prices from {providerLabel(item.provider)}
-              {seen ? `, ${seen}` : ''}. The provider shows the live price and terms.
+              {isHotel
+                ? 'Live prices for your dates. The final price and terms are confirmed on the booking site.'
+                : `Not verified as bookable. Prices from ${source}${seen ? `, ${seen}` : ''}. The provider shows the live price and terms.`}
             </Text>
           </View>
         </View>
@@ -198,13 +237,17 @@ export default function ListingScreen() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + 10 }]}>
         <View style={{ flex: 1 }}>
           {price ? <Text style={styles.footerPrice}>{price}</Text> : <Text style={styles.meta}>Price on the provider</Text>}
-          <Text style={styles.meta}>from {providerLabel(item.provider)}</Text>
+          {isHotel ? (
+            stay?.nights ? <Text style={styles.meta}>total for {stay.nights} night{stay.nights === 1 ? '' : 's'}</Text> : null
+          ) : source ? (
+            <Text style={styles.meta}>from {source}</Text>
+          ) : null}
         </View>
         <View style={{ gap: 8 }}>
           <Button label="Suggest to a trip" size="md" onPress={() => openSuggest(item, data?.query ?? null)} />
-          {item.booking_url ? (
-            <PressableScale onPress={() => void Linking.openURL(item.booking_url!)} accessibilityRole="link" style={styles.provider}>
-              <Text style={styles.providerText}>View on provider ↗</Text>
+          {bookUrl ? (
+            <PressableScale onPress={() => void Linking.openURL(bookUrl)} accessibilityRole="link" style={styles.provider}>
+              <Text style={styles.providerText}>{bookLabel}</Text>
             </PressableScale>
           ) : null}
         </View>

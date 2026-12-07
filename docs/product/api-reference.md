@@ -221,6 +221,7 @@ Google photos of a place, kept inside Google's free monthly allowance. Source: `
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
+| GET | `/api/v1/stays/{hotel_id}` | Everything about one live-rates hotel for the stay detail screen: photos, description, check-in and check-out, facilities, guest highlights, room types with photos and their rates for the dates, recent reviews, other sites' prices (capped by `LITEAPI_PUBLIC_PRICES_MONTHLY_CAP`) and booking links. | Signed-in user | path `hotel_id` (the listing's `external_id`); query `start`, `end` (optional; without them there are no prices), `guests` (1-20), `rooms` (1-9), `currency` (defaults to the caller's home currency, else USD) | `{hotel_id, name, description, address, city, stars, rating, review_count, latitude, longitude, photos[], facilities[], check_in, check_out, important_info, highlights{pros, cons, categories[{name, rating}]}, rooms[{name, description, size, max_occupancy, beds, amenities[], photos[], offers[{name, board, refundable, cancel_by, amount, currency, max_occupancy, pay_at_hotel, perks[]}]}], nights, cheapest, reviews{total, items[{score, name, country, type, date, headline, pros, cons}]}, prices_elsewhere{offers[{provider_id, provider, amount, currency, includes_fees}], fetched_at, limited}, book[{provider_id, provider, url}], unavailable[], checked_at}`; 503 when hotel rates are not set up, 404 for an unknown hotel, 502 when the provider fails |
 | GET | `/api/v1/places/photos` | Up to `GOOGLE_PHOTOS_PER_PLACE` Google photos of a place and its Google Maps links. Stops calling Google once a monthly cap is reached. | Signed-in user | query `name` (1-200), `lat`, `lng` | `{name, place_id, google_maps_url, street_view_url, street_view_embed_url, photos[{url, authors}], photos_total, limited, attribution}`; 422 for a blank name |
 
 ## living
@@ -398,7 +399,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit ecdfa87.*
+*Last reviewed: 2026-12-07 against the uncommitted stay detail change (after commit cbabf29).*
 
 ## Booking return loop
 

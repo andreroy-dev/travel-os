@@ -8,7 +8,7 @@ import { useSuggest } from '@/components/discover/useSuggest';
 import { FloatingToast, PressableScale } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { Button, Chip, Empty, Muted, Screen, theme } from '@/components/ui';
-import { getStash, listingKey, priceLine, providerLabel, seenOn, sortListings, type Listing, type ProviderCard } from '@/lib/discover';
+import { getStash, listingKey, priceLine, seenOn, sourceLabel, sortListings, type Listing, type ProviderCard } from '@/lib/discover';
 import { useSession } from '@/lib/session';
 
 type View_ = 'best' | 'price' | 'free';
@@ -96,7 +96,7 @@ function Row({ item, highlight, onSuggest }: { item: Listing; highlight?: boolea
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={styles.price}>{priceLine(item) ?? 'Price on site'}</Text>
-          <Text style={styles.muted}>{[providerLabel(item.provider), seen].filter(Boolean).join(' · ')}</Text>
+          <Text style={styles.muted}>{[sourceLabel(item), seen].filter(Boolean).join(' · ')}</Text>
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>

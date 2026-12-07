@@ -153,7 +153,7 @@ export function applyFilters(items: Listing[], f: Filters): Listing[] {
   });
 }
 
-/** Providers rate on different scales (LiteAPI 0–10, others 0–5); show and compare out of 5. */
+/** Providers rate on different scales (live hotel rates 0–10, others 0–5); show and compare out of 5. */
 export function ratingOutOfFive(item: Listing): number {
   const r = item.rating ?? 0;
   return r > 5 ? Math.round((r / 2) * 10) / 10 : r;
@@ -242,7 +242,7 @@ export function seenOn(iso: string | null | undefined) {
 
 export function providerLabel(id: string): string {
   const names: Record<string, string> = {
-    liteapi: 'LiteAPI',
+    liteapi: 'Live hotel rates',
     viator: 'Viator',
     viator_live: 'Viator',
     aviasales: 'Aviasales',
@@ -250,6 +250,88 @@ export function providerLabel(id: string): string {
     google_places: 'Google',
   };
   return names[id] ?? id.replaceAll('_', ' ').replace(/^\w/, (c) => c.toUpperCase());
+}
+
+/** The source to name on a result, or null when it should not be shown (live hotel rates stay unbranded). */
+export function sourceLabel(item: Listing): string | null {
+  return item.provider === 'liteapi' ? null : providerLabel(item.provider);
+}
+
+export type StayOffer = {
+  name: string;
+  board: string | null;
+  refundable: boolean | null;
+  cancel_by: string | null;
+  amount: string;
+  currency: string | null;
+  max_occupancy: number | null;
+  pay_at_hotel: string | null;
+  perks: string[];
+};
+
+export type StayRoom = {
+  name: string;
+  description: string | null;
+  size: string | null;
+  max_occupancy: number | null;
+  beds: string | null;
+  amenities: string[];
+  photos: string[];
+  offers: StayOffer[];
+};
+
+export type StayReview = {
+  score: number | null;
+  name: string | null;
+  country: string | null;
+  type: string | null;
+  date: string | null;
+  headline: string | null;
+  pros: string | null;
+  cons: string | null;
+};
+
+/** GET /stays/{hotel_id}: everything about one hotel for the stay detail screen (B4). */
+export type StayDetail = {
+  hotel_id: string;
+  name: string | null;
+  description: string | null;
+  address: string | null;
+  stars: number | null;
+  rating: number | null;
+  review_count: number | null;
+  photos: string[];
+  facilities: string[];
+  check_in: string | null;
+  check_out: string | null;
+  important_info: string | null;
+  highlights: { pros: string[]; cons: string[]; categories: { name: string; rating: number | null }[] };
+  rooms: StayRoom[];
+  nights: number | null;
+  cheapest: StayOffer | null;
+  reviews: { total: number; items: StayReview[] };
+  prices_elsewhere: {
+    offers: { provider_id: string; provider: string; amount: string; currency: string; includes_fees: boolean }[];
+    fetched_at?: string | null;
+    limited: string | null;
+  };
+  book: { provider_id: string; provider: string; url: string }[];
+  unavailable: string[];
+};
+
+/** The /stays query string for a listing, from the search it came from. */
+export function stayQuery(query: Record<string, unknown> | null | undefined): string {
+  const q = query ?? {};
+  const params = new URLSearchParams();
+  if (typeof q.start_date === 'string' && typeof q.end_date === 'string') {
+    params.set('start', q.start_date);
+    params.set('end', q.end_date);
+  }
+  params.set('guests', String(Number(q.guests) || 1));
+  params.set('rooms', String(Number(q.rooms) || 1));
+  const currency = (q.preferences as { currency?: string } | undefined)?.currency;
+  if (currency) params.set('currency', currency);
+  return params.toString();
 }
 
 export function listingKey(item: Listing) {

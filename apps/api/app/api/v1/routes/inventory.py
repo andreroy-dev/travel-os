@@ -4,6 +4,7 @@ from uuid import UUID
 
 from dataclasses import asdict
 
+import httpx
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -14,6 +15,7 @@ from app.models.entities import ListingClick, SavedListing, TravelSpace, UserPre
 from app.schemas import InventoryOut, ListingOpenOut, SavedListingIn, SavedListingOut
 from app.core.config import get_settings
 from app.services import aviasales, google_places, liteapi, provider_links, viator  # noqa: F401  (register adapters)
+from app.services import stay_details as stay_details_service
 from app.services.price_watch import query_to_json
 from app.services.providers import CATEGORIES, SORTS, ListingQuery, registry
 
@@ -59,6 +61,36 @@ def search_inventory(
         errors=dict(registry.last_errors), searched=list(registry.last_searched),
         query=query_to_json(query),
     )
+
+
+@router.get("/stays/{hotel_id}")
+def stay_details(
+    hotel_id: str,
+    user: CurrentUser,
+    session: DbSession,
+    start: date | None = None,
+    end: date | None = None,
+    guests: int = 1,
+    rooms: int = 1,
+    currency: str | None = None,
+) -> dict:
+    """B4 stay detail: room types with photos and prices, reviews, prices on other sites and booking links."""
+    if not get_settings().liteapi_api_key:
+        raise AppError(503, "Hotel details are not switched on.")
+    if not hotel_id.strip() or len(hotel_id) > 64:
+        raise AppError(422, "Unknown hotel.")
+    prefs = _preferences(session, user.id, currency)
+    try:
+        return stay_details_service.details(
+            session, hotel_id.strip(), start, end, max(1, min(guests, 20)), max(1, min(rooms, 9)),
+            prefs["currency"], prefs.get("nationality") or "US",
+        )
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in (400, 404):
+            raise AppError(404, "This hotel could not be found.") from exc
+        raise AppError(502, "Hotel details are not available right now. Try again in a moment.") from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise AppError(502, "Hotel details are not available right now. Try again in a moment.") from exc
 
 
 def _preferences(session, user_id, currency: str | None) -> dict:

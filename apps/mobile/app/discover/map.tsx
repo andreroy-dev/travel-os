@@ -10,7 +10,7 @@ import { StyledMap, type Pin, type StyledMapHandle } from '@/components/discover
 import { PressableScale } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { Button, Empty, theme } from '@/components/ui';
-import { getStash, km, money, priceLine, providerLabel, putStash, unitPrice, type Listing } from '@/lib/discover';
+import { getStash, km, money, priceLine, putStash, sourceLabel, unitPrice, type Listing } from '@/lib/discover';
 import { appleEta } from '@/modules/apple-place-card';
 
 type Point = { latitude: number; longitude: number };
@@ -141,7 +141,8 @@ export default function DiscoverMapScreen() {
               </Text>
               <Stars item={item} />
               <Text style={styles.price} numberOfLines={1}>
-                {priceLine(item) ?? 'Price on the provider'} <Text style={styles.muted}>· {providerLabel(item.provider)}</Text>
+                {priceLine(item) ?? 'Price on the provider'}
+                {sourceLabel(item) ? <Text style={styles.muted}> · {sourceLabel(item)}</Text> : null}
               </Text>
             </View>
           </PressableScale>

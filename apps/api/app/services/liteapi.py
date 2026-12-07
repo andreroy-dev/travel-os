@@ -15,7 +15,7 @@ import httpx
 from app.core.config import get_settings
 from app.services.providers import ListingQuery, NormalizedListing, ProviderRecord, registry
 
-ATTRIBUTION = "Live rates from LiteAPI. The final price is confirmed on the booking page."
+ATTRIBUTION = "Live rate. The final price is confirmed on the booking page."
 
 
 def _money(value) -> Decimal | None:
@@ -69,6 +69,18 @@ def _rooms(entry: dict, limit: int = 5) -> list[dict]:
     return rooms[:limit]
 
 
+def _booking_com(name: str, city: str | None, query: ListingQuery) -> str:
+    """Without a white-label site, the hotel opens on Booking.com with the dates filled in."""
+    from app.services.provider_links import affiliate
+
+    params: dict = {"ss": ", ".join(x for x in (name, city) if x), "group_adults": max(1, query.guests), "no_rooms": max(1, query.rooms)}
+    if query.start_date and query.end_date:
+        params.update({"checkin": query.start_date.isoformat(), "checkout": query.end_date.isoformat()})
+    if get_settings().booking_affiliate_id:
+        params["aid"] = get_settings().booking_affiliate_id
+    return affiliate("booking", "https://www.booking.com/searchresults.html?" + urlencode(params))[0]
+
+
 def booking_url(hotel_id: str, query: ListingQuery) -> str | None:
     domain = get_settings().liteapi_booking_domain
     if not domain or not query.start_date or not query.end_date:
@@ -93,9 +105,9 @@ def normalize(entry: dict, hotel: dict, query: ListingQuery) -> NormalizedListin
         description=hotel.get("hotelDescription"),
         latitude=hotel.get("latitude"), longitude=hotel.get("longitude"),
         price_amount=amount, price_currency=currency, price_basis="total",
-        rating=hotel.get("rating"), review_count=hotel.get("reviewCount"), rating_source="LiteAPI",
+        rating=hotel.get("rating"), review_count=hotel.get("reviewCount") or hotel.get("review_count"), rating_source="Guest reviews",
         images=(photo,) if photo else (), attribution=ATTRIBUTION, refundable=refundable,
-        address=hotel.get("address"), booking_url=booking_url(str(hotel_id), query),
+        address=hotel.get("address"), booking_url=booking_url(str(hotel_id), query) or _booking_com(name, hotel.get("city_name") or hotel.get("city"), query),
         availability="available" if amount is not None else "unverified",
         details={k: v for k, v in {"room": room, "nights": nights, "stars": hotel.get("stars"), "rooms": _rooms(entry) or None}.items() if v is not None},
     )
@@ -126,7 +138,7 @@ def place_id(text: str) -> str | None:
 
 class LiteApiLive:
     record = ProviderRecord(
-        id="liteapi", name="LiteAPI", category="stay", kind="live", needs_key="liteapi_api_key",
+        id="liteapi", name="Live hotel rates", category="stay", kind="live", needs_key="liteapi_api_key",
         cache_ttl=900, attribution=ATTRIBUTION, booking_mode="handoff",
     )
 

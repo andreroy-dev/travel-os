@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     liteapi_base_url: str = "https://api.liteapi.travel/v3.0"
     # Optional white-label booking domain from the LiteAPI dashboard, e.g. "trips.example.com".
     liteapi_booking_domain: str | None = None
+    # Other sites' prices for one stay ($0.02 a lookup at LiteAPI): monthly ceiling, 0 turns it off.
+    liteapi_public_prices_monthly_cap: int = 250
     # Travelpayouts: the API token turns on Aviasales flight prices (cached fares, shown as
     # "Recent price, check live"); the marker tags every affiliate link. TRS is the project id.
     travelpayouts_token: str | None = None
