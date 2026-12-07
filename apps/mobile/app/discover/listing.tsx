@@ -2,7 +2,7 @@ import { SymbolView } from 'expo-symbols';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhotoCarousel, Stars, Tag, listingTags, shortAddress } from '@/components/discover/parts';
@@ -14,6 +14,7 @@ import { Button, Empty, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { duration } from '@/lib/dates';
 import { getStash, money, priceLine, putStash, rooms, savedCategory, seenOn, sourceLabel, stayQuery, type StayDetail } from '@/lib/discover';
+import { openOutside } from '@/lib/openOutside';
 import { useSession } from '@/lib/session';
 
 type PlacePhotos = {
@@ -121,11 +122,6 @@ export default function ListingScreen() {
     router.push({ pathname: '/discover/map', params: { id: next, selected: item.external_id } });
   }
 
-  function openCompare() {
-    const next = putStash({ ...data });
-    router.push({ pathname: '/discover/compare', params: { id: next } });
-  }
-
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: 140 }}>
@@ -142,9 +138,16 @@ export default function ListingScreen() {
 
         <View style={styles.body}>
           <View style={{ gap: 6 }}>
-            <Text style={styles.name} accessibilityRole="header">
-              {item.name}
-            </Text>
+            <View style={styles.titleRow}>
+              <Text style={styles.name} accessibilityRole="header">
+                {item.name}
+              </Text>
+              {mappable ? (
+                <PressableScale onPress={openMap} style={styles.mapIcon} accessibilityRole="button" accessibilityLabel="View on map" hitSlop={6}>
+                  <SymbolView name="map" size={18} tintColor={theme.moss} />
+                </PressableScale>
+              ) : null}
+            </View>
             <View style={styles.metaRow}>
               <Stars item={item} />
               {item.address ? (
@@ -218,10 +221,11 @@ export default function ListingScreen() {
             />
           ) : null}
 
-          <View style={styles.links}>
-            {mappable ? <Button label="View on map" icon="map" variant="secondary" size="md" onPress={openMap} /> : null}
-            {data?.cards?.length ? <Button label="Compare" icon="square.stack" variant="secondary" size="md" onPress={openCompare} /> : null}
-          </View>
+          {mappable ? (
+            <View style={styles.links}>
+              <Button label="View on map" icon="map" variant="secondary" size="md" onPress={openMap} />
+            </View>
+          ) : null}
 
           <View style={styles.note}>
             <SymbolView name="info.circle" size={14} tintColor={theme.muted} />
@@ -246,7 +250,7 @@ export default function ListingScreen() {
         <View style={{ gap: 8 }}>
           <Button label="Suggest to a trip" size="md" onPress={() => openSuggest(item, data?.query ?? null)} />
           {bookUrl ? (
-            <PressableScale onPress={() => void Linking.openURL(bookUrl)} accessibilityRole="link" style={styles.provider}>
+            <PressableScale onPress={() => void openOutside(bookUrl)} accessibilityRole="link" style={styles.provider}>
               <Text style={styles.providerText}>{bookLabel}</Text>
             </PressableScale>
           ) : null}
@@ -262,7 +266,12 @@ const styles = createStyles(() => ({
   screen: { flex: 1, backgroundColor: theme.surface },
   back: { position: 'absolute', left: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: theme.floating, alignItems: 'center', justifyContent: 'center' },
   body: { padding: 20, gap: 16 },
-  name: { fontSize: 26, fontWeight: '800', color: theme.ink },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  name: { flex: 1, fontSize: 26, fontWeight: '800', color: theme.ink },
+  mapIcon: {
+    width: 40, height: 40, borderRadius: 20, marginTop: 1, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: theme.mossSoft, borderWidth: 1, borderColor: theme.line,
+  },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   meta: { color: theme.muted, fontSize: 13, flexShrink: 1 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

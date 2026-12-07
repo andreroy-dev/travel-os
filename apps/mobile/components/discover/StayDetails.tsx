@@ -1,6 +1,5 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { SlowSearch, useSlow } from '@/components/discover/SlowSearch';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
@@ -9,10 +8,11 @@ import { Tag } from '@/components/discover/parts';
 import { PressableScale } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { Muted, theme } from '@/components/ui';
+import { openOutside } from '@/lib/openOutside';
 import { money, type StayDetail, type StayOffer, type StayRoom } from '@/lib/discover';
 
 function open(url: string) {
-  void WebBrowser.openBrowserAsync(url);
+  void openOutside(url);
 }
 
 function cancelBy(value: string) {
@@ -155,6 +155,11 @@ export function StayDetails({
   if (!detail) return null;
 
   const first = detail.book[0];
+  // The room's own checkout when Vyago's booking site is set up, else the first site on this hotel.
+  const bookRoom = (room: StayRoom) => {
+    const url = room.offers[0]?.book_url || first?.url;
+    return url ? () => open(url) : undefined;
+  };
   const facilities = facilitiesOpen ? detail.facilities : detail.facilities.slice(0, 10);
   const reviews = reviewsOpen ? detail.reviews.items : detail.reviews.items.slice(0, 3);
   const h = detail.highlights;
@@ -193,12 +198,12 @@ export function StayDetails({
           <Muted>{detail.unavailable.includes('rates') ? 'Room prices could not be loaded right now.' : 'No rooms are free for these dates.'}</Muted>
         ) : null}
         {detail.rooms.map((room, index) => (
-          <Room key={`${room.name}-${index}`} room={room} nights={detail.nights} onBook={first ? () => open(first.url) : undefined} />
+          <Room key={`${room.name}-${index}`} room={room} nights={detail.nights} onBook={bookRoom(room)} />
         ))}
       </Section>
 
       {detail.book.length ? (
-        <Section title="Compare and book">
+        <Section title="Book on another site">
           <View style={styles.bookGrid}>
             {detail.book.map((b) => (
               <PressableScale key={b.provider_id} onPress={() => open(b.url)} accessibilityRole="link" style={styles.bookChip}>
@@ -207,7 +212,7 @@ export function StayDetails({
             ))}
           </View>
           <Text style={styles.small}>
-            Each site opens with this hotel and your dates, so you can compare its price with the rooms above. You book and pay there.
+            Each site opens on this hotel with your dates, in its app when you have it. You book and pay there.
           </Text>
         </Section>
       ) : null}

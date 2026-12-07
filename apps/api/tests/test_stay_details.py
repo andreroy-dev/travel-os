@@ -39,7 +39,7 @@ HOTEL = {
 
 
 def rate(name, amount, tag, room_id=None):
-    return {"offerRetailRate": {"amount": amount, "currency": "EUR"}, "rates": [{
+    return {"offerId": f"of-{name.lower().replace(' ', '-')}", "offerRetailRate": {"amount": amount, "currency": "EUR"}, "rates": [{
         "name": name, "boardName": "Room only", "mappedRoomId": room_id, "maxOccupancy": 2,
         "retailRate": {"total": [{"amount": amount, "currency": "EUR"}], "taxesAndFees": [{"included": False, "amount": 4, "currency": "EUR"}]},
         "cancellationPolicies": {"refundableTag": tag, "cancelPolicyInfos": [{"cancelTime": "2027-01-08 12:00:00"}]},
@@ -140,6 +140,24 @@ def test_white_label_link_comes_first(db, monkeypatch):
     monkeypatch.setattr(get_settings(), "liteapi_booking_domain", "book.example.com")
     out = stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "EUR", "PT", _liteapi([]))
     assert out["book"][0]["provider"] == "Vyago" and out["book"][0]["url"].startswith("https://book.example.com/hotels/lp1?")
+
+
+def test_book_this_room_opens_that_rooms_checkout(db, monkeypatch):
+    out = stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "EUR", "PT", _liteapi([]))
+    assert all(o["book_url"] is None for r in out["rooms"] for o in r["offers"])  # no checkout site: the room links elsewhere
+    assert "offer_id" not in str(out)
+    monkeypatch.setattr(get_settings(), "liteapi_booking_domain", "book.example.com")
+    out = stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "EUR", "PT", _liteapi([]))
+    saver = out["rooms"][0]["offers"][0]
+    assert saver["book_url"] == "https://book.example.com/booking?offerId=of-double-room-saver&currency=EUR"
+
+
+def test_site_links_go_straight_to_the_site_so_its_app_opens(db, monkeypatch):
+    monkeypatch.setattr(get_settings(), "travelpayouts_marker", "m1", raising=False)
+    out = stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "EUR", "PT", _liteapi([]))
+    assert not any("tp.media" in b["url"] for b in out["book"])
+    maps = next(b for b in out["book"] if b["provider_id"] == "google_maps")
+    assert maps["url"].startswith("https://www.google.com/maps/search/?api=1&query=Casa+Azul%2C+Rua+1")
 
 
 def test_endpoint_needs_the_key(db, monkeypatch):

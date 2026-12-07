@@ -269,6 +269,8 @@ export type StayOffer = {
   perks: string[];
   /** The provider's own amount when it was converted into the traveller's currency. */
   converted_from: { amount: string; currency: string } | null;
+  /** Checkout for this exact room offer on Vyago's booking site; null when that site is not set up. */
+  book_url?: string | null;
 };
 
 export type StayRoom = {

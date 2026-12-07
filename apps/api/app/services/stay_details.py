@@ -23,7 +23,6 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.services.fx import converter
 from app.services.liteapi import _money
-from app.services.provider_links import affiliate
 
 HOTEL_TTL = 24 * 3600
 
@@ -99,6 +98,7 @@ def _rates(client: httpx.Client, hotel_id: str, start: date, end: date, guests: 
         taxes = [t for t in (first.get("retailRate") or {}).get("taxesAndFees") or [] if t and t.get("included") is False]
         offers.append({
             "room_id": first.get("mappedRoomId") or room.get("mappedRoomId"),
+            "offer_id": room.get("offerId"),
             "name": first.get("name") or "Room", "board": first.get("boardName"),
             "refundable": True if tag == "RFN" else False if tag == "NRFN" else None,
             "cancel_by": deadline[:16] if tag == "RFN" and deadline else None,
@@ -114,8 +114,25 @@ def _rates(client: httpx.Client, hotel_id: str, start: date, end: date, guests: 
 
 
 
-def book_links(name: str, city: str | None, start: date | None, end: date | None, guests: int, rooms: int, hotel_id: str) -> list[dict]:
-    """Each site's own search, opened on this hotel with the dates filled in. The booking happens there."""
+def offer_url(offer_id: str | None, currency: str) -> str | None:
+    """'Book this room': the white-label checkout for that exact offer, which it prebooks itself (no paid call here)."""
+    domain = get_settings().liteapi_booking_domain
+    if not domain or not offer_id:
+        return None
+    return f"https://{domain.strip('/')}/booking?" + urlencode({"offerId": offer_id, "currency": currency})
+
+
+def book_links(
+    name: str, city: str | None, start: date | None, end: date | None, guests: int, rooms: int, hotel_id: str, address: str | None = None,
+) -> list[dict]:
+    """Each site opened on this hotel with the dates filled in. The booking happens there.
+
+    Links go straight to the site (no affiliate redirect in front), so the phone opens the
+    site's own app when it is installed: a redirect would land in the browser first. Booking.com
+    keeps its own `aid`. Without the sites' own hotel ids (not available for free) Booking.com,
+    Expedia, Hotels.com and Agoda open their search on this hotel's name and city; Google opens
+    the hotel's place in Google Maps, which shows its prices from several sites.
+    """
     text = ", ".join(x for x in (name, city) if x)
     links: list[dict] = []
     domain = get_settings().liteapi_booking_domain
@@ -129,16 +146,15 @@ def book_links(name: str, city: str | None, start: date | None, end: date | None
         booking["aid"] = get_settings().booking_affiliate_id
     dates_e = {"startDate": start.isoformat(), "endDate": end.isoformat()} if start and end else {}
     agoda = {"textToSearch": text, **({"checkIn": start.isoformat(), "checkOut": end.isoformat()} if start and end else {}), "rooms": rooms, "adults": guests}
-    google_q = f"{text} {start.isoformat()} to {end.isoformat()}" if start and end else text
+    place = ", ".join(x for x in (name, address or city) if x)
     for pid, label, url in (
         ("booking", "Booking.com", "https://www.booking.com/searchresults.html?" + urlencode(booking)),
         ("expedia", "Expedia", "https://www.expedia.com/Hotel-Search?" + urlencode({"destination": text, **dates_e, "adults": guests, "rooms": rooms})),
         ("hotels", "Hotels.com", "https://www.hotels.com/Hotel-Search?" + urlencode({"destination": text, **dates_e, "adults": guests, "rooms": rooms})),
         ("agoda", "Agoda", "https://www.agoda.com/search?" + urlencode(agoda)),
-        ("google_hotels", "Google Hotels", "https://www.google.com/travel/search?" + urlencode({"q": google_q})),
+        ("google_maps", "Google Maps", "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": place})),
     ):
-        tagged, _ = affiliate(pid, url)
-        links.append({"provider_id": pid, "provider": label, "url": tagged})
+        links.append({"provider_id": pid, "provider": label, "url": url})
     return links
 
 
@@ -224,6 +240,8 @@ def details(
     sentiment = hotel.get("sentiment_analysis") or {}
     location = hotel.get("location") or {}
     facilities = [f for f in hotel.get("hotelFacilities") or [] if isinstance(f, str)] or [f.get("name") for f in hotel.get("facilities") or [] if f.get("name")]
+    for o in offers:
+        o["book_url"] = offer_url(o.pop("offer_id", None), currency)
     room_cards = _room_cards(hotel, offers)
     cheapest = next((c["offers"][0] for c in room_cards if c["offers"]), None)
     nights = (end - start).days if dated else None
@@ -252,7 +270,10 @@ def details(
         "nights": nights,
         "cheapest": cheapest,
         "reviews": reviews,
-        "book": book_links(hotel.get("name") or "", hotel.get("city"), start if dated else None, end if dated else None, guests, rooms, hotel_id),
+        "book": book_links(
+            hotel.get("name") or "", hotel.get("city"), start if dated else None, end if dated else None, guests, rooms, hotel_id,
+            hotel.get("address"),
+        ),
         "unavailable": problems,
         "checked_at": datetime.now(UTC).isoformat(),
     }
