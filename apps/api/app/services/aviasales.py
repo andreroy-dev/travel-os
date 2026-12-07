@@ -5,9 +5,12 @@ Every listing says so ("Recent price, check live") and links to Aviasales with t
 affiliate marker, where the live fare is shown. Off while `travelpayouts_token` is empty.
 """
 
-from datetime import datetime
+import threading
+import time
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -18,6 +21,9 @@ ATTRIBUTION = "Fares from Aviasales, found by other travellers recently. Check t
 PRICE_LABEL = "Recent price, check live"
 API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 PLACES = "https://autocomplete.travelpayouts.com/places2"
+# Free reference lists (no token): airline names, airport names, cities and time zones.
+DATA = "https://api.travelpayouts.com/data/en/{}.json"
+LOGO = "https://pics.avs.io/120/120/{}@2x.png"
 
 _places_cache: dict[str, list[dict]] = {}
 
@@ -50,6 +56,70 @@ def iata(place: str | None, country: str | None = None) -> str | None:
     return (next((r for r in rows if named(r) and r.get("type") == "city"), None) or next((r for r in rows if named(r)), None) or rows[0])["code"]
 
 
+class _Reference:
+    """Airline, airport and city names, loaded once per process in the background.
+
+    A search never waits long for them: until they arrive, flights show codes only.
+    """
+
+    def __init__(self) -> None:
+        self.airlines: dict[str, dict] = {}
+        self.airports: dict[str, dict] = {}
+        self.cities: dict[str, dict] = {}
+        self._ready = threading.Event()
+        self._started = False
+        self._failed_at = 0.0
+        self._lock = threading.Lock()
+
+    def ensure(self, wait: float = 2.5) -> None:
+        with self._lock:
+            if not self._started and time.monotonic() - self._failed_at > 600:
+                self._started = True
+                threading.Thread(target=self._load, daemon=True).start()
+        self._ready.wait(wait)
+
+    def _load(self) -> None:
+        try:
+            for name, target in (("airlines", self.airlines), ("airports", self.airports), ("cities", self.cities)):
+                resp = httpx.get(DATA.format(name), timeout=15)
+                resp.raise_for_status()
+                target.update({str(r["code"]).upper(): r for r in resp.json() or [] if r.get("code")})
+        except Exception:  # noqa: BLE001 - names are a nicety; codes still work without them
+            with self._lock:
+                self._started = False  # try again after ten minutes
+                self._failed_at = time.monotonic()
+        finally:
+            self._ready.set()
+
+    def place(self, code: str | None) -> dict:
+        """Name, city and time zone for an airport or city code; empty when unknown."""
+        if not code:
+            return {}
+        airport = self.airports.get(code.upper()) or {}
+        city = self.cities.get(str(airport.get("city_code") or code).upper()) or {}
+        out = {
+            "name": airport.get("name") or city.get("name"),
+            "city": city.get("name"),
+            "tz": airport.get("time_zone") or city.get("time_zone"),
+            "is_airport": bool(airport),
+        }
+        return {k: v for k, v in out.items() if v not in (None, "")}
+
+
+reference = _Reference()
+
+
+def _arrive(start: datetime | None, minutes, tz: str | None) -> str | None:
+    """Arrival as an ISO time in the destination's zone (the departure carries its own offset)."""
+    if not start or not minutes:
+        return None
+    try:
+        end = start + timedelta(minutes=int(minutes))
+        return (end.astimezone(ZoneInfo(tz)) if tz and start.tzinfo else end).isoformat()
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
 def _when(value: str | None) -> datetime | None:
     try:
         return datetime.fromisoformat(value) if value else None
@@ -74,14 +144,42 @@ def normalize(row: dict, currency: str) -> NormalizedListing | None:
     if row.get("link"):
         marker = get_settings().travelpayouts_marker
         url = "https://www.aviasales.com" + row["link"] + (("&" if "?" in row["link"] else "?") + urlencode({"marker": marker}) if marker else "")
+    start, back = _when(row.get("departure_at")), _when(row.get("return_at"))
+    out_minutes = row.get("duration_to") or (row.get("duration") if not back else None)
+    back_minutes = row.get("duration_back")
+    here, there = reference.place(origin), reference.place(dest)
+    carrier = reference.airlines.get(airline.upper()) if airline else None
+    details = {
+        "airline": airline or None,
+        "airline_name": (carrier or {}).get("name"),
+        "airline_lowcost": (carrier or {}).get("is_lowcost"),
+        "airline_logo": LOGO.format(airline.upper()) if airline else None,
+        "flight_number": row.get("flight_number"),
+        "origin": origin,
+        "destination": dest,
+        "origin_name": here.get("name"),
+        "origin_city": here.get("city"),
+        "origin_tz": here.get("tz"),
+        "destination_name": there.get("name"),
+        "destination_city": there.get("city"),
+        "destination_tz": there.get("tz"),
+        "depart_at": row.get("departure_at"),
+        "arrive_at": _arrive(start, out_minutes, there.get("tz")),
+        "duration_out": out_minutes,
+        "return_stops": row.get("return_transfers"),
+        "return_depart_at": row.get("return_at"),
+        "return_arrive_at": _arrive(back, back_minutes, here.get("tz")),
+        "duration_back": back_minutes,
+        "duration_total": row.get("duration"),
+    }
     return NormalizedListing(
         provider="aviasales", external_id=external_id(row), name=name, category="flight",
         price_amount=price, price_currency=currency.upper(), price_basis="per_person",
         attribution=ATTRIBUTION, booking_url=url, availability="unverified",
-        start_at=_when(row.get("departure_at")), end_at=_when(row.get("return_at")),
-        duration_minutes=row.get("duration_to") or row.get("duration"), stops=stops,
+        start_at=start, end_at=back,
+        duration_minutes=out_minutes or row.get("duration"), stops=stops,
         price_label=PRICE_LABEL,
-        details={k: v for k, v in {"airline": airline or None, "flight_number": row.get("flight_number"), "return_stops": row.get("return_transfers"), "origin": origin, "destination": dest}.items() if v is not None},
+        details={k: v for k, v in details.items() if v is not None},
     )
 
 
@@ -108,6 +206,7 @@ class AviasalesLive:
             params["one_way"] = "false"
         else:
             params["one_way"] = "true"
+        reference.ensure()
         payload = self._get(params)
         if not payload.get("data") and "return_at" in params:
             # Few travellers searched this exact pair of months: any return date still beats nothing.

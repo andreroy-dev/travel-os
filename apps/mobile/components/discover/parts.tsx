@@ -6,7 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { PressableScale } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { theme } from '@/components/ui';
-import { clock, duration } from '@/lib/dates';
+import { clock, dayShift, duration, localParts, prettyDay, weekday } from '@/lib/dates';
 import { select } from '@/lib/haptics';
 import {
   formatKm,
@@ -193,26 +193,95 @@ export function shortAddress(address: string) {
 }
 
 /** B2 flight card: airline badge, times, duration and stops, price per person. */
-export function FlightResult({ item, onSuggest, onOpen }: { item: Listing; onSuggest: () => void; onOpen: () => void }) {
+/** The airline's logo from the Aviasales CDN, with the IATA code as a fallback. */
+export function AirlineLogo({ code, uri, size = 44 }: { code: string; uri?: string | null; size?: number }) {
   useScheme();
-  const airline = String(item.details?.airline ?? '').toUpperCase();
+  const [failed, setFailed] = useState(false);
+  const src = uri || (code ? `https://pics.avs.io/120/120/${code}@2x.png` : '');
+  const box = { width: size, height: size, borderRadius: size / 2 };
+  if (!src || failed) {
+    return (
+      <View style={[styles.airline, box]}>
+        <Text style={styles.airlineText}>{code.slice(0, 2) || '✈︎'}</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.airlineLogo, box]}>
+      <Image
+        source={{ uri: src }}
+        style={{ width: size * 0.78, height: size * 0.78 }}
+        contentFit="contain"
+        onError={() => setFailed(true)}
+        accessibilityLabel={`${code} logo`}
+      />
+    </View>
+  );
+}
+
+/** Flight details the API adds from Travelpayouts reference data (all optional). */
+export function flightDetails(item: Listing) {
+  const d = (item.details ?? {}) as Record<string, unknown>;
+  const str = (key: string) => (typeof d[key] === 'string' && d[key] ? (d[key] as string) : null);
+  const num = (key: string) => (typeof d[key] === 'number' ? (d[key] as number) : null);
+  return {
+    airline: String(d.airline ?? '').toUpperCase(),
+    airlineName: str('airline_name'),
+    lowcost: d.airline_lowcost === true,
+    logo: str('airline_logo'),
+    flightNumber: d.flight_number != null ? String(d.flight_number) : null,
+    origin: str('origin'),
+    destination: str('destination'),
+    originName: str('origin_name'),
+    originCity: str('origin_city'),
+    originTz: str('origin_tz'),
+    destinationName: str('destination_name'),
+    destinationCity: str('destination_city'),
+    destinationTz: str('destination_tz'),
+    departAt: str('depart_at') ?? item.start_at ?? null,
+    arriveAt: str('arrive_at'),
+    durationOut: num('duration_out') ?? item.duration_minutes ?? null,
+    returnStops: num('return_stops'),
+    returnDepartAt: str('return_depart_at') ?? item.end_at ?? null,
+    returnArriveAt: str('return_arrive_at'),
+    durationBack: num('duration_back'),
+    durationTotal: num('duration_total'),
+  };
+}
+
+export function stopsLabel(stops: number | null | undefined) {
+  if (stops == null) return null;
+  return stops === 0 ? 'Direct' : `${stops} stop${stops > 1 ? 's' : ''}`;
+}
+
+/** Departure and arrival "HH:MM → HH:MM+1", in each airport's own time when the zones are known. */
+export function legTimes(depart: string | null, departTz: string | null, arrive: string | null, arriveTz: string | null, minutes: number | null) {
+  if (!depart) return '';
+  const end = arrive ?? (minutes ? new Date(Date.parse(depart) + minutes * 60000).toISOString() : null);
+  const from = clock(depart, departTz) || localParts(depart, departTz).time;
+  if (!end) return from;
+  const to = clock(end, arriveTz ?? departTz) || localParts(end, arriveTz ?? departTz).time;
+  return `${from} → ${to}${dayShift(depart, departTz, end, arriveTz ?? departTz)}`;
+}
+
+export function FlightResult({ item, onSuggest, onOpen, onDetails }: { item: Listing; onSuggest: () => void; onOpen: () => void; onDetails?: () => void }) {
+  useScheme();
+  const f = flightDetails(item);
   const unit = unitPrice(item);
   const stops = item.stops ?? null;
-  const times = item.start_at ? `${clock(item.start_at)}${item.duration_minutes ? ` → ${arrival(item.start_at, item.duration_minutes)}` : ''}` : item.name;
+  const times = f.departAt ? legTimes(f.departAt, f.originTz, f.arriveAt, f.destinationTz, f.durationOut) : item.name;
   const line = [
-    airline ? `${airline}${item.details?.flight_number ? ` ${item.details.flight_number}` : ''}` : null,
-    item.duration_minutes ? duration(item.duration_minutes) : null,
-    stops === 0 ? 'Direct' : stops ? `${stops} stop${stops > 1 ? 's' : ''}` : null,
-    item.start_at ? new Date(item.start_at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : null,
+    f.airlineName ?? (f.airline ? `${f.airline}${f.flightNumber ? ` ${f.flightNumber}` : ''}` : null),
+    f.durationOut ? duration(f.durationOut) : null,
+    stopsLabel(stops),
+    f.departAt ? `${weekday(f.departAt, f.originTz)} ${prettyDay(f.departAt, f.originTz)}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
   return (
-    <View style={styles.card}>
+    <PressableScale onPress={onDetails} disabled={!onDetails} style={styles.card} accessibilityRole="button">
       <View style={styles.flightTop}>
-        <View style={styles.airline}>
-          <Text style={styles.airlineText}>{airline.slice(0, 2) || '✈︎'}</Text>
-        </View>
+        <AirlineLogo code={f.airline} uri={f.logo} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.flightTimes}>{times}</Text>
           <Text style={styles.where}>{line}</Text>
@@ -223,8 +292,9 @@ export function FlightResult({ item, onSuggest, onOpen }: { item: Listing; onSug
         </View>
       </View>
       <View style={styles.tags}>
-        {stops === 0 ? <Tag label="Direct" tone="solid" /> : stops ? <Tag label={`${stops} stop${stops > 1 ? 's' : ''}`} tone="warning" /> : null}
+        {stops === 0 ? <Tag label="Direct" tone="solid" /> : stops ? <Tag label={stopsLabel(stops)!} tone="warning" /> : null}
         {item.end_at ? <Tag label="Return" tone="outline" /> : null}
+        {f.lowcost ? <Tag label="Low-cost airline" tone="outline" /> : null}
         {item.price_label ? <Tag label={item.price_label} tone="warning" /> : null}
       </View>
       <View style={styles.buttonPair}>
@@ -238,13 +308,8 @@ export function FlightResult({ item, onSuggest, onOpen }: { item: Listing; onSug
           </PressableScale>
         ) : null}
       </View>
-    </View>
+    </PressableScale>
   );
-}
-
-function arrival(start: string, minutes: number) {
-  const date = new Date(new Date(start).getTime() + minutes * 60000);
-  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 /** B10: one provider failed; the others still show. */
@@ -342,6 +407,7 @@ const styles = createStyles(() => ({
   buttonPair: { flexDirection: 'row', gap: 10 },
   flightTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   airline: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.forest, alignItems: 'center', justifyContent: 'center' },
+  airlineLogo: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.line, overflow: 'hidden' },
   airlineText: { color: '#FFFDF8', fontWeight: '800', fontSize: 15 },
   flightTimes: { color: theme.ink, fontSize: 18, fontWeight: '800' },
   flightPrice: { color: theme.ink, fontSize: 20, fontWeight: '800' },

@@ -17,7 +17,7 @@ import { useSuggest } from '@/components/discover/useSuggest';
 import { FloatingToast, PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
 import { createStyles, useScheme } from '@/components/theme';
-import { Button, Chip, Empty, ErrorNote, Field, IconButton, Muted, Screen, theme } from '@/components/ui';
+import { Button, Chip, Empty, ErrorNote, IconButton, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { useCurrentTrip } from '@/lib/currentTrip';
@@ -94,10 +94,9 @@ export default function DiscoverScreen() {
   const [dismissed, setDismissed] = useState('');
   const [centres, setCentres] = useState<Record<string, { latitude: number; longitude: number }>>({});
   // Sheets.
-  const [sheet, setSheet] = useState<'party' | 'sort' | 'filter' | 'gaps' | 'save' | null>(null);
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState<'party' | 'sort' | 'filter' | 'gaps' | 'saved' | null>(null);
+  // The tab the results on screen belong to. Until a new tab's search lands, the old results are hidden.
+  const [shownTab, setShownTab] = useState<TabKey>(tab);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -223,10 +222,12 @@ export default function DiscoverScreen() {
           return out;
         });
         setResults(next);
+        setShownTab(tab);
         setFromCache(Date.now() - new Date(next.searchedAt).getTime() > 60_000);
         setError(null);
       } catch (err) {
         setResults(EMPTY);
+        setShownTab(tab);
         setError(err instanceof ApiError ? err.message : online ? 'Could not search right now.' : null);
       } finally {
         setSearching(false);
@@ -260,11 +261,14 @@ export default function DiscoverScreen() {
     return target ? (centres[target.label] ?? null) : null;
   };
 
-  const all = useMemo(() => (liveFlights && searchable ? results.live : []), [results.live, liveFlights, searchable]);
+  // Switching tabs shows the loader straight away, not the last tab's results.
+  const stale = searchable && shownTab !== tab;
+  const all = useMemo(() => (liveFlights && searchable && !stale ? results.live : []), [results.live, liveFlights, searchable, stale]);
   const singleCentre = targets.length === 1 ? (centres[targets[0].label] ?? null) : null;
   const shown = useMemo(() => sortListings(applyFilters(all, filters), sort, singleCentre), [all, filters, sort, singleCentre]);
   // A search that no longer applies (no place, no airport) shows nothing, without clearing state in an effect.
-  const res = searchable ? results : EMPTY;
+  const res = searchable && !stale ? results : EMPTY;
+  const loading = slow || stale;
   const providerCount = new Set([...res.live.map((l) => l.provider), ...res.cards.map((c) => c.provider_id)]).size;
   const failedNames = Object.keys(res.failed).map(providerLabel);
   const errorKey = `${searchKey}:${failedNames.join(',')}`;
@@ -299,6 +303,11 @@ export default function DiscoverScreen() {
     router.push({ pathname: '/discover/listing', params: { id } });
   }
 
+  function openFlight(item: Listing) {
+    const id = putStash({ listing: item, listings: shown, cards: res.cards, query: res.queries[item.target ?? ''] ?? null, context: context() });
+    router.push({ pathname: '/discover/flight', params: { id } });
+  }
+
   function openProviders() {
     const id = putStash({ cards: res.cards, listings: shown, context: context() });
     router.push({ pathname: '/discover/providers', params: { id } });
@@ -325,29 +334,20 @@ export default function DiscoverScreen() {
           },
         });
         setSaved((list) => [created, ...list]);
-        setNotice(`Saved for ${savedPlace}.`);
+        setNotice('Saved. Tap the bookmark at the top to see it.');
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save that.');
     }
   }
 
-  async function saveLink() {
+  async function removeSaved(listing: SavedListing) {
     if (!token) return;
-    setBusy(true);
     try {
-      await api('/saved-listings', {
-        token,
-        body: { name, url, category: tab === 'stay' ? 'accommodation' : tab, travel_space_id: trip?.id ?? null, city: targets.length === 1 ? targets[0].place : null },
-      });
-      setName('');
-      setUrl('');
-      setSheet(null);
-      await load();
+      await api(`/saved-listings/${listing.id}`, { method: 'DELETE', token });
+      setSaved((list) => list.filter((s) => s.id !== listing.id));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save that link.');
-    } finally {
-      setBusy(false);
+      setError(err instanceof ApiError ? err.message : 'Could not remove that.');
     }
   }
 
@@ -402,6 +402,18 @@ export default function DiscoverScreen() {
               </PressableScale>
             ) : null}
           </View>
+          <Pressable
+            onPress={() => setSheet('saved')}
+            style={styles.round}
+            accessibilityRole="button"
+            accessibilityLabel={visibleSaved.length ? `Saved for ${savedPlace}, ${visibleSaved.length}` : `Saved for ${savedPlace}`}>
+            <SymbolView name={visibleSaved.length ? 'bookmark.fill' : 'bookmark'} tintColor={theme.ink} size={18} />
+            {visibleSaved.length ? (
+              <View style={[styles.dot, { backgroundColor: theme.moss }]} pointerEvents="none">
+                <Text style={[styles.dotText, { color: theme.onAccent }]}>{visibleSaved.length > 99 ? '99+' : visibleSaved.length}</Text>
+              </View>
+            ) : null}
+          </Pressable>
           {tripGaps.length > 0 ? (
             <Pressable
               onPress={() => setSheet('gaps')}
@@ -522,36 +534,11 @@ export default function DiscoverScreen() {
           />
         ) : null}
 
-        <View style={styles.savedHead}>
-          <Text style={styles.savedTitle}>Saved for {savedPlace}</Text>
-          <PressableScale onPress={() => setSheet('save')} style={styles.savedAdd} accessibilityRole="button" accessibilityLabel="Save a link">
-            <SymbolView name="plus" size={12} tintColor={theme.moss} />
-            <Text style={styles.savedAddText}>Save a link</Text>
-          </PressableScale>
-        </View>
-        {visibleSaved.length ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-            {visibleSaved.map((listing) => (
-              <PressableScale key={listing.id} onPress={() => void openSaved(listing)} style={styles.savedTile} accessibilityRole="link">
-                <SymbolView name="bookmark.fill" size={15} tintColor={theme.clayDeep} />
-                <Text style={styles.moreTitle} numberOfLines={2}>
-                  {listing.name}
-                </Text>
-                <Text style={styles.moreBody} numberOfLines={1}>
-                  {[listing.category === 'accommodation' ? 'Stay' : listing.category.replaceAll('_', ' '), listing.city].filter(Boolean).join(' · ')}
-                </Text>
-              </PressableScale>
-            ))}
-          </ScrollView>
-        ) : (
-          <Muted>Nothing saved here yet. Tap the bookmark on a result to keep it for this trip.</Muted>
-        )}
-
         {searchable ? (
           <>
             <View style={styles.resultsHead}>
               <Text style={styles.count}>
-                {searching && !all.length ? 'Searching…' : `${shown.length} ${info.noun} · ${providerCount} provider${providerCount === 1 ? '' : 's'}`}
+                {(searching || stale) && !all.length ? 'Searching…' : `${shown.length} ${info.noun} · ${providerCount} provider${providerCount === 1 ? '' : 's'}`}
               </Text>
               {all.length > 1 && !flight ? (
                 <PressableScale onPress={() => setSheet('sort')} style={styles.sortPill} accessibilityRole="button" accessibilityLabel={`Sorted by ${sortLabel}. Change sort`}>
@@ -570,17 +557,18 @@ export default function DiscoverScreen() {
             {filtersOn ? <FilterChips filters={filters} onChange={setFilters} currency={currency} /> : null}
             {mappable.length > 1 && !flight ? <Button label="View on map" icon="map" variant="secondary" size="md" onPress={openMap} /> : null}
 
-            {slow ? <SlowSearch kind={info.kind} place={targets.map((t) => t.label).join(', ')} /> : searching && !all.length ? <ResultSkeleton /> : null}
+            {loading ? <SlowSearch kind={info.kind} place={targets.map((t) => t.label).join(', ')} /> : searching && !all.length ? <ResultSkeleton /> : null}
             {!liveFlights ? (
               <Muted>Recent fares are economy only. Search {CABINS.find((c) => c.value === party.cabin)?.label.toLowerCase()} on a provider below.</Muted>
             ) : null}
-            {(slow ? [] : shown).map((item) =>
+            {(loading ? [] : shown).map((item) =>
               item.kind === 'flight' ? (
                 <FlightResult
                   key={listingKey(item)}
                   item={item}
                   onSuggest={() => openSuggest(item, res.queries[item.target ?? ''] ?? null)}
                   onOpen={() => item.booking_url && Linking.openURL(item.booking_url)}
+                  onDetails={() => openFlight(item)}
                 />
               ) : (
                 <ResultCard
@@ -596,7 +584,7 @@ export default function DiscoverScreen() {
               ),
             )}
 
-            {!searching && all.length > 0 && shown.length === 0 ? (
+            {!searching && !stale && all.length > 0 && shown.length === 0 ? (
               <NoResults
                 title={`No ${info.noun} match your filters`}
                 body="Try removing a filter, or widen the dates."
@@ -607,7 +595,7 @@ export default function DiscoverScreen() {
                 onProviders={res.cards.length ? openProviders : null}
               />
             ) : null}
-            {!searching && all.length === 0 && liveFlights && online ? (
+            {!searching && !stale && all.length === 0 && liveFlights && online ? (
               <NoResults
                 title={`No ${info.noun} with live prices`}
                 body={
@@ -707,10 +695,27 @@ export default function DiscoverScreen() {
           </View>
         ))}
       </Sheet>
-      <Sheet visible={sheet === 'save'} title="Save a link" onClose={() => setSheet(null)} footer={<Button label="Save link" onPress={saveLink} busy={busy} />}>
-        <Field label="Name" value={name} onChangeText={setName} placeholder="A place you found" />
-        <Field label="Link" value={url} onChangeText={setUrl} placeholder="https://" keyboardType="url" />
-        <Muted>This opens the provider later. It is not a booking, and the price is not stored.</Muted>
+      <Sheet visible={sheet === 'saved'} title={`Saved for ${savedPlace}`} onClose={() => setSheet(null)}>
+        {visibleSaved.length ? (
+          visibleSaved.map((listing) => (
+            <View key={listing.id} style={styles.savedRow}>
+              <PressableScale onPress={() => void openSaved(listing)} style={styles.savedOpen} accessibilityRole="link" accessibilityLabel={`Open ${listing.name}`}>
+                <SymbolView name="bookmark.fill" size={16} tintColor={theme.clayDeep} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.moreTitle} numberOfLines={2}>
+                    {listing.name}
+                  </Text>
+                  <Text style={styles.moreBody} numberOfLines={1}>
+                    {[listing.category === 'accommodation' ? 'Stay' : listing.category.replaceAll('_', ' '), listing.city].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+              </PressableScale>
+              <IconButton icon="trash" onPress={() => void removeSaved(listing)} accessibilityLabel={`Remove ${listing.name}`} />
+            </View>
+          ))
+        ) : (
+          <Muted>Nothing saved for {savedPlace} yet. Tap the bookmark on a stay or flight to keep it here.</Muted>
+        )}
       </Sheet>
       <FloatingToast message={notice} onHide={() => setNotice(null)} />
     </>
@@ -803,11 +808,7 @@ const styles = createStyles(() => ({
   moreTitle: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   moreBody: { color: theme.muted, fontSize: 13 },
   section: { fontSize: 18, fontWeight: '800', color: theme.ink, marginTop: 10 },
-  savedHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 },
-  savedTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: theme.ink },
-  savedAdd: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999, backgroundColor: theme.mossSoft },
-  savedAddText: { color: theme.moss, fontSize: 13, fontWeight: '700' },
-  savedTile: { width: 180, gap: 6, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, padding: 12 },
-  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, padding: 14 },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, padding: 12 },
+  savedOpen: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   gapRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: theme.line },
 }));

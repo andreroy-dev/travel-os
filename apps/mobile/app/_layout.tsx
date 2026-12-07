@@ -190,6 +190,7 @@ function RootNavigator() {
         <Stack.Screen name="privacy/log" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="compare/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="discover/listing" options={{ headerShown: false }} />
+        <Stack.Screen name="discover/flight" options={{ headerShown: false }} />
         <Stack.Screen name="discover/map" options={{ headerShown: false }} />
         <Stack.Screen name="discover/providers" options={{ title: 'More providers', headerBackTitle: 'Back' }} />
         <Stack.Screen name="discover/compare" options={{ title: 'Compare and book', headerBackTitle: 'Back' }} />
