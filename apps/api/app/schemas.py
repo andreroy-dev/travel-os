@@ -273,6 +273,7 @@ class TripDayOut(BaseModel):
     departure: bool = False
     next_city: str | None = None
     next_on: date | None = None
+    in_window: bool = True
 
 
 class TripConflictOut(BaseModel):
@@ -329,6 +330,13 @@ class PeopleGapOut(BaseModel):
     covered: list[GapPersonOut] = []
     bookings: list[BookingRefOut] = []
     key: str
+    you_missing: bool = False
+    you_covered: bool = False
+
+
+class TravelWindowOut(BaseModel):
+    arrives_on: date | None = None
+    leaves_on: date | None = None
 
 
 class TripDaysOut(BaseModel):
@@ -337,6 +345,7 @@ class TripDaysOut(BaseModel):
     conflicts: list[TripConflictOut] = []
     clashes: list[BookingClashOut] = []
     people_gaps: list[PeopleGapOut] = []
+    my_window: TravelWindowOut | None = None
 
 
 class TravelSpacePatch(BaseModel):

@@ -162,3 +162,49 @@ def test_migration_backfills_owner_rows():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.down_revision == "c4f8a2b6d913"
+
+
+
+def _flight(client, headers, sid, uids, day, dest="MUC"):
+    return client.post(
+        "/api/v1/bookings",
+        json={
+            "travel_space_id": sid, "category": "flight", "provider": f"Air {day}",
+            "starts_at": f"{day}T08:00:00Z", "ends_at": f"{day}T12:00:00Z",
+            "details": {"destination_code": dest}, "traveller_ids": [str(u) for u in uids],
+        },
+        headers=headers,
+    )
+
+
+def test_member_window_scopes_alerts_itinerary_and_days():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "window")
+        owner_id, editor_id = _uid(emails["owner"]), _uid(emails["editor"])
+        base = f"/api/v1/travel-spaces/{sid}"
+        # The owner flies in on 30 Dec; the editor has no flight.
+        assert _flight(client, h["owner"], sid, [owner_id], "2026-12-30").status_code == 201
+        mine = client.get(f"{base}/days", headers=h["owner"]).json()
+        assert [g["you_covered"] for g in mine["people_gaps"]] == [True]
+        theirs = client.get(f"{base}/days", headers=h["editor"]).json()
+        gap = theirs["people_gaps"][0]
+        assert gap["you_missing"] is True and gap["you_covered"] is False
+
+        # The editor joins on 2 Jan: nothing is missing for them on 30 Dec any more.
+        denied = client.put(f"{base}/members/{editor_id}/window", json={"arrives_on": "2027-01-02"}, headers=h["contrib"])
+        assert denied.status_code == 403
+        bad = client.put(
+            f"{base}/members/{editor_id}/window",
+            json={"arrives_on": "2027-01-05", "leaves_on": "2027-01-02"}, headers=h["editor"],
+        )
+        assert bad.status_code == 422
+        ok = client.put(f"{base}/members/{editor_id}/window", json={"arrives_on": "2027-01-02"}, headers=h["editor"])
+        assert ok.status_code == 200 and ok.json()["arrives_on"] == "2027-01-02"
+        after = client.get(f"{base}/days", headers=h["editor"]).json()
+        # Other members still have no flight, but the editor is no longer one of them.
+        assert after["people_gaps"] and all(not g["you_missing"] for g in after["people_gaps"])
+        assert str(editor_id) not in [p["user_id"] for g in after["people_gaps"] for p in g["missing"]]
+        assert after["my_window"]["arrives_on"] == "2027-01-02"
+        assert all(d["in_window"] == (d["date"] >= "2027-01-02") for d in after["days"])
+        # The owner is unaffected.
+        assert client.get(f"{base}/days", headers=h["owner"]).json()["my_window"] is None

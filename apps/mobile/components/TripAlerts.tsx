@@ -112,6 +112,7 @@ export function TripAlertsSheet({
               clashes={dayPlan.clashes ?? []}
               gaps={dayPlan.people_gaps ?? []}
               group={group}
+              myWindow={dayPlan.my_window}
               onChanged={onChanged}
             />
           </View>

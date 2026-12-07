@@ -296,6 +296,8 @@ export type TripDay = {
   departure: boolean;
   next_city: string | null;
   next_on: string | null;
+  /** False when this day is outside the viewer's own travel window (before they arrive or after they leave). */
+  in_window?: boolean;
 };
 
 /** Nights where a booked stay is in another city than the plan says (end is the morning after the last night). */
@@ -335,7 +337,13 @@ export type PeopleGap = {
   covered: GapPerson[];
   bookings: BookingRef[];
   key: string;
+  /** The signed-in person is one of the people with no booking. */
+  you_missing?: boolean;
+  /** The signed-in person is covered by this booking. */
+  you_covered?: boolean;
 };
+
+export type TravelWindow = { arrives_on: string | null; leaves_on: string | null };
 
 export type TripDays = {
   days: TripDay[];
@@ -343,6 +351,8 @@ export type TripDays = {
   conflicts?: TripConflict[];
   clashes?: BookingClash[];
   people_gaps?: PeopleGap[];
+  /** When the signed-in person is on the trip, if that is part of it. */
+  my_window?: TravelWindow | null;
 };
 
 export type StayCoverage = {
@@ -373,6 +383,8 @@ export type Member = {
   email: string | null;
   role: MemberRole;
   is_you: boolean;
+  arrives_on?: string | null;
+  leaves_on?: string | null;
 };
 
 export type Invite = {

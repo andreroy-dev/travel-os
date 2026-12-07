@@ -223,9 +223,12 @@ export default function SpaceDetailScreen() {
     dateFix,
   });
 
-  const days = space?.start_date && space.end_date
+  const allDays = space?.start_date && space.end_date
     ? tripDays(space.start_date, space.end_date)
     : [...new Set(items.map((item) => item.starts_on).filter((value): value is string => Boolean(value)))];
+  // Someone who joins late or leaves early only sees the days they are there.
+  const outside = new Set((dayPlan?.days ?? []).filter((d) => d.in_window === false).map((d) => d.date));
+  const days = outside.size ? allDays.filter((value) => !outside.has(value)) : allDays;
   // Long trips are browsed a month at a time so the screen stays light.
   const longTrip = days.length > 45;
   const tripMonths = [...new Set(days.map((value) => value.slice(0, 7)))];

@@ -320,6 +320,24 @@ def _without_dismissed(session, user_id: UUID, space_id: UUID, plan: dict) -> di
         )
     ))
     plan["people_gaps"] = [gap for gap in plan.get("people_gaps", []) if gap["key"] not in hidden]
+    return _for_viewer(session, user_id, space_id, plan)
+
+
+def _for_viewer(session, user_id: UUID, space_id: UUID, plan: dict) -> dict:
+    """Mark each gap as the viewer's own, and each day as inside or outside their travel window."""
+    row = session.execute(
+        select(TripMember.arrives_on, TripMember.leaves_on).where(
+            TripMember.travel_space_id == space_id, TripMember.user_id == user_id
+        )
+    ).first()
+    arrives, leaves = (row[0], row[1]) if row else (None, None)
+    plan["my_window"] = {"arrives_on": arrives, "leaves_on": leaves} if (arrives or leaves) else None
+    for gap in plan.get("people_gaps", []):
+        gap["you_missing"] = any(str(p["user_id"]) == str(user_id) for p in gap["missing"])
+        gap["you_covered"] = any(str(p["user_id"]) == str(user_id) for p in gap.get("covered", []))
+    for day in plan.get("days", []):
+        d = day["date"]
+        day["in_window"] = (arrives is None or d >= arrives) and (leaves is None or d <= leaves)
     return plan
 
 

@@ -7,7 +7,9 @@ import { createStyles, useScheme } from '@/components/theme';
 import { ErrorNote, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { addDays, prettyDay } from '@/lib/dates';
-import type { BookingClash, BookingRef, GapPerson, PeopleGap } from '@/lib/types';
+import { TravelWindowSheet } from '@/components/TravelWindowSheet';
+import { useCurrentTrip } from '@/lib/currentTrip';
+import type { BookingClash, BookingRef, GapPerson, PeopleGap, TravelWindow } from '@/lib/types';
 
 const RIDE_WORD: Record<string, string> = { flight: 'flight', train: 'train', bus: 'bus', ferry: 'ferry' };
 
@@ -39,6 +41,7 @@ export function BookingChecks({
   clashes,
   gaps,
   group,
+  myWindow,
   onChanged,
 }: {
   token: string | null;
@@ -46,16 +49,24 @@ export function BookingChecks({
   clashes: BookingClash[];
   gaps: PeopleGap[];
   group: boolean;
+  myWindow?: TravelWindow | null;
   onChanged: () => void;
 }) {
   useScheme();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [windowOpen, setWindowOpen] = useState(false);
+  const [, setCurrentTrip] = useCurrentTrip();
 
   if (!clashes.length && !gaps.length) return null;
 
   const open = (ref: BookingRef) => router.push(`/bookings/${ref.id}` as never);
+
+  function findIn(gap: PeopleGap) {
+    setCurrentTrip(spaceId);
+    router.push({ pathname: '/(tabs)/discover', params: { tab: gap.kind === 'stay' ? 'stay' : 'flight' } } as never);
+  }
 
   async function addPeople(gap: PeopleGap) {
     const booking = gap.bookings[0];
@@ -110,19 +121,34 @@ export function BookingChecks({
         const where = gap.city ? (gap.kind === 'stay' ? ` in ${gap.city}` : ` to ${gap.city}`) : '';
         const when = gap.kind === 'stay' ? nightsText(gap.start, gap.end, gap.nights) : prettyDay(gap.start);
         const single = gap.bookings.length === 1 ? gap.bookings[0] : null;
+        const you = Boolean(gap.you_missing);
         return (
           <View key={`gap-${gap.key}`} style={styles.card}>
-            <Text style={styles.title}>{`${names(gap.missing)} ${gap.missing.length === 1 ? 'has' : 'have'} no ${what}`}</Text>
+            <Text style={styles.title}>
+              {you ? `You have no ${what} booked` : `${names(gap.missing)} ${gap.missing.length === 1 ? 'has' : 'have'} no ${what}`}
+            </Text>
             <Text style={styles.body}>
-              {`There's a ${what}${where} booked for ${names(gap.covered)} (${when}), but no ${what} for ${names(gap.missing)}.`}
+              {you
+                ? `${names(gap.covered)} ${gap.covered.length === 1 ? 'has' : 'have'} a ${what}${where} booked (${when}), but you don't have one. Do you want to add a booking, or ${gap.kind === 'stay' ? 'find stays' : 'find flights'}?`
+                : `There's a ${what}${where} booked for ${names(gap.covered)} (${when}), but no ${what} for ${names(gap.missing)}.`}
             </Text>
             <View style={styles.actions}>
+              <PressableScale
+                onPress={() => router.push({ pathname: '/new-booking', params: { space: spaceId } } as never)}
+                accessibilityLabel="Add a booking">
+                <Text style={styles.action}>Add a booking</Text>
+              </PressableScale>
+              {you ? (
+                <PressableScale onPress={() => findIn(gap)} accessibilityLabel={gap.kind === 'stay' ? 'Find stays' : 'Find flights'}>
+                  <Text style={styles.action}>{gap.kind === 'stay' ? 'Find stays' : 'Find flights'}</Text>
+                </PressableScale>
+              ) : null}
               {single ? (
                 <PressableScale
                   disabled={busy === gap.key}
                   onPress={() => void addPeople(gap)}
-                  accessibilityLabel={`Add ${names(gap.missing)} to ${single.provider}`}>
-                  <Text style={styles.action}>{`Add ${names(gap.missing)} to ${single.provider}`}</Text>
+                  accessibilityLabel={`Add ${you ? 'me' : names(gap.missing)} to ${single.provider}`}>
+                  <Text style={styles.action}>{`Add ${you ? 'me' : names(gap.missing)} to ${single.provider}`}</Text>
                 </PressableScale>
               ) : (
                 gap.bookings.map((ref) => (
@@ -131,11 +157,11 @@ export function BookingChecks({
                   </PressableScale>
                 ))
               )}
-              <PressableScale
-                onPress={() => router.push({ pathname: '/new-booking', params: { space: spaceId } } as never)}
-                accessibilityLabel={`Add a booking for ${names(gap.missing)}`}>
-                <Text style={styles.action}>Add a booking</Text>
-              </PressableScale>
+              {you ? (
+                <PressableScale onPress={() => setWindowOpen(true)} accessibilityLabel="I join later or leave earlier">
+                  <Text style={styles.action}>I join later / leave earlier</Text>
+                </PressableScale>
+              ) : null}
               <PressableScale disabled={busy === gap.key} onPress={() => void notNeeded(gap)} accessibilityLabel="Not needed, hide this alert">
                 <Text style={styles.quiet}>Not needed</Text>
               </PressableScale>
@@ -143,6 +169,14 @@ export function BookingChecks({
           </View>
         );
       })}
+      <TravelWindowSheet
+        visible={windowOpen}
+        token={token}
+        spaceId={spaceId}
+        initial={myWindow}
+        onClose={() => setWindowOpen(false)}
+        onSaved={onChanged}
+      />
       <ErrorNote message={error} />
     </View>
   );

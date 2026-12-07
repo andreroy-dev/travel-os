@@ -5,7 +5,7 @@ remove, leave. When someone leaves or is removed they keep personal copies of
 the bookings they brought in; the originals stay on the trip.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Response
@@ -35,6 +35,15 @@ class MemberOut(BaseModel):
     email: str
     role: Role
     is_you: bool
+    arrives_on: date | None = None
+    leaves_on: date | None = None
+
+
+class WindowIn(BaseModel):
+    """The days this person is on the trip. Either end may be empty (the trip's own start or end)."""
+
+    arrives_on: date | None = None
+    leaves_on: date | None = None
 
 
 class RoleIn(BaseModel):
@@ -77,6 +86,7 @@ def list_members(space_id: UUID, user: CurrentUser, session: DbSession) -> list[
         )
     ).all()
     out = {m.user_id: (m.role, u) for m, u in rows}
+    windows = {m.user_id: (m.arrives_on, m.leaves_on) for m, _ in rows}
     if space.user_id not in out:  # creator without a member row
         creator = session.get(User, space.user_id)
         out[space.user_id] = (Role.owner, creator)
@@ -90,9 +100,37 @@ def list_members(space_id: UUID, user: CurrentUser, session: DbSession) -> list[
             email=u.email,
             role=Role.owner if uid == space.user_id else role,
             is_you=uid == user.id,
+            arrives_on=windows.get(uid, (None, None))[0],
+            leaves_on=windows.get(uid, (None, None))[1],
         )
         for uid, (role, u) in items
     ]
+
+
+@router.put("/travel-spaces/{space_id}/members/{member_id}/window", response_model=MemberOut)
+def set_window(space_id: UUID, member_id: UUID, payload: WindowIn, user: CurrentUser, session: DbSession) -> MemberOut:
+    """Say which days someone is on the trip. People set their own; the owner can set anyone's."""
+    space = require_space(session, space_id, user.id, Role.viewer)
+    if member_id != user.id and space.user_id != user.id:
+        raise AppError(403, "Only the trip owner can change someone else's dates.")
+    if payload.arrives_on and payload.leaves_on and payload.leaves_on < payload.arrives_on:
+        raise AppError(422, "The last day cannot be before the first day.")
+    member = session.scalar(
+        select(TripMember).where(TripMember.travel_space_id == space.id, TripMember.user_id == member_id)
+    )
+    if member is None:
+        if member_id != space.user_id:
+            raise AppError(404, "Not found.")
+        member = TripMember(travel_space_id=space.id, user_id=member_id, role=Role.owner)
+        session.add(member)
+    member.arrives_on, member.leaves_on = payload.arrives_on, payload.leaves_on
+    target = session.get(User, member_id)
+    session.commit()
+    return MemberOut(
+        user_id=member_id, display_name=target.display_name, username=target.username, email=target.email,
+        role=Role.owner if member_id == space.user_id else member.role, is_you=member_id == user.id,
+        arrives_on=member.arrives_on, leaves_on=member.leaves_on,
+    )
 
 
 def _member(session, space: TravelSpace, member_id: UUID) -> TripMember:

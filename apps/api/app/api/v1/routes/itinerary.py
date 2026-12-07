@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DbSession
 from app.api.ownership import owned
 from app.core.errors import AppError
-from app.models.entities import ItineraryItem, ItineraryKind, ItineraryStatus, Slot, SlotStatus, TravelSpace
+from app.models.entities import ItineraryItem, ItineraryKind, ItineraryStatus, Slot, SlotStatus, TravelSpace, TripMember
 from app.schemas import ItineraryOut, ItineraryViewOut, PlanIn
 
 router = APIRouter()
@@ -28,6 +28,20 @@ def read_itinerary(
     items = list(
         session.scalars(statement.order_by(ItineraryItem.starts_on, ItineraryItem.starts_at)).all()
     )
+    if travel_space_id is not None:
+        window = session.execute(
+            select(TripMember.arrives_on, TripMember.leaves_on).where(
+                TripMember.travel_space_id == travel_space_id, TripMember.user_id == user.id
+            )
+        ).first()
+        if window and (window[0] or window[1]):
+            # Someone who joins late or leaves early only sees the days they are there (and anything they added).
+            arrives, leaves = window
+            items = [
+                i for i in items
+                if i.user_id == user.id or i.starts_on is None
+                or ((arrives is None or i.starts_on >= arrives) and (leaves is None or i.starts_on <= leaves))
+            ]
     serialized = [ItineraryOut.model_validate(item, from_attributes=True) for item in items]
     if view == "calendar":
         grouped: dict[str, list[ItineraryOut]] = {}

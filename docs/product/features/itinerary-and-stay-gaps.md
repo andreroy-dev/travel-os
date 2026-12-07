@@ -86,4 +86,9 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 4bb5827.*
+## Each person sees their own alerts and days (2026-12-08)
+- Alerts about a missing flight, train or stay are written for the person looking at them. If you are the one left out: "You have no flight booked. Kingsuk has a flight to Munich booked (30 Dec), but you don't have one. Do you want to add a booking, or find flights?" with **Add a booking**, **Find flights** (opens Discover on the flight tab for this trip; **Find stays** for a stay), **Add me to <booking>**, **I join later / leave earlier** and **Not needed**. Everyone else still sees the short group wording.
+- A member can set the days they are on the trip (`TripMember.arrives_on`/`leaves_on`, edited in the "Your days on this trip" sheet, `PUT /travel-spaces/{id}/members/{member_id}/window`). They are then not expected to have a flight or stay before they arrive or after they leave, only see the itinerary days inside that window, and `GET /itinerary?travel_space_id=` leaves out dated items outside it (their own items stay). Nothing is collected at the start: the window is optional and set from the alert or later.
+- Known limit: an arrival is matched by city and day regardless of type, so a train arriving in Munich the same day also covers someone's missing flight. A dismissed ("Not needed") alert stays hidden for that person.
+
+*Last reviewed: 2026-12-08 against commit 7559059 (plus uncommitted changes).*

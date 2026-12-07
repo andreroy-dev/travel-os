@@ -23,12 +23,30 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.entities import Booking, BookingCategory, BookingStatus, TravelSpace, User
+from app.models.entities import Booking, BookingCategory, BookingStatus, TravelSpace, TripMember, User
 from app.services.slots import member_ids
 from app.services.trip_cities import booking_city, norm
 
 RIDES = (BookingCategory.flight, BookingCategory.train, BookingCategory.bus, BookingCategory.ferry)
 MAX_NIGHTS = 400
+
+
+Windows = dict[uuid.UUID, tuple[date | None, date | None]]
+
+
+def _on_trip(window: tuple[date | None, date | None] | None, day: date) -> bool:
+    """Whether someone is on the trip on a day. No window means the whole trip."""
+    if window is None:
+        return True
+    arrives, leaves = window
+    return (arrives is None or day >= arrives) and (leaves is None or day <= leaves)
+
+
+def _expected(members: set[uuid.UUID], windows: Windows | None, day: date) -> set[uuid.UUID]:
+    """The members who should have a stay or ride on this day, leaving out people who are not there yet or have gone."""
+    if not windows:
+        return members
+    return {m for m in members if _on_trip(windows.get(m), day)}
 
 
 def _live(bookings: list[Booking]) -> list[Booking]:
@@ -108,13 +126,16 @@ def booking_clashes(bookings: list[Booking], names: dict[uuid.UUID, str]) -> lis
     return sorted(out, key=lambda c: (c["start"], c["cities"]))
 
 
-def people_gaps(bookings: list[Booking], members: set[uuid.UUID], names: dict[uuid.UUID, str]) -> list[dict]:
+def people_gaps(
+    bookings: list[Booking], members: set[uuid.UUID], names: dict[uuid.UUID, str], windows: Windows | None = None
+) -> list[dict]:
     """Stays and rides that cover some of the group and not the rest.
 
     Each gap: kind ("stay" or "travel"), category, city, start, end (the morning
     after the last night for a stay, the same day for a ride), nights, missing and
     covered ({user_id, name}), bookings ({id, provider, city}) and a key to dismiss it by.
-    Nobody is missing on a solo trip.
+    Nobody is missing on a solo trip. Someone who joins later or leaves earlier (`windows`: user id to
+    first and last day) is only expected on the days they are there.
     """
     if len(members) < 2:
         return []
@@ -132,7 +153,7 @@ def people_gaps(bookings: list[Booking], members: set[uuid.UUID], names: dict[uu
     grouped: dict[tuple, list[date]] = defaultdict(list)
     for night, stays in nightly.items():
         covered = set().union(*(b.travellers for b, _ in stays)) & members
-        missing = members - covered
+        missing = _expected(members, windows, night) - covered
         if not covered or not missing:
             continue
         # Back-to-back nights that leave out the same people are one gap, even
@@ -159,7 +180,7 @@ def people_gaps(bookings: list[Booking], members: set[uuid.UUID], names: dict[uu
         arrivals[(norm(found[0]), day)].append((booking, found[0]))
     for (_, day), rides in arrivals.items():
         covered = set().union(*(b.travellers for b, _ in rides)) & members
-        missing = members - covered
+        missing = _expected(members, windows, day) - covered
         if not covered or not missing:
             continue
         rides.sort(key=lambda pair: pair[0].starts_at)
@@ -192,10 +213,21 @@ def member_names(session: Session, people: set[uuid.UUID]) -> dict[uuid.UUID, st
     return {u.id: (u.display_name or u.username or "Someone") for u in users}
 
 
+def member_windows(session: Session, space: TravelSpace) -> Windows:
+    """Each member's first and last day on the trip, for those who set one."""
+    rows = session.execute(
+        select(TripMember.user_id, TripMember.arrives_on, TripMember.leaves_on).where(
+            TripMember.travel_space_id == space.id
+        )
+    ).all()
+    return {uid: (a, l) for uid, a, l in rows if a is not None or l is not None}
+
+
 def check_bookings(session: Session, space: TravelSpace) -> dict:
     """Clashes and people gaps for a trip, with every member's name."""
     bookings = list(session.scalars(select(Booking).where(Booking.travel_space_id == space.id)))
     members = member_ids(session, space)
     people = members | {p for b in bookings for p in b.travellers}
     names = member_names(session, people)
-    return {"clashes": booking_clashes(bookings, names), "gaps": people_gaps(bookings, members, names)}
+    windows = member_windows(session, space)
+    return {"clashes": booking_clashes(bookings, names), "gaps": people_gaps(bookings, members, names, windows)}

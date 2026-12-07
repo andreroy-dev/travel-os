@@ -299,6 +299,10 @@ class TripMember(Base):
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # The days this person is on the trip, when it is not the whole trip. Empty means the trip's own
+    # first or last day. They scope the itinerary and the "who is missing a flight or stay" alerts.
+    arrives_on: Mapped[date | None] = mapped_column(Date)
+    leaves_on: Mapped[date | None] = mapped_column(Date)
 
 
 class Stay(Base):

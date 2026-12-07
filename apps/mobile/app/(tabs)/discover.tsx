@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { SymbolView } from 'expo-symbols';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
@@ -73,7 +73,12 @@ export default function DiscoverScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // What is searched.
+  const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<TabKey>('stay');
+  // A link from an alert ("Find flights") opens on that tab.
+  useEffect(() => {
+    if (params.tab === 'flight' || params.tab === 'stay') setTab(params.tab as TabKey);
+  }, [params.tab]);
   const [query, setQuery] = useState('');
   const [from, setFrom] = useState('');
   const [party, setParty] = useState<Party>(DEFAULT_PARTY);

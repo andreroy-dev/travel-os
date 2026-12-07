@@ -29,6 +29,7 @@ All paths are prefixed with `/api/v1`.
 |---|---|---|---|
 | GET | `/travel-spaces/{id}/members` | List members (user_id, display_name, username, email, role, is_you), sorted owner, editor, contributor, viewer then name | Viewer and above |
 | PATCH | `/travel-spaces/{id}/members/{member_id}` | Change a role (`{role}`) | Owner |
+| PUT | `/travel-spaces/{id}/members/{member_id}/window` | Set arrives_on/leaves_on for a member who is on only part of the trip | The member or the owner |
 | DELETE | `/travel-spaces/{id}/members/{member_id}` | Remove a member (204) | Owner |
 | POST | `/travel-spaces/{id}/leave` | Leave the trip | Any member except the owner |
 
@@ -63,4 +64,4 @@ n/a. Role rules are in `apps/api/app/api/permissions.py`.
 - [Usernames](usernames.md)
 - [Bookings](bookings.md)
 
-*Last reviewed: 2026-12-07 against commit 88e07aa.*
+*Last reviewed: 2026-12-08 against commit 7559059 (plus uncommitted changes).*
