@@ -5,7 +5,7 @@
 - The **Discover** tab is a personal shelf of saved links (stays, activities, food, coworking, gyms). Nights in your trips with no stay booked are no longer listed on the page: a small bed button at the top right shows how many nights are open, and tapping it opens **Nights to book** (each trip, its nights and dates, and "Open trip"). The button is hidden when every night has a stay.
 - **Search without typing (2026-12-07).** With nothing typed, Discover searches your next trip's destination ("For your trip to Lisbon"), using its first open nights or else the trip's dates. **All** now searches stays, things to do and, once your nearest airport is set, flights, and each result is labelled Stay, Flight, Thing to do or Place. **Food**, **Coworking** and **Gyms** search Google Maps for restaurants, coworking spaces or gyms in the place.
 - **Trip and city switcher (2026-12-07).** Directly under the Discover title, the trip name with a down arrow picks which trip Discover searches: your upcoming trips (with start dates), or **Anywhere** to search only what you type. It starts on your next trip. When the chosen trip has more than one city (from its planned and booked cities), the city choice appears beside it, in grey with its own down arrow: **All cities** (up to four) or one city, each with its own nights. Results are grouped under each city with its dates. Every city gets stays and things to do; flights and trains are searched for the first city only. Typing a place replaces the cities but keeps the trip's dates. "Send to which trip?" lists the chosen trip first.
-- **Trip sync, slow searches, saved stays and map area (2026-12-07, PENDING).**
+- **Trip sync, slow searches, saved stays and map area (2026-12-07, 742f704).**
   - *One trip everywhere:* the trip picked on Discover is the trip Home shows, and the other way round (`lib/currentTrip.ts`, kept on the phone). Changing trips resets the city to All and drops dates picked for the old trip, except when "Find stays" in **Nights to book** opens another trip's nights.
   - *Slow searches:* when a search (or a hotel's rooms) takes more than a second, the results area shows an animated loading screen (bobbing icon, step messages such as "Checking live rates", placeholder cards) instead of the dimmed old results. Answers within a second keep the old behaviour. Reduced motion stops the animation.
   - *Bell:* the Discover bell counts and lists only the selected trip's nights to book ("Nights to book · {trip}") and changes with the trip.
@@ -122,14 +122,14 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 - 18ad100 2026-12-07 Trip and city switcher moved under the Discover title as text with a down arrow; the boxed dropdowns under the search box are gone.
 - 34e06d9 2026-12-07 Trip dropdown and, for multi-city trips, a City dropdown; results grouped by city.
 - f41653c 2026-12-07 Discover searches your next trip without typing, All mixes stays, things to do and flights, open nights move into a top-right alert; LiteAPI searches by place id, Google Places answers activities, Aviasales asks by month.
-- PENDING 2026-12-07 Home and Discover share the trip; slow-search animation; bell per trip; saved stays by trip and city; more results; Search this area; airport codes for flights and free area lookup for stays (Goa no longer Genoa or the US).
+- 742f704 2026-12-07 Home and Discover share the trip; slow-search animation; bell per trip; saved stays by trip and city; more results; Search this area; airport codes for flights and free area lookup for stays (Goa no longer Genoa or the US).
 - e243417 2026-12-07 Provider failures report the HTTP status to the app and log the status and a short reply to the server log.
 - 4d3d46f 2026-12-05 LiteAPI, Aviasales and Google Places live adapters, Travelpayouts affiliate links, home-currency prices, provider errors and the search query in the response.
 
 ## Related
 [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Travel spaces](travel-spaces.md), [Home dashboard](home-dashboard.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 742f704.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.
