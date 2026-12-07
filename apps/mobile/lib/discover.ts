@@ -373,10 +373,22 @@ export function getStash(id: string | undefined): Stash | null {
 }
 
 /** The body for `POST /travel-spaces/{id}/suggest`. Live listings carry what the server needs to re-check the price. */
+/** The Discover tab a result came from: stays, flights, activities, food, gyms or coworking. */
+export function suggestTab(item: Listing, query: Record<string, unknown> | null | undefined): string {
+  const kind = item.kind ?? item.category ?? '';
+  if (kind === 'stay' || kind === 'flight' || kind === 'activity' || kind === 'event' || kind === 'ground') return kind;
+  const text = `${typeof query?.query === 'string' ? query.query : ''} ${item.category ?? ''}`.toLowerCase();
+  if (/cowork/.test(text)) return 'coworking';
+  if (/\bgym|fitness/.test(text)) return 'gym';
+  if (/restaurant|food|cafe|bar|eat/.test(text)) return 'food';
+  return kind === 'place' ? 'place' : kind || 'activity';
+}
+
+/** A Discover tile suggested to a trip for one day, with the suggester's message. */
 export function suggestBody(
   item: Listing,
   query: Record<string, unknown> | null | undefined,
-  choice: { slotId: string | null; decisionTitle: string | null; note: string },
+  choice: { day: string | null; note: string },
 ) {
   const unit = item.price_amount != null ? Number(item.price_amount) : null;
   const rating = item.rating != null ? Math.min(10, item.rating) : null;
@@ -384,14 +396,16 @@ export function suggestBody(
     kind: kindOf(item.kind ?? item.category),
     title: item.name.slice(0, 160),
     notes: choice.note || null,
+    note: choice.note || null,
+    day: choice.day,
+    tab: suggestTab(item, query),
+    listing: item,
     provider: providerLabel(item.provider).slice(0, 64),
     url: item.booking_url,
     estimated_cost: unit != null && Number.isFinite(unit) ? unit : null,
     currency: item.price_currency,
     free_cancellation: item.refundable ?? null,
     rating,
-    slot_id: choice.slotId,
-    decision_title: choice.decisionTitle,
     ...(item.provider_id && item.external_id
       ? { provider_id: item.provider_id, external_id: item.external_id, listing_query: query ?? null, details: item.details ?? null }
       : {}),

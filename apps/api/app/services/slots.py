@@ -28,6 +28,7 @@ LABELS = {
     SlotStatus.open: "Suggested",
     SlotStatus.decided: "Decided, not booked",
     SlotStatus.booked: "Booked",
+    SlotStatus.declined: "Not going",
 }
 
 

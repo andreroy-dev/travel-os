@@ -107,6 +107,8 @@ export function SpaceHub({
 
   const isGroup = Boolean(space.is_group);
   const groupOnly = ['people', 'decisions', 'activity'];
+  const kindName: Record<string, string> = { long_stay: 'Long stay', relocation: 'Move', open_ended: 'Open-ended', business: 'Work' };
+  const tripType = [isGroup ? 'Group trip' : 'Solo trip', kindName[space.kind]].filter(Boolean).join(' · ');
   const allTiles: { key: string; label: string; value: string; icon: SFSymbol; tint: Tint; onPress: () => void }[] = [
     {
       // One Money place (UI/UX plan 4): a group trip opens the shared ledger, a solo trip the spending overview.
@@ -187,8 +189,13 @@ export function SpaceHub({
             </PressableScale>
           </View>
         </View>
-        <View style={styles.statusPill}>
-          <Text style={styles.statusText}>{space.status}</Text>
+        <View style={styles.pills}>
+          <View style={styles.statusPill}>
+            <Text style={styles.statusText}>{space.status}</Text>
+          </View>
+          <View style={styles.typePill} accessibilityLabel={`Trip type: ${tripType}`}>
+            <Text style={styles.typeText}>{tripType}</Text>
+          </View>
         </View>
         <SharedTitle tag={`space-${id}`} style={styles.title}>
           {space.title}
@@ -345,6 +352,9 @@ const styles = createStyles(() => ({
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
   glass: { minWidth: 38, height: 38, borderRadius: 19, paddingHorizontal: 10, backgroundColor: theme.heroGlass, alignItems: 'center', justifyContent: 'center' },
   glassLabel: { color: theme.onHero, fontSize: 18, fontWeight: '700', lineHeight: 22 },
+  pills: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  typePill: { borderRadius: 999, borderWidth: 1, borderColor: theme.heroGlass, paddingHorizontal: 8, paddingVertical: 3 },
+  typeText: { color: theme.onHeroSoft, fontSize: 11, fontWeight: '600' },
   statusPill: { alignSelf: 'flex-start', backgroundColor: theme.heroGlass, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   statusText: { color: theme.onHeroSoft, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
   title: { color: theme.onHero, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },

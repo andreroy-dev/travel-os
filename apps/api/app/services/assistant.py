@@ -19,7 +19,7 @@ from app.models.entities import (
     User,
     UserPreference,
 )
-from app.services import gateway
+from app.services import gateway, itinerary_draft
 from app.services.dashboard import determine_dashboard
 from app.services.living_summary import assistant_context
 from app.api.permissions import role_in_space
@@ -41,7 +41,10 @@ def reply(
             raise AppError(404, "Travel Space not found.")
     conversation = _conversation(session, user.id, travel_space_id, conversation_id)
     context = _context(session, user, travel_space_id)
-    override, proposal = command_reply(message, context)
+    if travel_space_id is not None and itinerary_draft.wants_draft(message):
+        override, proposal = itinerary_draft.build(session, user, space)
+    else:
+        override, proposal = command_reply(message, context)
     used_model = False
     if override is not None:
         content = override

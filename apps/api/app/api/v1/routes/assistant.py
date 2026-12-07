@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import CurrentUser, DbSession
 from app.api.permissions import Role, require_space
 from app.schemas import ChatIn, ChatOut
-from app.services import gateway, planner
+from app.services import gateway, itinerary_draft, planner
 from app.services.assistant import reply
 
 router = APIRouter()
@@ -50,3 +50,14 @@ def planner_draft(space_id: UUID, payload: DraftIn, user: CurrentUser, session: 
     """Save the confirmed brief as open decisions with sourced options. Nothing is booked."""
     space = require_space(session, space_id, user.id, Role.contributor)
     return planner.build_draft(session, user, space, payload.brief)
+
+
+class PushIn(BaseModel):
+    tiles: list[dict] = Field(min_length=1, max_length=itinerary_draft.MAX_TILES)
+
+
+@router.post("/travel-spaces/{space_id}/planner/push")
+def planner_push(space_id: UUID, payload: PushIn, user: CurrentUser, session: DbSession) -> dict:
+    """The owner said yes to the companion's draft: each tile goes on its itinerary day. Nothing is booked."""
+    space = require_space(session, space_id, user.id, Role.owner)
+    return itinerary_draft.push(session, user, space, payload.tiles)

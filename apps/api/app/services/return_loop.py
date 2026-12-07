@@ -133,7 +133,7 @@ def open_slots(session: Session, user_id: uuid.UUID) -> list[tuple[Slot, TravelS
         return []
     spaces = {s.id: s for s in session.scalars(select(TravelSpace).where(TravelSpace.id.in_(ids)))}
     slots = session.scalars(
-        select(Slot).where(Slot.travel_space_id.in_(ids), Slot.status != SlotStatus.booked)
+        select(Slot).where(Slot.travel_space_id.in_(ids), Slot.status.in_([SlotStatus.open, SlotStatus.decided]))
     ).all()
     return [(slot, spaces[slot.travel_space_id]) for slot in slots]
 

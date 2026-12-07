@@ -598,6 +598,7 @@ class ItineraryOut(BaseModel):
     booking_id: UUID | None = None
     stay_id: UUID | None = None
     journey_id: UUID | None = None
+    slot_id: UUID | None = None
     travel_space_id: UUID | None
     kind: ItineraryKind
     status: ItineraryStatus
@@ -719,6 +720,7 @@ class ActionProposal(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     starts_on: date | None = None
+    tiles: list[dict] | None = None  # draft_itinerary: the drafted Discover tiles, written only on "yes"
 
 
 class PlanIn(BaseModel):

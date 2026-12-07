@@ -10,6 +10,8 @@
 - The trip status follows the dates on its own: Planning until the first day of the trip, Active from that day, Completed after the last.
 - A trip is made of cities: every itinerary day shows the city you are in, and a Cities card ("Goa 3n · Mumbai 2n") edits the planned ones. Cities come from bookings by themselves and from the plan you make in the wizard or with the AI planner. See [Trip cities](trip-cities.md).
 
+- **Trip type badge (2026-12-07).** Inside a trip, a small pill next to the status ("Planning") says what kind of trip it is: **Group trip** or **Solo trip**, plus Long stay, Move, Open-ended or Work for those kinds (e.g. "Group trip · Work").
+
 ## How it works
 - **Kinds:** holiday, long_stay, relocation, open_ended, business, other. **Statuses:** planning, active, paused, completed, archived (`upcoming` still exists in the enum for older rows but is no longer produced).
 - **Status from dates** (`services/space_status.py`): no start date or a start after today gives planning; end before today gives completed; otherwise active. Reads roll statuses forward and save any change. Planning, upcoming and active trips are rolled (an old upcoming trip becomes planning or active); paused, completed and archived are never changed automatically, and an active trip never goes back to planning.
@@ -96,4 +98,4 @@ n/a. No environment variables are specific to this feature.
 - [Trip suggestions](trip-suggestions.md)
 - [Map](map.md)
 
-*Last reviewed: 2026-12-07 against commit 29e0ade.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

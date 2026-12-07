@@ -1,22 +1,21 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 
 import { DateRangeField } from '@/components/DateRangeField';
 import { PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
 import { createStyles, useScheme } from '@/components/theme';
 import { Button, Chip, Muted, Segmented, SwitchRow, theme } from '@/components/ui';
-import { ApiError, api } from '@/lib/api';
-import { prettyDay } from '@/lib/dates';
+import { ApiError } from '@/lib/api';
+import { addDays, prettyDay, weekday } from '@/lib/dates';
 import {
   MUST_HAVES,
   NO_FILTERS,
   STAY_TYPES,
   applyFilters,
   filterCount,
-  kindOf,
   type Filters,
   type Listing,
   type SortKey,
@@ -24,7 +23,7 @@ import {
   sortsFor,
 } from '@/lib/discover';
 import { select } from '@/lib/haptics';
-import type { Slot, TravelSpace } from '@/lib/types';
+import type { TravelSpace } from '@/lib/types';
 
 /** Who is travelling and when. Dates left empty follow the trip. */
 export type Party = {
@@ -285,14 +284,14 @@ export function FilterSheet({
   );
 }
 
-/** C1: suggest a result to a trip's decision so the group can vote. Nothing is booked. */
+/** Suggest a Discover tile to a trip for one day, with a message. It waits on the Decisions tab. Nothing is booked. */
 export function SuggestSheet({
   visible,
   listing,
   line,
   spaces,
   defaultSpaceId,
-  token,
+  defaultDay,
   onClose,
   onSend,
 }: {
@@ -301,57 +300,39 @@ export function SuggestSheet({
   line: string;
   spaces: TravelSpace[];
   defaultSpaceId: string | null;
-  token: string | null;
+  /** The day the search was for, if any: picked first when it falls inside the trip. */
+  defaultDay: string | null;
   onClose: () => void;
-  onSend: (choice: { space: TravelSpace; slotId: string | null; decisionTitle: string | null; note: string }) => Promise<void>;
+  onSend: (choice: { space: TravelSpace; day: string | null; note: string }) => Promise<void>;
 }) {
   useScheme();
   // The trip picked in the sheet; until one is picked, the trip being browsed (or the next one).
   const [chosen, setChosen] = useState<string | null>(null);
   const spaceId = chosen ?? defaultSpaceId ?? spaces[0]?.id ?? null;
-  const setSpaceId = setChosen;
-  const [slotsFor, setSlotsFor] = useState<{ key: string; slots: Slot[] }>({ key: '', slots: [] });
-  const [picked, setSlotId] = useState<string | null>(null);
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const kind = kindOf(listing?.kind ?? listing?.category);
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
     if (visible) {
       setChosen(null);
+      setPickedDay(null);
       setNote('');
       setError(null);
     }
   }
-  const slotsKey = `${spaceId}:${kind}`;
-  const slots = slotsFor.key === slotsKey ? slotsFor.slots : [];
-  // A slot from another trip never carries over; with none picked, the suggestion opens a new decision.
-  const slotId = slots.some((slot) => slot.id === picked) ? picked : null;
-  useEffect(() => {
-    if (!visible || !spaceId || !token) return;
-    let live = true;
-    api<Slot[]>(`/travel-spaces/${spaceId}/slots`, { token })
-      .then((all) => {
-        if (!live) return;
-        const open = all.filter((slot) => slot.status === 'open' && slot.kind === kind);
-        setSlotsFor({ key: `${spaceId}:${kind}`, slots: open });
-        setSlotId(open[0]?.id ?? null);
-      })
-      .catch(() => live && setSlotsFor({ key: `${spaceId}:${kind}`, slots: [] }));
-    return () => {
-      live = false;
-    };
-  }, [visible, spaceId, token, kind]);
   const space = spaces.find((s) => s.id === spaceId) ?? null;
-  const newTitle = kind === 'stay' ? 'Where to stay' : kind === 'transport' ? 'How to get there' : 'What to do';
+  const days = tripDays(space);
+  // The day picked, if it belongs to this trip; else the search's day, else the first day.
+  const day = pickedDay && days.includes(pickedDay) ? pickedDay : defaultDay && days.includes(defaultDay) ? defaultDay : (days[0] ?? null);
   async function send() {
     if (!space) return;
     setBusy(true);
     setError(null);
     try {
-      await onSend({ space, slotId, decisionTitle: slotId ? null : newTitle, note: note.trim() });
+      await onSend({ space, day, note: note.trim() });
     } catch (err) {
       setError(err instanceof ApiError ? (err.status === 403 ? 'You are a viewer on this trip, so you cannot suggest. Ask an organiser for contributor access.' : err.message) : 'Could not send that to the trip.');
     } finally {
@@ -364,7 +345,7 @@ export function SuggestSheet({
       title="Suggest to a trip"
       onClose={onClose}
       error={error}
-      footer={<Button label="Suggest to the group" onPress={send} busy={busy} disabled={!space} />}>
+      footer={<Button label={day ? `Suggest for ${prettyDay(day)}` : 'Suggest to the group'} onPress={send} busy={busy} disabled={!space} />}>
       {listing ? (
         <View style={styles.summary}>
           {listing.images?.[0] ? (
@@ -386,53 +367,49 @@ export function SuggestSheet({
       {spaces.length === 0 ? <Muted>Create a trip first.</Muted> : null}
       <View style={styles.wrap}>
         {spaces.map((s) => (
-          <Chip key={s.id} label={s.title} selected={s.id === spaceId} onPress={() => setSpaceId(s.id)} />
+          <Chip key={s.id} label={s.title} selected={s.id === spaceId} onPress={() => setChosen(s.id)} />
         ))}
       </View>
       {space ? (
         <>
-          <Text style={styles.group}>Decision</Text>
-          {slots.map((slot) => (
-            <DecisionCard
-              key={slot.id}
-              title={slot.title}
-              body={[slot.day ? prettyDay(slot.day) : null, `${slot.options.length} option${slot.options.length === 1 ? '' : 's'} so far`].filter(Boolean).join(' · ')}
-              on={slotId === slot.id}
-              kind={kind}
-              onPress={() => setSlotId(slot.id)}
-            />
-          ))}
-          <DecisionCard title={slots.length ? `New decision: ${newTitle}` : newTitle} body="Starts a new decision with this as the first option" on={slotId === null} kind={kind} onPress={() => setSlotId(null)} />
+          <Text style={styles.group}>Which day?</Text>
+          {days.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+              {days.map((d) => (
+                <Chip key={d} label={dayChip(d)} selected={d === day} onPress={() => setPickedDay(d)} />
+              ))}
+            </ScrollView>
+          ) : (
+            <Muted>This trip has no dates yet, so it goes in without a day.</Muted>
+          )}
         </>
       ) : null}
-      <Text style={styles.group}>Add a note</Text>
+      <Text style={styles.group}>Message to the group</Text>
       <TextInput
         value={note}
         onChangeText={setNote}
-        placeholder="Why this one? (optional)"
+        placeholder="Why this one? e.g. “Sunset from here is the best”"
         placeholderTextColor={theme.placeholder}
+        maxLength={500}
         multiline
         style={styles.note}
       />
-      <Muted>Contributors and above can suggest. Viewers cannot. Nothing is booked.</Muted>
+      <Muted>It shows on the Decisions tab and on that day of the itinerary. The group decides; nothing is booked.</Muted>
     </Sheet>
   );
 }
 
-function DecisionCard({ title, body, on, kind, onPress }: { title: string; body: string; on: boolean; kind: string; onPress: () => void }) {
-  useScheme();
-  return (
-    <PressableScale onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.radioCard, on && styles.radioCardOn]}>
-      <View style={styles.decisionIcon}>
-        <SymbolView name={kind === 'stay' ? 'bed.double' : kind === 'transport' ? 'airplane' : 'ticket'} size={17} tintColor={theme.moss} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={styles.radioTitle}>{title}</Text>
-        <Text style={styles.stepBody}>{body}</Text>
-      </View>
-      {on ? <SymbolView name="checkmark.circle.fill" size={22} tintColor={theme.clayDeep} /> : <View style={styles.radio} />}
-    </PressableScale>
-  );
+/** Every day of a dated trip, capped so a long stay still fits a row of chips. */
+function tripDays(space: TravelSpace | null): string[] {
+  if (!space?.start_date) return [];
+  const end = space.end_date ?? space.start_date;
+  const out: string[] = [];
+  for (let d = space.start_date; d <= end && out.length < 120; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+function dayChip(value: string) {
+  return `${weekday(value).slice(0, 3)} ${prettyDay(value)}`;
 }
 
 const styles = createStyles(() => ({

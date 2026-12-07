@@ -525,6 +525,10 @@ class ItineraryItem(Base):
     journey_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("journeys.id", ondelete="CASCADE"), unique=True
     )
+    # Set when an accepted decision (a Discover tile) put this item on the day.
+    slot_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("slots.id", ondelete="SET NULL"), index=True
+    )
     kind: Mapped[ItineraryKind] = mapped_column(enum_column(ItineraryKind))
     status: Mapped[ItineraryStatus] = mapped_column(enum_column(ItineraryStatus))
     title: Mapped[str] = mapped_column(String(240))
@@ -750,6 +754,7 @@ class SlotStatus(str, enum.Enum):
     open = "open"  # shown as "Suggested"
     decided = "decided"  # decided, not booked
     booked = "booked"
+    declined = "declined"  # the group said no
 
 
 class TripInvite(Base):
@@ -799,6 +804,11 @@ class Slot(Base):
     booking_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("bookings.id", ondelete="SET NULL")
     )
+    # A decision is one Discover tile: the suggester's message, the listing as it was shown
+    # (so anyone can open the same detail page), and who made it: "member" or "assistant".
+    note: Mapped[str | None] = mapped_column(Text)
+    listing: Mapped[dict | None] = mapped_column(JSON)
+    source: Mapped[str | None] = mapped_column(String(20))
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )

@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/motion';
 import { Button, DangerButton, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { Sheet } from '@/components/Sheet';
+import { TileState, suggestedLine } from '@/components/TileDecision';
 import { TripAlertsSheet, tripAlertCount } from '@/components/TripAlerts';
 import { TripCitiesBar } from '@/components/TripCitiesBar';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
@@ -26,6 +27,7 @@ import type {
   IngestResult,
   Integration,
   ItineraryItem,
+  Slot,
   StayCoverage,
   StayGap,
   StayMove,
@@ -79,6 +81,7 @@ export default function SpaceDetailScreen() {
   const router = useRouter();
   const [space, setSpace] = useState<TravelSpace | null>(null);
   const [items, setItems] = useState<ItineraryItem[]>([]);
+  const [slots, setSlots] = useState<Slot[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [coverage, setCoverage] = useState<StayCoverage | null>(null);
   const [dayPlan, setDayPlan] = useState<TripDays | null>(null);
@@ -127,6 +130,8 @@ export default function SpaceDetailScreen() {
     return () => clearTimeout(timer);
   }, [notice]);
 
+  const slotById = new Map(slots.map((slot) => [slot.id, slot]));
+
   const load = useCallback(async () => {
     if (!token || !id) return;
     setRefreshing(true);
@@ -149,7 +154,12 @@ export default function SpaceDetailScreen() {
       setSpace(nextSpace);
       setBookings(nextBookings);
       setItems(plan.items ?? []);
-      setSummary(await api<SpaceSummary>(`/travel-spaces/${id}/summary`, { token }));
+      const [nextSummary, nextSlots] = await Promise.all([
+        api<SpaceSummary>(`/travel-spaces/${id}/summary`, { token }),
+        api<Slot[]>(`/travel-spaces/${id}/slots`, { token }).catch(() => [] as Slot[]),
+      ]);
+      setSummary(nextSummary);
+      setSlots(nextSlots);
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not open this space.');
@@ -392,6 +402,7 @@ export default function SpaceDetailScreen() {
           {visibleDays.map((dayKey) => {
             const dayItems = items.filter((item) => item.starts_on === dayKey && item.kind !== 'stay');
             const night = nightByDate.get(dayKey);
+            const suggested = slots.filter((slot) => slot.day === dayKey && slot.status === 'open');
             const gap = gapByStart.get(dayKey);
             const move = moveByDate.get(dayKey);
             const where = cityByDate.get(dayKey);
@@ -422,7 +433,8 @@ export default function SpaceDetailScreen() {
                   <PressableScale
                     key={item.id}
                     onPress={() => {
-                      if (item.booking_id) router.push({ pathname: '/bookings/[id]', params: { id: item.booking_id } });
+                      if (item.slot_id) router.push(`/decision/${item.slot_id}` as never);
+                      else if (item.booking_id) router.push({ pathname: '/bookings/[id]', params: { id: item.booking_id } });
                       else setOpenItem(item);
                     }}
                     accessibilityLabel={`${item.title}, open details`}
@@ -438,6 +450,9 @@ export default function SpaceDetailScreen() {
                         {item.location_label ? ` · ${item.location_label}` : ''}
                         {item.city && !(item.location_label ?? '').toLowerCase().includes(item.city.toLowerCase()) ? ` · ${item.city}` : ''}
                       </Muted>
+                      {item.slot_id ? (
+                        <TileState slot={slotById.get(item.slot_id)} booked={!!item.booking_id || item.status === 'confirmed'} />
+                      ) : (
                       <View style={styles.tags}>
                         <View style={[styles.tag, item.booking_id ? styles.tagBooked : item.status === 'confirmed' ? styles.tagConfirmed : styles.tagPlanned]}>
                           <Text style={[styles.tagLabel, (item.booking_id || item.status === 'confirmed') && styles.tagLabelOn]}>
@@ -446,7 +461,22 @@ export default function SpaceDetailScreen() {
                         </View>
                         <Text style={styles.tagHint}>{item.booking_id ? 'Open booking ›' : 'Details ›'}</Text>
                       </View>
+                      )}
                     </View>
+                  </PressableScale>
+                ))}
+                {suggested.map((slot) => (
+                  <PressableScale
+                    key={slot.id}
+                    onPress={() => router.push(`/decision/${slot.id}` as never)}
+                    accessibilityRole="link"
+                    accessibilityLabel={`${suggestedLine(slot)}: ${slot.title}. Open to decide.`}
+                    style={styles.suggestion}>
+                    <Text style={styles.suggestionText} numberOfLines={2}>
+                      {`${slot.suggested_by ?? 'Someone'} suggested we do this on this day: `}
+                      <Text style={styles.suggestionTitle}>{slot.title}</Text>
+                    </Text>
+                    <Text style={styles.chipAction}>Decide ›</Text>
                   </PressableScale>
                 ))}
                 {night && night.status !== 'gap' ? (
@@ -463,7 +493,7 @@ export default function SpaceDetailScreen() {
                   </PressableScale>
                 ) : null}
                 {lastDay && !dayItems.length && !night ? <Muted>Departure day.</Muted> : null}
-                {!lastDay && !dayItems.length && !move ? (
+                {!lastDay && !dayItems.length && !move && !suggested.length ? (
                   <PressableScale onPress={() => router.push('/(tabs)/companion' as never)} style={styles.openSlot}>
                     <Text style={styles.openSlotTitle}>Open slot</Text>
                     <Muted>Nothing planned yet. Ask the assistant to suggest something.</Muted>
@@ -693,6 +723,9 @@ const styles = createStyles(() => ({
   tagLabel: { fontSize: 12, fontWeight: '700', color: theme.muted },
   tagLabelOn: { color: theme.onAccent },
   tagHint: { fontSize: 12, color: theme.muted },
+  suggestion: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.moss, backgroundColor: theme.mossSoft, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44 },
+  suggestionText: { flex: 1, color: theme.ink, fontSize: 13 },
+  suggestionTitle: { fontWeight: '700' },
   openSlot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.clay, backgroundColor: theme.coralSoft, borderRadius: 18, padding: 14, gap: 2 },
   openSlotTitle: { color: theme.ink, fontWeight: '700', fontSize: 15 },
   footer: { flexDirection: 'row', gap: 10 },

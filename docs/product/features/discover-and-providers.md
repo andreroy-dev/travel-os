@@ -55,7 +55,7 @@
 - **Known-provider email parsing** (`services/provider_parse.py`) is a separate part: it reads Booking.com, Agoda and SmartBuy/Cleartrip-style confirmation emails after extraction, to fill stay dates, times, price and PIN. It runs inside the booking import, see [Pending bookings](pending-bookings.md) and [Bookings](bookings.md).
 - `services/catalog.py` has `find_or_create_destination`, which finds or creates a destination (name, country, kind) used when trips and bookings are created.
 
-- **Suggest to a trip** (2026-12-04): each provider card and live listing has a button that asks which trip, then calls `POST /travel-spaces/{id}/suggest`; the result is a decision option, see [Decisions and voting](decisions-and-voting.md). Nothing is booked. A live listing also sends `provider_id`, `external_id`, `listing_query` and `details`, so the [price watch](decisions-and-voting.md) can keep its price current.
+- **Suggest to a trip** (2026-12-04; day and message 2026-12-07): each provider card and live listing (stays, flights, activities, restaurants, food, gyms, coworking) has a button that asks which trip, which **day** of it and an optional **message** to the group, then calls `POST /travel-spaces/{id}/suggest` with the tile. Each tile becomes its own decision, see [Decisions and voting](decisions-and-voting.md). Nothing is booked. A live listing also sends `provider_id`, `external_id`, `listing_query` and `details`, so the [price watch](decisions-and-voting.md) can keep its price current.
 
 Known gaps:
 - The LiteAPI, Travelpayouts and Google Places keys are set on staging (2026-12-07) but the adapters have not yet been checked against real responses; failures now show in the Render log as `provider <id> failed: HTTP <status> …`. Google Places asks for rating, price level and editorial summary, which Google bills at its higher Text Search tiers; cap the daily quota in Google Cloud to limit cost. No ground-transport prices (Omio and 12Go are links). The cache is in memory and resets on restart.
@@ -138,7 +138,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 ## Related
 [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Travel spaces](travel-spaces.md), [Home dashboard](home-dashboard.md)
 
-*Last reviewed: 2026-12-07 against commit 5b463a1.*
+*Last reviewed: 2026-12-07 against commit PENDING.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

@@ -125,6 +125,8 @@ export type ItineraryItem = {
   booking_id: string | null;
   stay_id?: string | null;
   journey_id?: string | null;
+  /** The decision (a Discover tile) that put this on its day. */
+  slot_id?: string | null;
   travel_space_id: string | null;
   kind: string;
   status: string;
@@ -420,9 +422,20 @@ export type Slot = {
   kind: string;
   day: string | null;
   deadline: string | null;
-  status: 'open' | 'decided' | 'booked';
+  status: 'open' | 'decided' | 'booked' | 'declined';
   label: string;
   options: SlotOption[];
+  /** The suggester's message to the group. */
+  note?: string | null;
+  /** The Discover tile as it was suggested, so anyone can open the same detail. */
+  listing?: Record<string, unknown> | null;
+  /** "member" for a Discover suggestion, "assistant" for one the companion drafted. */
+  source?: string | null;
+  suggested_by?: string | null;
+  created_by_id?: string | null;
+  /** The itinerary item this put on its day, once the group said yes. */
+  itinerary_item_id?: string | null;
+  created_at?: string | null;
   my_vote: string | null;
   voters: number;
   voted: number;

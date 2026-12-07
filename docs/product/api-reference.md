@@ -45,7 +45,7 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | itinerary | 3 |
 | inbox | 12 |
 | dashboard | 1 |
-| assistant | 1 |
+| assistant | 2 |
 | inventory | 5 |
 | places | 1 |
 | living | 22 |
@@ -54,7 +54,7 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | wallet | 16 |
 | tools | 8 |
 | members | 5 |
-| slots | 12 |
+| slots | 17 |
 | ledger | 6 |
 | reviews | 4 |
 | forwarding | 5 |
@@ -198,9 +198,10 @@ Source: `routes/assistant.py`.
 | GET | `/api/v1/plan` | The caller's plan, limits, current use and Premium limits. | Signed-in user | none | `plan, plan_until, limits, use, premium_limits, billing_enabled` |
 | POST | `/api/v1/plan/webhook` | A payment provider sets or ends someone's plan. 404 until `PLAN_WEBHOOK_SECRET` is set; 401 on a wrong secret. | `Authorization: Bearer <secret>` | `user_id` or `email`, `plan` (free or premium), `until`, `source` | `user_id, plan` |
 | GET | `/api/v1/admin/costs` | This month's model spend, cost per active AI user, stored photo bytes and plan counts. Same secret. | `Authorization: Bearer <secret>` | none | `ai, photo_storage, users, premium_users` |
-| POST | `/api/v1/ai/chat` | Trip companion chat. A change is only proposed, never written, until the traveller confirms. | Signed-in user | `{message (1-4000), travel_space_id?, conversation_id?}` | `ChatOut`: `conversation_id, reply, used_model, proposal?` (`ActionProposal`: `kind, title, travel_space_id, start_date?, end_date?, starts_on?`) |
+| POST | `/api/v1/ai/chat` | Trip companion chat. A change is only proposed, never written, until the traveller confirms. | Signed-in user | `{message (1-4000), travel_space_id?, conversation_id?}` | `ChatOut`: `conversation_id, reply, used_model, proposal?` (`ActionProposal`: `kind, title, travel_space_id, start_date?, end_date?, starts_on?, slot_id?, tiles?`). For the trip owner, "draft a whole itinerary" returns kind `draft_itinerary` with `tiles[{tab, day, title, listing, city}]`. |
 | POST | `/api/v1/planner/brief` | Turn a request into a validated trip brief. Writes nothing. | Signed-in user (contributor if a trip is given) | `{request (3-1000), travel_space_id?}` | `{brief{destination, start_date, end_date, travellers, budget_level, pace, interests, stops[{city, nights}]}, used_model}` |
 | POST | `/api/v1/travel-spaces/{id}/planner/draft` | Save a brief as open decisions with sourced options (max 14 days). Nothing booked. | Contributor+ | `{brief}` | `{created, skipped, brief, stops}` (201); `brief.stops` replace the trip's planned cities |
+| POST | `/api/v1/travel-spaces/{space_id}/planner/push` | The owner said yes to the companion's draft: each tile becomes a decided decision (`source = assistant`) on its itinerary day. Nothing booked. 422 when empty. | Trip owner | `{tiles (1-60)}` | `{placed, skipped}` |
 | POST | `/api/v1/client-errors` | The phone app reports a crash or caught error. Logged and forwarded to Sentry when on; nothing stored. | Signed-in user | `{message (1-500), stack? (8000), app_version?}` | `{ok}` (202) |
 
 ## inventory
@@ -342,9 +343,14 @@ Invites, and shared decisions (slots with options and votes). Source: `routes/sl
 | GET | `/api/v1/invites/{token}` | Preview an invite before accepting. 404 unknown, 410 expired, revoked or used by someone else. | Signed-in user holding the token | none | `InvitePreview`: `trip_title, invited_by, invitee_name, role, already_member` |
 | POST | `/api/v1/invites/{token}/accept` | Join the trip as a viewer. Existing members get their current role back unchanged. | Signed-in user holding the token | none | `AcceptOut`: `travel_space_id, role` |
 | POST | `/api/v1/travel-spaces/{space_id}/slots` | Create a decision slot. | Trip contributor or above | `SlotIn`: `title (1-160), kind = other, day?, deadline?` | `SlotOut` (201) |
-| GET | `/api/v1/travel-spaces/{space_id}/slots` | List slots. | Trip viewer | none | `SlotOut[]`: `id, travel_space_id, title, kind, day, deadline, status, label, options[], my_vote, voters, voted, tie, decided_option_id, booking_id` |
+| GET | `/api/v1/travel-spaces/{space_id}/slots` | List slots. | Trip viewer | none | `SlotOut[]`: `id, travel_space_id, title, kind, day, deadline, status (open, decided, booked, declined), label, options[], my_vote, voters, voted, tie, decided_option_id, booking_id, note, listing, source, suggested_by, created_by_id, itinerary_item_id, created_at` |
 | POST | `/api/v1/slots/{slot_id}/options` | Suggest an option. | Trip contributor or above | `OptionIn`: `title, notes?, estimated_cost?, currency? (max 3), free_cancellation?, breakfast_included?, rating? (0-10), provider?, url? (http/https), provider_id?, external_id?, listing_query?, details?` | `SlotOut` (201); options carry `id, title, notes, estimated_cost, currency, provider, url, price_observed_at, suggested_by, votes, leading, chosen, provider_id, details, price_previous, price_checked_at, availability, live_price, price_label` |
-| POST | `/api/v1/travel-spaces/{space_id}/suggest` | Put a Discover listing on a trip as an option; reuses an open decision of that kind and title, else opens one. | Trip contributor or above | `SuggestIn`: `OptionIn` plus `kind` (default stay), `slot_id?`, `decision_title?` | `SlotOut` (201) |
+| POST | `/api/v1/travel-spaces/{space_id}/suggest` | Suggest a Discover tile for a day of the trip. Every tile gets its own decision. | Trip contributor or above | `SuggestIn`: `OptionIn` plus `kind` (default stay), `day?`, `note?` (max 500), `listing?` (the tile), `tab?`; `slot_id?` and `decision_title?` from older apps are ignored | `SlotOut` (201) |
+| GET | `/api/v1/slots/{slot_id}` | One decision. | Trip viewer | none | `SlotOut` |
+| POST | `/api/v1/slots/{slot_id}/accept` | Go: decided and placed on its itinerary day (not booked). 409 if booked or nothing to accept. | Trip editor or above | none | `SlotOut` |
+| POST | `/api/v1/slots/{slot_id}/decline` | Not going: status `declined`, taken off the itinerary. 409 if booked. | Trip editor or above | none | `SlotOut` |
+| DELETE | `/api/v1/slots/{slot_id}` | Remove a decision and its itinerary item. 403 unless owner or suggester; 409 if booked. | Trip owner or suggester | none | 204 |
+| DELETE | `/api/v1/travel-spaces/{space_id}/slots` | Clear every decision that is not booked. | Trip owner | none | `{removed}` |
 | GET | `/api/v1/slots/{slot_id}/compare?sort=best\|price\|cancellation` | Options ranked with a 0-100 score. | Trip viewer | none | `CompareOut`: `slot_id, sort, options[] (with score), explanation, disclosure` |
 | POST | `/api/v1/slots/{slot_id}/vote` | Vote for an option. | Trip contributor or above | `{option_id}` | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/close` | Close voting, optionally naming the winner (needed to break a tie). | Trip owner | `{option_id?}` | `SlotOut` |
@@ -399,7 +405,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit 5b463a1.*
+*Last reviewed: 2026-12-07 against commit PENDING.*
 
 ## Booking return loop
 

@@ -3,6 +3,7 @@
 
 ## What it does (for users)
 - The itinerary lists everything on a trip in date order: bookings, stays you arranged yourself, journeys and simple plans. You can view it as a list, a calendar or on a map.
+- **Suggestions on a day (2026-12-07).** A tile suggested from Discover for a day shows on that day as a small link, "<name> suggested we do this on this day"; tapping it opens the full tile to say go or not ([Decisions and voting](decisions-and-voting.md)). An accepted tile sits on its day like any plan, with **Booked** (locked: it cannot be removed from the plan) or **Not booked yet**. Removing an accepted tile from the plan reopens its decision.
 - **Needs your attention (2026-12-07).** Things that need an answer no longer stack above the itinerary. A bell with a count sits beside ••• at the top of the trip; it opens **Needs your attention**: dates to fix, changes found in email, booking clashes and people gaps, plan vs booking conflicts, **Nights still open** (Find a place, I'm staying somewhere, Sorted) and **Travel between places** (Add travel, Sorted). The bell is hidden when nothing is open. In the itinerary itself an open gap or missing travel shows as a one-line chip ("2 nights with nowhere to stay", "No travel to Munich yet") that opens the same sheet. "Find a place" fills in the city you are in on those nights.
 - Each day of the itinerary, and the sheet that opens when you tap an item, shows the city you are in ("In Goa", "Goa → Mumbai" on a travel day, "Leaving Mumbai" on the last day) and the next city ahead, from the trip's booked and planned cities (see [Trip cities](trip-cities.md)).
 - When you change city between two nights, the app asks how you are getting there ("Travel to Salzburg"). Moving to another hotel in the same city, or staying at your own place, never asks. You can add the travel or dismiss the question.
@@ -85,4 +86,4 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 34e06d9.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

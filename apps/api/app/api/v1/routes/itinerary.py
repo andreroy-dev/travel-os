@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DbSession
 from app.api.ownership import owned
 from app.core.errors import AppError
-from app.models.entities import ItineraryItem, ItineraryKind, ItineraryStatus, TravelSpace
+from app.models.entities import ItineraryItem, ItineraryKind, ItineraryStatus, Slot, SlotStatus, TravelSpace
 from app.schemas import ItineraryOut, ItineraryViewOut, PlanIn
 
 router = APIRouter()
@@ -72,5 +72,14 @@ def delete_plan(item_id: UUID, user: CurrentUser, session: DbSession) -> None:
     item = owned(session, ItineraryItem, item_id, user.id)
     if item.booking_id or item.stay_id or item.journey_id:
         raise AppError(409, "This comes from a booking or stay. Change it there instead.")
+    if item.slot_id is not None:
+        slot = session.get(Slot, item.slot_id)
+        if slot is not None and slot.status == SlotStatus.booked:
+            raise AppError(409, "This is booked, so it's locked on the plan.")
+        if slot is not None and slot.status == SlotStatus.decided:
+            # Taking an accepted tile off the plan reopens it for the group.
+            slot.status = SlotStatus.open
+            slot.decided_option_id = None
+            slot.decided_at = None
     session.delete(item)
     session.commit()

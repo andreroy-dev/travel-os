@@ -165,7 +165,13 @@ def test_only_the_chosen_option_is_watched_and_failures_are_isolated(fake):
         owner = _login(c, "pw-dec@t.test")
         space = c.post(f"{API}/travel-spaces", json={"title": "Brno", "kind": "holiday"}, headers=owner).json()["id"]
         slot = _suggest(c, owner, space)
-        slot = _suggest(c, owner, space, slot_id=slot["id"], title="Other flight", external_id="VIE-PRG-2")
+        # Every Discover suggestion is its own decision; a second option is added to it directly.
+        body = {"title": "Other flight", "provider": "FakeFlights", "estimated_cost": "200", "currency": "EUR",
+                "provider_id": "fakeflights", "external_id": "VIE-PRG-2",
+                "listing_query": {"category": "flight", "origin": "VIE", "destination": "PRG", "start_date": FUTURE}}
+        r = c.post(f"{API}/slots/{slot['id']}/options", json=body, headers=owner)
+        assert r.status_code == 201, r.text
+        slot = r.json()
         chosen, other = slot["options"]
         c.post(f"{API}/slots/{slot['id']}/close", json={"option_id": chosen["id"]}, headers=owner)
         _age(chosen["id"], 120)

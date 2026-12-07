@@ -3,6 +3,7 @@
 
 ## What it does (for users)
 - The **Companion** tab is a chat. Pick a trip for context and ask things like "What's planned tomorrow?", "Which nights are open?", "Where am I staying?", "What is my next flight?" or "How much have I spent?".
+- **Draft a whole itinerary (2026-12-07).** On a trip with dates and cities, the owner can ask "Draft a whole itinerary for me" (the chip on the empty chat). The companion finds Discover tiles for the trip: a stay for each city's arrival day, then something to do and somewhere to eat for each day, and lists them by day. Nothing is saved yet. A card offers **Yes, go ahead**, and typing "okay, yes, go ahead" (or yes, sure, do it, sounds good) does the same. The tiles then go on the itinerary as decided decisions from Vyago, each marked **Not booked yet**; any of them can be swapped later. Others on the trip are told the owner can draft it; without dates or cities it asks for them first.
 - It can propose a change: a stay for an open gap ("I'm staying with Anna"), a planned item ("Add a museum on 2027-03-04", "plan dinner tomorrow") or a saved place ("Save place River market"). A card asks you to Confirm or Cancel. Nothing is saved until you confirm.
 - It does not know the weather, live prices, availability or flight status, and says so rather than guessing. It does not estimate spending.
 - Without an AI key configured, it still answers from saved records using fixed rules. With a key it uses a language model, and falls back to the rules if the model call fails.
@@ -31,6 +32,7 @@ Known gaps:
 - `apps/mobile/app/(tabs)/companion.tsx`: chat screen with trip chips, three suggestion chips, the confirm card and the message box. Hidden when AI is off (`lib/aiEnabled.ts`).
 
 ## API
+- `POST /api/v1/travel-spaces/{id}/planner/push` (owner): `{tiles}` (1-60, from the draft proposal) → `{placed, skipped}`. Each tile becomes a decided slot with `source = assistant` and an itinerary item on its day. See [Decisions and voting](decisions-and-voting.md).
 All paths are under `/api/v1`.
 
 | Method | Path | Purpose | Who may call |
@@ -49,6 +51,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 `OPENAI_API_KEY` (unset means rules only), `OPENAI_MODEL` (default `gpt-4o-mini`), `AI_DAILY_REQUEST_LIMIT` (30), `AI_MONTHLY_REQUEST_LIMIT` (600), `AI_MONTHLY_SPEND_CAP_USD` (5), `AI_KILL_SWITCH`, `AI_FALLBACK_MODEL`, `AI_PRICE_INPUT_PER_M`, `AI_PRICE_OUTPUT_PER_M`.
 
 ## Tests
+- `apps/api/tests/test_tile_decisions.py::test_companion_drafts_then_pushes_itinerary`: asking for a draft returns a `draft_itinerary` proposal with tiles; pushing them puts decided, unbooked tiles on the itinerary.
 - `apps/api/tests/test_v1_connections.py`: open nights answer has no prices or hotel words; stay, plan and place proposals; date outside the trip; "won't invent" for unknown local places.
 - `apps/api/tests/test_living.py` and `test_memories.py`: spend and recap answers from saved records.
 - `apps/api/tests/test_e2e_sanity.py`: chat in the all-modules run.
@@ -64,4 +67,4 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-05 against commit 4d3d46f.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

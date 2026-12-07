@@ -9,14 +9,20 @@ import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
+type DraftTile = { tab: string; day: string; title: string; city?: string | null; listing?: unknown };
+
 type Proposal = {
-  kind: 'add_stay' | 'add_plan' | 'save_place';
+  kind: 'add_stay' | 'add_plan' | 'save_place' | 'draft_itinerary';
   title: string;
   travel_space_id: string;
   start_date?: string | null;
   end_date?: string | null;
   starts_on?: string | null;
+  tiles?: DraftTile[];
 };
+
+// Same words the API listens for: a typed "okay, go ahead" confirms an open draft.
+const YES = /^\s*(ok(ay)?|yes|yep|yeah|sure|go ahead|do it|sounds good|push it|looks good)\b/i;
 
 type Turn = { role: 'user' | 'assistant'; content: string; proposal?: Proposal | null };
 
@@ -46,9 +52,27 @@ export default function CompanionScreen() {
   );
 
   async function confirm(proposal: Proposal) {
-    if (!token) return;
+    if (!token || busy) return;
     setError(null);
+    // The card goes as soon as it is confirmed, so a second tap cannot save it twice.
+    setTurns((current) => current.map((item) => (item.proposal === proposal ? { ...item, proposal: null } : item)));
     try {
+      if (proposal.kind === 'draft_itinerary') {
+        setBusy(true);
+        const result = await api<{ placed: number; skipped: number }>(`/travel-spaces/${proposal.travel_space_id}/planner/push`, {
+          token,
+          body: { tiles: proposal.tiles ?? [] },
+        });
+        const skipped = result.skipped ? ` ${result.skipped} were already there or outside the trip dates.` : '';
+        setTurns((current) => [
+          ...current,
+          {
+            role: 'assistant',
+            content: `Done. I put ${result.placed} picks on the itinerary. Nothing is booked yet; open a day to swap anything.${skipped}`,
+          },
+        ]);
+        return;
+      }
       if (proposal.kind === 'add_stay') {
         await api('/stays', {
           token,
@@ -76,7 +100,11 @@ export default function CompanionScreen() {
       }
       setTurns((current) => [...current, { role: 'assistant', content: `Saved ${proposal.title}.` }]);
     } catch (err) {
+      // Put the card back so it can be tried again.
+      setTurns((current) => [...current, { role: 'assistant', content: 'That did not go through.', proposal }]);
       setError(err instanceof ApiError ? err.message : 'Could not save that.');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -84,6 +112,12 @@ export default function CompanionScreen() {
     const message = draft.trim();
     if (!message || !token) return;
     setDraft('');
+    const pending = [...turns].reverse().find((turn) => turn.role === 'assistant')?.proposal;
+    if (pending?.kind === 'draft_itinerary' && YES.test(message)) {
+      setTurns((current) => [...current, { role: 'user', content: message }]);
+      await confirm(pending);
+      return;
+    }
     setTurns((current) => [...current, { role: 'user', content: message }]);
     setBusy(true);
     setError(null);
@@ -141,7 +175,7 @@ export default function CompanionScreen() {
           </View>
         ) : null}
         <View style={styles.chips}>
-          {["What's planned tomorrow?", 'Which nights are open?', 'How much have I spent?'].map((prompt) => (
+          {["What's planned tomorrow?", 'Which nights are open?', 'Draft a whole itinerary for me'].map((prompt) => (
             <Pressable key={prompt} onPress={() => setDraft(prompt)} style={styles.chip}>
               <Text>{prompt}</Text>
             </Pressable>
@@ -159,7 +193,9 @@ export default function CompanionScreen() {
                 <View style={styles.confirm}>
                   <Text style={styles.confirmTitle}>Confirm action</Text>
                   <Text style={styles.copy}>
-                    {turn.proposal.kind === 'add_plan'
+                    {turn.proposal.kind === 'draft_itinerary'
+                      ? `Put these ${turn.proposal.tiles?.length ?? 0} picks on the itinerary? Nothing gets booked.`
+                      : turn.proposal.kind === 'add_plan'
                       ? `Add “${turn.proposal.title}” to the plan?`
                       : turn.proposal.kind === 'save_place'
                         ? `Save “${turn.proposal.title}” as a place?`
@@ -170,7 +206,7 @@ export default function CompanionScreen() {
                       <Text style={styles.cancelText}>Cancel</Text>
                     </Pressable>
                     <Pressable onPress={() => turn.proposal && confirm(turn.proposal)} style={styles.confirmButton}>
-                      <Text style={styles.confirmText}>Confirm</Text>
+                      <Text style={styles.confirmText}>{turn.proposal.kind === 'draft_itinerary' ? 'Yes, go ahead' : 'Confirm'}</Text>
                     </Pressable>
                   </View>
                 </View>

@@ -15,6 +15,7 @@ from app.models import Booking, SlotOption, SlotStatus
 from app.services.audit import record_audit
 from app.services.itinerary_sync import sync_booking_itinerary
 from app.services.return_loop import did_you_book, find_matches, link_expense
+from app.services import tiles
 from app.services.slots import notify_members
 
 router = APIRouter()
@@ -84,6 +85,8 @@ def confirm_booking(slot_id: UUID, body: ConfirmIn, session: DbSession, user: Cu
     if booking.travel_space_id is None:
         booking.travel_space_id = space.id
         sync_booking_itinerary(session, booking)
+    session.flush()
+    tiles.mark_booked(session, slot, booking.id)
     expense = link_expense(session, user.id, slot, option, booking, _member_names(session, space))
     record_audit(
         session, user.id, "slot", slot.id, "booked", travel_space_id=space.id,

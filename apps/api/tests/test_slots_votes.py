@@ -189,7 +189,7 @@ def test_suggest_a_provider_listing_to_a_trip():
         assert first.status_code == 201, first.text
         second = client.post(f"{API}/travel-spaces/{space}/suggest", json={**body, "title": "Pension Wild"}, headers=owner)
         slot = second.json()
-        assert len(slot["options"]) == 2  # reused the same open decision
+        assert len(slot["options"]) == 1 and slot["id"] != first.json()["id"]  # every tile is its own decision
         opt = slot["options"][0]
         assert opt["provider"] == "Booking.com" and opt["currency"] == "EUR" and opt["price_observed_at"]
         bad = client.post(f"{API}/travel-spaces/{space}/suggest", json={**body, "url": "javascript:alert(1)"}, headers=owner)

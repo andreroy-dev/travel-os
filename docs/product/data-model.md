@@ -87,7 +87,7 @@ erDiagram
 | `bookings` | A reservation or ticket. | `category` (flight, accommodation, activity, restaurant, car_rental, train, bus, ferry, transfer, cruise, insurance, other; stored as text, so ferry needed no migration; the travel ones form the Travel group in the app), `provider`, `confirmation_reference`, `status` (confirmed, modified, cancelled, completed, planned), `source` (manual, gmail, upload, screenshot, forward), `starts_at`, `ends_at`, `timezone`, `end_timezone`, `location_label`, coordinates, `price_amount`, `price_currency`, `cancellation_policy`, `notes`, `details` (JSON; type-specific data such as flight numbers, or for buses the operator, boarding and dropping points, ticket number and bus type; ferries carry operator and vessel; flights, trains, buses, ferries and cruises carry `seat`), plus how it was found: `source_channel`, `sender_domain`, `booking_url`, and `dedup_key` (used to spot the same booking arriving twice), `traveller_ids` (JSON list of user ids the booking is for; empty means the person who added it) and `seats` (JSON list of `{seat, user_id, name}`; seats read from an email have no `user_id`). Indexed on user and start time. |
 | `stays` | A longer accommodation period. | `title`, `accommodation_type`, `destination_id`, `start_date`, `end_date`, `notes`. |
 | `journeys` | A leg of travel between two places, without a ticket. | `origin_label`, `destination_label`, `mode` (default other), `depart_on`, `arrive_on`, `notes`. |
-| `itinerary_items` | The timeline the app shows. Each row mirrors one booking, stay or journey (or stands alone as a reminder or activity). | `kind` (flight, accommodation, activity, transport, destination, restaurant, reminder, stay, journey), `status` (planned, confirmed, completed), `title`, date and datetime fields with `timezone` and `end_timezone`, coordinates, and `city` (the town its booking points at). `booking_id`, `stay_id` and `journey_id` are each unique and cascade on delete, so removing the source removes its itinerary row. |
+| `itinerary_items` | The timeline the app shows. Each row mirrors one booking, stay or journey (or stands alone as a reminder or activity). | `kind` (flight, accommodation, activity, transport, destination, restaurant, reminder, stay, journey), `status` (planned, confirmed, completed), `title`, date and datetime fields with `timezone` and `end_timezone`, coordinates, and `city` (the town its booking points at). `booking_id`, `stay_id` and `journey_id` are each unique and cascade on delete, so removing the source removes its itinerary row. `slot_id` (indexed, SET NULL) points at the accepted Discover tile the row came from. |
 | `emails` | Every email the sync has processed, so none is handled twice. | `integration_id`, `external_id` (unique per user), `subject`, `classification` (confirmation, modification, cancellation, needs_review, ignored), `booking_id`, `received_at`, `processed_at`. |
 | `booking_reviews` | A cancellation or change found in an email, waiting for the traveller. | `booking_id`, `email_external_id` (unique per user), `email_subject`, `provider`, `kind`, `match` (how sure the match to a booking is), `proposed` (JSON of the change), `status` (default open), `decided_by`, `decided_at`. |
 | `saved_listings` | A bookmarked listing URL (a stay to consider). | `name`, `category` (default accommodation), `url`, `notes`, `city` (nullable; the city it was saved for, so Discover shows it only there). |
@@ -109,7 +109,7 @@ erDiagram
 
 | Table | Purpose | Key columns and notes |
 |---|---|---|
-| `slots` | A decision the group still has to make (where to stay, what to do on a day). | `title`, `kind` (stay, transport, activity, restaurant, other), `day`, `deadline`, `status` (open, decided, booked), `decided_option_id`, `decided_at`, `booking_id` (set when the choice is booked). |
+| `slots` | A decision the group still has to make (where to stay, what to do on a day). | `title`, `kind` (stay, transport, activity, restaurant, other), `day`, `deadline`, `status` (open, decided, booked, declined), `decided_option_id`, `decided_at`, `booking_id` (set when the choice is booked), `note` (the suggester's message), `listing` (JSON, the Discover tile), `source` (discover or assistant). |
 | `slot_options` | A choice a member suggests for a slot. | `title`, `notes`, `estimated_cost`, `currency`, `provider`, `url`, `price_observed_at`, `opened_by_id`, `opened_at`, `prompt_dismissed_at`, `suggested_by_id`, `free_cancellation`, `breakfast_included`, `rating`, and for live listings `provider_id`, `external_id`, `listing_query` (JSON), `details` (JSON), `price_previous`, `price_checked_at`, `availability` (`available`/`unavailable`). |
 | `slot_votes` | One vote per member per slot. | `slot_id`, `option_id`, `user_id`. Unique per slot and user. |
 
@@ -209,8 +209,9 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-07 against commit 742f704.*
+*Last reviewed: 2026-12-07 against commit PENDING.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
+| 37 | `d4a8c1e6f902` tile decisions | 2026-12-07 | Adds `note` (text), `listing` (JSON) and `source` (20) to slots, and `slot_id` (FK to slots, SET NULL, indexed) to itinerary_items. |
 | 36 | `c9e2f4a7d813` saved listing city | 2026-12-07 | Adds nullable `city` (120) to saved_listings. |
 | 35 | `e5b9d3f7a2c4` provider usage | 2026-12-07 | Creates `provider_usage`. |
 | 34 | `d4a8c2e6f1b3` booking travellers and seats | 2026-12-07 | Adds `traveller_ids` and `seats` (JSON, default empty list) to bookings. |
