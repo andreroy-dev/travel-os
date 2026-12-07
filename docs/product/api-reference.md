@@ -123,6 +123,7 @@ Trips ("travel spaces"), stays, journeys, destinations, saved places. Source: `r
 | GET | `/api/v1/saved-places` | List saved places, optionally for one trip. | Signed-in user; trip viewer if filtered | query `travel_space_id?` | `SavedPlaceOut[]`: `id, name, category, address, latitude, longitude, travel_space_id, status, notes` |
 | POST | `/api/v1/saved-places` | Save a place. | Trip editor if `travel_space_id` is set, otherwise private | `SavedPlaceIn`: `name, category = "place", address?, country_code?, latitude?, longitude?, travel_space_id?, status = saved, notes?, destination_name?` | `SavedPlaceOut` (201) |
 | PATCH | `/api/v1/saved-places/{place_id}` | Change a saved place's status. | Trip editor (or creator if no trip) | `{status}` | `SavedPlaceOut` |
+| PATCH | `/api/v1/itinerary-items/{item_id}/location` | Set coordinates on a non-booking itinerary item. | Trip editor | `{latitude, longitude}` | 204 |
 | PATCH | `/api/v1/saved-places/{place_id}/location` | Set a saved place's coordinates. | Trip editor (or creator if no trip) | `{latitude (-90..90), longitude (-180..180)}` | `SavedPlaceOut` |
 | DELETE | `/api/v1/saved-places/{place_id}` | Delete a saved place. | Trip editor (or creator if no trip) | none | 204 |
 
@@ -280,7 +281,7 @@ Source: `routes/map.py`.
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/map/points` | Located bookings, saved places and photos, plus the ones without coordinates. Cancelled bookings are left out. | Signed-in user; trip viewer if filtered | query `travel_space_id?` | `{points[], unlocated[]}` |
+| GET | `/api/v1/map/points` | Located points plus the ones without coordinates. With a trip: the itinerary's stays, activities, restaurants and transport in order (`order`, `category`, `starts_on`, `address`; flights and cancelled left out). Without: own bookings (no flights), saved places, photos. | Signed-in user; trip viewer if filtered | query `travel_space_id?` | `{points[], unlocated[]}` |
 
 ## wallet
 
@@ -368,7 +369,7 @@ Shared trip ledger: who paid, splits, and payments between people. Every route r
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
 | GET | `/api/v1/travel-spaces/{space_id}/ledger` | Ledger with balances and suggested settlements. | Trip viewer | none | ledger object |
-| GET | `/api/v1/travel-spaces/{space_id}/ledger/bookings/{booking_id}` | Whether a booking is already split, whether you may split it, and who it can be split between (its travellers; everyone if none were picked). A split linked to a booking is rejected (422) for anyone outside those people. | Trip viewer | none | `{split, can_split, member_ids}` |
+| GET | `/api/v1/travel-spaces/{space_id}/ledger/bookings/{booking_id}` | Whether a booking is already split, whether you may split it, and who it can be split between (its travellers; just its owner if nobody else was added). `can_split` is false until at least two people are on the booking. A split linked to a booking is rejected (422) for anyone outside those people, or while only the owner is on it. | Trip viewer | none | `{split, can_split, member_ids}` |
 | POST | `/api/v1/travel-spaces/{space_id}/ledger/expenses` | Add a shared expense. With `booking_id`: 403 unless you added the booking, 409 if it is already split. | Trip editor | `LedgerExpenseIn`: `name, category = other, amount (> 0), currency, spent_on, paid_by_user_id?, split_member_ids?, split_mode = "equal" (equal, percent, exact, shares), split_values?, booking_id?` | ledger object (201) |
 | PATCH | `/api/v1/travel-spaces/{space_id}/ledger/expenses/{expense_id}` | Change an expense: details, payer and split are replaced. The amount stays in the currency entered. A former member already on the expense stays valid. | Trip editor; only the person who added it, or the trip owner (otherwise 403) | `LedgerExpenseIn` (as for create) | ledger object |
 | DELETE | `/api/v1/travel-spaces/{space_id}/ledger/expenses/{expense_id}` | Delete a shared expense. | Trip member; only the person who added it, or the trip owner (otherwise 403) | none | ledger object |

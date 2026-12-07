@@ -1,14 +1,26 @@
 """Map points taken only from coordinates already saved on a record."""
 
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 from fastapi import APIRouter
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.ownership import owned
-from app.models.entities import Booking, BookingCategory, BookingStatus, SavedPlace, TravelSpace
+from app.api.permissions import Role, require_space
+from app.core.errors import AppError
+from app.models.entities import (
+    Booking,
+    BookingCategory,
+    BookingStatus,
+    ItineraryItem,
+    ItineraryKind,
+    SavedPlace,
+    TravelSpace,
+)
 from app.models.memories import MemoryPhoto
 
 router = APIRouter()
@@ -16,21 +28,100 @@ router = APIRouter()
 ROUTING_NOTE = "Routes and travel times are not connected. The map only shows coordinates already saved."
 
 
+# What goes on the trip map from the itinerary: stays, activities, food. Not flights or reminders.
+_MAPPED = (ItineraryKind.accommodation, ItineraryKind.stay, ItineraryKind.activity, ItineraryKind.restaurant, ItineraryKind.transport)
+
+
+class LocationIn(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+@router.patch("/itinerary-items/{item_id}/location", status_code=204)
+def save_item_location(item_id: UUID, payload: LocationIn, user: CurrentUser, session: DbSession) -> None:
+    """Save coordinates the phone looked up for an itinerary item that has no booking behind it."""
+    item = session.get(ItineraryItem, item_id)
+    if item is None or item.travel_space_id is None:
+        raise AppError(404, "Not found.")
+    require_space(session, item.travel_space_id, user.id, Role.editor)
+    item.latitude, item.longitude = payload.latitude, payload.longitude
+    session.commit()
+
+
+def _when(item: ItineraryItem) -> datetime:
+    if item.starts_at is not None:
+        return item.starts_at if item.starts_at.tzinfo else item.starts_at.replace(tzinfo=UTC)
+    day = item.starts_on or date.max
+    return datetime(day.year, day.month, day.day, tzinfo=UTC)
+
+
+def _itinerary_points(session, space: TravelSpace) -> tuple[list[dict], list[dict]]:
+    """The trip's itinerary as map pins in visiting order (flights left out), plus items still without a pin."""
+    items = session.scalars(
+        select(ItineraryItem).where(
+            ItineraryItem.travel_space_id == space.id,
+            ItineraryItem.kind.in_(_MAPPED),
+        )
+    ).all()
+    bookings = {
+        b.id: b
+        for b in session.scalars(select(Booking).where(Booking.id.in_([i.booking_id for i in items if i.booking_id])))
+    }
+    points: list[dict] = []
+    unlocated: list[dict] = []
+    for item in sorted(items, key=_when):
+        booking = bookings.get(item.booking_id) if item.booking_id else None
+        if booking is not None and (booking.category == BookingCategory.flight or booking.status == BookingStatus.cancelled):
+            continue
+        lat = booking.latitude if booking is not None and booking.latitude is not None else item.latitude
+        lng = booking.longitude if booking is not None and booking.longitude is not None else item.longitude
+        title = _booking_name(booking) if booking is not None else item.title
+        query = (_booking_query(booking) if booking is not None else None) or ", ".join(
+            part for part in (item.title, item.location_label, item.city) if part
+        )
+        if lat is None or lng is None:
+            if query:
+                unlocated.append({
+                    "id": str(booking.id if booking is not None else item.id),
+                    "kind": "booking" if booking is not None else "item",
+                    "title": title, "query": query,
+                })
+            continue
+        points.append({
+            "id": str(booking.id if booking is not None else item.id),
+            "kind": "booking" if booking is not None else "item",
+            "title": title,
+            "subtitle": item.kind.value,
+            "category": item.kind.value,
+            "latitude": lat,
+            "longitude": lng,
+            "status": item.status.value,
+            "starts_on": (item.starts_on or (item.starts_at.date() if item.starts_at else None)),
+            "address": query or None,
+            "order": len(points) + 1,
+        })
+    return points, unlocated
+
+
 @router.get("/map/points")
 def map_points(user: CurrentUser, session: DbSession, travel_space_id: UUID | None = None) -> dict:
+    trip_points: list[dict] = []
+    trip_unlocated: list[dict] = []
     if travel_space_id is not None:
-        owned(session, TravelSpace, travel_space_id, user.id)
-    bookings = session.scalars(select(Booking).where(Booking.user_id == user.id)).all()
+        # members see the whole trip's itinerary on the map, not only their own bookings
+        space = require_space(session, travel_space_id, user.id, Role.viewer)
+        trip_points, trip_unlocated = _itinerary_points(session, space)
+    bookings = [] if travel_space_id is not None else session.scalars(select(Booking).where(Booking.user_id == user.id)).all()
     places = session.scalars(
         select(SavedPlace).where(SavedPlace.user_id == user.id).options(selectinload(SavedPlace.location))
     ).all()
     photos = session.scalars(select(MemoryPhoto).where(MemoryPhoto.user_id == user.id)).all()
-    points = []
-    unlocated = []
+    points = list(trip_points)
+    unlocated = list(trip_unlocated)
     for booking in bookings:
         if travel_space_id is not None and booking.travel_space_id != travel_space_id:
             continue
-        if booking.status == BookingStatus.cancelled:
+        if booking.status == BookingStatus.cancelled or booking.category == BookingCategory.flight:
             continue
         if booking.latitude is None or booking.longitude is None:
             query = _booking_query(booking)

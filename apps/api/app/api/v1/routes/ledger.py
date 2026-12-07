@@ -244,9 +244,7 @@ def _booking_split(session, space_id: UUID, booking_id: UUID) -> bool:
 
 
 def _booking_names(booking: Booking, names: dict[UUID, str]) -> dict[UUID, str]:
-    """Who a booking's cost can be split between: the people it is for (everyone if none were picked)."""
-    if not booking.traveller_ids:
-        return names
+    """Who a booking's cost can be split between: only the people it is for (just its owner if none were added)."""
     return {u: n for u, n in names.items() if u in booking.travellers}
 
 
@@ -261,7 +259,7 @@ def booking_split_state(space_id: UUID, booking_id: UUID, user: CurrentUser, ses
     names = _booking_names(booking, _member_names(session, space))
     return {
         "split": done,
-        "can_split": booking.user_id == user.id and not done,
+        "can_split": booking.user_id == user.id and not done and len(names) > 1,
         "member_ids": [u for u in names],
     }
 
@@ -291,6 +289,8 @@ def add_expense(
         if _booking_split(session, space.id, booking.id):
             raise AppError(409, "This booking is already split with the group.")
         split_names = _booking_names(booking, names)
+        if len(split_names) < 2:
+            raise AppError(422, "Add the people this booking is for before splitting it.")
     shares = _split(payload, split_names)
     row = Expense(
         user_id=user.id, travel_space_id=space.id, name=payload.name.strip(), category=payload.category,

@@ -232,6 +232,11 @@ def test_a_booking_is_split_once_and_only_by_its_owner():
     with TestClient(create_app()) as client:
         h, _, sid = _setup(client, "led-split")
         bid = _booking(client, h["owner"], sid).json()["id"]
+        # only the owner is on it: nothing to split until others are added
+        assert client.get(_url(sid, f"/bookings/{bid}"), headers=h["owner"]).json()["can_split"] is False
+        assert _expense(client, h["owner"], sid, booking_id=bid).status_code == 422
+        everyone = [str(_uid(f"{r}-led-split@travelos.test")) for r in ("owner", "editor")]
+        client.patch(f"/api/v1/bookings/{bid}", json={"traveller_ids": everyone}, headers=h["owner"])
         state = lambda who: client.get(_url(sid, f"/bookings/{bid}"), headers=h[who]).json()  # noqa: E731
         assert state("owner")["split"] is False and state("owner")["can_split"] is True
         assert state("editor")["can_split"] is False

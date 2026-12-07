@@ -17,12 +17,12 @@ type Unlocated = { id: string; kind: string; title: string; query: string };
 
 const filters = [
   ['all', 'Everything'],
-  ['booking', 'Booked'],
+  ['booking', 'Itinerary'],
   ['place', 'Saved'],
   ['photo', 'Photos'],
 ] as const;
 
-const kindLabel: Record<string, string> = { booking: 'Booking', place: 'Saved place', photo: 'Photo' };
+const kindLabel: Record<string, string> = { booking: 'Booking', item: 'Itinerary', place: 'Saved place', photo: 'Photo' };
 
 export default function MapScreen() {
   useScheme();
@@ -77,14 +77,14 @@ export default function MapScreen() {
   }, [city]);
 
   /** Look up addresses on the phone and save the coordinates, so every module gets the pin. */
-  async function pinAll() {
+  async function pinAll(auto = false) {
     if (!token || unlocated.length === 0) return;
     setError(null);
     try {
       if (Platform.OS === 'android') {
         const permission = await Location.requestForegroundPermissionsAsync();
         if (permission.status !== 'granted') {
-          setError('Android needs location access to look up addresses. Nothing else uses it.');
+          if (!auto) setError('Android needs location access to look up addresses. Nothing else uses it.');
           return;
         }
       }
@@ -96,18 +96,29 @@ export default function MapScreen() {
         if (!spot) continue;
         const body = { latitude: spot.latitude, longitude: spot.longitude };
         if (item.kind === 'booking') await api(`/bookings/${item.id}`, { method: 'PATCH', token, body });
+        else if (item.kind === 'item') await api(`/itinerary-items/${item.id}/location`, { method: 'PATCH', token, body });
         else await api(`/saved-places/${item.id}/location`, { method: 'PATCH', token, body });
         found += 1;
       }
       await load();
       const missed = unlocated.length - found;
-      if (missed > 0) setError(`${missed} couldn't be found from their address. Edit the address and try again.`);
+      if (missed > 0 && !auto) setError(`${missed} couldn't be found from their address. Edit the address and try again.`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not pin those on the map.');
     } finally {
       setPinning(null);
     }
   }
+
+  // Opening the map pins whatever the itinerary has an address for but no coordinates yet, once per set of items.
+  const tried = useRef('');
+  useEffect(() => {
+    const key = unlocated.map((item) => item.id).join(',');
+    if (!key || tried.current === key || pinning) return;
+    tried.current = key;
+    void pinAll(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocated]);
 
   const visible = points.filter((point) => filter === 'all' || point.kind === filter);
   const current = visible.find((point) => point.id === selected) ?? null;
@@ -129,6 +140,7 @@ export default function MapScreen() {
 
   function open(point: MapPoint) {
     if (point.kind === 'booking') router.push({ pathname: '/bookings/[id]', params: { id: point.id } });
+    else if (point.kind === 'item' && spaceId) router.push(`/spaces/${spaceId}`);
     else if (point.kind === 'photo' && spaceId) router.push({ pathname: '/memories/[id]', params: { id: spaceId } });
     else if (spaceId) router.push(`/spaces/${spaceId}`);
   }
@@ -181,6 +193,7 @@ export default function MapScreen() {
             <Text style={[styles.kind, { color: pinColor[current.kind] }]}>{kindLabel[current.kind] ?? current.kind}</Text>
             <Text style={styles.title}>{current.title}</Text>
             <Muted>{current.subtitle}</Muted>
+            {current.address ? <Muted>{current.address}</Muted> : null}
             <View style={styles.actions}>
               <View style={{ flex: 1 }}>
                 <Button label="Directions" onPress={() => directions(current)} />
@@ -197,7 +210,7 @@ export default function MapScreen() {
               {unlocated.length} {unlocated.length === 1 ? 'item isn’t' : 'items aren’t'} on the map yet
             </Text>
             <Muted>{unlocated.slice(0, 3).map((item) => item.title).join(' · ')}{unlocated.length > 3 ? ' …' : ''}</Muted>
-            <Button label={pinning ?? 'Pin them from their addresses'} onPress={pinAll} busy={pinning !== null} />
+            <Button label={pinning ?? 'Pin them from their addresses'} onPress={() => pinAll()} busy={pinning !== null} />
           </View>
         ) : null}
         <Text style={styles.section}>
@@ -206,7 +219,13 @@ export default function MapScreen() {
         {visible.length === 0 ? <Muted>Nothing with a location in this view yet.</Muted> : null}
         {visible.map((point) => (
           <PressableScale key={point.id} onPress={() => choose(point)} style={[styles.row, selected === point.id && styles.rowOn]}>
-            <View style={[styles.dot, { backgroundColor: pinColor[point.kind] ?? theme.moss }]} />
+            {point.order != null ? (
+              <View style={[styles.dot, styles.num]}>
+                <Text style={styles.numText}>{point.order}</Text>
+              </View>
+            ) : (
+              <View style={[styles.dot, { backgroundColor: pinColor[point.kind] ?? theme.moss }]} />
+            )}
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>{point.title}</Text>
               <Muted>{point.subtitle}</Muted>
@@ -265,5 +284,7 @@ const styles = createStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.card, borderRadius: 18, padding: 12 },
   rowOn: { borderWidth: 1.5, borderColor: theme.moss },
   dot: { width: 12, height: 12, borderRadius: 6 },
+  num: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.moss, alignItems: 'center', justifyContent: 'center' },
+  numText: { color: theme.onAccent, fontWeight: '800', fontSize: 13 },
   rowTitle: { color: theme.ink, fontWeight: '600', fontSize: 15 },
 }));

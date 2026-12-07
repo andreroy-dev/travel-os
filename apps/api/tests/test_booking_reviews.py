@@ -73,7 +73,7 @@ def _trip_with_flight(client, tag):
     assert result.status == "imported"
     booking_id = str(result.booking_id)
     filed = client.post(
-        f"/api/v1/bookings/{booking_id}/add-to-itinerary", json={"travel_space_id": sid}, headers=h["owner"]
+        f"/api/v1/bookings/{booking_id}/add-to-itinerary", json={"travel_space_id": sid, "for_everyone": True}, headers=h["owner"]
     )
     assert filed.status_code == 200
     return h, sid, booking_id, _uid(owner)

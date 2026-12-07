@@ -182,7 +182,7 @@ export default function BookingDetailScreen() {
       ) : null}
       {booking ? (
         <View style={styles.actions}>
-          {groupTrip && canSplit && booking.travel_space_id && booking.price_amount && booking.status !== 'cancelled' ? (
+          {groupTrip && canSplit && (booking.traveller_ids?.length ?? 0) > 1 && booking.travel_space_id && booking.price_amount && booking.status !== 'cancelled' ? (
             <Button
               label="Split this with the group"
               icon="person.2.fill"
