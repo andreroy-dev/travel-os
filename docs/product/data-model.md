@@ -209,7 +209,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 4bb5827.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 37 | `d4a8c1e6f902` tile decisions | 2026-12-07 | Adds `note` (text), `listing` (JSON) and `source` (20) to slots, and `slot_id` (FK to slots, SET NULL, indexed) to itinerary_items. |
 | 36 | `c9e2f4a7d813` saved listing city | 2026-12-07 | Adds nullable `city` (120) to saved_listings. |

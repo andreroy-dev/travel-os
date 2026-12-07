@@ -86,4 +86,4 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 4bb5827.*

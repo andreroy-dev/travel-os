@@ -88,4 +88,4 @@ All paths are prefixed with `/api/v1`.
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-07 against commit PENDING.*
+*Last reviewed: 2026-12-07 against commit 4bb5827.*
