@@ -399,7 +399,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit HASH_PENDING.*
+*Last reviewed: 2026-12-07 against commit 5b463a1.*
 
 ## Booking return loop
 
