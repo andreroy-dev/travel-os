@@ -26,6 +26,7 @@ from app.models import (
     TripMember,
     User,
 )
+from app.models.entities import BookingCategory
 from app.models.living import Expense, ExpenseSplit
 from app.services.audit import record_audit
 from app.services.compare import EXPLANATION, SORTS, rank
@@ -35,6 +36,7 @@ from app.services.price_watch import is_watched, query_from_json, query_to_json
 from app.services.providers import registry
 from app.services.slots import LABELS, decide, leaders, notify_members, voter_ids
 from app.services import tiles
+from app.services.trip_cities import norm, sync_trip_cities
 from app.services.notify import notify
 
 router = APIRouter()
@@ -214,6 +216,9 @@ class SlotIn(BaseModel):
     end_day: date | None = None
     # When it happens, "HH:MM". It goes on that day of the itinerary once decided.
     time: str | None = Field(default=None, pattern=TIME_RE)
+    # The trip city it happens in; a flight's `city` is where it leaves from and `to_city` where it lands.
+    city: str | None = Field(default=None, max_length=120)
+    to_city: str | None = Field(default=None, max_length=120)
     deadline: date | None = None
 
 
@@ -224,6 +229,8 @@ class SlotPatch(BaseModel):
     time: str | None = Field(default=None, pattern=TIME_RE)
     clear_time: bool = False
     clear_day: bool = False
+    city: str | None = Field(default=None, max_length=120)
+    to_city: str | None = Field(default=None, max_length=120)
 
 
 class OptionIn(BaseModel):
@@ -326,6 +333,8 @@ class SlotOut(BaseModel):
     day: date | None
     end_day: date | None = None
     time: str | None = None
+    city: str | None = None
+    to_city: str | None = None
     deadline: date | None
     status: SlotStatus
     label: str
@@ -389,7 +398,7 @@ def _slot_out(session, space: TravelSpace, slot: Slot, user_id: UUID) -> SlotOut
     item = tiles.item_for(session, slot)
     booking_out, expense_out = _booking_and_expense(session, slot)
     return SlotOut(
-        booking=booking_out, expense=expense_out, end_day=slot.end_day, time=slot.time,
+        booking=booking_out, expense=expense_out, end_day=slot.end_day, time=slot.time, city=slot.city, to_city=slot.to_city,
         note=slot.note, listing=slot.listing, source=slot.source,
         suggested_by="Vyago" if slot.source == "assistant" else (creator.display_name if creator else None),
         created_by_id=slot.created_by_id, itinerary_item_id=item.id if item else None,
@@ -430,9 +439,13 @@ def _slot(session, slot_id: UUID, user_id: UUID, need: Role) -> tuple[Slot, Trav
 @router.post("/travel-spaces/{space_id}/slots", response_model=SlotOut, status_code=201)
 def create_slot(space_id: UUID, body: SlotIn, session: DbSession, user: CurrentUser):
     space = require_space(session, space_id, user.id, Role.contributor)
+    city, to_city = _check_cities(session, space, body.kind, body.city, body.to_city)
+    day, end_day = _check_day(space, body.day), _check_day(space, body.end_day)
+    if body.kind == SlotKind.stay:
+        _check_stay_free(session, space, day, end_day)
     slot = Slot(
-        travel_space_id=space.id, title=body.title.strip(), kind=body.kind, day=_check_day(space, body.day),
-        end_day=_check_day(space, body.end_day), time=body.time, source="member",
+        travel_space_id=space.id, title=body.title.strip(), kind=body.kind, day=day, city=city, to_city=to_city,
+        end_day=end_day, time=body.time, source="member",
         deadline=body.deadline, created_by_id=user.id,
     )
     session.add(slot)
@@ -531,6 +544,34 @@ def add_option(slot_id: UUID, body: OptionIn, session: DbSession, user: CurrentU
     return _slot_out(session, space, slot, user.id)
 
 
+def _check_cities(session, space: TravelSpace, kind: SlotKind, city: str | None, to_city: str | None) -> tuple[str | None, str | None]:
+    """A decision's city must be one of the trip's cities (flights may leave from or land anywhere)."""
+    known = {norm(c.name): c.name for c in sync_trip_cities(session, space)}
+
+    def one(value: str | None, free: bool) -> str | None:
+        name = (value or "").strip()
+        if not name:
+            return None
+        if norm(name) in known:
+            return known[norm(name)]
+        if free:
+            return name
+        raise AppError(422, f"{name} is not one of this trip's cities. Add it to the trip first.")
+
+    return one(city, free=kind == SlotKind.transport), one(to_city, free=True)
+
+
+def _check_stay_free(session, space: TravelSpace, start: date | None, end: date | None) -> None:
+    """A stay decision may only cover nights with no confirmed stay (a booking or a booked decision)."""
+    if start is None or end is None:
+        return
+    for booking in session.scalars(
+        select(Booking).where(Booking.travel_space_id == space.id, Booking.category == BookingCategory.accommodation)
+    ):
+        if booking.starts_at and booking.ends_at and booking.starts_at.date() < end and start < booking.ends_at.date():
+            raise AppError(409, "You already have a confirmed stay on some of those nights.")
+
+
 def _check_day(space: TravelSpace, day: date | None) -> date | None:
     if day is None:
         return None
@@ -612,6 +653,14 @@ def edit_slot(slot_id: UUID, body: SlotPatch, session: DbSession, user: CurrentU
         slot.time = None
     if body.time is not None:
         slot.time = body.time
+    if "city" in body.model_fields_set or "to_city" in body.model_fields_set:
+        city, to_city = _check_cities(session, space, slot.kind, body.city, body.to_city)
+        if "city" in body.model_fields_set:
+            slot.city = city
+        if "to_city" in body.model_fields_set:
+            slot.to_city = to_city
+    if slot.kind == SlotKind.stay and slot.status != SlotStatus.booked and (body.day or body.end_day):
+        _check_stay_free(session, space, slot.day, slot.end_day)
     if slot.status in (SlotStatus.decided, SlotStatus.booked):
         option = session.get(SlotOption, slot.decided_option_id) if slot.decided_option_id else None
         if tiles.item_for(session, slot) is not None:

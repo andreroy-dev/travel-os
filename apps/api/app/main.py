@@ -55,7 +55,7 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(AppError)
     async def handle_app_error(_request, exc: AppError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, **({"code": exc.code} if exc.code else {})})
 
     app.include_router(router, prefix="/api/v1")
     return app

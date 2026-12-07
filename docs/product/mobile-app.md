@@ -334,6 +334,8 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-08 against commit 63ac60d (plus uncommitted changes).*
+**Decisions, cities (2026-12-08):** `decision/new.tsx` asks for a city (chips of the trip's cities) or a flight's From and To, and shows **Set cities** until every planned city has nights. `TripCitiesBar` asks before changing nights that disagree with unbooked decisions and shows the refusal for confirmed bookings. `SuggestSheet` is locked to the current trip. Discover opens on the trip's first city and lists saved cities even before trip dates exist. `ApiError` has an optional `code`.
+
+*Last reviewed: 2026-12-08 against commit f889ce4 (plus uncommitted changes).*
 
 **2026-12-08 changes:** the trip map (`/map`) now uses Discover's palette-styled map where Google Maps is available (Apple Maps in Expo Go) and opens on the trip's main city; the stay form's Location is a `CityField` typeahead (suggestions after two letters, from `/places/cities`); the passport prompt re-checks on focus so it disappears once a passport is saved; Discover's guest count follows the trip's `travellers`.

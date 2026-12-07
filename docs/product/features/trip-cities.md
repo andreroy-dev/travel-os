@@ -90,4 +90,6 @@ n/a.
 
 **2026-12-08:** stays in a city outside the plan already take their own nights in the day plan; the typeahead and `places/cities` make sure the city is one the server recognises (`city_names` now knows the extra cities in `city_search.EXTRA_CITIES`).
 
-*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*
+- **Editing nights (2026-12-08):** nights can always be edited. A change that puts a confirmed booking in the wrong city is refused (delete the booking first); one that only disagrees with unbooked decisions asks for confirmation first. Decisions need every planned city to have its nights.
+
+*Last reviewed: 2026-12-08 against commit f889ce4 (plus uncommitted changes).*

@@ -55,7 +55,7 @@
 - **Known-provider email parsing** (`services/provider_parse.py`) is a separate part: it reads Booking.com, Agoda and SmartBuy/Cleartrip-style confirmation emails after extraction, to fill stay dates, times, price and PIN. It runs inside the booking import, see [Pending bookings](pending-bookings.md) and [Bookings](bookings.md).
 - `services/catalog.py` has `find_or_create_destination`, which finds or creates a destination (name, country, kind) used when trips and bookings are created.
 
-- **Suggest to a trip** (2026-12-04; moved 2026-12-08): the button is no longer on result cards; it lives in a listing's (or flight's) detail footer. It asks which trip, then whether to add to an **existing decision** of that type or **make a new one**, and an optional **message**, then calls `POST /travel-spaces/{id}/suggest` with the tile. The tile becomes an option in that decision, see [Decisions and voting](decisions-and-voting.md). Nothing is booked. A live listing also sends `provider_id`, `external_id`, `listing_query` and `details`, so the [price watch](decisions-and-voting.md) can keep its price current.
+- **Suggest to a trip** (2026-12-04; moved 2026-12-08): the button is no longer on result cards; it lives in a listing's (or flight's) detail footer. When Discover is searching a trip the sheet is locked to it (no picker); with Anywhere it asks which trip. Then it asks whether to add to an **existing decision** of that type or **make a new one**, and an optional **message**, then calls `POST /travel-spaces/{id}/suggest` with the tile. The tile becomes an option in that decision, see [Decisions and voting](decisions-and-voting.md). Nothing is booked. A live listing also sends `provider_id`, `external_id`, `listing_query` and `details`, so the [price watch](decisions-and-voting.md) can keep its price current.
 
 Known gaps:
 - The LiteAPI, Travelpayouts and Google Places keys are set on staging (2026-12-07) but the adapters have not yet been checked against real responses; failures now show in the Render log as `provider <id> failed: HTTP <status> …`. Google Places asks for rating, price level and editorial summary, which Google bills at its higher Text Search tiers; cap the daily quota in Google Cloud to limit cost. No ground-transport prices (Omio and 12Go are links). The cache is in memory and resets on restart.
@@ -140,7 +140,9 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 
 **2026-12-08:** the traveller count starts from the trip's `travellers` (owner plus members plus unused personal invites), so a solo trip searches for 1 and a trip with 3 invited searches for 4. It can still be changed on the screen.
 
-*Last reviewed: 2026-12-08 against commit 63ac60d (plus uncommitted changes).*
+- **Trip cities in Discover (2026-12-08):** opening a trip selects its first city and fills the guest count from the trip. The cities come from the saved plan, so they show even before trip dates are set; "All cities" is a choice in the City dropdown.
+
+*Last reviewed: 2026-12-08 against commit f889ce4 (plus uncommitted changes).*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

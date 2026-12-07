@@ -109,7 +109,7 @@ erDiagram
 
 | Table | Purpose | Key columns and notes |
 |---|---|---|
-| `slots` | A decision the group still has to make (where to stay, what to do on a day). | `title`, `kind` (stay, transport, activity, restaurant, other), `day`, `deadline`, `status` (open, decided, booked, declined), `decided_option_id`, `decided_at`, `booking_id` (set when the choice is booked), `note` (the suggester's message), `listing` (JSON, the Discover tile), `source` (discover or assistant), `end_day`, `time` ("HH:MM"). |
+| `slots` | A decision the group still has to make (where to stay, what to do on a day). | `title`, `kind` (stay, transport, activity, restaurant, other), `day`, `deadline`, `status` (open, decided, booked, declined), `decided_option_id`, `decided_at`, `booking_id` (set when the choice is booked), `note` (the suggester's message), `listing` (JSON, the Discover tile), `source` (discover or assistant), `end_day`, `time` ("HH:MM"), `city` (the city, or a flight's origin), `to_city` (a flight's destination). |
 | `slot_options` | A choice a member suggests for a slot. | `title`, `notes`, `estimated_cost`, `currency`, `provider`, `url`, `price_observed_at`, `opened_by_id`, `opened_at`, `prompt_dismissed_at`, `suggested_by_id`, `free_cancellation`, `breakfast_included`, `rating`, and for live listings `provider_id`, `external_id`, `listing_query` (JSON), `details` (JSON), `price_previous`, `price_checked_at`, `availability` (`available`/`unavailable`). |
 | `slot_votes` | One vote per member per slot. | `slot_id`, `option_id`, `user_id`. Unique per slot and user. |
 
@@ -209,8 +209,9 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-08 against commit 63ac60d (plus uncommitted changes).*
+*Last reviewed: 2026-12-08 against commit f889ce4 (plus uncommitted changes).*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
+| 39 | `b8d4f0a26c53` decision city | 2026-12-08 | Adds `city` and `to_city` (120) to slots. |
 | 38 | `a7c3e9d15b42` decision time and end day | 2026-12-08 | Adds `end_day` (date) and `time` (5) to slots. |
 | 37 | `d4a8c1e6f902` tile decisions | 2026-12-07 | Adds `note` (text), `listing` (JSON) and `source` (20) to slots, and `slot_id` (FK to slots, SET NULL, indexed) to itinerary_items. |
 | 36 | `c9e2f4a7d813` saved listing city | 2026-12-07 | Adds nullable `city` (120) to saved_listings. |

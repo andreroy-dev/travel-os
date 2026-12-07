@@ -428,6 +428,10 @@ export type Slot = {
   kind: string;
   day: string | null;
   end_day?: string | null;
+  /** The city a stay, activity or restaurant is in; for a flight, where it leaves from. */
+  city?: string | null;
+  /** A flight's destination city. */
+  to_city?: string | null;
   /** "HH:MM", when it happens; goes on that day of the itinerary once decided. */
   time?: string | null;
   deadline: string | null;

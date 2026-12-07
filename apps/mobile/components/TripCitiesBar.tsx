@@ -7,6 +7,7 @@ import { Sheet } from '@/components/Sheet';
 import { createStyles, useScheme } from '@/components/theme';
 import { Button, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { confirmAction } from '@/lib/confirm';
 import { prettyDay } from '@/lib/dates';
 import type { TravelSpace, TripCity, TripStop } from '@/lib/types';
 
@@ -57,12 +58,12 @@ export function TripCitiesBar({
     }
   }
 
-  async function save() {
+  async function save(force = false) {
     if (!token) return;
     setBusy(true);
     setError(null);
     try {
-      await api(`/travel-spaces/${space.id}/cities`, {
+      await api(`/travel-spaces/${space.id}/cities${force ? '?force=true' : ''}`, {
         token,
         method: 'PUT',
         body: {
@@ -78,6 +79,13 @@ export function TripCitiesBar({
       setOpen(false);
       onSaved();
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'needs_confirmation') {
+        setBusy(false);
+        const ok = await confirmAction('Change the dates?', `${err.message}`, 'Yes, change them');
+        if (ok) await save(true);
+        return;
+      }
+      // booking_conflict: a confirmed booking sits on those nights, so the message says to delete it first.
       setError(err instanceof ApiError ? err.message : 'Could not save the cities.');
     } finally {
       setBusy(false);

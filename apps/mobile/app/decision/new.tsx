@@ -7,10 +7,10 @@ import { DateRangeField, nightsBetween } from '@/components/DateRangeField';
 import { PressableScale } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { DECISION_KINDS } from '@/components/discover/sheets';
-import { Button, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
+import { Button, Chip, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import type { Slot, TravelSpace } from '@/lib/types';
+import type { Slot, TravelSpace, TripCity } from '@/lib/types';
 
 /**
  * Make a decision: pick its type and name the question. The trip dates must be set first, and every
@@ -31,6 +31,9 @@ export default function NewDecisionScreen() {
   const [day, setDay] = useState<Date | null>(null);
   const [endDay, setEndDay] = useState<Date | null>(null);
   const [time, setTime] = useState('');
+  const [city, setCity] = useState<string | null>(null);
+  const [toCity, setToCity] = useState('');
+  const [cities, setCities] = useState<TripCity[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<Slot | null>(null);
@@ -52,6 +55,8 @@ export default function NewDecisionScreen() {
         setDay(dateFromIso(s.day));
         setEndDay(dateFromIso(s.end_day));
         setTime(s.time ?? '');
+        setCity(s.city ?? null);
+        setToCity(s.to_city ?? '');
       })
       .catch(() => live && setLoadError('Could not load this decision.'));
     return () => {
@@ -70,15 +75,35 @@ export default function NewDecisionScreen() {
     };
   }, [space, token]);
 
+  useEffect(() => {
+    if (!space) return;
+    let live = true;
+    api<TripCity[]>(`/travel-spaces/${space}/cities`, { token })
+      .then((c) => live && setCities(c))
+      .catch(() => live && setCities([]));
+    return () => {
+      live = false;
+    };
+  }, [space, token]);
+
+  // Every city needs its nights (or dates) before anything can be decided.
+  const cityNames = Array.from(new Set((cities ?? []).map((c) => c.name)));
+  const undecided = (cities ?? []).filter((c) => c.source === 'manual' && !c.nights && !(c.arrive_on && c.leave_on));
+  const needsCity = kind !== 'transport';
+
   function pickKind(next: typeof kind) {
     setKind(next);
     setEndDay(null);
     setTime('');
+    setCity(null);
+    setToCity('');
     setError(null);
   }
 
   async function create() {
     if (!title.trim()) return setError('Give the decision a title, like "Where do we stay?"');
+    if (needsCity && !city) return setError(`Pick the city this ${info.label.toLowerCase().replace(/s$/, '')} is in.`);
+    if (kind === 'transport' && (!city?.trim() || !toCity.trim())) return setError('Say where the flight leaves from and where it lands.');
     if (kind === 'stay') {
       if (!day || !endDay) return setError('Pick the check-in and check-out days.');
     } else if (!day) {
@@ -93,6 +118,8 @@ export default function NewDecisionScreen() {
         day: day ? isoDate(day) : null,
         end_day: kind === 'stay' && endDay ? isoDate(endDay) : null,
         time: timed ? time : null,
+        city: city?.trim() || null,
+        to_city: kind === 'transport' ? toCity.trim() || null : null,
       };
       if (editId) {
         await api<Slot>(`/slots/${editId}`, { method: 'PATCH', token, body: fields });
@@ -138,6 +165,20 @@ export default function NewDecisionScreen() {
     );
   }
 
+  if (cities !== null && (cityNames.length === 0 || undecided.length > 0)) {
+    return (
+      <Screen>
+        <Title>Make a decision</Title>
+        <Muted>
+          {cityNames.length === 0
+            ? 'Add the cities you are visiting first, with the nights in each. Decisions come after the dates, the days and the cities are set.'
+            : `Set the nights for ${undecided.map((c) => c.name).join(', ')} first. Decisions come after the dates, the days and the cities are set.`}
+        </Muted>
+        <Button label="Set cities" onPress={() => router.replace(`/spaces/${space}` as never)} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <Title>{editId ? 'Edit decision' : 'Make a decision'}</Title>
@@ -152,6 +193,23 @@ export default function NewDecisionScreen() {
       </View>
       <Text style={styles.label}>Title</Text>
       <TextInput value={title} onChangeText={setTitle} placeholder={info.ask} placeholderTextColor={theme.muted} style={styles.input} />
+      {needsCity ? (
+        <>
+          <Text style={styles.label}>City</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {cityNames.map((n) => (
+              <Chip key={n} label={n} selected={city === n} onPress={() => setCity(n)} />
+            ))}
+          </View>
+        </>
+      ) : (
+        <>
+          <Text style={styles.label}>From</Text>
+          <TextInput value={city ?? ''} onChangeText={setCity} placeholder="Leaving from, e.g. London" placeholderTextColor={theme.muted} style={styles.input} />
+          <Text style={styles.label}>To</Text>
+          <TextInput value={toCity} onChangeText={setToCity} placeholder="Landing in, e.g. Lisbon" placeholderTextColor={theme.muted} style={styles.input} />
+        </>
+      )}
       {kind === 'stay' ? (
         <>
           <DateRangeField

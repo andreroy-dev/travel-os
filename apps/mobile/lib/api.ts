@@ -26,10 +26,13 @@ export function apiUrl(path: string): string {
 
 export class ApiError extends Error {
   status: number;
+  /** A machine-readable reason some endpoints send, like "needs_confirmation". */
+  code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -75,7 +78,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = readableError(payload, response.status);
-    throw new ApiError(response.status, detail);
+    throw new ApiError(response.status, detail, typeof payload?.code === 'string' ? payload.code : undefined);
   }
   return payload as T;
 }
@@ -101,7 +104,7 @@ export async function uploadDocument(
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = payload && typeof payload.detail === 'string' ? payload.detail : `Could not import that file (error ${response.status}).`;
-    throw new ApiError(response.status, detail);
+    throw new ApiError(response.status, detail, typeof payload?.code === 'string' ? payload.code : undefined);
   }
   return payload;
 }

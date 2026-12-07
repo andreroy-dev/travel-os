@@ -103,11 +103,11 @@ Trips ("travel spaces"), stays, journeys, destinations, saved places. Source: `r
 | GET | `/api/v1/travel-spaces/{space_id}/date-suggestion` | The trip's dates widened to cover its live bookings, only when a booking falls outside them (never shrinks). | Trip owner | none | `{suggestion: {start_date, end_date, bookings} or null, current}` |
 | GET | `/api/v1/travel-spaces/{space_id}/coverage` | Night-by-night stay coverage. | Trip viewer | none | `StayCoverageOut`: `nights[]` (each with `city`), `gaps[]`, `moves[]` (each with `from_city`, `to_city`; only between two different known cities, booked or planned), `total_nights, covered_nights` |
 | GET | `/api/v1/travel-spaces/{space_id}/cities` | The cities the trip visits, in order (booked ones rebuilt from bookings). | Trip viewer | none | `TripCityOut[]`: `id, name, country_code, arrive_on, leave_on, nights, source (booking or manual), position, booking_ids` |
-| PUT | `/api/v1/travel-spaces/{space_id}/cities` | Replace the planned cities, in order (booked ones untouched). | Trip editor | `TripCityPlanIn`: `{cities: [{name, country_code?, nights?, arrive_on?, leave_on?}]}` | `TripCityOut[]` |
+| PUT | `/api/v1/travel-spaces/{space_id}/cities` | Replace the planned cities, in order (booked ones untouched). Query `force` (default false). 409 `booking_conflict` if a confirmed booking would be in the wrong city; 409 `needs_confirmation` if only unbooked decisions are affected (repeat with `force=true`). | Trip editor | `TripCityPlanIn`: `{cities: [{name, country_code?, nights?, arrive_on?, leave_on?}]}` | `TripCityOut[]` |
 | GET | `/api/v1/travel-spaces/{space_id}/days` | Each day of the trip with its city. | Trip viewer | none | `TripDaysOut`: `days[]` (`date, city, country_code, source, from_city, departure, next_city, next_on`), `stops[]` (`name, country_code, source, city_id, arrive_on, leave_on, nights`; on a trip with no dates `days` is empty and stops come back in order with null dates and `nights` only if planned), `conflicts[]` (`planned_city, booked_city, start, end, nights, booking_ids`: booked stays in another city than the plan, only when every planned city has nights; hidden on nights where bookings clash), `clashes[]` (`cities, travellers, start, end, nights, booking_ids, bookings[{id, provider, city}]`: one person has stays in two towns on the same night), `people_gaps[]` (`kind` stay or travel, `category, city, start, end, nights, missing[{user_id, name}], covered[{user_id, name}], bookings, key`: group trips only, a stay or a flight/train/bus/ferry arrival covers some members and not others; ones dismissed as `people` are left out) |
 | POST | `/api/v1/travel-spaces/{space_id}/cities/follow-booking` | The booking is right: change the plan so those nights are in the booked city. | Trip editor | `TripConflictIn`: `{start, end}` (end = the morning after the last night) | `TripDaysOut`; 409 if no conflict on those nights, 422 if end is before start |
 | POST | `/api/v1/travel-spaces/{space_id}/cities` | Add a planned city. | Trip editor | `{name, country_code?, nights?, arrive_on?, leave_on?}` | `TripCityOut[]` (201); 409 if already on the trip |
-| PATCH | `/api/v1/travel-spaces/{space_id}/cities/{city_id}` | Edit a planned city. | Trip editor | `TripCityPatch` (same fields, optional) | `TripCityOut`; 404 if missing, 409 for a booked city |
+| PATCH | `/api/v1/travel-spaces/{space_id}/cities/{city_id}` | Edit a planned city (same `force` rules as PUT). | Trip editor | `TripCityPatch` (same fields, optional) | `TripCityOut`; 404 if missing, 409 for a booked city |
 | DELETE | `/api/v1/travel-spaces/{space_id}/cities/{city_id}` | Remove a planned city. | Trip editor | none | 204; 404 if missing, 409 for a booked city |
 | GET | `/api/v1/travel-spaces/{space_id}/summary` | Trip summary. | Trip viewer | none | JSON object |
 | GET | `/api/v1/travel-spaces/{space_id}/stay-search` | Provider search links for a gap's dates (no listings or prices). | Trip viewer | query `start, end (after start), city? (max 160)` | `{city, links, disclosure}`; 422 if no city can be found |
@@ -407,7 +407,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-08 against commit 63ac60d (plus uncommitted changes).*
+*Last reviewed: 2026-12-08 against commit f889ce4 (plus uncommitted changes).*
 
 ## Booking return loop
 
@@ -419,3 +419,5 @@ Source: `routes/return_loop.py`. See [Booking return loop](features/booking-retu
 | POST | `/api/v1/slots/{slot_id}/options/{option_id}/not-booked` | Stop asking "Did you book?" for this option. | Trip member | none | `{ok}` |
 | GET | `/api/v1/return-loop` | Confirmations that match a decision option, and links followed without a confirmation. | Signed-in user | none | `{matches[], prompts[]}` |
 | POST | `/api/v1/slots/{slot_id}/confirm-booking` | Link the booking, mark the decision Booked, add the expense. | Editor or owner | `{booking_id, option_id?}` | `SlotOut` |
+
+**Decision cities (2026-12-08):** slot create, patch and out carry `city` and `to_city`. For stay, activity and restaurant `city` must match a trip city (422 otherwise); for a flight both are free text. A stay overlapping a confirmed accommodation booking returns 409. Errors may carry a `code` next to `detail`.

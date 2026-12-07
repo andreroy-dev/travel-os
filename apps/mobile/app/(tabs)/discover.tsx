@@ -45,7 +45,7 @@ import {
 import { useOnline } from '@/lib/online';
 import { useSession } from '@/lib/session';
 import { bookableDates, tripTargets, type SearchTarget } from '@/lib/tripTargets';
-import type { StayCoverage, TravelSpace, TripDays, TripStop } from '@/lib/types';
+import type { StayCoverage, TravelSpace, TripCity, TripDays, TripStop } from '@/lib/types';
 
 type SavedListing = { id: string; name: string; url: string; category: string; travel_space_id: string | null; notes: string | null; city?: string | null };
 type GapRow = { space: string; spaceId: string; start: string; end: string; nights: number };
@@ -79,7 +79,7 @@ export default function DiscoverScreen() {
   const [party, setParty] = useState<Party>(DEFAULT_PARTY);
   // null follows the next trip; '' searches anywhere (typed places only).
   const [tripId, setTripId] = useCurrentTrip();
-  const [cityKey, setCityKey] = useState('all');
+  const [cityKey, setCityKey] = useState('');
   const [stopsFor, setStopsFor] = useState<{ key: string; stops: TripStop[] }>({ key: '', stops: [] });
   // How results are shown. Sorting and filtering run on the phone.
   const [sort, setSort] = useState<SortKey>('best');
@@ -141,7 +141,7 @@ export default function DiscoverScreen() {
   useEffect(() => {
     const id = trip?.id ?? '';
     if (lastTrip.current !== undefined && lastTrip.current !== id) {
-      setCityKey('all');
+      setCityKey('');
       if (!keepDates.current) setParty((p) => ({ ...p, start: null, end: null }));
     }
     keepDates.current = false;
@@ -153,10 +153,20 @@ export default function DiscoverScreen() {
     if (tripTravellers) setParty((p) => (p.guests === tripTravellers ? p : { ...p, guests: tripTravellers }));
   }, [trip?.id, tripTravellers]);
   useEffect(() => {
-    if (!token || !trip?.id || !trip.start_date || !trip.end_date) return;
+    if (!token || !trip?.id) return;
     let live = true;
-    api<TripDays>(`/travel-spaces/${trip.id}/days`, { token })
-      .then((plan) => live && setStopsFor({ key: tripKey, stops: plan.stops ?? [] }))
+    // The day plan needs trip dates; the saved cities do not, so a trip with cities but no dates yet still lists them.
+    const fromCities = () =>
+      api<TripCity[]>(`/travel-spaces/${trip.id}/cities`, { token }).then((all) => {
+        const seen = new Set<string>();
+        return all
+          .filter((c) => !seen.has(c.name.toLowerCase()) && seen.add(c.name.toLowerCase()))
+          .map<TripStop>((c) => ({ name: c.name, country_code: c.country_code, source: c.source, city_id: c.id, arrive_on: c.arrive_on, leave_on: c.leave_on, nights: c.nights ?? null }));
+      });
+    const load = trip.start_date && trip.end_date ? api<TripDays>(`/travel-spaces/${trip.id}/days`, { token }).then((plan) => plan.stops ?? []) : Promise.resolve<TripStop[]>([]);
+    load
+      .then((found) => (found.length ? found : fromCities()))
+      .then((found) => live && setStopsFor({ key: tripKey, stops: found }))
       .catch(() => {});
     return () => {
       live = false;
@@ -167,7 +177,9 @@ export default function DiscoverScreen() {
   const stops = stopsFor.key === tripKey ? stopsFor.stops : [];
   const tripGaps = trip ? gaps.filter((gap) => gap.spaceId === trip.id) : [];
   const cities = trip ? tripTargets(trip, stops, tripGaps, today) : [];
-  const picked = cityKey === 'all' ? cities.slice(0, 4) : cities.filter((city) => city.key === cityKey);
+  // Opening a trip starts on its first city; "All cities" is a choice, not the default.
+  const activeKey = cityKey === 'all' ? 'all' : cities.some((city) => city.key === cityKey) ? cityKey : (cities[0]?.key ?? 'all');
+  const picked = activeKey === 'all' ? cities.slice(0, 4) : cities.filter((city) => city.key === activeKey);
   const typed = query.trim();
   const tripDates = picked[0]?.start ? { start: picked[0].start, end: picked[0].end } : trip ? bookableDates(trip.start_date, trip.end_date, today) : null;
   // Dates picked in the dates sheet replace the trip's for every city searched.
@@ -376,7 +388,7 @@ export default function DiscoverScreen() {
   const title = place ? `${info.label} in ${typed || targets[0]?.label}` : 'Discover';
   // Saved links belong to a trip and a city: Goa's stays never show while Nuremberg is picked.
   // Links saved before cities were kept show for their whole trip.
-  const savedCities = new Set((typed ? [typed] : cityKey === 'all' ? cities.map((c) => c.place) : picked.map((c) => c.place)).map((c) => c.toLowerCase()));
+  const savedCities = new Set((typed ? [typed] : activeKey === 'all' ? cities.map((c) => c.place) : picked.map((c) => c.place)).map((c) => c.toLowerCase()));
   const visibleSaved = saved.filter((s) => {
     if ((s.travel_space_id ?? null) !== (trip?.id ?? null)) return false;
     if (s.city && savedCities.size && !savedCities.has(s.city.toLowerCase())) return false;
@@ -453,12 +465,12 @@ export default function DiscoverScreen() {
               ]}
               onChange={setTripId}
             />
-            {cities.length > 1 && !typed ? (
+            {cities.length > 0 && !typed ? (
               <Dropdown
                 variant="link"
                 muted
                 label="City"
-                value={cities.some((city) => city.key === cityKey) ? cityKey : 'all'}
+                value={activeKey}
                 options={[
                   { value: 'all', label: 'All cities', meta: `${cities.length} on this trip` },
                   ...cities.map((city) => ({ value: city.key, label: city.label, meta: city.start && city.end ? `${prettyDay(city.start)} → ${prettyDay(city.end)}` : null })),

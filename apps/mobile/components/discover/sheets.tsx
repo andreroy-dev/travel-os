@@ -23,7 +23,7 @@ import {
   sortsFor,
 } from '@/lib/discover';
 import { select } from '@/lib/haptics';
-import type { Slot, TravelSpace } from '@/lib/types';
+import type { Slot, TravelSpace, TripCity } from '@/lib/types';
 
 /** Who is travelling and when. Dates left empty follow the trip. */
 export type Party = {
@@ -311,7 +311,9 @@ export function SuggestSheet({
   kind,
   spaces,
   defaultSpaceId,
+  locked = false,
   loadDecisions,
+  loadCities,
   onClose,
   onSend,
 }: {
@@ -321,9 +323,12 @@ export function SuggestSheet({
   kind: 'stay' | 'transport' | 'activity' | 'restaurant';
   spaces: TravelSpace[];
   defaultSpaceId: string | null;
+  /** True when Discover is searching one trip: no trip picker, the sheet just names it. */
+  locked?: boolean;
   loadDecisions: (spaceId: string) => Promise<Slot[]>;
+  loadCities: (spaceId: string) => Promise<TripCity[]>;
   onClose: () => void;
-  onSend: (choice: { space: TravelSpace; slotId: string | null; newTitle: string | null; note: string }) => Promise<void>;
+  onSend: (choice: { space: TravelSpace; slotId: string | null; newTitle: string | null; city: string | null; note: string }) => Promise<void>;
 }) {
   useScheme();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -332,6 +337,8 @@ export function SuggestSheet({
   // 'new' for a new decision, else a slot id; null until the sheet picks the first open one.
   const [pick, setPick] = useState<string | null>(null);
   const [title, setTitle] = useState('');
+  const [cityNames, setCityNames] = useState<string[]>([]);
+  const [city, setCity] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -342,6 +349,7 @@ export function SuggestSheet({
       setChosen(null);
       setPick(null);
       setTitle('');
+      setCity(null);
       setNote('');
       setError(null);
       setDecisions(null);
@@ -361,6 +369,16 @@ export function SuggestSheet({
       live = false;
     };
   }, [visible, spaceId, kind, loadDecisions]);
+  useEffect(() => {
+    if (!visible || !spaceId) return;
+    let live = true;
+    loadCities(spaceId)
+      .then((all) => live && setCityNames(Array.from(new Set(all.map((c) => c.name)))))
+      .catch(() => live && setCityNames([]));
+    return () => {
+      live = false;
+    };
+  }, [visible, spaceId, loadCities]);
   const existing = decisions ?? [];
   const selected = pick ?? (existing[0]?.id ?? 'new');
   async function send() {
@@ -369,10 +387,15 @@ export function SuggestSheet({
       setError('Give the new decision a title, like "Where to stay in Ubud?"');
       return;
     }
+    const needsCity = selected === 'new' && kind !== 'transport';
+    if (needsCity && !city) {
+      setError(cityNames.length ? `Pick the city this ${kindInfo.label.toLowerCase().replace(/s$/, '')} is in.` : 'Add the trip’s cities first (Cities on the trip page), then make the decision.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await onSend({ space, slotId: selected === 'new' ? null : selected, newTitle: selected === 'new' ? title.trim() : null, note: note.trim() });
+      await onSend({ space, slotId: selected === 'new' ? null : selected, newTitle: selected === 'new' ? title.trim() : null, city: needsCity ? city : null, note: note.trim() });
     } catch (err) {
       setError(err instanceof ApiError ? (err.status === 403 ? 'You are a viewer on this trip, so you cannot suggest. Ask an organiser for contributor access.' : err.message) : 'Could not send that to the trip.');
     } finally {
@@ -403,13 +426,19 @@ export function SuggestSheet({
           </View>
         </View>
       ) : null}
-      <Text style={styles.group}>Travel Space</Text>
-      {spaces.length === 0 ? <Muted>Create a trip first.</Muted> : null}
-      <View style={styles.wrap}>
-        {spaces.map((s) => (
-          <Chip key={s.id} label={s.title} selected={s.id === spaceId} onPress={() => setChosen(s.id)} />
-        ))}
-      </View>
+      {locked && space ? (
+        <Text style={styles.radioTitle}>Trip: {space.title}</Text>
+      ) : (
+        <>
+          <Text style={styles.group}>Travel Space</Text>
+          {spaces.length === 0 ? <Muted>Create a trip first.</Muted> : null}
+          <View style={styles.wrap}>
+            {spaces.map((s) => (
+              <Chip key={s.id} label={s.title} selected={s.id === spaceId} onPress={() => setChosen(s.id)} />
+            ))}
+          </View>
+        </>
+      )}
       {space ? (
         <>
           <Text style={styles.group}>Add to a decision</Text>
@@ -433,6 +462,17 @@ export function SuggestSheet({
               maxLength={160}
               style={styles.titleInput}
             />
+          ) : null}
+          {selected === 'new' && kind !== 'transport' ? (
+            <>
+              <Text style={styles.group}>City</Text>
+              {cityNames.length === 0 ? <Muted>This trip has no cities yet. Add them on the trip page first.</Muted> : null}
+              <View style={styles.wrap}>
+                {cityNames.map((n) => (
+                  <Chip key={n} label={n} selected={city === n} onPress={() => setCity(n)} />
+                ))}
+              </View>
+            </>
           ) : null}
         </>
       ) : null}

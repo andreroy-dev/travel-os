@@ -805,6 +805,9 @@ class Slot(Base):
     # A stay's check-out day, and an activity or meal's start time ("HH:MM"). Both go on the itinerary.
     end_day: Mapped[date | None] = mapped_column(Date)
     time: Mapped[str | None] = mapped_column(String(5))
+    # The trip city it happens in (a flight: where it leaves from, with `to_city` where it lands).
+    city: Mapped[str | None] = mapped_column(String(120))
+    to_city: Mapped[str | None] = mapped_column(String(120))
     deadline: Mapped[date | None] = mapped_column(Date)
     status: Mapped[SlotStatus] = mapped_column(enum_column(SlotStatus), default=SlotStatus.open)
     decided_option_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)

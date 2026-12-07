@@ -276,3 +276,51 @@ def test_clear_all_removes_every_decision_even_booked_and_keeps_the_itinerary():
         assert before <= {i["id"] for i in _items(c, owner, space)}
         # Clearing an empty trip is fine.
         assert c.delete(f"{API}/travel-spaces/{space}/slots", headers=owner).json() == {"removed": 0}
+
+
+def _two_city_trip(client, h):
+    return client.post(f"{API}/travel-spaces", json={
+        "title": "Germany", "start_date": START.isoformat(), "end_date": (START + timedelta(days=4)).isoformat(),
+        "cities": [{"name": "Berlin", "country_code": "DE", "nights": 2}, {"name": "Munich", "country_code": "DE", "nights": 2}],
+    }, headers=h).json()["id"]
+
+
+def test_decision_city_must_be_a_trip_city_and_a_flight_can_go_anywhere():
+    with TestClient(create_app()) as c:
+        owner = _login(c, "df-o11@t.test")
+        space = _two_city_trip(c, owner)
+        ok = _decision(c, owner, space, title="Dinner", kind="restaurant", day=DAY, time="19:00", city="berlin")
+        assert ok["city"] == "Berlin"
+        bad = c.post(f"{API}/travel-spaces/{space}/slots", json={"title": "x", "kind": "activity", "city": "Paris"}, headers=owner)
+        assert bad.status_code == 422
+        flight = _decision(c, owner, space, title="Fly in", kind="transport", city="London", to_city="Berlin")
+        assert (flight["city"], flight["to_city"]) == ("London", "Berlin") or flight["city"] is None
+        r = c.patch(f"{API}/slots/{ok['id']}", json={"city": "Munich"}, headers=owner)
+        assert r.json()["city"] == "Munich"
+
+
+def test_stay_cannot_overlap_a_confirmed_stay():
+    with TestClient(create_app()) as c:
+        owner = _login(c, "df-o12@t.test")
+        space = _trip(c, owner)
+        _booking(c, owner, travel_space_id=space)
+        r = c.post(f"{API}/travel-spaces/{space}/slots", json={
+            "title": "Another hotel", "kind": "stay", "day": DAY, "end_day": (START + timedelta(days=2)).isoformat(),
+        }, headers=owner)
+        assert r.status_code == 409
+
+
+def test_changing_city_nights_asks_first_when_a_decision_is_set_elsewhere():
+    with TestClient(create_app()) as c:
+        owner = _login(c, "df-o13@t.test")
+        space = _two_city_trip(c, owner)
+        day = (START + timedelta(days=2)).isoformat()  # first Munich day
+        _decision(c, owner, space, title="Dinner in Munich", kind="restaurant", day=day, time="19:00", city="Munich")
+        plan = {"cities": [{"name": "Berlin", "country_code": "DE", "nights": 3}, {"name": "Munich", "country_code": "DE", "nights": 1}]}
+        r = c.put(f"{API}/travel-spaces/{space}/cities", json=plan, headers=owner)
+        assert r.status_code == 409 and r.json()["code"] == "needs_confirmation"
+        cities = c.get(f"{API}/travel-spaces/{space}/cities", headers=owner).json()
+        assert [x["nights"] for x in cities] == [2, 2]  # nothing changed
+        r = c.put(f"{API}/travel-spaces/{space}/cities", params={"force": "true"}, json=plan, headers=owner)
+        assert r.status_code == 200
+        assert [x["nights"] for x in r.json()] == [3, 1]

@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -19,6 +19,9 @@ from app.models.entities import (
     Location,
     PromptDismissal,
     SavedPlace,
+    Slot,
+    SlotKind,
+    SlotStatus,
     Stay,
     TravelSpace,
     TravelSpaceStatus,
@@ -61,6 +64,7 @@ from app.services.stay_coverage import compute_coverage
 from app.services.trip_cities import (
     NoConflict,
     day_plan,
+    find_conflicts,
     follow_booking,
     night_cities,
     norm,
@@ -236,13 +240,63 @@ def list_cities(space_id: UUID, user: CurrentUser, session: DbSession) -> list[T
     return [TripCityOut.model_validate(c) for c in cities]
 
 
+def _plan_snapshot(session, space: TravelSpace) -> tuple[set, dict]:
+    """What the current city plan disagrees with: booked-stay clashes, and decisions set in another city."""
+    cities = sync_trip_cities(session, space)
+    span = (space.start_date, space.end_date) if space.start_date and space.end_date else None
+    clashes = {(c["start"], c["booked_city"], c["planned_city"]) for c in find_conflicts(*span, cities)} if span else set()
+    nights = night_cities(session, space)
+    off: dict = {}
+    for slot in session.scalars(select(Slot).where(Slot.travel_space_id == space.id)):
+        if slot.kind == SlotKind.transport or not slot.city or not slot.day or slot.status == SlotStatus.declined:
+            continue
+        where = nights.get(slot.day) or nights.get(slot.day - timedelta(days=1))
+        if where and norm(where) != norm(slot.city):
+            off[slot.id] = slot
+    return clashes, off
+
+
+def _guard_plan_change(session, space: TravelSpace, before: tuple[set, dict], force: bool) -> None:
+    """Refuse a city change that breaks a confirmed booking; ask first when it only moves open decisions."""
+    clashes, off = _plan_snapshot(session, space)
+    if clashes - before[0]:
+        raise AppError(
+            409,
+            "A confirmed booking is in the days you are changing. Delete that booking first, then change the cities.",
+            code="booking_conflict",
+        )
+    new = [s for sid, s in off.items() if sid not in before[1]]
+    booked = [s.title for s in new if s.status == SlotStatus.booked]
+    if booked:
+        raise AppError(
+            409,
+            f"{', '.join(booked)} is already booked in a different city. Delete that booking first, then change the cities.",
+            code="booking_conflict",
+        )
+    if new and not force:
+        names = ", ".join(s.title for s in new)
+        raise AppError(
+            409,
+            f"These decisions are set in a different city on the new days: {names}. Do you want to change the dates anyway?",
+            code="needs_confirmation",
+        )
+
+
 @router.put("/travel-spaces/{space_id}/cities", response_model=list[TripCityOut])
-def replace_cities(space_id: UUID, payload: TripCityPlanIn, user: CurrentUser, session: DbSession) -> list[TripCityOut]:
-    """Save the traveller's whole city plan (name, country, nights, in order). Booked cities stay."""
+def replace_cities(
+    space_id: UUID, payload: TripCityPlanIn, user: CurrentUser, session: DbSession, force: bool = False
+) -> list[TripCityOut]:
+    """Save the traveller's whole city plan (name, country, nights, in order). Booked cities stay.
+
+    A change that breaks a confirmed booking is refused (409, code booking_conflict). One that only
+    disagrees with open or confirmed-but-unbooked decisions needs `force=true` (409, needs_confirmation).
+    """
     space = owned(session, TravelSpace, space_id, user.id)
     for city in payload.cities:
         ensure_date_order(city.arrive_on, city.leave_on)
+    before = _plan_snapshot(session, space)
     cities = replace_plan(session, space, [c.model_dump() for c in payload.cities])
+    _guard_plan_change(session, space, before, force)
     session.commit()
     return [TripCityOut.model_validate(c) for c in cities]
 
@@ -307,10 +361,11 @@ def _owned_city(session, space: TravelSpace, city_id: UUID) -> TripCity:
 
 @router.patch("/travel-spaces/{space_id}/cities/{city_id}", response_model=list[TripCityOut])
 def update_city(
-    space_id: UUID, city_id: UUID, payload: TripCityPatch, user: CurrentUser, session: DbSession
+    space_id: UUID, city_id: UUID, payload: TripCityPatch, user: CurrentUser, session: DbSession, force: bool = False
 ) -> list[TripCityOut]:
     space = owned(session, TravelSpace, space_id, user.id)
     city = _owned_city(session, space, city_id)
+    before = _plan_snapshot(session, space)
     sent = payload.model_fields_set
     if "name" in sent and payload.name:
         city.name = payload.name.strip()
@@ -320,6 +375,7 @@ def update_city(
     ensure_date_order(city.arrive_on, city.leave_on)
     session.flush()
     cities = sync_trip_cities(session, space)
+    _guard_plan_change(session, space, before, force)
     session.commit()
     return [TripCityOut.model_validate(c) for c in cities]
 
