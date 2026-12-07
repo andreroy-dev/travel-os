@@ -40,6 +40,15 @@ def test_search_returns_ranked_listings_and_caches():
     assert fake.calls == 2
 
 
+def test_new_currency_is_a_new_search():
+    reg = ProviderRegistry()
+    fake = Fake(items=[L("A", "100")])
+    reg.register(fake)
+    reg.search(ListingQuery(category="stay", query="Rome", preferences={"currency": "USD"}))
+    reg.search(ListingQuery(category="stay", query="Rome", preferences={"currency": "INR"}))
+    assert fake.calls == 2  # a currency change in Settings never serves the old currency's rates
+
+
 def test_rating_damped_by_review_count():
     few, many = L("few", "100", 10.0, 1), L("many", "100", 9.0, 800)
     assert rank([few, many])[0].name == "many"

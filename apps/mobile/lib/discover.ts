@@ -316,7 +316,7 @@ export type StayDetail = {
   unavailable: string[];
 };
 
-/** The /stays query string for a listing, from the search it came from. */
+/** The /stays query string for a listing: dates and party from the search it came from. */
 export function stayQuery(query: Record<string, unknown> | null | undefined): string {
   const q = query ?? {};
   const params = new URLSearchParams();
@@ -326,8 +326,7 @@ export function stayQuery(query: Record<string, unknown> | null | undefined): st
   }
   params.set('guests', String(Number(q.guests) || 1));
   params.set('rooms', String(Number(q.rooms) || 1));
-  const currency = (q.preferences as { currency?: string } | undefined)?.currency;
-  if (currency) params.set('currency', currency);
+  // No currency: the server uses the account's current one, so a change in Settings shows at once.
   return params.toString();
 }
 

@@ -67,6 +67,8 @@ export default function DiscoverScreen() {
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
   const [origin, setOrigin] = useState<string | null>(null);
   const [country, setCountry] = useState<string | null>(null);
+  // The account's home currency; undefined until Settings are read, so the first search is already in it.
+  const [homeCurrency, setHomeCurrency] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // What is searched.
@@ -102,12 +104,13 @@ export default function DiscoverScreen() {
       ]);
       setSpaces(all.filter((space) => space.status !== 'archived'));
       setSaved(listings);
-      api<{ nearest_airport: string | null; home_country: string | null }>('/preferences', { token })
+      api<{ nearest_airport: string | null; home_country: string | null; home_currency: string | null }>('/preferences', { token })
         .then((p) => {
           setOrigin(p.nearest_airport);
           setCountry(p.home_country);
+          setHomeCurrency(p.home_currency ?? '');
         })
-        .catch(() => {});
+        .catch(() => setHomeCurrency((c) => c ?? ''));
       const dated = all.filter((space) => space.start_date && space.end_date && space.status !== 'archived');
       const coverage = await Promise.all(dated.map((space) => api<StayCoverage>(`/travel-spaces/${space.id}/coverage`, { token }).catch(() => null)));
       const rows: GapRow[] = [];
@@ -157,8 +160,8 @@ export default function DiscoverScreen() {
   const info = tabOf(tab);
   const flight = tab === 'flight';
   const liveFlights = !flight || party.cabin === 'economy';
-  const searchable = targets.length > 0 && (!flight || !!origin) && (tab !== 'ground' || !!from.trim() || !!country);
-  const searchKey = `${tab}|${targetsKey}|${party.guests}|${party.rooms}|${party.tripType}|${origin}|${country}|${from}|${retry}`;
+  const searchable = homeCurrency !== undefined && targets.length > 0 && (!flight || !!origin) && (tab !== 'ground' || !!from.trim() || !!country);
+  const searchKey = `${tab}|${targetsKey}|${party.guests}|${party.rooms}|${party.tripType}|${origin}|${country}|${from}|${homeCurrency}|${retry}`;
 
   useEffect(() => {
     if (!token || !searchable) return;
@@ -168,6 +171,7 @@ export default function DiscoverScreen() {
         const kind = info.kind;
         const q = kind === 'stay' || kind === 'flight' || kind === 'ground' ? target.place : info.term ? `${info.term} in ${target.label}` : target.label;
         const qs = new URLSearchParams({ q, category: kind, guests: String(party.guests), rooms: String(party.rooms) });
+        if (homeCurrency) qs.set('currency', homeCurrency);
         if (kind === 'ground') {
           if (from.trim()) qs.set('origin', from.trim());
           if (country) qs.set('country', country);
@@ -251,7 +255,7 @@ export default function DiscoverScreen() {
   const place = targets.map((t) => t.label).join(', ');
   const openNights = gaps.reduce((total, gap) => total + gap.nights, 0);
   const firstDates = targets[0];
-  const currency = all.find((l) => l.price_currency)?.price_currency ?? 'USD';
+  const currency = all.find((l) => l.price_currency)?.price_currency ?? (homeCurrency || 'USD');
   const mappable = shown.filter((l) => l.latitude != null && l.longitude != null);
 
   const { open: openSuggest, sheet: suggestSheet } = useSuggest({ token, defaultSpaceId: trip?.id ?? null, onDone: setNotice });

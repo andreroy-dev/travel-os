@@ -86,6 +86,7 @@ class ListingQuery:
         return (
             self.category, self.query.strip().lower(), self.country, self.latitude, self.longitude,
             self.guests, self.rooms, self.origin, self.destination, self.start_date, self.end_date,
+            str(self.preferences.get("currency") or "").upper(),  # live rates are fetched in this currency
         )
 
 
