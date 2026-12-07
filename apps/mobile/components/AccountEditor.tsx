@@ -75,7 +75,7 @@ export function AccountEditor({
       <Field label="Username" value={username} onChangeText={setUsername} placeholder="e.g. ana.travels" />
       {check ? (
         <Text style={[styles.hint, !check.available && styles.bad]}>
-          {check.available ? `@${check.username} is free` : check.reason}
+          {check.available ? `Congratulations, @${check.username} is available` : check.reason}
         </Text>
       ) : (
         <Muted>Letters, numbers, dots and underscores. Friends can find you by it.</Muted>

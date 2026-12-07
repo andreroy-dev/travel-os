@@ -1,6 +1,8 @@
 # Settings and calendar export
 > Units, look, language, currency and time zone in one place, plus a calendar file for any trip.
 
+> **2026-12-08:** the 'More settings' screen is removed. Profile now has separate rows: Theme (`/appearance`), Units (`/units`, kilometres or miles), Export calendar (`/export-calendar`), Home currency (`/currency`, explicit Save button, see currency-and-fx), Language, time zone and details (`/details`), Connections (`/connections`). Reminders and Haptics are small switches under Settings. 'Prices from' and the place-card lab were dropped from the UI.
+
 ## What it does (for users)
 - **More settings** (Profile): language, home currency, time zone, distance in kilometres or miles, an Appearance switch (System, Light or Dark, applied at once on iPhone and Android, with a link to the preview screen; see [Dark mode and appearance](dark-mode-and-appearance.md)), and whether prices come from your home country or the destination.
 - **Haptics** (Profile, Haptics and motion): a switch that turns the app's small taps off on this phone only (stored on the device, not on the server).
@@ -22,4 +24,4 @@ Known gaps: the language setting is stored but app text is English only; not yet
 ## Tests
 `apps/api/tests/test_settings_notifications.py` (units, appearance, profile progress, ICS export).
 
-Last reviewed: 2026-12-06 against commit 451fdbd
+Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)

@@ -2,6 +2,8 @@
 
 > Pick a short handle so friends can find and add you.
 
+> **2026-12-08:** the profile shows a 'Change username' button that opens the username page. The availability check reads 'Congratulations, @name is available'; Cancel and Save appear only on that page, and Save returns to the profile.
+
 ## What it does (for users)
 - You can set a username in Profile. The field checks as you type and offers a free suggestion based on your name.
 - Rules: 3 to 30 characters; letters, numbers, dots and underscores; it must start with a letter; no doubled dots and no dot at the end.
@@ -41,11 +43,11 @@ n/a
 ## Related
 [Sign-in and account](sign-in-and-account.md), [Invites](invites.md), [Trip members and roles](trip-members-and-roles.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*
 
 ## Who can find you (J2)
 - `users.username_visibility`: everyone (default), invited (only people who share a trip with you) or nobody. Set from the **Username** screen (Profile) with `PATCH /users/me {username_visibility}`.
 - `GET /users/find?username=` returns 404 for nobody, for invited when you share no trip, for yourself and for unknown names. Invite links already sent keep working.
 - Screen: `app/username.tsx` (reuses the live availability check). Tests: `test_settings_notifications.py`.
 
-Last reviewed: 2026-12-04, uncommitted (on top of 9d6c77c)
+Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)

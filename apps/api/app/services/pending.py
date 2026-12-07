@@ -45,6 +45,41 @@ def _span(booking: Booking) -> tuple[date, date]:
     return start, end
 
 
+def party_size(booking: Booking) -> int | None:
+    """How many people the booking says it is for, or None when it doesn't say."""
+    if booking.traveller_ids:  # the owner's own choice wins over what an email said
+        return len(booking.traveller_ids)
+    details = booking.details or {}
+    for key in ("party_size", "passengers", "guests", "participants"):
+        value = details.get(key)
+        if isinstance(value, bool) or value in (None, "", []):
+            continue
+        if isinstance(value, int):
+            return max(1, value)
+        if isinstance(value, list):
+            return len(value)
+        text = str(value).strip()
+        if text.isdigit():
+            return max(1, int(text))
+        names = [n for n in text.replace(" and ", ",").replace("&", ",").split(",") if n.strip()]
+        if names:
+            return len(names)
+    return len(booking.seats) if booking.seats else None
+
+
+def coverage(session: Session, booking: Booking, space: TravelSpace | None) -> dict:
+    """Party size against the trip's headcount: does another booking need to be made?"""
+    from app.services.slots import member_ids
+
+    size = party_size(booking)
+    trip = len(member_ids(session, space)) if space is not None else None
+    return {
+        "party_size": size,
+        "trip_size": trip,
+        "needs_more_bookings": bool(size is not None and trip is not None and size < trip),
+    }
+
+
 def review_questions(booking: Booking, today: date) -> list[str]:
     """Plain questions about a synced booking whose details look off."""
     questions: list[str] = []

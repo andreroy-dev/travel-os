@@ -30,7 +30,7 @@
   - Saved places and destinations have their own routes (see Map and Discover).
 
 ## Screens and components
-- `apps/mobile/app/(tabs)/trips.tsx`: list of trips with a filter, an archived view with restore, "Join a trip with an invite link" and Connect Gmail.
+- `apps/mobile/app/(tabs)/trips.tsx`: the **Travel Spaces** page (tab title too): list of trips with a filter, an archived view with restore and Connect Gmail. The plus button turns (rotates) and opens two options below it: "Join a Trip with an Invite Link" (opens `/join`) and "Create a New Trip" (opens `/new-space`). The old join row and its "Hide these" row are gone.
 - `apps/mobile/app/new-space.tsx`: the name-first create form ("Just me" / "With others" toggle at creation only, one Trip dates calendar (first tap the start, second tap the end) with "Not decided yet", month pills when there is no start date). It shows Gmail-based trip suggestions on create, and is reused in edit mode (PATCH).
 - `apps/mobile/app/merge-space.tsx`: pick a trip to bring into the current one (archived trips included).
 - `apps/mobile/app/spaces/[id].tsx` and `apps/mobile/components/SpaceHub.tsx`: the hub. Tiles are Expenses, Trip expenses, People, Decisions, Activity, Map, Packing, Documents, Memories and Local life / Visa and costs. The last uses "Local life" for long_stay, relocation, open_ended trips or any trip longer than 21 days. An archived trip shows "Hidden from your trips. Everything inside it is kept."
@@ -100,4 +100,4 @@ n/a. No environment variables are specific to this feature.
 
 **2026-12-08:** `TravelSpaceOut.travellers` reports how many people are going (members including the owner, plus unused personal invites).
 
-*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*
+*Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*

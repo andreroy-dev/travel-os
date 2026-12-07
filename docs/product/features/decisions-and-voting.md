@@ -1,7 +1,9 @@
 # Decisions and Voting
 > A decision is a question for the group (where to stay, how to get there, what to do, where to eat). Options are added from Discover, the group votes, the owner confirms, anyone attaches the booking and splits the cost.
 
-*Last reviewed: 2026-12-08, working tree on top of f889ce4.*
+> **2026-12-08:** in the make-a-decision form, once a city is chosen only the days the group is in that city (per the itinerary's city nights) can be picked; other days are greyed. To change them, edit the nights on the trip's Cities.
+
+*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*
 
 ## What it does (for users)
 - **Four types (2026-12-08):** Stays, Flights, Activities, Restaurants. A decision has a type and a title, like "Where do we stay?".
@@ -93,7 +95,7 @@ All paths are prefixed with `/api/v1`.
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-07 against commit 4bb5827.*
+*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*
 
 | POST | `/slots/{id}/confirm-booking` | Attach a booking; `split`, `split_with` create the shared expense | Any non-viewer member |
 | PATCH | `/slots/{id}` | Edit title, day, end day, time | Owner or creator |

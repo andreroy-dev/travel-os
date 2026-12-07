@@ -2,6 +2,8 @@
 
 > Tell the app how you like to travel once, and it uses that for suggestions, the home screen and time zones.
 
+> **Removed 2026-12-08.** The welcome carousel, the dream first run, Building your trip, the guided tour, the passport prompt and the Home getting-started checklist are gone from the app (routes `onboarding` and `tour` deleted). After sign-in a person goes straight to Home. The profile screen no longer has a 'Your travel profile' card. The API endpoints (`/onboarding/preview`, preference fields) are kept for when the questions return, planned as part of the 'Language, time zone and details' page (`/details`). Home airport is set on that page. The description below is historical.
+
 ## What it does (for users)
 - **Welcome (before sign-in, first launch only):** 3 short animated screens: a looping preview of the product, the group-decision idea, and "Let's start with a dream". Seen once, stored on the phone (`welcomeSeen`).
 - **Dream first run (5 questions, after sign-in):** dream destination ("If you had a chance to travel to anywhere in the world, where would it be?", searchable list), home country, city and airport (the currency follows the home country), who is coming (with group size), interests (up to 5) and style (Lean, Comfortable, Treat myself). Each answer saves at once and shows a short reaction line. Passport and residence are no longer asked up front; they are asked when needed (Home checklist, `/onboarding?part=passport`).
@@ -74,4 +76,4 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 
 **2026-12-08:** fixed: a partial preferences save no longer resets `home_currency` to USD (the upper-casing was marking the field as sent). The just-in-time passport card now re-checks on focus and disappears once the passport is saved.
 
-*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*
+*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*

@@ -1,6 +1,8 @@
 # Tools
 > A packing list, a trip budget, who owes what, clocks and a currency converter, all in one screen per trip.
 
+> **2026-12-08:** Tools is split into three profile rows: Packing, Clocks and Converter (`/tools?part=packing|clocks|converter`). The trip budget and the Shares card are no longer here; the trip budget is set and shown only in Expenses (`Set trip budget` button on the trip scope).
+
 ## What it does (for users)
 - **Packing** and **Documents to bring**: two tick lists per trip. Tap an item to mark it packed; add items with a name and a type.
 - **Trip budget**: save one amount and currency for a trip. The screen compares it to what the trip has cost so far (logged expenses plus prepaid bookings, converted to your home currency) and shows what is left and a per-day figure.
@@ -63,4 +65,4 @@ None specific. The converter uses the FX table (see [Currency and FX](currency-a
 ## Related
 [Currency and FX](currency-and-fx.md), [Living abroad](living-abroad.md), [Shared expense ledger](shared-expense-ledger.md), [Trip members and roles](trip-members-and-roles.md), [Time zones](time-zones.md), [Travel spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*

@@ -184,3 +184,42 @@ def test_space_can_be_created_with_only_a_name_or_an_approximate_month():
             headers=h,
         )
         assert dated.json()["approx_month"] is None
+
+
+def test_pending_booking_records_party_size_and_whether_more_bookings_are_needed():
+    from tests.test_trip_members import _setup
+
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "pend-party")
+        owner = h["owner"]
+        everyone = {str(_user_id(emails[r])) for r in ("owner", "editor", "contrib", "viewer")}
+        made = client.post(
+            "/api/v1/bookings",
+            json={"category": "flight", "provider": "Air One", "starts_at": "2099-03-12T08:00:00Z",
+                  "details": {"passengers": ["A", "B"]}},
+            headers=owner,
+        )
+        bid = made.json()["id"]
+        row = next(r for r in client.get("/api/v1/bookings/pending", headers=owner).json() if r["id"] == bid)
+        assert row["party_size"] == 2
+        # a second booking: filed for everyone, so nothing more is needed
+        other = client.post(
+            "/api/v1/bookings",
+            json={"category": "accommodation", "provider": "Hotel", "starts_at": "2099-03-12T14:00:00Z"},
+            headers=owner,
+        ).json()["id"]
+        filed = client.post(
+            f"/api/v1/bookings/{other}/add-to-itinerary",
+            json={"travel_space_id": sid, "for_everyone": True},
+            headers=owner,
+        ).json()
+        assert filed["trip_size"] == 4 and filed["party_size"] == 4 and filed["needs_more_bookings"] is False
+        assert set(client.get(f"/api/v1/bookings/{other}", headers=owner).json()["traveller_ids"]) == everyone
+        # filed for two of four people: another booking is needed
+        some = [str(_user_id(emails[r])) for r in ("owner", "editor")]
+        filed = client.post(
+            f"/api/v1/bookings/{bid}/add-to-itinerary",
+            json={"travel_space_id": sid, "traveller_ids": some},
+            headers=owner,
+        ).json()
+        assert filed["party_size"] == 2 and filed["needs_more_bookings"] is True

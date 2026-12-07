@@ -2,6 +2,8 @@
 
 > Amounts keep their own currency. A converted total is shown only as an extra, from published rates.
 
+> **2026-12-08:** Home currency has its own page (`/currency`). Picking a currency only changes a draft; the stored value changes only when **Save** is pressed (`PUT /preferences` with `home_currency` alone). Cause of the INR-back-to-USD reset: the old onboarding home-country step overwrote the currency with the country's default; onboarding is removed, and nothing else sends `home_currency` unless the person saves it. A test (`test_partial_saves_keep_the_chosen_currency`) covers that other saves leave it untouched.
+
 ## What it does
 - Expenses, ledger entries and living costs are stored in the currency entered. Totals add amounts per currency and never silently convert (see [Shared expense ledger](shared-expense-ledger.md)).
 - The Tools screen can convert an amount, and living totals can show a total in the traveller's home currency.
@@ -21,4 +23,4 @@
 ## Related
 [Tools](tools.md), [Living abroad](living-abroad.md), [Personal expenses](personal-expenses.md), [Shared expense ledger](shared-expense-ledger.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*

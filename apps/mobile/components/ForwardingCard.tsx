@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 
@@ -25,6 +26,12 @@ export function ForwardingCard({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showHow, setShowHow] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await Clipboard.setStringAsync(forwarding.address ?? '');
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
   const address = forwarding.address;
   if (!forwarding.available || !address) return null;
 
@@ -75,13 +82,18 @@ export function ForwardingCard({
   return (
     <Card>
       <Text style={styles.title}>Forward confirmations</Text>
-      <Text style={styles.address} selectable>
-        {address}
-      </Text>
+      <View style={styles.addressRow}>
+        <Text style={[styles.address, { flex: 1 }]} selectable>
+          {address}
+        </Text>
+        <Pressable onPress={copy} accessibilityRole="button" accessibilityLabel="Copy forwarding address" hitSlop={8} style={styles.copy}>
+          <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
+        </Pressable>
+      </View>
       <Muted>Forward booking emails here from an inbox you own. They are read the same way as Gmail.</Muted>
       <View style={styles.row}>
         <View style={styles.grow}>
-          <Button label="Copy or share" tone="quiet" onPress={() => Share.share({ message: address })} />
+          <Button label="Share" tone="quiet" onPress={() => Share.share({ message: address })} />
         </View>
         <View style={styles.grow}>
           <Button label="New address" tone="quiet" busy={busy === 'rotate'} onPress={rotate} />
@@ -145,6 +157,9 @@ export function ForwardingCard({
 
 const styles = createStyles(() => ({
   title: { color: theme.ink, fontWeight: '700', fontSize: 16 },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  copy: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: theme.card },
+  copyText: { color: theme.moss, fontWeight: '700' },
   address: { color: theme.moss, fontWeight: '700', fontSize: 16 },
   row: { flexDirection: 'row', gap: 8 },
   grow: { flex: 1 },

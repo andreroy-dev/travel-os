@@ -82,8 +82,25 @@ export default function ExpensesScreen() {
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [tripBudget, setTripBudget] = useState<{ amount: string | null; currency: string | null }>({ amount: null, currency: null });
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [budgetAmount, setBudgetAmount] = useState('');
+  const [budgetCurrency, setBudgetCurrency] = useState('EUR');
   const [balances, setBalances] = useState<LedgerBalance[]>([]);
   const [booked, setBooked] = useState<{ currency: string; amount: string; count: number }[]>([]);
+
+  async function saveBudget() {
+    if (!token || !spaceId) return;
+    setBusy(true);
+    try {
+      await api('/trip-budgets', { method: 'PUT', token, body: { travel_space_id: spaceId, amount: budgetAmount, currency: budgetCurrency } });
+      setBudgetOpen(false);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save the budget.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -256,6 +273,17 @@ export default function ExpensesScreen() {
           </Text>
         ))}
       </Pressable>
+      {scope === 'trip' ? (
+        <Button
+          label={tripBudget.amount ? 'Change trip budget' : 'Set trip budget'}
+          tone="quiet"
+          onPress={() => {
+            setBudgetAmount(tripBudget.amount ?? '');
+            setBudgetCurrency(tripBudget.currency ?? home?.code ?? 'EUR');
+            setBudgetOpen(true);
+          }}
+        />
+      ) : null}
       {scope === 'trip' && trip?.is_group ? (
         <View style={styles.card}>
           <Text style={styles.section}>Group balance</Text>
@@ -370,6 +398,11 @@ export default function ExpensesScreen() {
         )}
         {quote?.total ? <Muted>{quote.note}</Muted> : null}
         {quote?.rate_date ? <Muted>Rate date {quote.rate_date}{quote.stale ? ' · last saved table, the refresh did not succeed' : ''}</Muted> : null}
+      </Sheet>
+      <Sheet visible={budgetOpen} title="Trip budget" onClose={() => setBudgetOpen(false)}>
+        <Field label="Amount" value={budgetAmount} onChangeText={setBudgetAmount} placeholder="0.00" keyboardType="decimal-pad" />
+        <CurrencyPicker value={budgetCurrency} onChange={setBudgetCurrency} />
+        <Button label="Save budget" onPress={saveBudget} busy={busy} />
       </Sheet>
       <Sheet visible={adding} title="Add expense" onClose={() => setAdding(false)}>
         {receiptNote ? <Muted>{receiptNote}</Muted> : null}

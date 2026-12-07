@@ -867,10 +867,17 @@ class PendingBookingOut(BookingOut):
     suggested_space_id: UUID | None = None
     suggested_space_title: str | None = None
     questions: list[str] = []
+    # how many people it says it is for, the trip's headcount, and whether another booking is needed
+    party_size: int | None = None
+    trip_size: int | None = None
+    needs_more_bookings: bool = False
 
 
 class AddToItineraryIn(BaseModel):
     travel_space_id: UUID | None = None
+    # who the booking is for; for_everyone attaches every member of the trip it is filed on
+    traveller_ids: list[UUID] | None = None
+    for_everyone: bool = False
 
 
 class FiledBookingOut(BaseModel):
@@ -878,6 +885,9 @@ class FiledBookingOut(BaseModel):
     travel_space_id: UUID
     travel_space_title: str
     created_space: bool
+    party_size: int | None = None
+    trip_size: int | None = None
+    needs_more_bookings: bool = False
 
 
 class TripSuggestionOut(BaseModel):

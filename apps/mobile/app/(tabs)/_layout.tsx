@@ -73,7 +73,7 @@ export default function TabLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="trips" options={{ title: 'Trips', tabBarIcon: icon('briefcase.fill') }} />
+      <Tabs.Screen name="trips" options={{ title: 'Travel Spaces', tabBarIcon: icon('briefcase.fill') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person.fill') }} />
     </Tabs>
   );

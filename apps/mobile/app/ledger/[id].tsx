@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { ExpenseSheet, type ExpenseBody, type ExpenseDraft } from '@/components/ExpenseSheet';
@@ -101,6 +101,20 @@ export default function MoneyScreen() {
     null,
   );
 
+  // A split tied to a booking is only between the people that booking is for.
+  const [bookingPeople, setBookingPeople] = useState<{ booking: string; ids: string[] | null } | null>(null);
+  const linkedBooking = editing?.booking_id ?? draft?.booking_id ?? null;
+  useEffect(() => {
+    if (!token || !linkedBooking) return;
+    let live = true;
+    api<{ traveller_ids?: string[] | null }>(`/bookings/${linkedBooking}`, { token })
+      .then((b) => live && setBookingPeople({ booking: linkedBooking, ids: b.traveller_ids?.length ? b.traveller_ids : null }))
+      .catch(() => live && setBookingPeople({ booking: linkedBooking, ids: null }));
+    return () => {
+      live = false;
+    };
+  }, [token, linkedBooking]);
+
   const base = `/travel-spaces/${id}`;
   const me = ledger?.members.find((m) => m.is_you);
   const myRole = members.find((m) => m.is_you)?.role;
@@ -154,6 +168,35 @@ export default function MoneyScreen() {
   }
 
   async function submitExpense(body: ExpenseBody) {
+    if (body.kind === 'personal' && !editing) {
+      if (!token) return false;
+      setBusy(true);
+      setError(null);
+      try {
+        await api('/living/expenses', {
+          method: 'POST',
+          token,
+          body: {
+            travel_space_id: id,
+            name: body.name,
+            amount: body.amount,
+            currency: body.currency,
+            category: body.category,
+            spent_on: body.spent_on,
+            split_with: [],
+          },
+        });
+        success();
+        showToast(`Added ${body.name} to your expenses`);
+        return true;
+      } catch (e) {
+        errorHaptic();
+        setError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    }
     if (editing) {
       const res = await call('PATCH', `/ledger/expenses/${editing.id}`, body);
       if (res && res !== 'queued') {
@@ -225,11 +268,20 @@ export default function MoneyScreen() {
     setSheetOpen(true);
   }
 
-  // The people you settle with, across every currency.
-  const debts = useMemo(
-    () => (ledger?.balances ?? []).flatMap((b) => b.people.map((person) => ({ currency: b.currency, person }))),
-    [ledger],
-  );
+  // One tile per person, however many currencies they owe you (or you owe them) in.
+  const debts = useMemo(() => {
+    const byPerson = new Map<string, { user_id: string; name: string; lines: { currency: string; person: LedgerPerson }[] }>();
+    for (const b of ledger?.balances ?? []) {
+      for (const person of b.people) {
+        const entry = byPerson.get(person.user_id) ?? { user_id: person.user_id, name: person.name, lines: [] };
+        entry.lines.push({ currency: b.currency, person });
+        byPerson.set(person.user_id, entry);
+      }
+    }
+    return [...byPerson.values()];
+  }, [ledger]);
+  const [payee, setPayee] = useState<string | null>(null);
+  const payeeDebt = debts.find((d) => d.user_id === payee) ?? null;
 
   const shown = useMemo(() => {
     if (!ledger) return [];
@@ -309,32 +361,26 @@ export default function MoneyScreen() {
 
               {debts.length > 0 ? (
                 <RowGroup title="Settle up">
-                  {debts.map(({ currency, person }) => {
-                    const amount = Number(person.amount);
-                    const owe = amount < 0;
+                  {debts.map((debt) => {
+                    const owes = debt.lines.every((l) => Number(l.person.amount) > 0);
+                    const iOwe = debt.lines.every((l) => Number(l.person.amount) < 0);
                     return (
                       <ListRow
-                        key={`${currency}:${person.user_id}`}
-                        leading={<Avatar name={person.name} size={36} />}
-                        title={person.name}
-                        subtitle={owe ? 'You owe them' : 'Owes you'}
-                        accessibilityLabel={`${person.name} ${owe ? 'you owe' : 'owes you'} ${formatMoney(amount, currency)}. Record a settlement`}
+                        key={debt.user_id}
+                        leading={<Avatar name={debt.name} size={36} />}
+                        title={debt.name}
+                        subtitle={owes ? 'Owes you' : iOwe ? 'You owe them' : 'Owes you and you owe them'}
+                        accessibilityLabel={`${debt.name}: ${debt.lines.map((l) => formatMoney(Number(l.person.amount), l.currency)).join(', ')}. Open`}
                         onPress={() => {
                           setError(null);
-                          setSettleAmount(Math.abs(amount).toFixed(2));
-                          setSettle({ currency, person });
+                          setPayee(debt.user_id);
                         }}
-                        chevron={false}
+                        chevron
                         trailing={
                           <View style={styles.debtRight}>
-                            <Money amount={amount} currency={currency} size="headline" tone="auto" />
-                            <Button
-                              label="Mark paid"
-                              size="sm"
-                              variant="secondary"
-                              accessibilityLabel={`Mark ${formatMoney(amount, currency)} with ${person.name} as paid`}
-                              onPress={() => void recordPayment(currency, person, Math.abs(amount))}
-                            />
+                            {debt.lines.map((l) => (
+                              <Money key={l.currency} amount={Number(l.person.amount)} currency={l.currency} size="subhead" tone="auto" />
+                            ))}
                           </View>
                         }
                       />
@@ -482,7 +528,11 @@ export default function MoneyScreen() {
             setSheetOpen(false);
             setEditing(null);
           }}
-          members={ledger.members}
+          members={
+            linkedBooking && bookingPeople?.booking === linkedBooking && bookingPeople.ids
+              ? ledger.members.filter((m) => bookingPeople.ids!.includes(m.user_id))
+              : ledger.members
+          }
           editing={editing}
           draft={draft}
           defaultCurrency={defaultCurrency}
@@ -527,6 +577,46 @@ export default function MoneyScreen() {
               <Button label="Delete expense" icon="trash" variant="danger" onPress={() => void deleteExpense(detail)} />
             ) : null}
           </>
+        ) : null}
+      </Sheet>
+
+      <Sheet visible={!!payeeDebt} title={payeeDebt?.name ?? 'Settle up'} size="medium" error={error} onClose={() => setPayee(null)}>
+        {payeeDebt ? (
+          <RowGroup>
+            {payeeDebt.lines.map(({ currency, person }) => {
+              const amount = Number(person.amount);
+              return (
+                <ListRow
+                  key={currency}
+                  title={formatMoney(Math.abs(amount), currency)}
+                  subtitle={amount < 0 ? `You owe ${person.name}` : `${person.name} owes you`}
+                  chevron={false}
+                  trailing={
+                    <View style={styles.debtRight}>
+                      <Button
+                        label="Mark paid"
+                        size="sm"
+                        variant="secondary"
+                        busy={busy}
+                        accessibilityLabel={`Mark ${formatMoney(amount, currency)} with ${person.name} as paid`}
+                        onPress={() => void recordPayment(currency, person, Math.abs(amount))}
+                      />
+                      <Button
+                        label="Part payment"
+                        size="sm"
+                        variant="quiet"
+                        onPress={() => {
+                          setSettleAmount(Math.abs(amount).toFixed(2));
+                          setPayee(null);
+                          setSettle({ currency, person });
+                        }}
+                      />
+                    </View>
+                  }
+                />
+              );
+            })}
+          </RowGroup>
         ) : null}
       </Sheet>
 

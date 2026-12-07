@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from tests.test_trip_members import TestClient, _setup, create_app, _uid  # noqa: F401
+from tests.test_trip_members import TestClient, _booking, _setup, create_app, _uid  # noqa: F401
 
 
 def _url(sid, tail=""):
@@ -226,3 +226,40 @@ def test_trip_categories_are_accepted():
         h, _emails, sid = _setup(client, "led-cat")
         for category in ("eating_out", "accommodation", "activities", "flights", "local_transport", "shopping", "fees"):
             assert _expense(client, h["owner"], sid, category=category).status_code == 201
+
+
+def test_a_booking_is_split_once_and_only_by_its_owner():
+    with TestClient(create_app()) as client:
+        h, _, sid = _setup(client, "led-split")
+        bid = _booking(client, h["owner"], sid).json()["id"]
+        state = lambda who: client.get(_url(sid, f"/bookings/{bid}"), headers=h[who]).json()  # noqa: E731
+        assert state("owner")["split"] is False and state("owner")["can_split"] is True
+        assert state("editor")["can_split"] is False
+        # an editor cannot split someone else's booking
+        assert _expense(client, h["editor"], sid, booking_id=bid).status_code == 403
+        assert _expense(client, h["owner"], sid, booking_id=bid).status_code == 201
+        assert state("owner")["split"] is True and state("owner")["can_split"] is False
+        # a second split, even by the owner, is refused
+        assert _expense(client, h["owner"], sid, booking_id=bid).status_code == 409
+
+
+def test_a_booking_for_some_people_is_split_only_between_them():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led-subset")
+        owner, editor, contrib = (str(_uid(emails[r])) for r in ("owner", "editor", "contrib"))
+        resp = client.post(
+            "/api/v1/bookings",
+            json={"travel_space_id": sid, "category": "accommodation", "provider": "Hotel", "traveller_ids": [owner, editor]},
+            headers=h["owner"],
+        )
+        assert resp.status_code == 201, resp.text
+        bid = resp.json()["id"]
+        state = client.get(_url(sid, f"/bookings/{bid}"), headers=h["owner"]).json()
+        assert set(state["member_ids"]) == {owner, editor}
+        # someone the booking is not for cannot be in the split
+        assert _expense(client, h["owner"], sid, booking_id=bid, split_member_ids=[owner, contrib]).status_code == 422
+        # no explicit list: the split defaults to the booking's travellers only
+        view = _expense(client, h["owner"], sid, booking_id=bid)
+        assert view.status_code == 201
+        split = client.get(_url(sid, ""), headers=h["owner"]).json()["expenses"][0]["splits"]
+        assert {s["user_id"] for s in split} == {owner, editor}

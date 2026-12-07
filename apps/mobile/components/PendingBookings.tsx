@@ -27,12 +27,12 @@ export function PendingBookings({ token, onChanged }: { token: string | null; on
 
   useFocusEffect(useCallback(() => void load(), [load]));
 
-  async function run(key: string, path: string) {
+  async function run(key: string, path: string, body: object = {}) {
     if (!token) return;
     setBusy(key);
     setError(null);
     try {
-      await api(path, { method: 'POST', token, body: path.endsWith('/dismiss-pending') ? undefined : {} });
+      await api(path, { method: 'POST', token, body: path.endsWith('/dismiss-pending') ? undefined : body });
       await load();
       onChanged?.();
     } catch {
@@ -66,6 +66,26 @@ export function PendingBookings({ token, onChanged }: { token: string | null; on
                 {question}
               </Text>
             ))}
+            {row.party_size && row.trip_size ? (
+              <Text style={styles.meta}>
+                {row.party_size >= row.trip_size
+                  ? `For all ${row.trip_size} people on the trip`
+                  : `For ${row.party_size} of ${row.trip_size} people on the trip. Another booking is needed for the rest.`}
+              </Text>
+            ) : null}
+            {row.suggested_space_id && (row.trip_size ?? 0) > 1 ? (
+              <Button
+                label="Add for everyone on the trip"
+                tone="quiet"
+                busy={busy === `e${row.id}`}
+                onPress={() =>
+                  void run(`e${row.id}`, `/bookings/${row.id}/add-to-itinerary`, {
+                    travel_space_id: row.suggested_space_id,
+                    for_everyone: true,
+                  })
+                }
+              />
+            ) : null}
             <Button
               label={row.suggested_space_title ? `Add to ${row.suggested_space_title}` : 'Add to a new trip'}
               busy={busy === row.id}

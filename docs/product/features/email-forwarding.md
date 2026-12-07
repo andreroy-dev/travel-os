@@ -2,6 +2,8 @@
 
 > Forward a booking email to your personal Travel OS address and it is filed for you, no Gmail connection needed.
 
+> **2026-12-08:** the forwarding address now has a **Copy** button beside it (`expo-clipboard`) and a separate Share button. The Gmail and forwarding cards live on the Connections page (`/connections`), opened from the profile.
+
 ## What it does (for users)
 - Profile shows your own forwarding address. Forward any booking confirmation to it.
 - Mail from your own sign-in email or a linked Gmail inbox is imported straight away.
@@ -56,4 +58,4 @@ Under `/api/v1`, in `routes/forwarding.py` and `routes/inbox.py`.
 ## Related
 [Gmail inbox sync](gmail-inbox-sync.md), [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Notifications and push](notifications-and-push.md), [Pending bookings](pending-bookings.md)
 
-*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the inbound Email Worker and the Travel booking types).*
+*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*

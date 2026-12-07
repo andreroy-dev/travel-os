@@ -234,6 +234,38 @@ def _split(payload: LedgerExpenseIn, names: dict[UUID, str]) -> list[tuple[UUID,
     return list(zip(ids, weighted_split(payload.amount, [values[m] for m in ids]), strict=True))
 
 
+def _booking_split(session, space_id: UUID, booking_id: UUID) -> bool:
+    """True once a trip expense is already linked to this booking."""
+    return session.scalar(
+        select(Expense.id).where(
+            Expense.travel_space_id == space_id, Expense.booking_id == booking_id, Expense.ledger_amount.is_not(None)
+        ).limit(1)
+    ) is not None
+
+
+def _booking_names(booking: Booking, names: dict[UUID, str]) -> dict[UUID, str]:
+    """Who a booking's cost can be split between: the people it is for (everyone if none were picked)."""
+    if not booking.traveller_ids:
+        return names
+    return {u: n for u, n in names.items() if u in booking.travellers}
+
+
+@router.get("/travel-spaces/{space_id}/ledger/bookings/{booking_id}")
+def booking_split_state(space_id: UUID, booking_id: UUID, user: CurrentUser, session: DbSession) -> dict:
+    """Whether a booking is already split, and whether you may split it (only the person who added it, once)."""
+    space = require_space(session, space_id, user.id, Role.viewer)
+    booking = session.get(Booking, booking_id)
+    if booking is None or booking.travel_space_id != space.id:
+        raise AppError(404, "Not found.")
+    done = _booking_split(session, space.id, booking.id)
+    names = _booking_names(booking, _member_names(session, space))
+    return {
+        "split": done,
+        "can_split": booking.user_id == user.id and not done,
+        "member_ids": [u for u in names],
+    }
+
+
 @router.post("/travel-spaces/{space_id}/ledger/expenses", status_code=201)
 def add_expense(
     space_id: UUID, payload: LedgerExpenseIn, user: CurrentUser, session: DbSession,
@@ -249,11 +281,17 @@ def add_expense(
     payer = payload.paid_by_user_id or user.id
     if payer not in names:
         raise AppError(422, "The person who paid must be on this trip.")
-    shares = _split(payload, names)
+    split_names = names
     if payload.booking_id is not None:
         booking = session.get(Booking, payload.booking_id)
         if booking is None or booking.travel_space_id != space.id:
             raise AppError(422, "That booking is not on this trip.")
+        if booking.user_id != user.id:
+            raise AppError(403, "Only the person who added this booking can split it.")
+        if _booking_split(session, space.id, booking.id):
+            raise AppError(409, "This booking is already split with the group.")
+        split_names = _booking_names(booking, names)
+    shares = _split(payload, split_names)
     row = Expense(
         user_id=user.id, travel_space_id=space.id, name=payload.name.strip(), category=payload.category,
         amount=payload.amount, currency=currency, spent_on=payload.spent_on,
@@ -300,11 +338,20 @@ def edit_expense(
     payer = payload.paid_by_user_id or row.paid_by or user.id
     if payer not in names:
         raise AppError(422, "The person who paid must be on this trip.")
-    shares = _split(payload, names)
-    if payload.booking_id is not None and payload.booking_id != row.booking_id:
-        booking = session.get(Booking, payload.booking_id)
-        if booking is None or booking.travel_space_id != space.id:
+    split_names = names
+    link = payload.booking_id or row.booking_id
+    if link is not None:
+        booking = session.get(Booking, link)
+        if booking is not None and booking.travel_space_id == space.id:
+            if link != row.booking_id:
+                if booking.user_id != user.id:
+                    raise AppError(403, "Only the person who added this booking can split it.")
+                if _booking_split(session, space.id, booking.id):
+                    raise AppError(409, "This booking is already split with the group.")
+            split_names = _booking_names(booking, names)
+        elif link != row.booking_id:
             raise AppError(422, "That booking is not on this trip.")
+    shares = _split(payload, split_names)
     row.name = payload.name.strip()
     row.category = payload.category
     row.amount = payload.amount

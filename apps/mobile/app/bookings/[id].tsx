@@ -52,6 +52,8 @@ export default function BookingDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [groupTrip, setGroupTrip] = useState(false);
+  // Only the person who added a booking can split it, and only once.
+  const [canSplit, setCanSplit] = useState(false);
   const router = useRouter();
 
   async function remove() {
@@ -83,6 +85,14 @@ export default function BookingDetailScreen() {
         api<TravelSpace>(`/travel-spaces/${next.travel_space_id}`, { token })
           .then((space) => setGroupTrip(!!space.is_group))
           .catch(() => setGroupTrip(false));
+        api<{ can_split: boolean }>(`/travel-spaces/${next.travel_space_id}/ledger/bookings/${next.id}`, { token })
+          .then((state) => setCanSplit(state.can_split))
+          .catch(() =>
+            // An older API has no split-state route: fall back to the trip's own list of expenses.
+            api<{ expenses: { booking_id: string | null }[] }>(`/travel-spaces/${next.travel_space_id}/ledger`, { token })
+              .then((ledger) => setCanSplit(!ledger.expenses.some((e) => e.booking_id === next.id)))
+              .catch(() => setCanSplit(false)),
+          );
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not open this booking.');
@@ -172,7 +182,7 @@ export default function BookingDetailScreen() {
       ) : null}
       {booking ? (
         <View style={styles.actions}>
-          {groupTrip && booking.travel_space_id && booking.price_amount && booking.status !== 'cancelled' ? (
+          {groupTrip && canSplit && booking.travel_space_id && booking.price_amount && booking.status !== 'cancelled' ? (
             <Button
               label="Split this with the group"
               icon="person.2.fill"

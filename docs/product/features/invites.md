@@ -25,7 +25,7 @@
 - `apps/mobile/app/invite/[token].tsx`: preview card, "You join as a viewer; the owner can let you edit or vote once you're in.", "Join trip" or "Open trip", "Not now", and messages for 404 ("We could not find that invite.") and 410.
 - `apps/mobile/app/join.tsx`: paste a link or code (the last path segment is used) and continue to the preview.
 - `apps/mobile/lib/invite.ts`: `inviteMessage(code, name)`.
-- Trips tab: "Join a trip with an invite link" button.
+- Travel Spaces tab: plus button, then "Join a Trip with an Invite Link". The join page (`/join`) is headed "Join a Trip": "Paste the invite link someone shared with you."
 
 ## API
 All paths are prefixed with `/api/v1`.
@@ -62,4 +62,4 @@ n/a. `app.json` holds the app link schemes `vyago` and `travelos`.
 - [Notifications and push](notifications-and-push.md)
 - [Activity feed](activity-feed.md)
 
-*Last reviewed: 2026-12-06 against commit aa96e55.*
+*Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*

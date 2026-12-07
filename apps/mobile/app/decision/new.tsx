@@ -10,7 +10,7 @@ import { DECISION_KINDS } from '@/components/discover/sheets';
 import { Button, Chip, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import type { Slot, TravelSpace, TripCity } from '@/lib/types';
+import type { Slot, TravelSpace, TripCity, TripDays } from '@/lib/types';
 
 /**
  * Make a decision: pick its type and name the question. The trip dates must be set first, and every
@@ -34,6 +34,7 @@ export default function NewDecisionScreen() {
   const [city, setCity] = useState<string | null>(null);
   const [toCity, setToCity] = useState('');
   const [cities, setCities] = useState<TripCity[] | null>(null);
+  const [plan, setPlan] = useState<TripDays | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<Slot | null>(null);
@@ -86,10 +87,37 @@ export default function NewDecisionScreen() {
     };
   }, [space, token]);
 
+  useEffect(() => {
+    if (!space) return;
+    let live = true;
+    api<TripDays>(`/travel-spaces/${space}/days`, { token })
+      .then((p) => live && setPlan(p))
+      .catch(() => live && setPlan(null));
+    return () => {
+      live = false;
+    };
+  }, [space, token]);
+
+  // Once a city is chosen, only the days the travellers are there stay open: from the first arrival to the last departure.
+  const cityStops = (plan?.stops ?? []).filter((st) => city && st.name.trim().toLowerCase() === city.trim().toLowerCase() && st.arrive_on);
+  const cityFrom = needsCityDates() ? dateFromIso(cityStops.map((st) => st.arrive_on as string).sort()[0]) : null;
+  const cityTo = needsCityDates() ? dateFromIso(cityStops.map((st) => (st.leave_on ?? st.arrive_on) as string).sort().slice(-1)[0]) : null;
+  function needsCityDates() {
+    return kind !== 'transport' && !!city && cityStops.length > 0;
+  }
+  const minDay = cityFrom ?? tripStart;
+  const maxDay = cityTo ?? tripEnd;
+
   // Every city needs its nights (or dates) before anything can be decided.
   const cityNames = Array.from(new Set((cities ?? []).map((c) => c.name)));
   const undecided = (cities ?? []).filter((c) => c.source === 'manual' && !c.nights && !(c.arrive_on && c.leave_on));
   const needsCity = kind !== 'transport';
+
+  function pickCity(name: string) {
+    setCity(name);
+    setDay(null);
+    setEndDay(null);
+  }
 
   function pickKind(next: typeof kind) {
     setKind(next);
@@ -198,7 +226,7 @@ export default function NewDecisionScreen() {
           <Text style={styles.label}>City</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {cityNames.map((n) => (
-              <Chip key={n} label={n} selected={city === n} onPress={() => setCity(n)} />
+              <Chip key={n} label={n} selected={city === n} onPress={() => pickCity(n)} />
             ))}
           </View>
         </>
@@ -217,8 +245,8 @@ export default function NewDecisionScreen() {
             start={day}
             end={endDay}
             placeholder="Pick your dates"
-            minimumDate={tripStart}
-            maximumDate={tripEnd}
+            minimumDate={minDay}
+            maximumDate={maxDay}
             minNights={1}
             clearable={false}
             firstPrompt="Tap the check-in day"
@@ -228,10 +256,12 @@ export default function NewDecisionScreen() {
             }}
           />
           {day && endDay ? <Muted>{`${nightsBetween(day, endDay)} night${nightsBetween(day, endDay) === 1 ? '' : 's'}, inside the trip dates.`}</Muted> : null}
+          {cityFrom ? <Muted>{`Only the days you are in ${city} are open. To change them, edit the nights on the trip's Cities.`}</Muted> : null}
         </>
       ) : (
-        <DateField label="Day" value={day} onChange={setDay} placeholder="Pick a day" minimumDate={tripStart} maximumDate={tripEnd} clearable={false} />
+        <DateField label="Day" value={day} onChange={setDay} placeholder="Pick a day" minimumDate={minDay} maximumDate={maxDay} clearable={false} />
       )}
+      {kind !== 'stay' && cityFrom ? <Muted>{`Only the days you are in ${city} are open. To change them, edit the nights on the trip's Cities.`}</Muted> : null}
       {timed ? (
         <>
           <TimeField label="Time" value={time} onChange={setTime} placeholder="Pick a time" />

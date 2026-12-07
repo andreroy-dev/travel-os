@@ -3,6 +3,9 @@
 
 ## What it does (for users)
 - On a group trip, anyone with the right role can add a trip expense: what it was for, the amount, the currency, who paid and how it is split (equally, by percent, by exact amounts or by shares).
+- **One tile per person (2026-12-08):** Settle up shows one tile per person, even when they owe in two currencies (one line per currency on the tile, e.g. EUR and INR). Tapping it opens that person's amounts, each with **Mark paid** (records the full amount) and **Part payment** (amount field). Tiles only multiply with more people, never with more currencies.
+- **Personal or group expense (2026-12-08):** the New expense sheet starts with **Group expense / Personal expense**. A personal expense asks for no payer or split; it is saved as your own expense on the trip (`POST /living/expenses`) and counts in your spending, not in the group balances. A group expense splits as before. Editing and booking splits stay group expenses.
+- **A booking is split once (2026-12-08):** only the person who added a booking (flight, stay or activity) sees "Split this with the group", and only until it has been split. The API refuses a second split (409) and a split by anyone else (403).
 - Your balance card says "all settled up", "Nothing to settle yet", "You are owed X" or "You owe X", per currency.
 - Each person sees only their own position. Expenses you are not in still show, dimmed, with a note that you are not part of them.
 - "Settle up" opens an amount field filled with the full balance; change it to pay part. You then record "I paid" or "they paid me". Payments are visible only to the two people involved, and can be undone.
@@ -37,7 +40,8 @@ All paths are prefixed with `/api/v1`.
 | Method | Path | Purpose | Who may call |
 |---|---|---|---|
 | GET | `/travel-spaces/{id}/ledger` | Members, per-currency balances, expenses, your payments, timeline | Viewer and above |
-| POST | `/travel-spaces/{id}/ledger/expenses` | Add a shared expense (201) | Editor and above |
+| GET | `/travel-spaces/{id}/ledger/bookings/{booking_id}` | `{split, can_split, member_ids}` for a booking (`member_ids` = the people it can be split between) | Viewer and above |
+| POST | `/travel-spaces/{id}/ledger/expenses` | Add a shared expense (201). With `booking_id`: 403 unless you added the booking, 409 if already split | Editor and above |
 | DELETE | `/travel-spaces/{id}/ledger/expenses/{expense_id}` | Delete an expense | The adder or the owner |
 | POST | `/travel-spaces/{id}/ledger/payments` | Record a payment between two people (201) | The payer or the receiver |
 | DELETE | `/travel-spaces/{id}/ledger/payments/{payment_id}` | Undo a payment | Payer, receiver, recorder or owner |
@@ -50,7 +54,7 @@ All paths are prefixed with `/api/v1`.
 n/a. `MAX_SHARES = 30` is a constant in code.
 
 ## Tests
-- `apps/api/tests/test_ledger.py`: each person sees only their own position; cents never leak on uneven splits; balances per currency; an expense without you still shows but flagged; payments clear debt and are private to the two people; roles and strangers; only the adder or owner deletes an expense; inviting marks the trip as a group; split by percent, exact and shares; the activity feed marks expenses you are not in.
+- `apps/api/tests/test_ledger.py`: each person sees only their own position; cents never leak on uneven splits; balances per currency; an expense without you still shows but flagged; payments clear debt and are private to the two people; roles and strangers; only the adder or owner deletes an expense; inviting marks the trip as a group; a booking is split once and only by its owner; split by percent, exact and shares; the activity feed marks expenses you are not in.
 
 ## History
 - d27a666 2026-12-06 UI/UX plan build: shared expense sheet with category chips, editing (PATCH), smaller buttons; splits visible to the adder.
@@ -75,4 +79,4 @@ n/a. `MAX_SHARES = 30` is a constant in code.
 - [Travel Spaces](travel-spaces.md)
 - [Booking reviews](booking-reviews.md)
 
-*Last reviewed: 2026-12-06 against commit d27a666.*
+*Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*

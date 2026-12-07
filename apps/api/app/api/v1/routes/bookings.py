@@ -30,6 +30,7 @@ from app.services.pending import (
     clear_pending_notifications,
     dismiss,
     file_all,
+    coverage,
     file_booking,
     accept_trip,
     pending_bookings,
@@ -58,6 +59,8 @@ def list_pending(user: CurrentUser, session: DbSession, today: Today) -> list[Pe
         if space is not None:
             item.suggested_space_id = space.id
             item.suggested_space_title = space.title
+        for key, value in coverage(session, booking, space).items():
+            setattr(item, key, value)
         out.append(item)
     return out
 
@@ -127,6 +130,10 @@ def add_to_itinerary(
     )
     space, created = file_booking(session, user.id, booking, chosen)
     session.flush()
+    if payload.for_everyone:
+        booking.traveller_ids = [str(u) for u in sorted(member_ids(session, space), key=str)]
+    elif payload.traveller_ids is not None:
+        booking.traveller_ids, _ = _people(session, booking, payload.traveller_ids, None)
     record_audit(
         session, user.id, "booking", booking.id, "filed",
         travel_space_id=space.id, summary=f"Added {booking.provider} to {space.title}",
@@ -138,6 +145,7 @@ def add_to_itinerary(
         travel_space_id=space.id,
         travel_space_title=space.title,
         created_space=created,
+        **coverage(session, booking, space),
     )
 
 

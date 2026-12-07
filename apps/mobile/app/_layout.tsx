@@ -4,7 +4,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -18,8 +18,6 @@ import { api } from '@/lib/api';
 import { applyAppearance } from '@/lib/appearance';
 import { useOnline } from '@/lib/online';
 import { flushOutbox } from '@/lib/outbox';
-import { markWelcomeSeen, onboardingWasSkipped, welcomeSeen } from '@/lib/onboarding';
-import { Welcome } from '@/components/Welcome';
 import { registerForPush } from '@/lib/push';
 import { setReportingToken } from '@/lib/report';
 import { useSession, SessionProvider } from '@/lib/session';
@@ -87,10 +85,6 @@ function RootNavigator() {
   const pathname = usePathname();
   const router = useRouter();
   const online = useOnline();
-  const [welcome, setWelcome] = useState<'checking' | 'show' | 'done'>('checking');
-  useEffect(() => {
-    void welcomeSeen().then((seen) => setWelcome(seen ? 'done' : 'show'));
-  }, []);
 
   // Back online: send what was queued while the phone had no connection.
   useEffect(() => {
@@ -100,20 +94,6 @@ function RootNavigator() {
   useEffect(() => {
     setReportingToken(token);
   }, [token]);
-
-  // New accounts answer a few profile questions first (skippable per launch).
-  useEffect(() => {
-    if (!ready || !token || onboardingWasSkipped()) return;
-    let active = true;
-    api<Preferences>('/preferences', { token })
-      .then((prefs) => {
-        if (active && prefs.onboarding_complete === false) router.replace('/onboarding' as never);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [ready, token, router]);
 
   // Register this phone for push once signed in, if reminders are on.
   useEffect(() => {
@@ -138,17 +118,6 @@ function RootNavigator() {
   // Development builds can open the place card prototype without signing in.
   if (!token) {
     if (__DEV__ && pathname === '/place-card-lab') return <PlaceCardLab />;
-    if (welcome === 'checking') return <View style={{ flex: 1, backgroundColor: theme.paper }} />;
-    if (welcome === 'show') {
-      return (
-        <Welcome
-          onDone={() => {
-            markWelcomeSeen();
-            setWelcome('done');
-          }}
-        />
-      );
-    }
     return <SignInScreen />;
   }
 
@@ -169,8 +138,6 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
-        <Stack.Screen name="onboarding" options={{ title: 'About you' }} />
-        <Stack.Screen name="tour" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="notify-prime" options={{ title: '', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="new-space" options={{ title: 'New space', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="spaces/[id]" options={{ headerShown: false }} />
@@ -195,7 +162,11 @@ function RootNavigator() {
         <Stack.Screen name="premium/welcome" options={{ title: '', headerBackVisible: false }} />
         <Stack.Screen name="plan" options={{ title: 'Subscription', headerBackTitle: 'Back' }} />
         <Stack.Screen name="appearance" options={{ title: 'Appearance', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="details" options={{ title: 'Details', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="currency" options={{ title: 'Home currency', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="units" options={{ title: 'Units', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="export-calendar" options={{ title: 'Export calendar', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="connections" options={{ title: 'Connections', headerBackTitle: 'Back' }} />
         <Stack.Screen name="notification-settings" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
         <Stack.Screen name="username" options={{ title: 'Username', headerBackTitle: 'Back' }} />
         <Stack.Screen name="people/[id]" options={{ title: '', headerBackTitle: 'Back' }} />

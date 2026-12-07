@@ -529,7 +529,7 @@ export default function DiscoverScreen() {
           </PressableScale>
         ) : null}
         {flight && !origin ? (
-          <Empty icon="airplane" title="Add your home airport" body="Flights need a departure airport. Set your nearest airport in your travel profile." action="Open settings" onAction={() => router.push('/settings')} />
+          <Empty icon="airplane" title="Add your home airport" body="Flights need a departure airport. Set your home airport in your details." action="Set home airport" onAction={() => router.push('/details' as never)} />
         ) : null}
         {tab === 'ground' ? (
           <View style={styles.search}>

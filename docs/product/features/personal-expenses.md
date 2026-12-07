@@ -5,7 +5,7 @@
 - The Expenses screen switches between a Trip view and a Monthly view. A hero card shows what you have spent so far, one line per currency.
 - Tap the hero card for "Total in <your home currency>": each currency with the rate used, a note and the rate date.
 - "Booked in advance" shows what the trip's bookings already cost. "By category" breaks spending down by category, each with its icon.
-- Add an expense with what, amount, currency (defaults to your home currency), category chips (Eating out, Groceries, Stay, Activities, Flights, Getting around, Shopping, Fees, Other; from `lib/categories.ts`) and date. On a group trip the sheet has no "split with" field; a link "Paid for others too? Split it in Money" opens the trip ledger's add sheet instead. Older expenses keep their "split with" names and older categories still show with their own label.
+- Add an expense with what, amount, currency (defaults to your home currency), category chips (Eating out, Groceries, Stay, Activities, Flights, Getting around, Shopping, Fees, Other; from `lib/categories.ts`) and date. On a group trip the sheet has no "split with" field; a link "Paid for others too? Split it in Money" opens the trip ledger's add sheet instead. The Money page's own sheet also offers **Personal expense** (saved here, not split) next to **Group expense**. Older expenses keep their "split with" names and older categories still show with their own label.
 - The Monthly view shows your budget ("Budget X · Y left") and recurring costs.
 - **Budget progress (trip view):** if the trip has a budget (`GET /trip-budgets`), the hero shows a progress bar, "of <budget>", the daily average so far against the daily target, and days left (`lib/budget.ts`, computed from trip dates). Over budget turns the bar coral. Only spend in the budget's currency counts.
 - **Group balance (group trips):** a card from the shared ledger shows who owes whom and a "Record settlement" button that opens the trip ledger. It says payment happens outside the app and nothing moves money.
@@ -68,4 +68,4 @@ n/a. The rate source URL and the one-hour cache time are constants in `services/
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-06 against commit d27a666.*
+*Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*

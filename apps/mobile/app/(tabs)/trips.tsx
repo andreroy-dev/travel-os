@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Appear, PressableScale, SharedTitle, SkeletonList } from '@/components/motion';
 import { TripSuggestions } from '@/components/TripSuggestions';
@@ -44,7 +45,14 @@ export default function TripsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [hideTip, setHideTip] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const spin = useSharedValue(0);
+  const reduceMotion = useReducedMotion();
+  const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value * 135}deg` }] }));
+  function toggleMenu(next: boolean) {
+    setMenuOpen(next);
+    spin.value = reduceMotion ? (next ? 1 : 0) : withTiming(next ? 1 : 0, { duration: 220 });
+  }
   const [plan, setPlan] = useState<PlanInfo | null>(null);
   const [stats, setStats] = useState<Record<string, Stat>>({});
 
@@ -130,13 +138,41 @@ export default function TripsScreen() {
     <Screen safeTop onRefresh={load} refreshing={refreshing}>
       <View style={styles.top}>
         <View>
-          <Text style={styles.title}>Trips</Text>
+          <Text style={styles.title}>Travel Spaces</Text>
           <Muted>Trips, stays and journeys — any length</Muted>
         </View>
-        <PressableScale style={styles.add} onPress={() => router.push('/new-space')}>
-          <Text style={styles.addLabel}>+</Text>
+        <PressableScale style={styles.add} onPress={() => toggleMenu(!menuOpen)} accessibilityLabel="Add a trip">
+          <Animated.View style={spinStyle}>
+            <Text style={styles.addLabel}>+</Text>
+          </Animated.View>
         </PressableScale>
       </View>
+      {menuOpen ? (
+        <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)}>
+          <RowGroup>
+            <ListRow
+              icon="link"
+              tint="teal"
+              title="Join a Trip with an Invite Link"
+              chevron
+              onPress={() => {
+                toggleMenu(false);
+                router.push('/join' as never);
+              }}
+            />
+            <ListRow
+              icon="plus"
+              tint="sky"
+              title="Create a New Trip"
+              chevron
+              onPress={() => {
+                toggleMenu(false);
+                router.push('/new-space');
+              }}
+            />
+          </RowGroup>
+        </Animated.View>
+      ) : null}
       <TripSuggestions token={token} reloadKey={refreshing ? 1 : 0} withSync={spaces.length === 0} />
       <ChipRow>
         {filters.map((item) => (
@@ -144,13 +180,9 @@ export default function TripsScreen() {
         ))}
       </ChipRow>
       {/* One dismissible suggestion instead of a stack of buttons (UI/UX plan 5). */}
-      {!hideTip && loaded ? (
+      {loaded && gmailConnected === false ? (
         <RowGroup>
-          {gmailConnected === false ? (
-            <ListRow icon="envelope.fill" tint="sky" title="Connect Gmail" subtitle="Bookings arrive in your trips by themselves" chevron onPress={() => router.push('/gmail')} />
-          ) : null}
-          <ListRow icon="link" tint="teal" title="Join a trip with an invite link" chevron onPress={() => router.push('/join' as never)} />
-          <ListRow icon="xmark" tint="stone" title="Hide these" onPress={() => setHideTip(true)} />
+          <ListRow icon="envelope.fill" tint="sky" title="Connect Gmail" subtitle="Bookings arrive in your trips by themselves" chevron onPress={() => router.push('/gmail')} />
         </RowGroup>
       ) : null}
       {atLimit ? (

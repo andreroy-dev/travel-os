@@ -135,7 +135,7 @@ Bookings, the pending-bookings queue and trip suggestions. Source: `routes/booki
 | GET | `/api/v1/bookings/fields` | Catalogue of per-category detail fields for booking forms. | Public (no auth dependency) | none | list of `{category, label, group, fields[]}`; `group` is `travel` for flight, train, bus, ferry, cruise, transfer and car_rental, otherwise the category |
 | GET | `/api/v1/bookings/pending` | Bookings read from email that are not yet filed to a trip. | Signed-in user | none | `PendingBookingOut[]` (`BookingOut` plus `suggested_space_id, suggested_space_title, questions[]`) |
 | POST | `/api/v1/bookings/pending/add-all` | File every pending booking to a trip. | Signed-in user | none | `FiledBookingOut[]`: `booking_id, travel_space_id, travel_space_title, created_space` |
-| POST | `/api/v1/bookings/{booking_id}/add-to-itinerary` | File one pending booking to a trip (a suggested one if none is given). | Booking owner, or editor on its trip; trip editor if a trip is named | `{travel_space_id?}` | `FiledBookingOut` |
+| POST | `/api/v1/bookings/{booking_id}/add-to-itinerary` | File one pending booking to a trip (a suggested one if none is given). | Booking owner, or editor on its trip; trip editor if a trip is named | `{travel_space_id?, traveller_ids?, for_everyone?}` (`for_everyone` attaches every trip member; `traveller_ids` must be trip members) | `FiledBookingOut` (adds `party_size`, `trip_size`, `needs_more_bookings`) |
 | POST | `/api/v1/bookings/{booking_id}/dismiss-pending` | Dismiss a pending booking. | Booking owner or trip editor | none | 204 |
 | GET | `/api/v1/trips/suggestions` | Suggested new trips grouped from unfiled bookings. | Signed-in user | none | `TripSuggestionOut[]`: `booking_ids, destination, start_date, end_date, booking_count, headline, suggested_title` |
 | POST | `/api/v1/trips/suggestions/accept` | Create a trip from a suggestion and file its bookings. The app now uses the full new-trip form plus `add-to-itinerary` instead. | Signed-in user | `{booking_ids (min 1), title}` | `FiledBookingOut[]` (201) |
@@ -368,7 +368,8 @@ Shared trip ledger: who paid, splits, and payments between people. Every route r
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
 | GET | `/api/v1/travel-spaces/{space_id}/ledger` | Ledger with balances and suggested settlements. | Trip viewer | none | ledger object |
-| POST | `/api/v1/travel-spaces/{space_id}/ledger/expenses` | Add a shared expense. | Trip editor | `LedgerExpenseIn`: `name, category = other, amount (> 0), currency, spent_on, paid_by_user_id?, split_member_ids?, split_mode = "equal" (equal, percent, exact, shares), split_values?, booking_id?` | ledger object (201) |
+| GET | `/api/v1/travel-spaces/{space_id}/ledger/bookings/{booking_id}` | Whether a booking is already split, whether you may split it, and who it can be split between (its travellers; everyone if none were picked). A split linked to a booking is rejected (422) for anyone outside those people. | Trip viewer | none | `{split, can_split, member_ids}` |
+| POST | `/api/v1/travel-spaces/{space_id}/ledger/expenses` | Add a shared expense. With `booking_id`: 403 unless you added the booking, 409 if it is already split. | Trip editor | `LedgerExpenseIn`: `name, category = other, amount (> 0), currency, spent_on, paid_by_user_id?, split_member_ids?, split_mode = "equal" (equal, percent, exact, shares), split_values?, booking_id?` | ledger object (201) |
 | PATCH | `/api/v1/travel-spaces/{space_id}/ledger/expenses/{expense_id}` | Change an expense: details, payer and split are replaced. The amount stays in the currency entered. A former member already on the expense stays valid. | Trip editor; only the person who added it, or the trip owner (otherwise 403) | `LedgerExpenseIn` (as for create) | ledger object |
 | DELETE | `/api/v1/travel-spaces/{space_id}/ledger/expenses/{expense_id}` | Delete a shared expense. | Trip member; only the person who added it, or the trip owner (otherwise 403) | none | ledger object |
 | POST | `/api/v1/travel-spaces/{space_id}/ledger/payments` | Record a payment between two members. You must be the payer or receiver (403), and the two must differ and both be on the trip (422). | Trip member | `PaymentIn`: `from_user_id, to_user_id, amount (> 0), currency, paid_on?` | ledger object (201) |
@@ -407,7 +408,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-08 against commit f889ce4 (plus uncommitted changes).*
+*Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*
 
 ## Booking return loop
 

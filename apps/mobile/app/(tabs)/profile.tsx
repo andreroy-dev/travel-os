@@ -1,38 +1,28 @@
 import { type ReactNode, useCallback, useState } from 'react';
-import { Platform, Pressable, Share, Text, View } from 'react-native';
+import { Platform, Pressable, Share, Switch, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 
-import { AccountEditor } from '@/components/AccountEditor';
-import { ForwardingCard } from '@/components/ForwardingCard';
-import { CurrencyPicker, TimeZonePicker } from '@/components/Pickers';
-import { TravelProfile } from '@/components/TravelProfile';
-import { Button, Card, ErrorNote, Muted, Screen, SwitchRow, labelize, theme } from '@/components/ui';
+import { TimeZonePicker } from '@/components/Pickers';
+import { ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { useHapticsEnabled } from '@/lib/haptics';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { currencyByCode } from '@/lib/currencies';
-import { accountName, connectGmail } from '@/lib/gmail';
 import { useSession } from '@/lib/session';
-import type { Forwarding, Integration, Preferences } from '@/lib/types';
+import type { Preferences } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
 export default function ProfileScreen() {
   useScheme();
   const [haptics, setHaptics] = useHapticsEnabled();
-  const { token, user, signOut, refreshUser } = useSession();
-  const [editingAccount, setEditingAccount] = useState(false);
-  const [showDetails, setShowDetails] = useState(false);
+  const { token, user, signOut } = useSession();
   const router = useRouter();
-  const [gmail, setGmail] = useState<Integration | null>(null);
-  const [connecting, setConnecting] = useState(false);
-  const [forwarding, setForwarding] = useState<Forwarding | null>(null);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
-  const [currency, setCurrency] = useState('USD');
   const [timezone, setTimezone] = useState('UTC');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'export' | 'delete' | 'prefs' | null>(null);
-  const [editing, setEditing] = useState<'currency' | 'zone' | null>(null);
+  const [editingZone, setEditingZone] = useState(false);
 
   async function exportData() {
     if (!token) return;
@@ -80,15 +70,8 @@ export default function ProfileScreen() {
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const [integration, address, preferences] = await Promise.all([
-        api<Integration>('/integrations/gmail', { token }),
-        api<Forwarding>('/users/me/forwarding', { token }),
-        api<Preferences>('/preferences', { token }),
-      ]);
-      setGmail(integration);
-      setForwarding(address);
+      const preferences = await api<Preferences>('/preferences', { token });
       setPrefs(preferences);
-      setCurrency(preferences.home_currency);
       setTimezone(preferences.timezone);
       setError(null);
     } catch (err) {
@@ -98,9 +81,9 @@ export default function ProfileScreen() {
 
   useFocusEffect(useCallback(() => void load(), [load]));
 
-  async function toggleReminders() {
+  async function toggleReminders(on: boolean) {
     if (!token || !prefs) return;
-    const next = { ...prefs, notifications_enabled: !prefs.notifications_enabled };
+    const next = { ...prefs, notifications_enabled: on };
     setPrefs(next);
     try {
       setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body: { notifications_enabled: next.notifications_enabled } }));
@@ -114,7 +97,7 @@ export default function ProfileScreen() {
     setBusy('prefs');
     try {
       setPrefs(await api<Preferences>('/preferences', { method: 'PUT', token, body }));
-      setEditing(null);
+      setEditingZone(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save settings.');
     } finally {
@@ -129,164 +112,57 @@ export default function ProfileScreen() {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join('');
-  const money = currencyByCode(currency);
+  const money = currencyByCode(prefs?.home_currency ?? '');
 
   return (
     <Screen safeTop>
-      {/* 1. Who you are */}
-      {editingAccount && token && user ? (
-        <Card>
-          <AccountEditor
-            token={token}
-            user={user}
-            onCancel={() => setEditingAccount(false)}
-            onSaved={async () => {
-              await refreshUser();
-              setEditingAccount(false);
-            }}
-          />
-        </Card>
-      ) : (
-        <View style={styles.header}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials || '?'}</Text>
-          </View>
-          <View style={styles.grow}>
-            <Text style={styles.name} numberOfLines={1}>
-              {name}
-            </Text>
-            {user?.username ? (
-              <Text style={styles.handle}>@{user.username}</Text>
-            ) : (
-              <Pressable onPress={() => setEditingAccount(true)}>
-                <Text style={styles.pick}>Pick a username</Text>
-              </Pressable>
-            )}
-            <Muted>{user?.email}</Muted>
-          </View>
-          <Pressable onPress={() => setEditingAccount(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit account" style={styles.pencil}>
-            <SymbolView name="pencil" tintColor={theme.ink} size={18} />
-          </Pressable>
+      {/* Who you are */}
+      <View style={styles.header}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{initials || '?'}</Text>
         </View>
-      )}
+        <View style={styles.grow}>
+          <Text style={styles.name} numberOfLines={1}>
+            {name}
+          </Text>
+          {user?.username ? <Text style={styles.handle}>@{user.username}</Text> : null}
+          <Muted>{user?.email}</Muted>
+        </View>
+      </View>
+      <Pressable onPress={() => router.push('/username' as never)} accessibilityRole="button" style={styles.changeName}>
+        <Text style={styles.changeNameText}>{user?.username ? 'Change username' : 'Pick a username'}</Text>
+      </Pressable>
       <ErrorNote message={error} />
 
-      {/* 2. How you travel */}
-      {prefs ? (
-        <Card>
-          <View style={styles.cardHead}>
-            <Text style={styles.cardTitle}>Your travel profile</Text>
-            <Pressable onPress={() => router.push('/onboarding' as never)} accessibilityRole="button" hitSlop={10}>
-              <Text style={styles.edit}>Edit</Text>
-            </Pressable>
-          </View>
-          {[
-            [prefs.home_country ? `Based in ${[prefs.home_city, prefs.home_country].filter(Boolean).join(', ')}` : '', prefs.passport_nationality ? `passport ${prefs.passport_nationality}` : ''],
-            [prefs.travelling_party ? labelize(prefs.travelling_party) : '', prefs.group_size ? `${prefs.group_size} people` : ''],
-            [prefs.budget_level ? labelize(prefs.budget_level) : '', prefs.pace ? `${prefs.pace} pace` : ''],
-            [(prefs.interests ?? []).slice(0, 4).join(', '), ''],
-          ]
-            .map((parts) => parts.filter(Boolean).join(' · '))
-            .filter(Boolean)
-            .map((line) => (
-              <Text key={line} style={styles.profileLine}>
-                {line}
-              </Text>
-            ))}
-          {(() => {
-            const answers = [prefs.home_country, prefs.passport_nationality, prefs.travelling_party, prefs.trip_length, prefs.budget_level, prefs.nightly_spend, prefs.accommodation_preferences?.length, prefs.stay_priority, prefs.flight_stops, prefs.interests?.length, prefs.pace, prefs.climate, prefs.food_preferences?.length, prefs.provider_priority];
-            const total = prefs.profile_total ?? answers.length;
-            const done = prefs.profile_answered ?? answers.filter(Boolean).length;
-            return (
-              <View style={styles.chipRow}>
-                <Text style={styles.chipGood}>{`${done} of ${total} answered`}</Text>
-                {done < total ? (
-                  <Pressable
-                    onPress={() => router.push('/onboarding?part=more' as never)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Finish your profile, ${total - done} questions left`}
-                    hitSlop={8}>
-                    <Text style={styles.chipWarn}>{`Finish your profile (${total - done})`}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })()}
-        </Card>
-      ) : null}
       <Group>
-        <Row icon="globe" label="Language, time zone and details" value={showDetails ? 'Hide' : 'Show'} onPress={() => setShowDetails((v) => !v)} last />
+        <Row icon="globe" label="Language, time zone and details" onPress={() => router.push('/details' as never)} last />
       </Group>
-      {showDetails && token && prefs ? (
-        <TravelProfile
-          token={token}
-          prefs={prefs}
-          onSaved={(next) => {
-            setPrefs(next);
-            setTimezone(next.timezone);
-          }}
-          onError={setError}
-        />
-      ) : null}
 
-      {/* 3. App settings */}
       <Text style={styles.section}>Settings</Text>
       <Group>
-        <Row icon="coloncurrencysign.circle" label="Home currency" value={`${money?.flag ?? ''} ${money?.code ?? currency}`.trim()} onPress={() => setEditing('currency')} />
-        <Row icon="clock" label="Time zone" value={timezone.split('/').pop()?.replace(/_/g, ' ')} onPress={() => setEditing('zone')} />
-        <Row icon="bell" label="Reminders" value={prefs?.notifications_enabled === false ? 'Off' : 'On'} onPress={toggleReminders} />
+        <Row icon="coloncurrencysign.circle" label="Home currency" value={`${money?.flag ?? ''} ${money?.code ?? prefs?.home_currency ?? ''}`.trim()} onPress={() => router.push('/currency' as never)} />
+        <Row icon="clock" label="Time zone" value={timezone.split('/').pop()?.replace(/_/g, ' ')} onPress={() => setEditingZone(true)} />
         <Row icon="bell.badge" label="Notifications" value="Per trip, quiet hours" onPress={() => router.push('/notification-settings' as never)} />
-        <Row icon="at" label="Username and who finds you" onPress={() => router.push('/username' as never)} />
-        <Row icon="gearshape" label="More settings" value="Light or dark, units, calendar" onPress={() => router.push('/settings' as never)} last />
+        <Row icon="paintpalette" label="Theme" value="Light or dark" onPress={() => router.push('/appearance' as never)} />
+        <Row icon="ruler" label="Units" value="Kilometres or miles" onPress={() => router.push('/units' as never)} />
+        <Row icon="calendar" label="Export calendar" onPress={() => router.push('/export-calendar' as never)} last />
       </Group>
-      {Platform.OS !== 'web' ? (
-        <SwitchRow icon="iphone.radiowaves.left.and.right" title="Haptics" subtitle="Small taps when you save, settle or pick" value={haptics} onChange={setHaptics} />
-      ) : null}
+      <View style={styles.toggles}>
+        <ToggleRow label="Reminders" value={prefs?.notifications_enabled !== false} onChange={toggleReminders} />
+        {Platform.OS !== 'web' ? <ToggleRow label="Haptics" value={haptics} onChange={setHaptics} last /> : null}
+      </View>
 
-      {/* 4. Where bookings come from */}
       <Text style={styles.section}>Connections</Text>
-      <Card>
-        <Pressable onPress={() => router.push('/gmail')} style={{ gap: 6 }}>
-          <Text style={styles.plan}>Gmail</Text>
-          {gmail && gmail.accounts.length === 0 ? <Muted>Not connected. Connect the inbox your booking emails go to.</Muted> : null}
-          {(gmail?.accounts ?? []).map((account) => (
-            <View key={account.id} style={styles.mailRow}>
-              <View style={[styles.mailDot, account.status !== 'connected' && styles.mailDotOff]} />
-              <Text style={styles.mailText} numberOfLines={1}>
-                {accountName(account.email)}
-              </Text>
-              {account.status !== 'connected' ? <Text style={styles.mailOff}>Reconnect</Text> : null}
-            </View>
-          ))}
-        </Pressable>
-        <Button
-          label={gmail?.accounts.length ? 'Add another Gmail account' : 'Connect Gmail'}
-          tone="quiet"
-          busy={connecting}
-          onPress={async () => {
-            if (!token) return;
-            setConnecting(true);
-            setError(null);
-            try {
-              setGmail((await connectGmail(token)).gmail);
-            } catch (err) {
-              setError(err instanceof ApiError ? err.message : 'Gmail could not be connected.');
-            } finally {
-              setConnecting(false);
-            }
-          }}
-        />
-      </Card>
-      {token && forwarding ? <ForwardingCard token={token} forwarding={forwarding} onChange={setForwarding} /> : null}
       <Group>
-        <Row icon="doc.text" label="Import a PDF or pasted confirmation" onPress={() => router.push('/import-confirmation')} last />
+        <Row icon="envelope" label="Connections" value="Gmail or forwarding" onPress={() => router.push('/connections' as never)} last />
       </Group>
 
-      {/* 5. Handy on the road */}
       <Text style={styles.section}>Tools</Text>
       <Group>
-        <Row icon="wallet.pass" label="Emergency wallet" value="Documents, contacts" onPress={() => router.push('/wallet')} />
-        <Row icon="suitcase" label="Packing and clocks" onPress={() => router.push('/tools')} last />
+        <Row icon="wallet.pass" label="Currency wallet" value="Documents, contacts" onPress={() => router.push('/wallet')} />
+        <Row icon="suitcase" label="Packing" onPress={() => router.push('/tools?part=packing' as never)} />
+        <Row icon="clock.arrow.2.circlepath" label="Clocks" onPress={() => router.push('/tools?part=clocks' as never)} />
+        <Row icon="arrow.left.arrow.right" label="Converter" onPress={() => router.push('/tools?part=converter' as never)} last />
       </Group>
 
       <Text style={styles.section}>Subscription</Text>
@@ -294,7 +170,6 @@ export default function ProfileScreen() {
         <Row icon="creditcard" label="Subscription" value="Plan, AI allowance, storage" onPress={() => router.push('/plan' as never)} last />
       </Group>
 
-      {/* 6. Your data */}
       <Text style={styles.section}>Your data</Text>
       <Group>
         <Row icon="lock.shield" label="Privacy and data" value="AI, retention, access log" onPress={() => router.push('/privacy' as never)} />
@@ -305,25 +180,26 @@ export default function ProfileScreen() {
         <Text style={styles.deleteLabel}>{busy === 'delete' ? 'Deleting…' : 'Delete account'}</Text>
       </Pressable>
 
-      <CurrencyPicker
-        value={currency}
-        opened={editing === 'currency'}
-        onClose={() => setEditing(null)}
-        onChange={(next) => {
-          setCurrency(next);
-          void savePref({ home_currency: next });
-        }}
-      />
       <TimeZonePicker
         value={timezone}
-        opened={editing === 'zone'}
-        onClose={() => setEditing(null)}
+        opened={editingZone}
+        onClose={() => setEditingZone(false)}
         onChange={(next) => {
           setTimezone(next);
           void savePref({ timezone: next });
         }}
       />
     </Screen>
+  );
+}
+
+function ToggleRow({ label, value, onChange, last }: { label: string; value: boolean; onChange: (v: boolean) => void; last?: boolean }) {
+  useScheme();
+  return (
+    <View style={[styles.toggleRow, !last && styles.rowLine]}>
+      <Text style={styles.toggleLabel}>{label}</Text>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: theme.moss, false: theme.line }} accessibilityLabel={label} />
+    </View>
   );
 }
 
@@ -367,6 +243,11 @@ const styles = createStyles(() => ({
   grow: { flex: 1, gap: 2 },
   name: { fontSize: 26, fontWeight: '800', color: theme.ink },
   handle: { color: theme.moss, fontWeight: '600', fontSize: 15 },
+  changeName: { alignSelf: 'flex-start', borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
+  changeNameText: { color: theme.moss, fontWeight: '700' },
+  toggles: { backgroundColor: theme.card, borderRadius: 22, borderWidth: 1, borderColor: theme.line, overflow: 'hidden' },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8 },
+  toggleLabel: { flex: 1, color: theme.ink, fontSize: 15, fontWeight: '600' },
   pick: { color: theme.clay, fontWeight: '700', fontSize: 14 },
   edit: { color: theme.moss, fontWeight: '700', fontSize: 15 },
   plan: { color: theme.moss, fontWeight: '700', fontSize: 16 },

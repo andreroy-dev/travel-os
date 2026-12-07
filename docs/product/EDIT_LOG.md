@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 63ac60d (2026-12-08)
+**Logged through commit:** 4433f1c (2026-12-08)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,6 +14,11 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| (uncommitted, on top of 4433f1c) | Pending bookings record how many people they are for against the trip headcount, flag when another booking is needed, and can be filed for everyone or for chosen people (`traveller_ids`, `for_everyone` on add-to-itinerary). 1 new test. | features/pending-bookings.md, api-reference.md, mobile-app.md |
+| (uncommitted, on top of 4433f1c) | Booking splits are limited to the people the booking is for: the server rejects others (422), the default equal split is those people only, and the split sheet lists only them. The "Split this with the group" button no longer vanishes when the API lacks the split-state route (falls back to the trip's expense list). 1 new test. | features/shared-expense-ledger.md, api-reference.md |
+| (uncommitted, on top of 4433f1c) | Money: one Settle up tile per person with every currency on it (tap for Mark paid per amount); Group or Personal expense choice when adding; a booking can be split only once and only by the person who added it (new `GET .../ledger/bookings/{id}`, 403/409 on add). | features/shared-expense-ledger.md, features/personal-expenses.md, api-reference.md, mobile-app.md |
+| (uncommitted, on top of 4433f1c) | Travel Spaces page: renamed from Trips (page and tab). The plus button now rotates and opens two options, Join a Trip with an Invite Link and Create a New Trip; the join row and Hide these row were removed. Join page headed "Join a Trip". | features/travel-spaces.md, features/invites.md, mobile-app.md |
+| (uncommitted, on top of 4433f1c) | Decision dates limited to the chosen city's nights. Home currency page with explicit Save (fixes INR resetting to USD). Onboarding, welcome, tour and getting-started removed. Profile rebuilt into pages: details, username with availability check, theme, units, export calendar, connections with copy button, tools split into Packing/Clocks/Converter, trip budget only in Expenses. | decisions-and-voting, currency-and-fx, onboarding-and-travel-profile, settings-and-calendar-export, tools, email-forwarding, usernames, mobile-app |
 | (next commit) | Decisions need a city (flights From/To), stays cannot overlap a confirmed stay, decisions wait for dates and city nights; editing a city's nights refuses on confirmed bookings and asks first when unbooked decisions are affected; Suggest sheet locks to the current trip; Discover opens on the first city and lists saved cities without dates. Migration b8d4f0a26c53. 3 new tests. | decisions-and-voting, api-reference, data-model, mobile-app, discover-and-providers |
 | f889ce4 | Decision page cleanup: progress chips and "All decisions" link removed, edit (pencil) and remove (trash) icons beside the title; Edit reuses the make-a-decision form. | decisions-and-voting, mobile-app |
 | (uncommitted, on 63ac60d) | Clear all decisions button (owner only) and endpoint now remove every decision, booked ones included, keeping itinerary, bookings and expenses. Make a decision form: trip dates required first, stay range in one calendar with nights, day modal for flights, day plus required time for activities and restaurants (new `TimeField`, `maximumDate`). 1 new test. | decisions-and-voting, api-reference, mobile-app |

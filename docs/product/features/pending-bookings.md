@@ -3,6 +3,7 @@
 > Bookings found in your email that are not on a trip yet wait in one list until you file them.
 
 ## What it does (for users)
+- Each pending booking shows how many people it is for (read from the confirmation: passengers, guests or party size) against the trip's headcount, and says when another booking is needed for the rest. "Add for everyone on the trip" files it with every member attached; adding by name (`traveller_ids`) attaches only those people. The booking owner can change the list later, and a split of its cost only ever includes those people.
 - Imported bookings that do not belong to a trip show up as "pending" on the home screen.
 - Each one suggests a trip when the dates match. You can add it to the suggested trip, choose another trip, or start a new trip for it.
 - "Add all" files every dated pending booking in one tap. Bookings that fit no trip and fall within 14 days of each other share one new trip.
@@ -27,7 +28,7 @@
 |---|---|---|---|
 | GET | /bookings/pending | Pending list with questions and a suggested trip | Signed-in user |
 | POST | /bookings/pending/add-all | File every dated pending booking | Signed-in user |
-| POST | /bookings/{booking_id}/add-to-itinerary | File one booking (optional `travel_space_id`) | Booking owner |
+| POST | /bookings/{booking_id}/add-to-itinerary | File one booking (optional `travel_space_id`, `traveller_ids`, `for_everyone`); returns `party_size`, `trip_size`, `needs_more_bookings` | Booking owner |
 | POST | /bookings/{booking_id}/dismiss-pending | Dismiss (204) | Booking owner |
 
 Under `/api/v1`, in `apps/api/app/api/v1/routes/bookings.py`; logic in `apps/api/app/services/pending.py`.
@@ -48,4 +49,4 @@ n/a
 ## Related
 [Trip suggestions](trip-suggestions.md), [Bookings](bookings.md), [Gmail inbox sync](gmail-inbox-sync.md), [Travel spaces](travel-spaces.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Home dashboard](home-dashboard.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+*Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*

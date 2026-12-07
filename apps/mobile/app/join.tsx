@@ -20,7 +20,7 @@ export default function JoinScreen() {
 
   return (
     <Screen>
-      <Title>Join a trip</Title>
+      <Title>Join a Trip</Title>
       <Muted>Paste the invite link someone shared with you.</Muted>
       <Field label="Invite link" value={text} onChangeText={setText} placeholder="vyago://invite/…" />
       <ErrorNote message={error} />

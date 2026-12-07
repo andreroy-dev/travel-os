@@ -22,6 +22,8 @@ const MODES: { value: SplitMode; label: string }[] = [
 ];
 
 export type ExpenseBody = {
+  /** A personal expense is only yours: no payer or split. A group expense is shared. */
+  kind?: 'personal' | 'group';
   name: string;
   amount: string;
   currency: string;
@@ -82,6 +84,7 @@ export function ExpenseSheet({
   const [day, setDay] = useState(dayOffset(0));
   const [pickDay, setPickDay] = useState(false);
   const [payer, setPayer] = useState<string | null>(null);
+  const [kind, setKind] = useState<'personal' | 'group'>('group');
   const [mode, setMode] = useState<SplitMode>('equal');
   const [shared, setShared] = useState<string[] | null>(null); // null = everyone
   const [values, setValues] = useState<Record<string, string>>({});
@@ -93,6 +96,7 @@ export function ExpenseSheet({
     if (!visible) return;
     setLocalError(null);
     setSplitOpen(false);
+    setKind('group');
     if (editing) {
       setAmount(editing.amount);
       setName(editing.name);
@@ -175,6 +179,11 @@ export function ExpenseSheet({
     if (!Number.isFinite(total) || total <= 0) return fail('Enter the amount.');
     if (!name.trim()) return fail('Add what it was for.');
     let split: Record<string, string> | undefined;
+    if (kind === 'personal') {
+      const ok = await onSubmit({ kind, name: name.trim(), amount: total.toFixed(2), currency, spent_on: day, category: categoryId, split_mode: 'equal' });
+      if (ok) onClose();
+      return;
+    }
     if (mode === 'equal') {
       if (inEqual.length === 0) return fail('Pick at least one person to split with.');
     } else {
@@ -191,6 +200,7 @@ export function ExpenseSheet({
       }
     }
     const ok = await onSubmit({
+      kind: 'group',
       name: name.trim(),
       amount: total.toFixed(2),
       currency,
@@ -217,10 +227,21 @@ export function ExpenseSheet({
   return (
     <Sheet
       visible={visible}
-      title={editing ? 'Edit expense' : 'New expense'}
+      title={editing ? 'Edit expense' : kind === 'personal' ? 'New personal expense' : 'New group expense'}
       onClose={onClose}
       error={localError ?? error}
       footer={<Button label={editing ? 'Save changes' : 'Add expense'} busy={busy} busyLabel="Saving…" onPress={() => void save()} />}>
+      {!editing && !draft?.booking_id ? (
+        <Segmented
+          options={[
+            { value: 'group', label: 'Group expense' },
+            { value: 'personal', label: 'Personal expense' },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
+      ) : null}
+      {kind === 'personal' ? <Text style={styles.note}>Only you see this. It is added to your own expenses and is not split.</Text> : null}
       <View style={styles.amountRow}>
         <PressableScale
           accessibilityLabel={`Currency, ${currency}. Change`}
@@ -261,6 +282,7 @@ export function ExpenseSheet({
         <DateField label="Day" value={dateFromIso(day)} onChange={(d) => d && setDay(isoDate(d))} placeholder="Pick a day" clearable={false} />
       ) : null}
 
+      {kind === 'group' ? (
       <PressableScale
         accessibilityLabel={`Paid by ${payerName?.is_you ? 'you' : payerName?.name ?? 'you'}, ${splitSummary}. ${splitOpen ? 'Hide' : 'Change'}`}
         onPress={() => {
@@ -274,8 +296,9 @@ export function ExpenseSheet({
         </Text>
         <SymbolView name={splitOpen ? 'chevron.up' : 'chevron.down'} size={13} tintColor={theme.muted} />
       </PressableScale>
+      ) : null}
 
-      {splitOpen ? (
+      {kind === 'group' && splitOpen ? (
         <View style={styles.splitBox}>
           <Text style={styles.label}>Paid by</Text>
           <ChipRow>

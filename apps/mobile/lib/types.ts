@@ -358,6 +358,10 @@ export type PendingBooking = Booking & {
   suggested_space_title: string | null;
   /** Questions about details that look off, e.g. a past date or a very long stay. */
   questions?: string[];
+  /** People the booking says it is for, the trip's headcount, and whether another booking is needed. */
+  party_size?: number | null;
+  trip_size?: number | null;
+  needs_more_bookings?: boolean;
 };
 
 export type MemberRole = 'owner' | 'editor' | 'contributor' | 'viewer';
