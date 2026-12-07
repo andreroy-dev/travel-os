@@ -79,7 +79,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 
 - (uncommitted) 2026-12-04 Provider framework, flight and activity link cards, Discover restyle.
 - d82d8c0 2026-12-06 Launch provider set: Expedia, Hotels.com, KAYAK, Expedia and Trip.com flights, Klook and Tripadvisor links; guests, rooms and dates on more links; Hostelworld via web search.
-- (this change) 2026-12-07 Trip dropdown and, for multi-city trips, a City dropdown; results grouped by city.
+- 34e06d9 2026-12-07 Trip dropdown and, for multi-city trips, a City dropdown; results grouped by city.
 - f41653c 2026-12-07 Discover searches your next trip without typing, All mixes stays, things to do and flights, open nights move into a top-right alert; LiteAPI searches by place id, Google Places answers activities, Aviasales asks by month.
 - e243417 2026-12-07 Provider failures report the HTTP status to the app and log the status and a short reply to the server log.
 - 4d3d46f 2026-12-05 LiteAPI, Aviasales and Google Places live adapters, Travelpayouts affiliate links, home-currency prices, provider errors and the search query in the response.
@@ -87,7 +87,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 ## Related
 [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Travel spaces](travel-spaces.md), [Home dashboard](home-dashboard.md)
 
-*Last reviewed: 2026-12-07 against commit 93e4a85.*
+*Last reviewed: 2026-12-07 against commit 34e06d9.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

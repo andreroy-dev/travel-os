@@ -60,7 +60,7 @@ None specific. The time zone logic uses the user's saved preference (see [Time z
 - `apps/api/tests/test_dashboard_situation.py`: long-stay facts (day number, tonight, night coverage, packing, bookings); at-home lists upcoming trips; gap search links carry dates; trip summary counts booking prices and drops cancelled; today follows `X-Timezone` and ignores bad zone names; Home names the place from hotels, then from the latest flight; Home switches to a chosen trip and ignores someone else's (`test_home_switches_to_a_chosen_trip`).
 
 ## History
-- (this change) 2026-12-07 Showing dropdown to switch Home between trips; `/dashboard?travel_space_id=`.
+- 34e06d9 2026-12-07 Showing dropdown to switch Home between trips; `/dashboard?travel_space_id=`.
 - d27a666 2026-12-06 UI/UX plan build: assistant banner hidden when AI is off; colours moved to theme tokens.
 - `0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.`
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
@@ -81,4 +81,4 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 
 **Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Since 2026-12-06 that banner shows only when AI features are on (`useAiEnabled()`). Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 93e4a85.*
+*Last reviewed: 2026-12-07 against commit 34e06d9.*
