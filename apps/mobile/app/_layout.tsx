@@ -200,6 +200,7 @@ function RootNavigator() {
         <Stack.Screen name="username" options={{ title: 'Username', headerBackTitle: 'Back' }} />
         <Stack.Screen name="people/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="decisions/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="decision/new" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="decision/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="activity/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="invite/[token]" options={{ title: '', presentation: 'modal' }} />

@@ -134,7 +134,6 @@ export function ResultCard({
   dimmed,
   onOpen,
   onSave,
-  onSuggest,
 }: {
   item: Listing;
   distance: number | null;
@@ -142,7 +141,6 @@ export function ResultCard({
   dimmed?: boolean;
   onOpen: () => void;
   onSave: () => void;
-  onSuggest: () => void;
 }) {
   useScheme();
   const where = [item.address ? shortAddress(item.address) : null, distance != null ? `${formatKm(distance)} to centre` : null]
@@ -175,9 +173,6 @@ export function ResultCard({
         </Text>
         {sourceLabel(item) ? <Tag label={`from ${sourceLabel(item)}`} tone="outline" /> : null}
       </View>
-      <PressableScale onPress={onSuggest} style={styles.outlineButton} accessibilityRole="button">
-        <Text style={styles.outlineLabel}>Suggest to a trip</Text>
-      </PressableScale>
     </PressableScale>
   );
 }
@@ -264,7 +259,7 @@ export function legTimes(depart: string | null, departTz: string | null, arrive:
   return `${from} → ${to}${dayShift(depart, departTz, end, arriveTz ?? departTz)}`;
 }
 
-export function FlightResult({ item, onSuggest, onOpen, onDetails }: { item: Listing; onSuggest: () => void; onOpen: () => void; onDetails?: () => void }) {
+export function FlightResult({ item, onOpen, onDetails }: { item: Listing; onOpen: () => void; onDetails?: () => void }) {
   useScheme();
   const f = flightDetails(item);
   const unit = unitPrice(item);
@@ -298,9 +293,6 @@ export function FlightResult({ item, onSuggest, onOpen, onDetails }: { item: Lis
         {item.price_label ? <Tag label={item.price_label} tone="warning" /> : null}
       </View>
       <View style={styles.buttonPair}>
-        <PressableScale onPress={onSuggest} style={[styles.outlineButton, { flex: 1 }]} accessibilityRole="button">
-          <Text style={styles.outlineLabel}>Suggest to a trip</Text>
-        </PressableScale>
         {item.booking_url ? (
           <PressableScale onPress={onOpen} style={[styles.solidButton, { flex: 1 }]} accessibilityRole="link">
             <SymbolView name="arrow.up.right.square" size={15} tintColor={theme.onAccent} />

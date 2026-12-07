@@ -388,7 +388,7 @@ export function suggestTab(item: Listing, query: Record<string, unknown> | null 
 export function suggestBody(
   item: Listing,
   query: Record<string, unknown> | null | undefined,
-  choice: { day: string | null; note: string },
+  choice: { day?: string | null; note: string; slotId?: string | null },
 ) {
   const unit = item.price_amount != null ? Number(item.price_amount) : null;
   const rating = item.rating != null ? Math.min(10, item.rating) : null;
@@ -397,7 +397,8 @@ export function suggestBody(
     title: item.name.slice(0, 160),
     notes: choice.note || null,
     note: choice.note || null,
-    day: choice.day,
+    day: choice.day ?? null,
+    ...(choice.slotId ? { slot_id: choice.slotId } : {}),
     tab: suggestTab(item, query),
     listing: item,
     provider: providerLabel(item.provider).slice(0, 64),

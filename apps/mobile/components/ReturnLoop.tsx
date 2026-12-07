@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
 
-import { Button, ErrorNote, Muted, theme } from '@/components/ui';
+import { Button, ErrorNote, Muted, SwitchRow, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import { createStyles, useScheme } from '@/components/theme';
@@ -40,6 +40,7 @@ export function ReturnLoop({ token, travelSpaceId, onChanged }: { token: string 
   const [hint, setHint] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [split, setSplit] = useState(true);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -89,10 +90,11 @@ export function ReturnLoop({ token, travelSpaceId, onChanged }: { token: string 
               .join(' · ')}
           </Muted>
           <Muted>Matched on {m.reasons.join(', ')}.</Muted>
+          <SwitchRow title="Split the expense with the group" value={split} onChange={setSplit} />
           <Button
             label="Yes, this is it"
             busy={busy === m.booking_id}
-            onPress={() => void post(m.booking_id, `/slots/${m.slot_id}/confirm-booking`, { booking_id: m.booking_id, option_id: m.option_id })}
+            onPress={() => void post(m.booking_id, `/slots/${m.slot_id}/confirm-booking`, { booking_id: m.booking_id, option_id: m.option_id, split })}
           />
         </View>
       ))}

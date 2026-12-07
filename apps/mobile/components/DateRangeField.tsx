@@ -52,6 +52,7 @@ export function DateRangeField({
   onChange,
   placeholder,
   minimumDate,
+  maximumDate,
   clearable = true,
   minNights = 0,
   firstPrompt = 'Tap the first day',
@@ -62,6 +63,7 @@ export function DateRangeField({
   onChange: (start: Date | null, end: Date | null) => void;
   placeholder: string;
   minimumDate?: Date | null;
+  maximumDate?: Date | null;
   clearable?: boolean;
   minNights?: number;
   firstPrompt?: string;
@@ -75,6 +77,7 @@ export function DateRangeField({
     return new Date(base.getFullYear(), base.getMonth(), 1);
   });
   const min = minimumDate ? startOfDay(minimumDate) : null;
+  const max = maximumDate ? startOfDay(maximumDate) : null;
   const cells = useMemo(() => monthCells(month), [month]);
 
   function show() {
@@ -161,7 +164,7 @@ export function DateRangeField({
           ))}
           {cells.map((day, i) => {
             if (!day) return <View key={`e${i}`} style={styles.cell} />;
-            const disabled = !!min && day < min;
+            const disabled = (!!min && day < min) || (!!max && day > max);
             const isStart = sameDay(day, draftStart);
             const isEnd = sameDay(day, draftEnd);
             const inside = !!draftStart && !!draftEnd && day > draftStart && day < draftEnd;

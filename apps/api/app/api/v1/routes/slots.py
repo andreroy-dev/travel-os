@@ -15,6 +15,7 @@ from app.api.permissions import Role, require_space, role_in_space
 from app.core.errors import AppError
 from app.models import (
     Booking,
+    ItineraryItem,
     Slot,
     SlotKind,
     SlotOption,
@@ -25,6 +26,7 @@ from app.models import (
     TripMember,
     User,
 )
+from app.models.living import Expense, ExpenseSplit
 from app.services.audit import record_audit
 from app.services.compare import EXPLANATION, SORTS, rank
 from app.services.provider_links import DISCLOSURE
@@ -36,6 +38,8 @@ from app.services import tiles
 from app.services.notify import notify
 
 router = APIRouter()
+
+_KIND_NAMES = {"stay": "stays", "transport": "flights", "activity": "activities", "restaurant": "restaurants"}
 
 INVITE_DAYS = 14
 
@@ -200,11 +204,26 @@ def accept_invite(token: str, session: DbSession, user: CurrentUser):
 # ------------------------------------------------------------------ slots
 
 
+TIME_RE = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
 class SlotIn(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     kind: SlotKind = SlotKind.other
     day: date | None = None
+    end_day: date | None = None
+    # When it happens, "HH:MM". It goes on that day of the itinerary once decided.
+    time: str | None = Field(default=None, pattern=TIME_RE)
     deadline: date | None = None
+
+
+class SlotPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    day: date | None = None
+    end_day: date | None = None
+    time: str | None = Field(default=None, pattern=TIME_RE)
+    clear_time: bool = False
+    clear_day: bool = False
 
 
 class OptionIn(BaseModel):
@@ -228,7 +247,7 @@ class OptionIn(BaseModel):
 class SuggestIn(OptionIn):
     kind: SlotKind = SlotKind.stay
     # Older apps sent these to add to an existing decision; every tile now gets its own.
-    slot_id: UUID | None = None
+    slot_id: UUID | None = None  # add to this decision; without it the tile opens its own
     decision_title: str | None = Field(default=None, max_length=160)
     # The day the suggester has in mind, their message to the group, and the tile itself.
     day: date | None = None
@@ -247,6 +266,28 @@ class CloseIn(BaseModel):
 
 class BookIn(BaseModel):
     booking_id: UUID
+
+
+class SplitOut(BaseModel):
+    user_id: UUID | None
+    name: str
+    amount: Decimal
+
+
+class ExpenseOut(BaseModel):
+    id: UUID
+    amount: Decimal
+    currency: str
+    paid_by: str | None
+    splits: list[SplitOut]
+
+
+class BookingOut(BaseModel):
+    id: UUID
+    provider: str | None
+    confirmation_reference: str | None
+    booked_by_id: UUID | None
+    booked_by: str | None
 
 
 class OptionOut(BaseModel):
@@ -283,6 +324,8 @@ class SlotOut(BaseModel):
     title: str
     kind: SlotKind
     day: date | None
+    end_day: date | None = None
+    time: str | None = None
     deadline: date | None
     status: SlotStatus
     label: str
@@ -300,6 +343,31 @@ class SlotOut(BaseModel):
     created_by_id: UUID | None = None
     itinerary_item_id: UUID | None = None
     created_at: datetime | None = None
+    booking: BookingOut | None = None
+    expense: ExpenseOut | None = None
+
+
+def _booking_and_expense(session, slot: Slot) -> tuple[BookingOut | None, ExpenseOut | None]:
+    if slot.booking_id is None:
+        return None, None
+    booking = session.get(Booking, slot.booking_id)
+    if booking is None:
+        return None, None
+    who = session.get(User, booking.user_id) if booking.user_id else None
+    out = BookingOut(
+        id=booking.id, provider=booking.provider, confirmation_reference=booking.confirmation_reference,
+        booked_by_id=booking.user_id, booked_by=who.display_name if who else None,
+    )
+    expense = session.scalar(select(Expense).where(Expense.booking_id == booking.id))
+    if expense is None:
+        return out, None
+    payer = session.get(User, expense.paid_by) if expense.paid_by else None
+    splits = session.scalars(select(ExpenseSplit).where(ExpenseSplit.expense_id == expense.id)).all()
+    return out, ExpenseOut(
+        id=expense.id, amount=expense.amount, currency=expense.currency,
+        paid_by=payer.display_name if payer else None,
+        splits=[SplitOut(user_id=sp.member_user_id, name=sp.name, amount=sp.amount) for sp in splits],
+    )
 
 
 def _slot_out(session, space: TravelSpace, slot: Slot, user_id: UUID) -> SlotOut:
@@ -319,7 +387,9 @@ def _slot_out(session, space: TravelSpace, slot: Slot, user_id: UUID) -> SlotOut
     mine = next((v.option_id for v in votes if v.user_id == user_id), None)
     creator = session.get(User, slot.created_by_id) if slot.created_by_id else None
     item = tiles.item_for(session, slot)
+    booking_out, expense_out = _booking_and_expense(session, slot)
     return SlotOut(
+        booking=booking_out, expense=expense_out, end_day=slot.end_day, time=slot.time,
         note=slot.note, listing=slot.listing, source=slot.source,
         suggested_by="Vyago" if slot.source == "assistant" else (creator.display_name if creator else None),
         created_by_id=slot.created_by_id, itinerary_item_id=item.id if item else None,
@@ -361,7 +431,8 @@ def _slot(session, slot_id: UUID, user_id: UUID, need: Role) -> tuple[Slot, Trav
 def create_slot(space_id: UUID, body: SlotIn, session: DbSession, user: CurrentUser):
     space = require_space(session, space_id, user.id, Role.contributor)
     slot = Slot(
-        travel_space_id=space.id, title=body.title.strip(), kind=body.kind, day=body.day,
+        travel_space_id=space.id, title=body.title.strip(), kind=body.kind, day=_check_day(space, body.day),
+        end_day=_check_day(space, body.end_day), time=body.time, source="member",
         deadline=body.deadline, created_by_id=user.id,
     )
     session.add(slot)
@@ -478,6 +549,23 @@ def suggest_to_trip(space_id: UUID, body: SuggestIn, session: DbSession, user: C
     kind = tiles.slot_kind(body.tab, listing, body.kind)
     title = body.title.strip()
     note = (body.note or body.notes or "").strip() or None
+    if body.slot_id is not None:
+        slot = session.get(Slot, body.slot_id)
+        if slot is None or slot.travel_space_id != space.id:
+            raise AppError(404, "That decision is not on this trip.")
+        if kind != slot.kind and slot.kind != SlotKind.other:
+            raise AppError(422, f"This decision is for {_KIND_NAMES.get(slot.kind.value, 'something else')}, so it can't take this one.")
+        _new_option(session, slot, space, body.model_copy(update={"notes": note}), user, quiet=True)
+        record_audit(
+            session, user.id, "slot", slot.id, "created", travel_space_id=space.id,
+            summary=f"Added {title} to {slot.title}",
+        )
+        notify_members(
+            session, space, user.id, "slot_option", "New suggestion",
+            f"{user.display_name} added {title} to \"{slot.title}\"." + (f" \u201c{note[:120]}\u201d" if note else ""),
+        )
+        session.commit()
+        return _slot_out(session, space, slot, user.id)
     slot = Slot(
         travel_space_id=space.id, title=title[:160], kind=kind, day=_check_day(space, body.day),
         note=note, listing=listing, source="member", created_by_id=user.id,
@@ -502,6 +590,33 @@ def suggest_to_trip(space_id: UUID, body: SuggestIn, session: DbSession, user: C
 @router.get("/slots/{slot_id}", response_model=SlotOut)
 def read_slot(slot_id: UUID, session: DbSession, user: CurrentUser):
     slot, space = _slot(session, slot_id, user.id, Role.viewer)
+    return _slot_out(session, space, slot, user.id)
+
+
+@router.patch("/slots/{slot_id}", response_model=SlotOut)
+def edit_slot(slot_id: UUID, body: SlotPatch, session: DbSession, user: CurrentUser):
+    """Rename a decision or set its day, check-out day and time. The owner, an editor or its creator."""
+    slot, space = _slot(session, slot_id, user.id, Role.contributor)
+    if user.id != slot.created_by_id and role_in_space(session, space, user.id) not in (Role.owner, Role.editor):
+        raise AppError(403, "Only the trip owner, an editor or whoever opened this can change it.")
+    if body.title is not None:
+        slot.title = body.title.strip()
+    if body.clear_day:
+        slot.day = None
+        slot.end_day = None
+    if body.day is not None:
+        slot.day = _check_day(space, body.day)
+    if body.end_day is not None:
+        slot.end_day = _check_day(space, body.end_day)
+    if body.clear_time:
+        slot.time = None
+    if body.time is not None:
+        slot.time = body.time
+    if slot.status in (SlotStatus.decided, SlotStatus.booked):
+        option = session.get(SlotOption, slot.decided_option_id) if slot.decided_option_id else None
+        if tiles.item_for(session, slot) is not None:
+            tiles.place_on_itinerary(session, space, slot, option.title if option else slot.title, option.listing_query if option else None)
+    session.commit()
     return _slot_out(session, space, slot, user.id)
 
 
@@ -555,7 +670,13 @@ def decline_slot(slot_id: UUID, session: DbSession, user: CurrentUser):
 
 
 def _delete_slot(session, slot: Slot) -> None:
-    tiles.remove_from_itinerary(session, slot)
+    if slot.status == SlotStatus.booked:
+        # Booked means it already lives on the itinerary (and in Bookings and Money): keep those,
+        # just let go of the decision.
+        for item in session.scalars(select(ItineraryItem).where(ItineraryItem.slot_id == slot.id)).all():
+            item.slot_id = None
+    else:
+        tiles.remove_from_itinerary(session, slot)
     for vote_row in session.scalars(select(SlotVote).where(SlotVote.slot_id == slot.id)).all():
         session.delete(vote_row)
     slot.decided_option_id = None
@@ -584,11 +705,10 @@ def delete_slot(slot_id: UUID, session: DbSession, user: CurrentUser):
 
 @router.delete("/travel-spaces/{space_id}/slots")
 def clear_slots(space_id: UUID, session: DbSession, user: CurrentUser) -> dict:
-    """Owner only: remove every decision on the trip that is not booked."""
+    """Owner only: remove every decision on the trip, booked ones included. A booked decision is
+    already on the itinerary, so its itinerary item, booking and expense stay; only the card goes."""
     space = require_space(session, space_id, user.id, Role.owner)
-    rows = session.scalars(
-        select(Slot).where(Slot.travel_space_id == space.id, Slot.status != SlotStatus.booked)
-    ).all()
+    rows = session.scalars(select(Slot).where(Slot.travel_space_id == space.id)).all()
     for slot in rows:
         _delete_slot(session, slot)
     if rows:
@@ -665,6 +785,7 @@ def close_slot(slot_id: UUID, body: CloseIn, session: DbSession, user: CurrentUs
     if slot.status != SlotStatus.open:
         raise AppError(409, "This decision is already closed.")
     option = decide(session, space, slot, body.option_id)
+    tiles.place_on_itinerary(session, space, slot, option.title, option.listing_query)
     record_audit(
         session, user.id, "slot", slot.id, "decided", travel_space_id=space.id,
         summary=f"Decided {option.title} for {slot.title}",
@@ -685,6 +806,7 @@ def reopen_slot(slot_id: UUID, session: DbSession, user: CurrentUser):
     slot.status = SlotStatus.open
     slot.decided_option_id = None
     slot.decided_at = None
+    tiles.remove_from_itinerary(session, slot)
     record_audit(
         session, user.id, "slot", slot.id, "reopened", travel_space_id=space.id,
         summary=f"Reopened {slot.title}",
@@ -699,15 +821,20 @@ def reopen_slot(slot_id: UUID, session: DbSession, user: CurrentUser):
 
 @router.get("/slots/{slot_id}/bookable")
 def bookable(slot_id: UUID, session: DbSession, user: CurrentUser) -> list[dict]:
-    """The trip's bookings an editor can link to this decision (not already linked to another one)."""
-    slot, space = _slot(session, slot_id, user.id, Role.editor)
+    """The trip's bookings anyone who can vote may link to this decision (not already linked to another one)."""
+    slot, space = _slot(session, slot_id, user.id, Role.contributor)
     taken = set(
         session.scalars(
             select(Slot.booking_id).where(Slot.travel_space_id == space.id, Slot.booking_id.is_not(None), Slot.id != slot.id)
         ).all()
     )
     rows = session.scalars(
-        select(Booking).where(Booking.travel_space_id == space.id).order_by(Booking.starts_at)
+        select(Booking)
+        .where(
+            (Booking.travel_space_id == space.id)
+            | (Booking.travel_space_id.is_(None) & (Booking.user_id == user.id))  # your own, not filed on a trip yet
+        )
+        .order_by(Booking.starts_at)
     ).all()
     return [
         {
@@ -735,7 +862,7 @@ _KIND_CATEGORIES = {
 
 @router.post("/slots/{slot_id}/book", response_model=SlotOut)
 def mark_booked(slot_id: UUID, body: BookIn, session: DbSession, user: CurrentUser):
-    slot, space = _slot(session, slot_id, user.id, Role.editor)
+    slot, space = _slot(session, slot_id, user.id, Role.contributor)
     if slot.status != SlotStatus.decided:
         raise AppError(409, "Decide an option before marking it booked.")
     booking = session.get(Booking, body.booking_id)

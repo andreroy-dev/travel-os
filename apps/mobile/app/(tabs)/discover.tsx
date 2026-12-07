@@ -13,7 +13,6 @@ import {
   ResultSkeleton,
 } from '@/components/discover/parts';
 import { CABINS, DEFAULT_PARTY, FilterSheet, PartySheet, SortSheet, type Party } from '@/components/discover/sheets';
-import { useSuggest } from '@/components/discover/useSuggest';
 import { FloatingToast, PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
 import { createStyles, useScheme } from '@/components/theme';
@@ -286,7 +285,6 @@ export default function DiscoverScreen() {
   const currency = all.find((l) => l.price_currency)?.price_currency ?? (homeCurrency || 'USD');
   const mappable = shown.filter((l) => l.latitude != null && l.longitude != null);
 
-  const { open: openSuggest, sheet: suggestSheet } = useSuggest({ token, defaultSpaceId: trip?.id ?? null, onDone: setNotice });
 
   function subtitle() {
     const dates = firstDates?.start
@@ -571,7 +569,6 @@ export default function DiscoverScreen() {
                 <FlightResult
                   key={listingKey(item)}
                   item={item}
-                  onSuggest={() => openSuggest(item, res.queries[item.target ?? ''] ?? null)}
                   onOpen={() => item.booking_url && Linking.openURL(item.booking_url)}
                   onDetails={() => openFlight(item)}
                 />
@@ -584,7 +581,6 @@ export default function DiscoverScreen() {
                   dimmed={searching}
                   onOpen={() => openDetail(item)}
                   onSave={() => void toggleSave(item)}
-                  onSuggest={() => openSuggest(item, res.queries[item.target ?? ''] ?? null)}
                 />
               ),
             )}
@@ -672,7 +668,6 @@ export default function DiscoverScreen() {
           setSheet(null);
         }}
       />
-      {suggestSheet}
       <Sheet visible={sheet === 'gaps'} title={trip ? `Nights to book · ${trip.title}` : 'Nights to book'} onClose={() => setSheet(null)}>
         <Muted>
           {openNights} {openNights === 1 ? 'night has' : 'nights have'} no stay booked yet.

@@ -78,7 +78,7 @@ def test_tile_suggested_for_a_day_then_accepted_declined_and_removed():
         assert c.get(f"{API}/slots/{slot['id']}", headers=owner).status_code == 404
 
 
-def test_booked_tile_is_locked_and_clear_keeps_it():
+def test_booked_tile_is_locked_and_clear_all_takes_it_but_keeps_the_itinerary():
     with TestClient(create_app()) as c:
         h = _login(c, "tile-b@t.test")
         space = _trip(c, h)
@@ -95,9 +95,10 @@ def test_booked_tile_is_locked_and_clear_keeps_it():
         assert c.post(f"{API}/slots/{stay['id']}/decline", headers=h).status_code == 409
         assert c.delete(f"{API}/slots/{stay['id']}", headers=h).status_code == 409
         cleared = c.delete(f"{API}/travel-spaces/{space}/slots", headers=h)
-        assert cleared.status_code == 200 and cleared.json()["removed"] == 1
-        left = [s["id"] for s in c.get(f"{API}/travel-spaces/{space}/slots", headers=h).json()]
-        assert left == [stay["id"]] and other["id"] not in left
+        # Clear all takes booked decisions too: a booked one is on the itinerary already.
+        assert cleared.status_code == 200 and cleared.json()["removed"] == 2
+        assert c.get(f"{API}/travel-spaces/{space}/slots", headers=h).json() == []
+        assert any(i["status"] == "confirmed" for i in c.get(f"{API}/itinerary", params={"travel_space_id": space}, headers=h).json()["items"])
 
 
 def _fake(category, n):

@@ -427,6 +427,9 @@ export type Slot = {
   title: string;
   kind: string;
   day: string | null;
+  end_day?: string | null;
+  /** "HH:MM", when it happens; goes on that day of the itinerary once decided. */
+  time?: string | null;
   deadline: string | null;
   status: 'open' | 'decided' | 'booked' | 'declined';
   label: string;
@@ -448,6 +451,14 @@ export type Slot = {
   tie: boolean;
   decided_option_id: string | null;
   booking_id: string | null;
+  booking?: { id: string; provider: string | null; confirmation_reference: string | null; booked_by_id: string | null; booked_by: string | null } | null;
+  expense?: {
+    id: string;
+    amount: number | string;
+    currency: string;
+    paid_by: string | null;
+    splits: { user_id?: string | null; name?: string | null; amount?: number | string }[];
+  } | null;
 };
 
 export type ActivityEntry = {

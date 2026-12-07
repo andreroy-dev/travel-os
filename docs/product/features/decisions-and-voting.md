@@ -1,42 +1,44 @@
 # Decisions and Voting
-> Tiles pushed from Discover for a day of the trip. The group says go or not; yes puts the tile on the itinerary.
+> A decision is a question for the group (where to stay, how to get there, what to do, where to eat). Options are added from Discover, the group votes, the owner confirms, anyone attaches the booking and splits the cost.
+
+*Last reviewed: 2026-12-08, working tree on top of 63ac60d.*
 
 ## What it does (for users)
-- **Decisions are Discover tiles (2026-12-07).** There is no "New decision" form any more. A decision is always a tile pushed from Discover: a stay, flight, activity, restaurant, food, gym or coworking space. Tapping **Suggest** on a tile opens a sheet where the suggester picks the trip, picks a **day** of the trip and writes an optional **message** to the group, then sends it.
-- The suggestion lands in the trip's **Decisions** tab as a tile card: the photo, name, price and rating as on Discover, the day, "<name> suggested we do this on <day>" and the message.
-- On the itinerary, that day shows a small link: "<name> suggested we do this on this day". Tapping it opens the decision page (`/decision/[id]`) with the full tile.
-- **Go or not:** editors and the owner tap **Let's do it** (the tile becomes decided and goes onto that itinerary day) or **Not going** (it is marked "Not going" and taken off the itinerary). A tile that is "Not going" can still be accepted later. Contributors can still vote where the trip has a vote.
-- **Remove:** the owner, or whoever suggested it, can remove a tile; it also leaves the itinerary. The owner has **Clear all decisions**, which removes every tile that is not booked.
-- **Booked is locked.** A tile linked to a booking shows **Booked** on the itinerary and cannot be declined, removed, cleared or taken off the plan. Every other tile on the plan shows **Not booked yet**.
-- **Swapping:** take a tile off the itinerary (or tap Not going), then suggest another tile from Discover for that day. Taking an accepted tile off the plan reopens its decision.
-- **AI companion draft:** the trip owner can ask the companion to "Draft a whole itinerary for me". It drafts one made of Discover tiles (see [AI companion](ai-companion.md)); "yes, go ahead" puts them on the itinerary as decided tiles from Vyago, none booked.
-- Following a tile's link is remembered; see [Booking return loop](booking-return-loop.md) for "Did you book?" and one-tap matching of the confirmation.
-- The owner gets reminders for decisions made but not booked, and for ties that need a call.
-- **Live prices (2026-12-05).** A tile from a live provider listing keeps its price current: "was X" when it moved, "checked N min ago", or "No longer available". Anyone on the trip can tap **Refresh price**. A price change or sell-out notifies everyone on the trip.
-- Older decisions made with the manual form still show and can be voted on, compared and booked as before.
+- **Four types (2026-12-08):** Stays, Flights, Activities, Restaurants. A decision has a type and a title, like "Where do we stay?".
+- **Make a decision:** on a trip's Decisions page, **Make a decision** needs the trip dates set first (otherwise it offers **Set trip dates**). It asks for the type and a title, then: for Stays a check-in and check-out in one calendar (first tap start, second tap end, inside the trip dates, with the number of nights shown); for Flights a day from a date modal; for Activities and Restaurants a day plus a required time. Nothing is typed for dates or times. It then offers **Add stays** (or flights, activities, restaurants), which opens Discover.
+- **Add to a decision from Discover:** the "Suggest to a trip" button is no longer on result cards. It is inside a listing's detail page. It asks for the trip, then "add to an existing decision or make a new one": the open decisions of that type on the trip are listed as radio choices, plus **Make a new decision** with a title. It no longer asks for a day. A message to the group is optional.
+- **Decisions page:** decisions grouped by type, each with a state: **Proposed**, "N of M voted", **Voted** (everyone voted; "Owner to confirm"), **Confirmed** + "Not booked", or **Booked** + "Ref ...". The owner sees a nudge "X is confirmed but not booked". Return-loop cards ("This looks like the booking for X", "Did you book?") appear here.
+- **Decision page:** each option has its photo, price, rating, who suggested it, a vote bar and count, **Vote** / **Your vote** ("Voting locked" once decided), **Details** and **View on provider**. A tie says "Tied. Pick one to confirm." (to the owner) or "Waiting for the owner" (to others). The owner selects an option and taps **Confirm choice**, or **Reopen voting**. **Suggest another option** goes to Discover.
+- **Time (2026-12-08):** an activity or restaurant decision carries a time. Once confirmed, the item goes on that day of the itinerary at that time.
+- **Booking attaches to the same decision:** once confirmed, anyone on the trip (not only the owner) can attach a booking from the trip's bookings; the decision then shows **Booked**, the provider, the reference and who booked it. A booking that looks like the confirmed option is also offered by the return loop.
+- **Split the expense:** when attaching a booking, a switch (on by default) splits the cost with the group. This does not go through the owner. The booked decision shows "Expense added", the total, who paid and each share.
+- **Booked is locked** on the itinerary and cannot be removed. Booked decisions show "Not booked" on the itinerary until then.
+- **Cleanup:** the old per-tile cards, "Let's do it" / "Not going" buttons, day picker were removed from the screens. (The endpoints remain for older apps.)
+- **Clear all decisions:** an owner-only button on the Decisions page (shown when there are decisions) removes every decision on the trip, booked ones included, after a confirmation. A booked decision is no longer a decision, so only its card goes: its itinerary item, booking and expense stay.
+- Following a tile's link is remembered; see [Booking return loop](booking-return-loop.md). The owner is reminded about decisions made but not booked, and ties.
+- **Live prices (2026-12-05):** options from live listings keep their price current ("was X", "checked N min ago", "No longer available"); a price change or sell-out notifies the trip.
+- **AI companion draft:** see [AI companion](ai-companion.md).
 
 ## How it works
-- **Suggest** (`POST /travel-spaces/{id}/suggest`): every tile gets its own decision (older apps sent `slot_id` / `decision_title`; these are ignored for grouping). The slot stores `day`, `note` (the message, max 500), `listing` (the cleaned Discover tile, `services/tiles.py`) and `source` (`discover` or `assistant`). Everyone else on the trip is notified.
-- **Status:** open ("Suggested"), decided ("Decided, not booked"), booked ("Booked"), declined ("Not going"). Status is a plain string column, so `declined` needed no migration.
-- **Accept** (`POST /slots/{id}/accept`, editor and up): 409 if booked or if there is nothing to accept. Sets decided, picks the tile's option and places one itinerary item on the slot's day (`itinerary_items.slot_id`), with an end day for stays. Accepting again is a no-op. Everyone else is told "<title> is on the itinerary for <trip>. Not booked yet."
-- **Decline** (`POST /slots/{id}/decline`, editor and up): 409 if booked. Sets declined and removes the tile's itinerary item.
-- **Remove** (`DELETE /slots/{id}`): the owner or the suggester (else 403); 409 if booked. Removes the itinerary item, options and votes.
-- **Clear** (`DELETE /travel-spaces/{id}/slots`, owner): removes every slot that is not booked and returns `{removed}`.
-- **Itinerary delete** (`DELETE /itinerary/{id}`): an item tied to a booked tile gives 409 "This is booked, so it's locked on the plan."; one tied to a decided tile reopens the decision.
-- **Booking:** linking a booking (`/book` or `/confirm-booking`) marks the slot booked and locks its itinerary item; if the booking already has its own item on the trip, the tile's item is dropped so the day does not show it twice.
-- **Compare score** (`services/compare.py`): 0.35 price, 0.30 rating ÷ 10, 0.20 free cancellation, 0.05 breakfast, 0.10 vote share.
-- **Who votes:** the owner and every non-viewer member. **Deciding** by vote (`services/slots.py`) is unchanged for older decisions: a tie or no votes needs the owner's pick.
-- **Notifications:** new suggestion (`slot_new`), accepted, decided, reopened, booked and vote changed go to the other members; `price_changed` and `option_unavailable` go to everyone. Owner reminders `slot_not_booked` and `slot_tie` come from the inbox builder.
-- **Leaving:** a member who leaves or is removed has their votes dropped.
-- **Price watch** (`services/price_watch.py`): unchanged; see the settings below.
-- **Deadline reminder:** for open decisions whose deadline is tomorrow, each voter who has not voted gets one `deadline` notification.
+- **Create** (`POST /travel-spaces/{id}/slots`): `title`, `kind` (stay, transport, activity, restaurant), optional `day`, `end_day`, `time` ("HH:MM"). **Edit** with `PATCH /slots/{id}`.
+- **Suggest** (`POST /travel-spaces/{id}/suggest`): with `slot_id` the tile is added as an option to that decision (same trip; 404 otherwise); without it a new decision is made. `day` is optional.
+- **Status:** open, decided, booked, declined. Confirming (`/close`, owner; a tie or no votes needs `option_id`) sets decided and places one itinerary item on the day with the decision's time (`services/tiles.place_on_itinerary`, shown as typed).
+- **Link a booking** (`POST /slots/{id}/confirm-booking`, any non-viewer member): `booking_id`, `option_id`, `split` (default false from the API; the app defaults it on), `split_with` (member ids; everyone when empty). Marks the slot booked, locks the item, and when split creates a shared expense paid by the booker. `/book` links without an expense. `GET /slots/{id}/bookable` lists bookings, including unfiled ones, that can be linked.
+- **SlotOut** carries `end_day`, `time`, `booking` (`id, provider, confirmation_reference, booked_by_id, booked_by`) and `expense` (`id, amount, currency, paid_by, splits[]`).
+- **Return loop** (`GET /return-loop`): matches a confirmation to a confirmed option; the card has the split switch.
+- **Compare score** (`services/compare.py`): 0.35 price, 0.30 rating / 10, 0.20 free cancellation, 0.05 breakfast, 0.10 vote share.
+- **Who votes:** owner and every non-viewer. Deciding is the owner's call.
+- **Notifications:** new suggestion, decided, reopened, booked, vote changed to the others; `price_changed` / `option_unavailable` to everyone; owner reminders `slot_not_booked`, `slot_tie`.
+- **Tests:** `apps/api/tests/test_decisions_flow.py` (9 tests: add to existing vs new, time on itinerary, tie, any member books, split, return loop, locks).
+- **Leaving:** a member's votes are dropped. **Deadline reminder** unchanged.
 
 ## Screens and components
-- `apps/mobile/app/decisions/[id].tsx`: the trip's Decisions tab. Open tiles first, then decided, booked and "Not going". Empty state "Nothing suggested yet" with **Go to Discover**. Owner link **Clear all decisions** (confirm: "Remove every suggestion that is not booked? Booked ones stay.").
-- `apps/mobile/app/decision/[id].tsx`: one decision, opened from the itinerary link or a card. Full tile with **Let's do it**, **Not going**, **Remove**, booking links and the status. "This suggestion was removed" when it is gone. Link "All decisions for this trip".
-- `apps/mobile/components/TileDecision.tsx`: `TileCard` (compact and full) and the `useTileDecisions` hook (role, busy state and the actions for a slot).
-- `apps/mobile/components/discover/sheets.tsx` and `useSuggest.tsx`: the Suggest sheet with the trip, day and message.
-- `apps/mobile/app/spaces/[id].tsx`: the itinerary's suggestion links and the Booked / Not booked yet state.
+- `app/decisions/[id].tsx`: the trip's decisions grouped by type, state chips, **Make a decision**, owner nudge, `ReturnLoop`.
+- `app/decision/new.tsx`: type chooser, title, day, time; then **Add stays/...** to Discover.
+- `app/decision/[id].tsx`: one decision (options, votes, confirm, booking, split, booked and expense cards).
+- `components/discover/sheets.tsx` (`SuggestSheet`, `DECISION_KINDS`) and `useSuggest.tsx`: the existing-or-new-decision sheet, opened from a listing detail page and Compare.
+- `components/TileDecision.tsx`: shared helpers (`suggestedLine`, `decisionState`, `openTile`, `openProvider`, itinerary `TileState`). `lib/useDecisionRole.ts`: role and token.
+- `components/ReturnLoop.tsx`: match card with the split switch.
 - Hub tile "Decisions" in `components/SpaceHub.tsx`.
 
 ## API
@@ -46,12 +48,12 @@ All paths are prefixed with `/api/v1`.
 |---|---|---|---|
 | POST | `/travel-spaces/{id}/suggest` | Suggest a Discover tile for a day, with a message | Contributor and above |
 | GET | `/travel-spaces/{id}/slots` | List decisions with tile, note, suggester, status and itinerary item | Viewer and above |
-| DELETE | `/travel-spaces/{id}/slots` | Clear every decision that is not booked | Owner |
+| DELETE | `/travel-spaces/{id}/slots` | Clear every decision, booked ones too (their itinerary items, bookings and expenses stay) | Owner |
 | GET | `/slots/{id}` | One decision | Viewer and above |
 | POST | `/slots/{id}/accept` | Go: decided, put on its itinerary day | Editor and above |
 | POST | `/slots/{id}/decline` | Not going: taken off the itinerary | Editor and above |
 | DELETE | `/slots/{id}` | Remove a decision that is not booked | Owner or suggester |
-| POST | `/travel-spaces/{id}/slots` | Open a manual decision (older apps) | Contributor and above |
+| POST | `/travel-spaces/{id}/slots` | Make a decision (`title`, `kind`, `day?`, `end_day?`, `time?`) | Contributor and above |
 | POST | `/slots/{id}/options` | Add an option (older apps) | Contributor and above |
 | POST | `/slots/{id}/vote` | Vote or change your vote | Contributor and above |
 | POST | `/slots/{id}/close` | Decide (optional `option_id`) | Owner |
@@ -72,7 +74,7 @@ All paths are prefixed with `/api/v1`.
 `PRICE_WATCH_MINUTES` (default 60), `PRICE_WATCH_MIN_CHANGE_PCT` (default 1.0), plus the provider keys in [Discover and providers](discover-and-providers.md).
 
 ## Tests
-- `apps/api/tests/test_tile_decisions.py`: a tile suggested for a day is accepted onto the itinerary, declined off it, and removed; a booked tile is locked and survives Clear; the companion drafts an itinerary and "yes" pushes it.
+- `apps/api/tests/test_tile_decisions.py`: a tile suggested for a day is accepted onto the itinerary, declined off it, and removed; a booked tile is locked, and Clear takes the decision but keeps its itinerary item; the companion drafts an itinerary and "yes" pushes it.
 - `apps/api/tests/test_price_watch.py`: price change notifies once, small changes ignored, vanished listing marked unavailable once, booked decisions skipped, refresh endpoint rules, deadline reminder.
 - `apps/api/tests/test_slots_votes.py`: vote tally and viewer refused; tie needs the owner; solo owner decides; changed vote after decision asks the owner; leaving drops votes; booked label; suggest-from-provider rules (each tile its own decision).
 
@@ -89,3 +91,6 @@ All paths are prefixed with `/api/v1`.
 - [Travel Spaces](travel-spaces.md)
 
 *Last reviewed: 2026-12-07 against commit 4bb5827.*
+
+| POST | `/slots/{id}/confirm-booking` | Attach a booking; `split`, `split_with` create the shared expense | Any non-viewer member |
+| PATCH | `/slots/{id}` | Edit title, day, end day, time | Owner or creator |

@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** eccf20a (2026-12-08)
+**Logged through commit:** 63ac60d (2026-12-08)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,6 +14,8 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| (uncommitted, on 63ac60d) | Clear all decisions button (owner only) and endpoint now remove every decision, booked ones included, keeping itinerary, bookings and expenses. Make a decision form: trip dates required first, stay range in one calendar with nights, day modal for flights, day plus required time for activities and restaurants (new `TimeField`, `maximumDate`). 1 new test. | decisions-and-voting, api-reference, mobile-app |
+| (uncommitted, on 63ac60d) | Decisions rebuilt to the wireframes: four types, Make a decision form, add tiles from Discover to an existing or new decision (button moved into the detail page), decision time on the itinerary, booking attaches to the decision as Booked, expense split by any member, return-loop split switch; old tile cards removed. Migration a7c3e9d15b42. 9 new tests. | decisions-and-voting, discover-and-providers, api-reference, data-model, mobile-app |
 | eccf20a | Fixes from phone testing: home currency no longer resets to USD on partial saves; stay city typeahead (`/places/cities`, `CityField`) and Macau-style stays move the itinerary city for their nights; trips report `travellers` and Discover uses it; trip map uses Discover's styled map and opens on the trip city; passport prompt disappears once saved. | api-reference, mobile-app, features: map, discover-and-providers, travel-spaces, journeys-and-stays, trip-cities, onboarding-and-travel-profile |
 
 ## 2026-12-07

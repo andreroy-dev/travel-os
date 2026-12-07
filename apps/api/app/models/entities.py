@@ -802,6 +802,9 @@ class Slot(Base):
     title: Mapped[str] = mapped_column(String(160))
     kind: Mapped[SlotKind] = mapped_column(enum_column(SlotKind), default=SlotKind.other)
     day: Mapped[date | None] = mapped_column(Date)
+    # A stay's check-out day, and an activity or meal's start time ("HH:MM"). Both go on the itinerary.
+    end_day: Mapped[date | None] = mapped_column(Date)
+    time: Mapped[str | None] = mapped_column(String(5))
     deadline: Mapped[date | None] = mapped_column(Date)
     status: Mapped[SlotStatus] = mapped_column(enum_column(SlotStatus), default=SlotStatus.open)
     decided_option_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)

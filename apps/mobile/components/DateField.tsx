@@ -29,6 +29,7 @@ export function DateField({
   onChange,
   placeholder,
   minimumDate,
+  maximumDate,
   clearable = true,
 }: {
   label: string;
@@ -36,6 +37,7 @@ export function DateField({
   onChange: (value: Date | null) => void;
   placeholder: string;
   minimumDate?: Date | null;
+  maximumDate?: Date | null;
   clearable?: boolean;
 }) {
   useScheme();
@@ -65,6 +67,7 @@ export function DateField({
           value={draft}
           mode="date"
           minimumDate={minimumDate ?? undefined}
+          maximumDate={maximumDate ?? undefined}
           onChange={(event, date) => {
             setOpen(false);
             if (event.type === 'set' && date) onChange(date);
@@ -78,12 +81,80 @@ export function DateField({
             mode="date"
             display="inline"
             minimumDate={minimumDate ?? undefined}
+            maximumDate={maximumDate ?? undefined}
             onChange={(_, date) => date && setDraft(date)}
           />
           <Button
             label="Done"
             onPress={() => {
               onChange(draft);
+              setOpen(false);
+            }}
+          />
+        </Sheet>
+      ) : null}
+    </View>
+  );
+}
+
+export function timeFromText(value: string | null | undefined): Date {
+  const [h, m] = (value || '19:00').split(':').map(Number);
+  const d = new Date();
+  d.setHours(h || 0, m || 0, 0, 0);
+  return d;
+}
+
+export function timeText(date: Date) {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+/** A time row ("HH:MM") that opens a time wheel in a modal sheet (iOS) or the system dialog (Android). Nothing is typed. */
+export function TimeField({
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}) {
+  useScheme();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Date>(timeFromText(value));
+
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={styles.label}>{label}</Text>
+      <Pressable
+        style={styles.picker}
+        onPress={() => {
+          setDraft(timeFromText(value));
+          setOpen(true);
+        }}
+        accessibilityRole="button"
+      >
+        <Text style={value ? styles.value : styles.placeholder}>{value || placeholder}</Text>
+      </Pressable>
+      {open && Platform.OS === 'android' ? (
+        <DateTimePicker
+          value={draft}
+          mode="time"
+          is24Hour
+          onChange={(event, date) => {
+            setOpen(false);
+            if (event.type === 'set' && date) onChange(timeText(date));
+          }}
+        />
+      ) : null}
+      {Platform.OS === 'ios' ? (
+        <Sheet visible={open} title={label} onClose={() => setOpen(false)}>
+          <DateTimePicker value={draft} mode="time" display="spinner" is24Hour onChange={(_, date) => date && setDraft(date)} />
+          <Button
+            label="Done"
+            onPress={() => {
+              onChange(timeText(draft));
               setOpen(false);
             }}
           />

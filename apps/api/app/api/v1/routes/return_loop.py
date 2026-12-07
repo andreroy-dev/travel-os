@@ -24,6 +24,10 @@ router = APIRouter()
 class ConfirmIn(BaseModel):
     booking_id: UUID
     option_id: UUID | None = None
+    # Split the cost with the group (everyone by default) or only these members. Anyone
+    # who is not a viewer may confirm, and they are the one who paid.
+    split: bool = True
+    split_with: list[UUID] | None = None
 
 
 @router.post("/slots/{slot_id}/options/{option_id}/open")
@@ -62,7 +66,7 @@ def read_return_loop(session: DbSession, user: CurrentUser) -> dict:
 def confirm_booking(slot_id: UUID, body: ConfirmIn, session: DbSession, user: CurrentUser):
     """One tap: this booking is the one for this decision. The decision becomes Booked,
     the booking joins the trip, and a booking with a price becomes a shared expense."""
-    slot, space = _slot(session, slot_id, user.id, Role.editor)
+    slot, space = _slot(session, slot_id, user.id, Role.contributor)
     if slot.status == SlotStatus.booked:
         raise AppError(409, "This is already booked.")
     booking = session.get(Booking, body.booking_id)
@@ -87,7 +91,17 @@ def confirm_booking(slot_id: UUID, body: ConfirmIn, session: DbSession, user: Cu
         sync_booking_itinerary(session, booking)
     session.flush()
     tiles.mark_booked(session, slot, booking.id)
-    expense = link_expense(session, user.id, slot, option, booking, _member_names(session, space))
+    names = _member_names(session, space)
+    if not body.split:
+        sharing = {user.id: names[user.id]}
+    elif body.split_with:
+        unknown = set(body.split_with) - set(names)
+        if unknown:
+            raise AppError(422, "You can only split with people on this trip.")
+        sharing = {m: names[m] for m in {*body.split_with, user.id}}
+    else:
+        sharing = names
+    expense = link_expense(session, user.id, slot, option, booking, sharing)
     record_audit(
         session, user.id, "slot", slot.id, "booked", travel_space_id=space.id,
         summary=f"Booked {slot.title}: {option.title}" + (" (cost added to expenses)" if expense else ""),

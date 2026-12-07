@@ -7,7 +7,7 @@ once it is booked the item is confirmed and locked.
 """
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 
@@ -98,7 +98,15 @@ def place_on_itinerary(session, space: TravelSpace, slot: Slot, title: str, quer
         )
         session.add(item)
     item.starts_on = slot.day
-    item.ends_on = _end_day(slot, listing, query)
+    item.ends_on = slot.end_day or _end_day(slot, listing, query)
+    if slot.day and slot.time:
+        # A planned time is the clock on the wall of that day; shown as typed.
+        hour, minute = (int(x) for x in slot.time.split(":"))
+        item.starts_at = datetime(slot.day.year, slot.day.month, slot.day.day, hour, minute, tzinfo=UTC)
+        item.timezone = "UTC"
+    else:
+        item.starts_at = None
+        item.timezone = None
     item.location_label = (listing.get("address") or None) and str(listing["address"])[:240]
     lat, lng = listing.get("latitude"), listing.get("longitude")
     item.latitude = float(lat) if isinstance(lat, (int, float)) else None

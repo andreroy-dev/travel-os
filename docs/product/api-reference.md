@@ -344,15 +344,15 @@ Invites, and shared decisions (slots with options and votes). Source: `routes/sl
 | DELETE | `/api/v1/travel-spaces/{space_id}/invites/{invite_id}` | Withdraw an invite. | Trip owner | none | 204 |
 | GET | `/api/v1/invites/{token}` | Preview an invite before accepting. 404 unknown, 410 expired, revoked or used by someone else. | Signed-in user holding the token | none | `InvitePreview`: `trip_title, invited_by, invitee_name, role, already_member` |
 | POST | `/api/v1/invites/{token}/accept` | Join the trip as a viewer. Existing members get their current role back unchanged. | Signed-in user holding the token | none | `AcceptOut`: `travel_space_id, role` |
-| POST | `/api/v1/travel-spaces/{space_id}/slots` | Create a decision slot. | Trip contributor or above | `SlotIn`: `title (1-160), kind = other, day?, deadline?` | `SlotOut` (201) |
-| GET | `/api/v1/travel-spaces/{space_id}/slots` | List slots. | Trip viewer | none | `SlotOut[]`: `id, travel_space_id, title, kind, day, deadline, status (open, decided, booked, declined), label, options[], my_vote, voters, voted, tie, decided_option_id, booking_id, note, listing, source, suggested_by, created_by_id, itinerary_item_id, created_at` |
+| POST | `/api/v1/travel-spaces/{space_id}/slots` | Create a decision slot. | Trip contributor or above | `SlotIn`: `title (1-160), kind (stay, transport, activity, restaurant, other), day?, end_day?, time? (HH:MM), deadline?` | `SlotOut` (201) |
+| GET | `/api/v1/travel-spaces/{space_id}/slots` | List slots. | Trip viewer | none | `SlotOut[]`: `id, travel_space_id, title, kind, day, deadline, status (open, decided, booked, declined), label, options[], my_vote, voters, voted, tie, decided_option_id, booking_id, note, listing, source, suggested_by, created_by_id, itinerary_item_id, created_at, end_day, time, booking, expense` |
 | POST | `/api/v1/slots/{slot_id}/options` | Suggest an option. | Trip contributor or above | `OptionIn`: `title, notes?, estimated_cost?, currency? (max 3), free_cancellation?, breakfast_included?, rating? (0-10), provider?, url? (http/https), provider_id?, external_id?, listing_query?, details?` | `SlotOut` (201); options carry `id, title, notes, estimated_cost, currency, provider, url, price_observed_at, suggested_by, votes, leading, chosen, provider_id, details, price_previous, price_checked_at, availability, live_price, price_label` |
-| POST | `/api/v1/travel-spaces/{space_id}/suggest` | Suggest a Discover tile for a day of the trip. Every tile gets its own decision. | Trip contributor or above | `SuggestIn`: `OptionIn` plus `kind` (default stay), `day?`, `note?` (max 500), `listing?` (the tile), `tab?`; `slot_id?` and `decision_title?` from older apps are ignored | `SlotOut` (201) |
+| POST | `/api/v1/travel-spaces/{space_id}/suggest` | Suggest a Discover tile for a day of the trip. Every tile gets its own decision. | Trip contributor or above | `SuggestIn`: `OptionIn` plus `kind` (default stay), `slot_id?` (add to that decision; else a new one is made), `day?`, `note?` (max 500), `listing?` (the tile), `tab?`; `decision_title?` is ignored | `SlotOut` (201) |
 | GET | `/api/v1/slots/{slot_id}` | One decision. | Trip viewer | none | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/accept` | Go: decided and placed on its itinerary day (not booked). 409 if booked or nothing to accept. | Trip editor or above | none | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/decline` | Not going: status `declined`, taken off the itinerary. 409 if booked. | Trip editor or above | none | `SlotOut` |
 | DELETE | `/api/v1/slots/{slot_id}` | Remove a decision and its itinerary item. 403 unless owner or suggester; 409 if booked. | Trip owner or suggester | none | 204 |
-| DELETE | `/api/v1/travel-spaces/{space_id}/slots` | Clear every decision that is not booked. | Trip owner | none | `{removed}` |
+| DELETE | `/api/v1/travel-spaces/{space_id}/slots` | Clear every decision on the trip, booked ones included; a booked decision's itinerary item, booking and expense are kept. Writes an audit row. | Trip owner | none | `{removed}` |
 | GET | `/api/v1/slots/{slot_id}/compare?sort=best\|price\|cancellation` | Options ranked with a 0-100 score. | Trip viewer | none | `CompareOut`: `slot_id, sort, options[] (with score), explanation, disclosure` |
 | POST | `/api/v1/slots/{slot_id}/vote` | Vote for an option. | Trip contributor or above | `{option_id}` | `SlotOut` |
 | POST | `/api/v1/slots/{slot_id}/close` | Close voting, optionally naming the winner (needed to break a tie). | Trip owner | `{option_id?}` | `SlotOut` |
@@ -407,7 +407,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*
+*Last reviewed: 2026-12-08 against commit 63ac60d (plus uncommitted changes).*
 
 ## Booking return loop
 

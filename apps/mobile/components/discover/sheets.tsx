@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
 
 import { DateRangeField } from '@/components/DateRangeField';
 import { PressableScale } from '@/components/motion';
@@ -9,7 +9,7 @@ import { Sheet } from '@/components/Sheet';
 import { createStyles, useScheme } from '@/components/theme';
 import { Button, Chip, Muted, Segmented, SwitchRow, theme } from '@/components/ui';
 import { ApiError } from '@/lib/api';
-import { addDays, prettyDay, weekday } from '@/lib/dates';
+import { prettyDay } from '@/lib/dates';
 import {
   MUST_HAVES,
   NO_FILTERS,
@@ -23,7 +23,7 @@ import {
   sortsFor,
 } from '@/lib/discover';
 import { select } from '@/lib/haptics';
-import type { TravelSpace } from '@/lib/types';
+import type { Slot, TravelSpace } from '@/lib/types';
 
 /** Who is travelling and when. Dates left empty follow the trip. */
 export type Party = {
@@ -284,32 +284,54 @@ export function FilterSheet({
   );
 }
 
-/** Suggest a Discover tile to a trip for one day, with a message. It waits on the Decisions tab. Nothing is booked. */
+/** What a decision is for, by Discover tab: its kind, and the plural the decision names use. */
+export const DECISION_KINDS = [
+  { kind: 'stay', label: 'Stays', ask: 'Where to stay?' },
+  { kind: 'transport', label: 'Flights', ask: 'How do we get there?' },
+  { kind: 'activity', label: 'Activities', ask: 'What do we do?' },
+  { kind: 'restaurant', label: 'Restaurants', ask: 'Where do we eat?' },
+] as const;
+
+/** The kind of decision a Discover tile belongs in (matches the server's mapping). */
+export function decisionKindFor(tab: string): 'stay' | 'transport' | 'activity' | 'restaurant' {
+  if (tab === 'stay') return 'stay';
+  if (tab === 'flight' || tab === 'ground') return 'transport';
+  if (tab === 'food' || tab === 'restaurant') return 'restaurant';
+  return 'activity';
+}
+
+/**
+ * "Suggest to a trip": pick the trip, then add this to a decision the group already has or start a new one.
+ * Nothing is booked. The group votes on the decision; the owner confirms.
+ */
 export function SuggestSheet({
   visible,
   listing,
   line,
+  kind,
   spaces,
   defaultSpaceId,
-  defaultDay,
+  loadDecisions,
   onClose,
   onSend,
 }: {
   visible: boolean;
   listing: Listing | null;
   line: string;
+  kind: 'stay' | 'transport' | 'activity' | 'restaurant';
   spaces: TravelSpace[];
   defaultSpaceId: string | null;
-  /** The day the search was for, if any: picked first when it falls inside the trip. */
-  defaultDay: string | null;
+  loadDecisions: (spaceId: string) => Promise<Slot[]>;
   onClose: () => void;
-  onSend: (choice: { space: TravelSpace; day: string | null; note: string }) => Promise<void>;
+  onSend: (choice: { space: TravelSpace; slotId: string | null; newTitle: string | null; note: string }) => Promise<void>;
 }) {
   useScheme();
-  // The trip picked in the sheet; until one is picked, the trip being browsed (or the next one).
   const [chosen, setChosen] = useState<string | null>(null);
   const spaceId = chosen ?? defaultSpaceId ?? spaces[0]?.id ?? null;
-  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const [decisions, setDecisions] = useState<Slot[] | null>(null);
+  // 'new' for a new decision, else a slot id; null until the sheet picks the first open one.
+  const [pick, setPick] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -318,21 +340,39 @@ export function SuggestSheet({
     setWasVisible(visible);
     if (visible) {
       setChosen(null);
-      setPickedDay(null);
+      setPick(null);
+      setTitle('');
       setNote('');
       setError(null);
+      setDecisions(null);
     }
   }
   const space = spaces.find((s) => s.id === spaceId) ?? null;
-  const days = tripDays(space);
-  // The day picked, if it belongs to this trip; else the search's day, else the first day.
-  const day = pickedDay && days.includes(pickedDay) ? pickedDay : defaultDay && days.includes(defaultDay) ? defaultDay : (days[0] ?? null);
+  const kindInfo = DECISION_KINDS.find((k) => k.kind === kind) ?? DECISION_KINDS[0];
+  useEffect(() => {
+    if (!visible || !spaceId) return;
+    let live = true;
+    setDecisions(null);
+    setPick(null);
+    loadDecisions(spaceId)
+      .then((all) => live && setDecisions(all.filter((d) => d.kind === kind && d.status !== 'booked' && d.status !== 'declined')))
+      .catch(() => live && setDecisions([]));
+    return () => {
+      live = false;
+    };
+  }, [visible, spaceId, kind, loadDecisions]);
+  const existing = decisions ?? [];
+  const selected = pick ?? (existing[0]?.id ?? 'new');
   async function send() {
     if (!space) return;
+    if (selected === 'new' && !title.trim()) {
+      setError('Give the new decision a title, like "Where to stay in Ubud?"');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await onSend({ space, day, note: note.trim() });
+      await onSend({ space, slotId: selected === 'new' ? null : selected, newTitle: selected === 'new' ? title.trim() : null, note: note.trim() });
     } catch (err) {
       setError(err instanceof ApiError ? (err.status === 403 ? 'You are a viewer on this trip, so you cannot suggest. Ask an organiser for contributor access.' : err.message) : 'Could not send that to the trip.');
     } finally {
@@ -345,7 +385,7 @@ export function SuggestSheet({
       title="Suggest to a trip"
       onClose={onClose}
       error={error}
-      footer={<Button label={day ? `Suggest for ${prettyDay(day)}` : 'Suggest to the group'} onPress={send} busy={busy} disabled={!space} />}>
+      footer={<Button label="Suggest to the group" onPress={send} busy={busy} disabled={!space} />}>
       {listing ? (
         <View style={styles.summary}>
           {listing.images?.[0] ? (
@@ -363,7 +403,7 @@ export function SuggestSheet({
           </View>
         </View>
       ) : null}
-      <Text style={styles.group}>Trip</Text>
+      <Text style={styles.group}>Travel Space</Text>
       {spaces.length === 0 ? <Muted>Create a trip first.</Muted> : null}
       <View style={styles.wrap}>
         {spaces.map((s) => (
@@ -372,16 +412,28 @@ export function SuggestSheet({
       </View>
       {space ? (
         <>
-          <Text style={styles.group}>Which day?</Text>
-          {days.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
-              {days.map((d) => (
-                <Chip key={d} label={dayChip(d)} selected={d === day} onPress={() => setPickedDay(d)} />
-              ))}
-            </ScrollView>
-          ) : (
-            <Muted>This trip has no dates yet, so it goes in without a day.</Muted>
-          )}
+          <Text style={styles.group}>Add to a decision</Text>
+          {decisions === null ? <Muted>Loading decisions…</Muted> : null}
+          {existing.map((d) => (
+            <RadioCard
+              key={d.id}
+              on={selected === d.id}
+              title={d.title}
+              body={[kindInfo.label, d.day ? prettyDay(d.day) : null, `${d.options.length} ${d.options.length === 1 ? 'option' : 'options'}`].filter(Boolean).join(' · ')}
+              onPress={() => setPick(d.id)}
+            />
+          ))}
+          <RadioCard on={selected === 'new'} title="Make a new decision" body={`A new ${kindInfo.label.toLowerCase()} decision for the group`} onPress={() => setPick('new')} />
+          {selected === 'new' ? (
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              placeholder={kindInfo.ask}
+              placeholderTextColor={theme.placeholder}
+              maxLength={160}
+              style={styles.titleInput}
+            />
+          ) : null}
         </>
       ) : null}
       <Text style={styles.group}>Message to the group</Text>
@@ -394,22 +446,24 @@ export function SuggestSheet({
         multiline
         style={styles.note}
       />
-      <Muted>It shows on the Decisions tab and on that day of the itinerary. The group decides; nothing is booked.</Muted>
+      <Muted>Everyone on the trip is notified. The group votes and the owner confirms; nothing is booked.</Muted>
     </Sheet>
   );
 }
 
-/** Every day of a dated trip, capped so a long stay still fits a row of chips. */
-function tripDays(space: TravelSpace | null): string[] {
-  if (!space?.start_date) return [];
-  const end = space.end_date ?? space.start_date;
-  const out: string[] = [];
-  for (let d = space.start_date; d <= end && out.length < 120; d = addDays(d, 1)) out.push(d);
-  return out;
-}
-
-function dayChip(value: string) {
-  return `${weekday(value).slice(0, 3)} ${prettyDay(value)}`;
+function RadioCard({ on, title, body, onPress }: { on: boolean; title: string; body: string; onPress: () => void }) {
+  return (
+    <PressableScale onPress={onPress} style={[styles.radioCard, on && styles.radioCardOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+      <View style={styles.decisionIcon}>
+        <SymbolView name="checkmark.seal.fill" size={18} tintColor={theme.moss} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.radioTitle}>{title}</Text>
+        <Text style={styles.stepBody}>{body}</Text>
+      </View>
+      <View style={[styles.radio, on && styles.radioOn]}>{on ? <View style={styles.radioDot} /> : null}</View>
+    </PressableScale>
+  );
 }
 
 const styles = createStyles(() => ({
@@ -432,5 +486,6 @@ const styles = createStyles(() => ({
   summary: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10, borderRadius: 16, backgroundColor: theme.surfaceMuted },
   thumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: theme.mossSoft },
   decisionIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: theme.mossSoft, alignItems: 'center', justifyContent: 'center' },
+  titleInput: { borderRadius: 14, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, padding: 12, color: theme.ink, fontSize: 15 },
   note: { minHeight: 72, borderRadius: 14, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, padding: 12, color: theme.ink, fontSize: 15, textAlignVertical: 'top' },
 }));
