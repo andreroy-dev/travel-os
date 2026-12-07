@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 836126d (2026-12-08)
+**Logged through commit:** ac46c4e (2026-12-08)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,8 +14,8 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| (next commit) | Money: a sum icon at the top right opens "Group total", everything split on the trip per currency (personal expenses excluded), visible to every member; `group_total` on the ledger response | features/shared-expense-ledger.md, api-reference.md |
-| (next commit) | Spending overview shows only your own spending: personal expenses plus your part of each shared expense, per currency (no other people's expenses, no group bookings total); `/living/expenses`, `/summary`, `/exchange` use it | features/personal-expenses.md, living-abroad.md, shared-expense-ledger.md, api-reference.md |
+| ac46c4e | Money: a sum icon at the top right opens "Group total", everything split on the trip per currency (personal expenses excluded), visible to every member; `group_total` on the ledger response | features/shared-expense-ledger.md, api-reference.md |
+| ac46c4e | Spending overview shows only your own spending: personal expenses plus your part of each shared expense, per currency (no other people's expenses, no group bookings total); `/living/expenses`, `/summary`, `/exchange` use it | features/personal-expenses.md, living-abroad.md, shared-expense-ledger.md, api-reference.md |
 | 836126d | Trip map follows the itinerary: numbered pins in visiting order for stays, activities, restaurants and transport (flights excluded, members' bookings included), road routes between consecutive stops with dashed straight-line fallback, addresses auto-pinned on open, new `PATCH /itinerary-items/{id}/location`, tap a pin then Open for the booking | features/map.md, api-reference.md, mobile-app.md |
 | 836126d | "Split this with the group" only appears once at least two people are on the booking (added by editing it, or when filing an imported booking); a booking in only the owner's name can't be split, and the server refuses it (422). Bookings with no travellers picked no longer count as "for everyone". | features/shared-expense-ledger.md, api-reference.md |
 | 8940126 | Pending bookings record how many people they are for against the trip headcount, flag when another booking is needed, and can be filed for everyone or for chosen people (`traveller_ids`, `for_everyone` on add-to-itinerary). 1 new test. | features/pending-bookings.md, api-reference.md, mobile-app.md |
