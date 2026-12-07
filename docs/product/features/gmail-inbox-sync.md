@@ -78,4 +78,4 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 ## Related
 [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Email forwarding](email-forwarding.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Trip suggestions](trip-suggestions.md), [Notifications and push](notifications-and-push.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-07 against commit HASHXXX.*
+*Last reviewed: 2026-12-07 against commit 817d8e7.*
