@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 5027bcf (2026-12-08)
+**Logged through commit:** 15911e4 (2026-12-08)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| (next commit) | Alerts are per person: the one left out sees "You have no flight booked" with who has one, Add a booking, Find flights/stays, Add me, and "I join later / leave earlier". New optional member travel window (`arrives_on`/`leaves_on`, migration `c9e1a7d35f60`, `PUT .../members/{id}/window`): missing flight/stay alerts only cover the days a member is there, `/days` returns `you_missing`, `you_covered`, `my_window`, `in_window`, and the itinerary hides days outside the window. | `features/itinerary-and-stay-gaps.md`, `features/trip-members-and-roles.md`, `data-model.md`, `api-reference.md`, `mobile-app.md` |
+| 15911e4 | Alerts are per person: the one left out sees "You have no flight booked" with who has one, Add a booking, Find flights/stays, Add me, and "I join later / leave earlier". New optional member travel window (`arrives_on`/`leaves_on`, migration `c9e1a7d35f60`, `PUT .../members/{id}/window`): missing flight/stay alerts only cover the days a member is there, `/days` returns `you_missing`, `you_covered`, `my_window`, `in_window`, and the itinerary hides days outside the window. | `features/itinerary-and-stay-gaps.md`, `features/trip-members-and-roles.md`, `data-model.md`, `api-reference.md`, `mobile-app.md` |
 | 5027bcf | On group trips, a person's own unsplit bookings (for example flights only they paid for) now count in their individual spending: list, per-currency totals and category breakdown, shown as "from your booking" without a delete control; split bookings still count once through their splits. Trip budgets are per person: `GET /trip-budgets` was returning an arbitrary member's budget and now returns the caller's. | `features/personal-expenses.md`, `api-reference.md` |
 | ac46c4e | Money: a sum icon at the top right opens "Group total", everything split on the trip per currency (personal expenses excluded), visible to every member; `group_total` on the ledger response | features/shared-expense-ledger.md, api-reference.md |
 | ac46c4e | Spending overview shows only your own spending: personal expenses plus your part of each shared expense, per currency (no other people's expenses, no group bookings total); `/living/expenses`, `/summary`, `/exchange` use it | features/personal-expenses.md, living-abroad.md, shared-expense-ledger.md, api-reference.md |
