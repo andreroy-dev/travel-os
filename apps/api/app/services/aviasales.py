@@ -88,10 +88,11 @@ class AviasalesLive:
             "origin": origin, "destination": dest, "currency": currency, "sorting": "price",
             "limit": 15, "unique": "false", "token": get_settings().travelpayouts_token or "",
         }
+        # Months, not days: these are cached fares, and an exact day rarely has one.
         if query.start_date:
-            params["departure_at"] = query.start_date.isoformat()
+            params["departure_at"] = query.start_date.strftime("%Y-%m")
         if query.end_date:
-            params["return_at"] = query.end_date.isoformat()
+            params["return_at"] = query.end_date.strftime("%Y-%m")
             params["one_way"] = "false"
         else:
             params["one_way"] = "true"

@@ -77,6 +77,29 @@ def normalize(entry: dict, hotel: dict, query: ListingQuery) -> NormalizedListin
     )
 
 
+_place_cache: dict[str, str | None] = {}
+
+
+def place_id(text: str) -> str | None:
+    """Free text ("Lisbon") to a LiteAPI place id, so a city needs no country code."""
+    key = text.strip().lower()
+    if not key:
+        return None
+    if key not in _place_cache:
+        settings = get_settings()
+        try:
+            resp = httpx.get(
+                f"{settings.liteapi_base_url}/data/places", params={"textQuery": text.strip()},
+                headers={"X-API-Key": settings.liteapi_api_key or "", "accept": "application/json"}, timeout=6,
+            )
+            resp.raise_for_status()
+            rows = resp.json().get("data") or []
+        except (httpx.HTTPError, ValueError):
+            return None  # not cached: the next search tries again; the caller falls back to city + country
+        _place_cache[key] = rows[0].get("placeId") if rows else None
+    return _place_cache[key]
+
+
 class LiteApiLive:
     record = ProviderRecord(
         id="liteapi", name="LiteAPI", category="stay", kind="live", needs_key="liteapi_api_key",
@@ -112,7 +135,12 @@ class LiteApiLive:
         city = (query.destination or query.query).strip()
         if query.latitude is not None and query.longitude is not None:
             return self._rates(query, {"latitude": query.latitude, "longitude": query.longitude, "radius": 10000})
-        if not city or not query.country:
+        if not city or not query.start_date or not query.end_date:
+            return []
+        found = place_id(city)
+        if found:
+            return self._rates(query, {"placeId": found})
+        if not query.country:
             return []
         return self._rates(query, {"cityName": city, "countryCode": query.country.upper()})
 

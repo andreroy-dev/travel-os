@@ -316,7 +316,15 @@ def test_aviasales_and_liteapi_normalize(monkeypatch):
         calls.append((url, json))
         return httpx.Response(200, json={"data": [], "hotels": []}, request=httpx.Request("POST", url))
 
+    places = {"Rome": [{"placeId": "ChIJrome", "displayName": "Rome"}], "Nowhere": []}
+
+    def fake_get(url, params, headers, timeout):
+        assert url.endswith("/data/places")
+        return httpx.Response(200, json={"data": places.get(params["textQuery"], [])}, request=httpx.Request("GET", url))
+
+    liteapi._place_cache.clear()
     monkeypatch.setattr(liteapi.httpx, "post", fake_post)
+    monkeypatch.setattr(liteapi.httpx, "get", fake_get)
     monkeypatch.setattr(get_settings(), "liteapi_api_key", None, raising=False)
     q = ListingQuery(category="stay", query="Rome", destination="Rome", country="IT",
                      start_date=date(2027, 5, 1), end_date=date(2027, 5, 3))
@@ -326,3 +334,54 @@ def test_aviasales_and_liteapi_normalize(monkeypatch):
     monkeypatch.setattr(get_settings(), "liteapi_api_key", "k", raising=False)
     assert adapter.search(q) == []
     assert calls and calls[0][0].endswith("/hotels/rates")
+    # a known city goes by place id, so the user's own country never narrows it
+    assert calls[0][1]["placeId"] == "ChIJrome" and "countryCode" not in calls[0][1]
+    calls.clear()
+    adapter.search(ListingQuery(category="stay", query="Nowhere", destination="Nowhere", country="IT",
+                                start_date=date(2027, 5, 1), end_date=date(2027, 5, 3),
+                                preferences={"nationality": "in"}))
+    assert calls[0][1]["cityName"] == "Nowhere" and calls[0][1]["countryCode"] == "IT"
+    assert calls[0][1]["guestNationality"] == "IN"
+    calls.clear()
+    assert adapter.search(ListingQuery(category="stay", query="Nowhere", destination="Nowhere",
+                                       start_date=date(2027, 5, 1), end_date=date(2027, 5, 3))) == []
+    assert not calls  # no place and no country: nothing to search
+
+
+def test_aviasales_asks_for_months(monkeypatch):
+    from app.services import aviasales
+
+    seen = {}
+
+    def fake_get(url, params, timeout):
+        seen.update(params)
+        return httpx.Response(200, json={"data": []}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(aviasales.httpx, "get", fake_get)
+    adapter = registry.live_adapter("aviasales_live")
+    adapter.search(ListingQuery(category="flight", query="LIS", destination="LIS", origin="BLR",
+                                start_date=date(2027, 1, 4), end_date=date(2027, 1, 6)))
+    assert seen["departure_at"] == "2027-01" and seen["return_at"] == "2027-01" and seen["one_way"] == "false"
+
+
+def test_activities_include_google_places(monkeypatch):
+    from app.services import google_places
+
+    sent = []
+
+    def fake_post(url, json, timeout, headers):
+        sent.append(json["textQuery"])
+        place = {"id": "p1", "displayName": {"text": "Belem Tower"}, "googleMapsUri": "https://maps.google.com/?cid=1"}
+        return httpx.Response(200, json={"places": [place]}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(google_places.httpx, "post", fake_post)
+    monkeypatch.setattr(get_settings(), "google_places_api_key", "k", raising=False)
+    q = ListingQuery(category="activity", query="Lisbon", destination="Lisbon")
+    assert "google_places" in [a.record.id for a in registry._active(registry._live, q)]
+    adapter = registry.live_adapter("google_places")
+    assert adapter.search(q)[0].name == "Belem Tower"
+    assert sent[-1] == "things to do in Lisbon"
+    adapter.search(ListingQuery(category="place", query="restaurants", destination="Lisbon"))
+    assert sent[-1] == "restaurants in Lisbon"
+    stays = ListingQuery(category="stay", query="Lisbon", destination="Lisbon")
+    assert "google_places" not in [a.record.id for a in registry._active(registry._live, stays)]

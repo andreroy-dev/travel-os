@@ -44,6 +44,8 @@ def describe_failure(provider_id: str, exc: Exception) -> str:
     return type(exc).__name__
 
 CATEGORIES = {"stay", "activity", "flight", "ground", "place", "event"}
+# An activity search also asks place providers (Google Maps "things to do").
+RELATED = {"activity": {"activity", "place"}}
 SORTS = {"best", "price", "rating"}
 
 
@@ -206,7 +208,7 @@ class ProviderRegistry:
     def _active(self, adapters, query: ListingQuery):
         return [
             a for a in adapters
-            if a.record.category == query.category and self.enabled(a.record) and self.covers(a.record, query.country)
+            if a.record.category in RELATED.get(query.category, {query.category}) and self.enabled(a.record) and self.covers(a.record, query.country)
         ]
 
     def live_adapter(self, provider_id: str) -> LiveAdapter | None:

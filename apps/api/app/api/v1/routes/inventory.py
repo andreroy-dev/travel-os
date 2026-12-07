@@ -49,7 +49,7 @@ def search_inventory(
     query = ListingQuery(
         category=category, query=q, country=country, destination=q or None, origin=origin,
         start_date=start, end_date=end, guests=max(1, min(guests, 20)),
-        preferences={"currency": (currency or _home_currency(session, user.id) or "USD").upper()[:3]},
+        preferences=_preferences(session, user.id, currency),
     )
     registry.timeout = get_settings().provider_timeout_seconds
     listings = [listing_row(item) for item in registry.search(query, sort)]
@@ -60,9 +60,13 @@ def search_inventory(
     )
 
 
-def _home_currency(session, user_id) -> str | None:
+def _preferences(session, user_id, currency: str | None) -> dict:
     pref = session.get(UserPreference, user_id)
-    return pref.home_currency if pref else None
+    out = {"currency": (currency or (pref.home_currency if pref else None) or "USD").upper()[:3]}
+    nationality = pref and (pref.passport_nationality or pref.home_country)
+    if nationality:
+        out["nationality"] = nationality.upper()
+    return out
 
 
 def listing_row(item) -> dict:

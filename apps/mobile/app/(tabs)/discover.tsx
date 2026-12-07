@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, TextInput, View } from 'react-native';
@@ -33,6 +34,8 @@ type Listing = {
   provider_id?: string | null;
   price_label?: string | null;
   details?: Record<string, unknown> | null;
+  /** The category this listing was searched as, so "All" can mix stays, things to do and flights. */
+  category?: string;
 };
 type SearchOut = {
   cards: ProviderCard[];
@@ -50,6 +53,7 @@ type Suggestion = {
   provider_id?: string | null;
   external_id?: string | null;
   details?: Record<string, unknown> | null;
+  category?: string;
 };
 type GapRow = { space: string; spaceId: string; start: string; end: string; nights: number };
 
@@ -66,6 +70,7 @@ export default function DiscoverScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [showGaps, setShowGaps] = useState(false);
   const [cards, setCards] = useState<ProviderCard[]>([]);
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
   const [suggesting, setSuggesting] = useState<Suggestion | null>(null);
@@ -75,7 +80,7 @@ export default function DiscoverScreen() {
   const [from, setFrom] = useState('');
   const [live, setLive] = useState<Listing[]>([]);
   const [failed, setFailed] = useState<Record<string, string>>({});
-  const [listingQuery, setListingQuery] = useState<Record<string, unknown> | null>(null);
+  const [listingQueries, setListingQueries] = useState<Record<string, Record<string, unknown> | null>>({});
   const [searching, setSearching] = useState(false);
 
   const load = useCallback(async () => {
@@ -107,46 +112,85 @@ export default function DiscoverScreen() {
 
   useFocusEffect(useCallback(() => void load(), [load]));
 
-  const searchCategory = category === 'accommodation' || category === 'all' ? 'stay' : category;
-  const searchable = ['stay', 'flight', 'activity', 'ground'].includes(searchCategory);
+  // What each filter searches. "All" asks for stays, things to do and (with a home airport) flights.
+  // Food, coworking and gyms are Google Maps place searches with a fixed term.
+  const placeTerm: Record<string, string> = { food: 'restaurants', coworking: 'coworking spaces', gym: 'gyms' };
+  const searches: string[] =
+    category === 'all'
+      ? ['stay', 'activity', ...(origin ? ['flight'] : [])]
+      : category === 'accommodation'
+        ? ['stay']
+        : placeTerm[category]
+          ? ['place']
+          : [category];
+  const searchKey = searches.join(',');
+  const searchable = searches.length > 0;
+  // With nothing typed, search the next trip's destination.
+  const today = new Date().toISOString().slice(0, 10);
+  const nextTrip = spaces
+    .filter((space) => space.destination_name && (!space.end_date || space.end_date >= today))
+    .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'))[0];
+  const typed = query.trim();
+  const place = typed || nextTrip?.destination_name || '';
   const first = gaps[0];
+  const dates = first
+    ? { start: first.start, end: first.end }
+    : nextTrip?.start_date && nextTrip.end_date && nextTrip.start_date >= today
+      ? { start: nextTrip.start_date, end: nextTrip.end_date }
+      : null;
   useEffect(() => {
-    const text = query.trim();
-    if (!token || !text || !searchable) {
+    if (!token || !place || !searchable) {
       setCards([]);
       setLive([]);
       setFailed({});
-      setListingQuery(null);
+      setListingQueries({});
       return;
     }
     const timer = setTimeout(async () => {
       setSearching(true);
-      try {
-        const qs = new URLSearchParams({ q: text, category: searchCategory });
-        if (searchCategory === 'ground') {
+      const one = async (kind: string) => {
+        const term = kind === 'place' ? placeTerm[category] : null;
+        const qs = new URLSearchParams({ q: term ? `${term} in ${place}` : place, category: kind });
+        if (kind === 'ground') {
           if (from.trim()) qs.set('origin', from.trim());
-        } else if (origin) qs.set('origin', origin);
-        if (country) qs.set('country', country);
-        if (first) {
-          qs.set('start', first.start);
-          qs.set('end', first.end);
+          // Ground providers are regional, so the home country helps pick them.
+          if (country) qs.set('country', country);
+        } else if (kind === 'flight' && origin) qs.set('origin', origin);
+        if (dates) {
+          qs.set('start', dates.start);
+          qs.set('end', dates.end);
         }
         const out = await api<SearchOut>(`/inventory/search?${qs}`, { token });
-        setCards(out.cards);
-        setLive(out.listings);
-        setFailed(out.errors ?? {});
-        setListingQuery(out.query ?? null);
-      } catch {
-        setCards([]);
-        setLive([]);
-        setFailed({});
-        setListingQuery(null);
+        return { kind, out };
+      };
+      try {
+        const results = await Promise.allSettled(searches.map(one));
+        const nextCards: ProviderCard[] = [];
+        const nextLive: Listing[] = [];
+        const nextFailed: Record<string, string> = {};
+        const nextQueries: Record<string, Record<string, unknown> | null> = {};
+        for (const result of results) {
+          if (result.status !== 'fulfilled') continue;
+          const { kind, out } = result.value;
+          nextLive.push(...out.listings.map((item) => ({ ...item, category: kind })));
+          for (const card of out.cards) {
+            if (!nextCards.some((c) => c.provider_id === card.provider_id)) nextCards.push(card);
+          }
+          Object.assign(nextFailed, out.errors ?? {});
+          nextQueries[kind] = out.query ?? null;
+        }
+        setCards(nextCards);
+        setLive(nextLive);
+        setFailed(nextFailed);
+        setListingQueries(nextQueries);
       } finally {
         setSearching(false);
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [token, query, searchCategory, searchable, first, origin, country, from]);
+    // searchKey stands in for `searches`; dates by value so a new object each render does not loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, place, searchKey, searchable, dates?.start, dates?.end, origin, country, from, category]);
 
   async function suggest(space: TravelSpace) {
     if (!token || !suggesting) return;
@@ -154,7 +198,7 @@ export default function DiscoverScreen() {
       await api(`/travel-spaces/${space.id}/suggest`, {
         token,
         body: {
-          kind: searchCategory === 'flight' || searchCategory === 'ground' ? 'transport' : searchCategory === 'activity' ? 'activity' : 'stay',
+          kind: kindOf(suggesting.category ?? searches[0]),
           title: suggesting.title,
           provider: suggesting.provider,
           url: suggesting.url,
@@ -165,7 +209,7 @@ export default function DiscoverScreen() {
             ? {
                 provider_id: suggesting.provider_id,
                 external_id: suggesting.external_id,
-                listing_query: listingQuery,
+                listing_query: listingQueries[suggesting.category ?? searches[0]] ?? null,
                 details: suggesting.details ?? null,
               }
             : {}),
@@ -218,6 +262,7 @@ export default function DiscoverScreen() {
     ['coworking', 'Coworking'],
     ['gym', 'Gyms'],
   ] as const;
+  const openNights = gaps.reduce((total, gap) => total + gap.nights, 0);
   const needle = query.trim().toLowerCase();
   const visible = saved.filter((listing) => {
     const matchesCategory = category === 'all' || listing.category === category;
@@ -227,7 +272,22 @@ export default function DiscoverScreen() {
 
   return (
     <Screen safeTop onRefresh={load}>
-      <Text style={styles.title}>Discover</Text>
+      <View style={styles.header}>
+        <Text style={styles.title}>Discover</Text>
+        {gaps.length > 0 ? (
+          <Pressable
+            onPress={() => setShowGaps(true)}
+            style={styles.alert}
+            accessibilityRole="button"
+            accessibilityLabel={`${openNights} ${openNights === 1 ? 'night' : 'nights'} still need a stay. Show them.`}
+          >
+            <SymbolView name="bed.double.fill" tintColor={theme.ink} size={18} />
+            <View style={styles.alertDot}>
+              <Text style={styles.alertCount}>{openNights > 99 ? '99+' : openNights}</Text>
+            </View>
+          </Pressable>
+        ) : null}
+      </View>
       <Muted>Search a place for stays, flights and activities, or browse what you saved.</Muted>
       <View style={styles.search}>
         <TextInput
@@ -252,9 +312,10 @@ export default function DiscoverScreen() {
       ) : null}
       <ErrorNote message={error} />
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-      {needle && searchable ? (
+      {place && searchable ? (
         <>
-          <Text style={styles.section}>Where to look</Text>
+          <Text style={styles.section}>{typed ? 'Where to look' : `For your trip to ${place}`}</Text>
+          {searching && live.length === 0 ? <Muted>Searching…</Muted> : null}
           {Object.keys(failed).map((provider) => (
             <Text key={provider} style={styles.providerError} accessibilityRole="alert">
               {providerName(provider)} didn&apos;t respond, try again.
@@ -266,7 +327,7 @@ export default function DiscoverScreen() {
             return (
               <View key={`${item.provider}-${item.external_id}`} style={styles.card}>
                 <View style={styles.cardRow}>
-                  <Badge label={item.provider} tone="muted" />
+                  <Badge label={[item.category ? sectionLabel(item.category) : null, item.provider].filter(Boolean).join(' · ')} tone="muted" />
                   {updated ? <Text style={styles.fresh}>Updated {updated}</Text> : null}
                 </View>
                 <Text style={styles.cardTitle}>{item.name}</Text>
@@ -291,6 +352,7 @@ export default function DiscoverScreen() {
                         provider_id: item.provider_id ?? null,
                         external_id: item.external_id,
                         details: item.details ?? null,
+                        category: item.category,
                       })
                     }
                   />
@@ -306,33 +368,22 @@ export default function DiscoverScreen() {
               </View>
               <Muted>{card.disclosure}</Muted>
               <Button label="Search on provider" tone="quiet" onPress={() => Linking.openURL(card.url)} />
-              <Button label="Send to trip" tone="quiet" onPress={() => setSuggesting({ title: `${card.provider}: ${query.trim()}`, provider: card.provider, url: card.url })} />
+              <Button label="Send to trip" tone="quiet" onPress={() => setSuggesting({ title: `${card.provider}: ${place}`, provider: card.provider, url: card.url })} />
             </View>
           ))}
           {cards.length === 0 && live.length === 0 && !searching ? (
             <Empty
               icon="magnifyingglass"
               title="No results yet"
-              body={searchCategory === 'stay' && !first
-                ? 'Stay links need dates. Add dates to a trip with open nights and they fill in here.'
-                : searchCategory === 'flight'
-                  ? 'Flight links need a departure city. Set your nearest airport in your travel profile.'
+              body={searches.includes('stay') && !dates
+                ? 'Stay prices need dates. Add dates to a trip and they fill in here.'
+                : category === 'flight' && !origin
+                  ? 'Flights need a departure airport. Set your nearest airport in your travel profile.'
                   : 'Nothing matched that search. Try another place or category.'}
             />
           ) : null}
         </>
       ) : null}
-      <Text style={styles.section}>Nights still open</Text>
-      {gaps.length === 0 ? <Muted>No open nights in your current spaces.</Muted> : null}
-      {gaps.map((gap) => (
-        <View key={`${gap.spaceId}-${gap.start}`} style={styles.card}>
-          <Text style={styles.cardTitle}>{gap.space}</Text>
-          <Muted>
-            {gap.nights} {gap.nights === 1 ? 'night' : 'nights'} · {prettyDay(gap.start)} → {prettyDay(gap.end)}
-          </Muted>
-          <Button label="Open this space" tone="quiet" onPress={() => router.push(`/spaces/${gap.spaceId}`)} />
-        </View>
-      ))}
       <Text style={styles.section}>Saved by you</Text>
       {visible.length === 0 ? <Empty icon="bookmark" title="Nothing saved yet" body="Save a stay or activity link to compare later. A saved link is not a booking and has no verified price." /> : null}
       {visible.map((listing) => (
@@ -343,6 +394,29 @@ export default function DiscoverScreen() {
         </View>
       ))}
       <Button label="Save a link" onPress={() => setAdding(true)} />
+      <Sheet visible={showGaps} title="Nights to book" onClose={() => setShowGaps(false)}>
+        <Muted>
+          {openNights} {openNights === 1 ? 'night has' : 'nights have'} no stay booked yet.
+        </Muted>
+        {gaps.map((gap) => (
+          <View key={`${gap.spaceId}-${gap.start}`} style={styles.gapRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.gapTitle}>{gap.space}</Text>
+              <Muted>
+                {gap.nights} {gap.nights === 1 ? 'night' : 'nights'} · {prettyDay(gap.start)} → {prettyDay(gap.end)}
+              </Muted>
+            </View>
+            <Button
+              label="Open trip"
+              tone="quiet"
+              onPress={() => {
+                setShowGaps(false);
+                router.push(`/spaces/${gap.spaceId}`);
+              }}
+            />
+          </View>
+        ))}
+      </Sheet>
       <Sheet visible={suggesting !== null} title="Send to which trip?" onClose={() => setSuggesting(null)}>
         {spaces.length === 0 ? <Muted>Create a trip first.</Muted> : null}
         {spaces.map((space) => (
@@ -362,6 +436,12 @@ export default function DiscoverScreen() {
 
 const styles = createStyles(() => ({
   title: { fontSize: 32, fontWeight: '800', color: theme.ink },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  alert: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' },
+  alertDot: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
+  alertCount: { fontSize: 11, fontWeight: '800', color: '#1B1B1B' },
+  gapRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: theme.line },
+  gapTitle: { fontSize: 16, fontWeight: '700', color: theme.ink },
   fresh: { fontSize: 12, color: theme.muted },
   caveat: { fontSize: 13, fontWeight: '600', color: theme.clayDeep },
   providerError: { color: theme.danger, fontWeight: '600' },
@@ -379,6 +459,16 @@ const styles = createStyles(() => ({
   filterText: { color: theme.ink, fontWeight: '600' },
   filterTextOn: { color: theme.onAccent },
 }));
+
+function kindOf(category: string): 'transport' | 'activity' | 'stay' {
+  if (category === 'flight' || category === 'ground') return 'transport';
+  if (category === 'activity' || category === 'place') return 'activity';
+  return 'stay';
+}
+
+function sectionLabel(category: string): string {
+  return { stay: 'Stay', flight: 'Flight', ground: 'Train or bus', activity: 'Thing to do', place: 'Place' }[category] ?? category;
+}
 
 function providerName(id: string): string {
   return id.replaceAll('_', ' ').replace(/^\w/, (c) => c.toUpperCase());

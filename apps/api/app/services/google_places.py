@@ -49,7 +49,12 @@ class GooglePlacesLive:
     def search(self, query: ListingQuery) -> list[NormalizedListing]:
         place = (query.destination or "").strip()
         term = query.query.strip()
-        text = f"{term} in {place}" if term and place and term.lower() != place.lower() else (term or f"things to do in {place}" if place else "")
+        if query.category == "activity" and place and (not term or term.lower() == place.lower()):
+            text = f"things to do in {place}"
+        elif term and place and term.lower() != place.lower():
+            text = f"{term} in {place}"
+        else:
+            text = term or place
         if not text:
             return []
         body: dict = {"textQuery": text, "maxResultCount": 15}
