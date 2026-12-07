@@ -97,6 +97,7 @@ def list_expenses(user: CurrentUser, session: DbSession, travel_space_id: UUID) 
     for row in rows:
         data = RecordOut.model_validate(row, from_attributes=True).model_dump()
         data["amount"] = parts[row.id]
+        data["from_booking"] = row.booking_id == row.id  # an unsplit booking of mine, not a deletable expense
         data["splits"] = grouped.get(row.id, []) if row.ledger_amount is None else []
         result.append(data)
     return result

@@ -50,6 +50,7 @@ type Expense = {
   currency: string | null;
   spent_on: string | null;
   splits?: Split[];
+  from_booking?: boolean;
 };
 
 
@@ -359,12 +360,13 @@ export default function ExpensesScreen() {
             detail={[
               categoryLabel[expense.category ?? 'other'] ?? expense.category,
               expense.spent_on,
+              expense.from_booking ? 'from your booking' : null,
               expense.splits?.length ? `split ${expense.splits.map((split) => split.name).join(', ')}` : null,
             ]
               .filter(Boolean)
               .join(' · ')}
             amount={`${expense.currency} ${money(expense.amount)}`}
-            onDelete={() => removeExpense(expense.id)}
+            onDelete={expense.from_booking ? undefined : () => removeExpense(expense.id)}
           />
         ))}
         {shown.length === 0 ? <Empty icon="creditcard" title="Nothing logged yet" body="Add an expense to start tracking this trip." /> : null}

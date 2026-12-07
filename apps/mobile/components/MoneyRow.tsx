@@ -17,7 +17,7 @@ export function MoneyRow({
   title: string;
   detail?: string;
   amount: string;
-  onDelete: () => Promise<void> | void;
+  onDelete?: () => Promise<void> | void;
   kind?: 'expense' | 'monthly cost';
 }) {
   useScheme();
@@ -27,7 +27,7 @@ export function MoneyRow({
       `"${title}" (${amount}) will be removed from your totals, budgets and splits.`,
       'Delete',
     );
-    if (ok) await onDelete();
+    if (ok) await onDelete?.();
   }
   return (
     <View style={styles.row}>
@@ -36,9 +36,11 @@ export function MoneyRow({
         {detail ? <Muted>{detail}</Muted> : null}
       </View>
       <Text style={styles.amount}>{amount}</Text>
-      <PressableScale onPress={remove} style={styles.delete} accessibilityLabel={`Delete ${kind} ${title}`}>
-        <SymbolView name="trash" size={18} tintColor={theme.danger} fallback={<Text style={styles.deleteLabel}>Delete</Text>} />
-      </PressableScale>
+      {onDelete ? (
+        <PressableScale onPress={remove} style={styles.delete} accessibilityLabel={`Delete ${kind} ${title}`}>
+          <SymbolView name="trash" size={18} tintColor={theme.danger} fallback={<Text style={styles.deleteLabel}>Delete</Text>} />
+        </PressableScale>
+      ) : null}
     </View>
   );
 }

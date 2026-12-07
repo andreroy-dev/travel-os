@@ -6,8 +6,57 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.living import Expense, ExpenseSplit, LocalService, MonthlyBudget, RecurringCost
+from app.models.entities import Booking, BookingCategory, BookingStatus, TravelSpace
+from app.models.living import CostCategory, Expense, ExpenseSplit, LocalService, MonthlyBudget, RecurringCost
 from app.services.money import add_by_currency, money_text, month_bounds, recurring_is_active
+
+
+_BOOKING_CATEGORY = {
+    BookingCategory.flight: CostCategory.flights,
+    BookingCategory.accommodation: CostCategory.accommodation,
+    BookingCategory.activity: CostCategory.activities,
+    BookingCategory.restaurant: CostCategory.eating_out,
+    BookingCategory.insurance: CostCategory.fees,
+}
+
+
+def own_booking_spend(session: Session, user_id, space_id, expenses: list[Expense]) -> list[tuple[Expense, Decimal]]:
+    """On a group trip, this person's own priced bookings that were never split or logged as an expense.
+
+    They paid the full price and nobody shares it, so it is their spending. Bookings already linked to an
+    expense (split or personal) are counted through that expense instead. Solo trips show bookings as
+    "booked in advance", so they are left out here. The rows are transient: never added to the session.
+    """
+    space = session.get(TravelSpace, space_id)
+    if space is None or not space.is_group:
+        return []
+    linked = {row.booking_id for row in expenses if row.booking_id is not None}
+    result = []
+    for booking in session.scalars(
+        select(Booking).where(
+            Booking.user_id == user_id,
+            Booking.travel_space_id == space_id,
+            Booking.status != BookingStatus.cancelled,
+            Booking.price_amount.is_not(None),
+        )
+    ).all():
+        currency = (booking.price_currency or "").upper()
+        if not currency or booking.id in linked:
+            continue
+        when = booking.starts_at or booking.created_at
+        row = Expense(
+            id=booking.id,
+            user_id=user_id,
+            travel_space_id=space_id,
+            name=booking.provider,
+            category=_BOOKING_CATEGORY.get(booking.category, CostCategory.transport),
+            amount=booking.price_amount,
+            currency=currency,
+            spent_on=when.date() if when else date.today(),
+            booking_id=booking.id,
+        )
+        result.append((row, Decimal(booking.price_amount)))
+    return result
 
 
 def my_spend(session: Session, user_id, space_id) -> list[tuple[Expense, Decimal]]:
@@ -26,6 +75,7 @@ def my_spend(session: Session, user_id, space_id) -> list[tuple[Expense, Decimal
         ).all():
             parts[split.expense_id] = Decimal(split.ledger_amount if split.ledger_amount is not None else split.amount)
     result = []
+    result += own_booking_spend(session, user_id, space_id, rows)
     for row in rows:
         if row.ledger_amount is None:
             if row.user_id == user_id:

@@ -308,3 +308,32 @@ def test_group_total_counts_every_split_and_no_personal_expenses():
         for who in ("owner", "viewer"):
             total = client.get(_url(sid), headers=h[who]).json()["group_total"]
             assert total == [{"currency": "EUR", "amount": "200.00"}, {"currency": "ZAR", "amount": "50.00"}]
+
+
+def test_unsplit_own_booking_counts_as_my_spending_and_budgets_are_per_person():
+    with TestClient(create_app()) as client:
+        h, emails, sid = _setup(client, "led-unsplit")
+        assert client.patch(f"/api/v1/travel-spaces/{sid}", json={"is_group": True}, headers=h["owner"]).status_code == 200
+        oid, eid = str(_uid(emails["owner"])), str(_uid(emails["editor"]))
+        post = lambda body: client.post("/api/v1/bookings", json={"travel_space_id": sid, **body}, headers=h["owner"])  # noqa: E731
+        flight = post({"category": "flight", "provider": "HKG-MUC", "price_amount": "500.00", "price_currency": "EUR", "traveller_ids": [oid]})
+        hotel = post({"category": "accommodation", "provider": "Hotel", "price_amount": "300.00", "price_currency": "EUR", "traveller_ids": [oid, eid]})
+        assert flight.status_code == 201 and hotel.status_code == 201
+        # The hotel is split: it counts once, as each person's half. The flight is the owner's alone.
+        assert _expense(client, h["owner"], sid, amount="300.00", booking_id=hotel.json()["id"], split_member_ids=[oid, eid]).status_code == 201
+
+        def mine(who):
+            rows = client.get(f"/api/v1/living/expenses?travel_space_id={sid}", headers=h[who]).json()
+            return sorted((r["name"], Decimal(r["amount"])) for r in rows)
+
+        assert ("HKG-MUC", Decimal("500.00")) in mine("owner")
+        assert sum(a for _, a in mine("owner")) == Decimal("650.00")
+        assert sum(a for _, a in mine("editor")) == Decimal("150.00")
+        totals = client.get(f"/api/v1/living/exchange?travel_space_id={sid}", headers=h["owner"]).json()
+        assert "650" in str(totals)
+
+        for who, amount in (("owner", "200000"), ("editor", "150000")):
+            client.put("/api/v1/trip-budgets", json={"travel_space_id": sid, "amount": amount, "currency": "INR"}, headers=h[who])
+        for who, amount in (("owner", "200000"), ("editor", "150000")):
+            got = client.get(f"/api/v1/trip-budgets?travel_space_id={sid}", headers=h[who]).json()
+            assert Decimal(got["amount"]) == Decimal(amount)

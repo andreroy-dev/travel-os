@@ -13,7 +13,7 @@
 - **Date:** the Add expense sheet has a Date picker (default today), so past spending can be logged on the right day and month.
 
 ## How it works
-- **Your spending only (2026-12-08).** `GET /living/expenses`, `/living/summary` and `/living/exchange` now count only what the caller spent on the trip: their personal expenses in full, plus their own part (split) of each shared expense, even when they paid the whole bill. Shared expenses they are not part of, and other people's personal expenses, are left out. What they owe is already inside their splits, so it is not added again. On a group trip prepaid bookings are not added (their split is). Amounts stay in their own currency. The expense list's `amount` is the caller's part.
+- **Your spending only (2026-12-08).** `GET /living/expenses`, `/living/summary` and `/living/exchange` now count only what the caller spent on the trip: their personal expenses in full, plus their own part (split) of each shared expense, even when they paid the whole bill. Shared expenses they are not part of, and other people's personal expenses, are left out. What they owe is already inside their splits, so it is not added again. On a group trip, a booking that was split counts through its splits; the caller's own priced bookings that were never split (for example flights only they paid for) are counted in full as their spending, shown in the list as "from your booking" (no delete: manage them under Bookings). Cancelled bookings drop out. **The trip budget is per person:** `GET /trip-budgets` returns the caller's own budget, so two people on one trip can each have a different one. Amounts stay in their own currency. The expense list's `amount` is the caller's part.
 - **Totals add what you entered.** `GET /living/summary` returns month totals per currency (expenses, recurring costs, combined, budget, remaining) with the note "Totals add the amounts you entered. Nothing is converted or estimated."
 - **Conversion** (`GET /living/exchange`) is for display only. It converts each currency into `UserPreference.home_currency` (default USD) with the latest rates; `scope=trip` can add booked costs from non-cancelled bookings (`include_bookings`). A missing rate shows no total rather than a guess.
 - **Rates** (`services/fx.py`): the table comes from the Frankfurter service (base EUR, 10 second timeout) and is cached in one `FxSnapshot` row for one hour (`TTL`). If a refresh fails, the last saved table is used and flagged `stale`; with no saved table there is no conversion. The screen then says "Rate date ... last saved table, the refresh did not succeed".
@@ -69,4 +69,4 @@ n/a. The rate source URL and the one-hour cache time are constants in `services/
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*
+*Last reviewed: 2026-12-08 against commit 424e1c0 (plus uncommitted changes).*

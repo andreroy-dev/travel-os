@@ -317,8 +317,8 @@ Packing lists, trip budgets, currency conversion, simple settlement. Source: `ro
 | POST | `/api/v1/packing` | Add a packing item. | Trip editor | `{travel_space_id, label (1-200), kind = "packing"}` | `PackingOut` (201) |
 | PATCH | `/api/v1/packing/{item_id}` | Tick or untick an item. | Trip editor | `{packed: bool}` | `PackingOut` |
 | DELETE | `/api/v1/packing/{item_id}` | Delete an item. | Trip editor | none | 204 |
-| GET | `/api/v1/trip-budgets` | Read the trip's budget. | Trip viewer | query `travel_space_id` | JSON object |
-| PUT | `/api/v1/trip-budgets` | Set the trip's budget. | Trip editor | `{travel_space_id, amount (> 0), currency (3 letters)}` | `{amount, currency}` |
+| GET | `/api/v1/trip-budgets` | Read the caller's own budget for the trip (budgets are per person). | Trip viewer | query `travel_space_id` | JSON object |
+| PUT | `/api/v1/trip-budgets` | Set the caller's own budget for the trip. | Trip editor | `{travel_space_id, amount (> 0), currency (3 letters)}` | `{amount, currency}` |
 | GET | `/api/v1/fx/convert` | Convert an amount using the latest stored rates. | Signed-in user | query `amount (> 0), from_currency, to_currency` | conversion quote |
 | GET | `/api/v1/settlement` | Who owes whom from a trip's split expenses. | Trip viewer | query `travel_space_id` | settlement object plus `home_currency` |
 
@@ -409,7 +409,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*
+*Last reviewed: 2026-12-08 against commit 424e1c0 (plus uncommitted changes).*
 
 ## Booking return loop
 

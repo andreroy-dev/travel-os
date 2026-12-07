@@ -96,7 +96,9 @@ def delete_packing(item_id: UUID, user: CurrentUser, session: DbSession) -> None
 def get_budget(user: CurrentUser, session: DbSession, travel_space_id: UUID) -> dict:
     _space(session, travel_space_id, user.id)
     row = session.scalar(
-        select(TripBudget).where(TripBudget.travel_space_id == travel_space_id)
+        select(TripBudget).where(
+            TripBudget.travel_space_id == travel_space_id, TripBudget.user_id == user.id
+        )
     )
     if row is None:
         return {"amount": None, "currency": None}
