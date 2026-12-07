@@ -120,7 +120,7 @@ No secret is stored in GitHub. The API trusts the call only if the token's repos
 | `userInterfaceStyle` | `automatic`: the app follows the phone's light or dark setting. `expo-system-ui` sets the root view background to match. Changing either needs a new build (or an Expo Go restart); system bar colours may not apply in Expo Go. |
 | Other | typed routes on; `runtimeVersion` policy `appVersion`; updates URL on `u.expo.dev` for the project's EAS id; owner `andreroy-dev` |
 
-### Mobile: `app.config.ts` (uncommitted)
+### Mobile: `app.config.ts`
 
 Extends `app.json`. When the build environment has `GOOGLE_MAPS_IOS_API_KEY` (a Maps SDK for iOS key, restricted to the app's bundle id), it adds the `react-native-maps` plugin with that key and sets `extra.googleMaps` to true, so the Discover map is Google's in the app's colours. Without it, `extra.googleMaps` is false and the map is Apple Maps. Set the key as an EAS environment variable, never in a file; it needs a new build, not an EAS update. Check with `npx expo config` (shows `googleMaps`).
 
@@ -396,4 +396,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-07 against commit 49b7c36 (plus the inbound Email Worker and the uncommitted Discover rebuild).*
+*Last reviewed: 2026-12-07 against commit ecdfa87 (plus the inbound Email Worker).*

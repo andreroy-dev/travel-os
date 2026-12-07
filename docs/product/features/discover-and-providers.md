@@ -10,7 +10,7 @@
 - **Live prices (2026-12-05).** Once their keys are set, Discover shows live results from four providers: LiteAPI hotel rates for stays, Aviasales fares for flights (cached fares, labelled "Recent price, check live"), Viator tours for activities and Google Places for places. Each result names its provider and says when the price was seen. Results only come from providers that serve the destination's country, and prices are asked for in your home currency. If a provider fails or times out, the screen says which one and shows the rest.
 - Typing a city under the Stays, Flights, Activities (or All, which searches stays) pills shows provider cards. **Launch set (2026-12-06):** stays from Booking.com, Airbnb, Agoda, Expedia, Hotels.com, Hostelworld, Trip.com and Google Hotels; flights from Skyscanner, KAYAK, Expedia, Trip.com and Google Flights; activities from Viator, GetYourGuide, Klook and Tripadvisor. Each card opens the provider with the city, dates and number of guests (and rooms, where the site takes them) already filled in. Stay links need dates, taken from your first open night; flight links need your nearest airport, and KAYAK and Expedia flights also need a date. Hostelworld opens a web search for its city page, because Hostelworld has no search address that takes a city name; guests and dates are picked there. Each card says it opens the provider's site and that Travel OS does not make the booking or see prices. For activities, Viator also returns live tours with a from-price, rating and review count once its API key is set (see Settings); until then only the cards appear.
 
-- **Discover rebuild (2026-12-07, uncommitted; wireframes in `docs/DISCOVER_PLAN.md`).**
+- **Discover rebuild (2026-12-07, ecdfa87; wireframes in `docs/DISCOVER_PLAN.md`).**
   - *Header:* the trip and city switcher, then a place, dates and party line that opens a **dates sheet** (check-in, check-out, guests and rooms). Tab pills: All, Stays, Flights, Things to do, Food, Coworking, Gyms, Trains & buses.
   - *Flights tab:* a route card (from your nearest airport to the place, with dates).
   - *Results:* **Sort** (best match, lowest price, rating) and **Filter** (price ceiling, free cancellation, minimum rating) sheets. Each result is a photo card: a swipeable photo strip (provider photos for stays and tours), a bookmark, stars and reviews, price per night or per person, the provider and when the price was seen.
@@ -98,7 +98,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 
 - (uncommitted) 2026-12-04 Provider framework, flight and activity link cards, Discover restyle.
 - d82d8c0 2026-12-06 Launch provider set: Expedia, Hotels.com, KAYAK, Expedia and Trip.com flights, Klook and Tripadvisor links; guests, rooms and dates on more links; Hostelworld via web search.
-- (uncommitted) 2026-12-07 Discover rebuild: dates sheet, tabs, sort and filter, photo cards, more providers, listing detail with room types, map with travel times, compare; capped Google place photos; `rooms` on search.
+- ecdfa87 2026-12-07 Discover rebuild: dates sheet, tabs, sort and filter, photo cards, more providers, listing detail with room types, map with travel times, compare; capped Google place photos; `rooms` on search.
 - 18ad100 2026-12-07 Trip and city switcher moved under the Discover title as text with a down arrow; the boxed dropdowns under the search box are gone.
 - 34e06d9 2026-12-07 Trip dropdown and, for multi-city trips, a City dropdown; results grouped by city.
 - f41653c 2026-12-07 Discover searches your next trip without typing, All mixes stays, things to do and flights, open nights move into a top-right alert; LiteAPI searches by place id, Google Places answers activities, Aviasales asks by month.
@@ -108,7 +108,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 ## Related
 [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Travel spaces](travel-spaces.md), [Home dashboard](home-dashboard.md)
 
-*Last reviewed: 2026-12-07 against commit 49b7c36 (plus the uncommitted Discover rebuild).*
+*Last reviewed: 2026-12-07 against commit ecdfa87.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

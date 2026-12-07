@@ -215,4 +215,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-07 against commit 49b7c36 (plus the inbound Email Worker, the uncommitted `modules/` folder and `app.config.ts`).*
+*Last reviewed: 2026-12-07 against commit ecdfa87 (plus the inbound Email Worker).*

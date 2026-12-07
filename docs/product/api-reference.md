@@ -398,7 +398,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit 49b7c36 (plus the uncommitted Discover rebuild).*
+*Last reviewed: 2026-12-07 against commit ecdfa87.*
 
 ## Booking return loop
 
