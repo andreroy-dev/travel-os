@@ -15,6 +15,7 @@ from app.models.entities import ListingClick, SavedListing, TravelSpace, UserPre
 from app.schemas import InventoryOut, ListingOpenOut, SavedListingIn, SavedListingOut
 from app.core.config import get_settings
 from app.services import aviasales, google_places, liteapi, provider_links, viator  # noqa: F401  (register adapters)
+from app.services import fx
 from app.services import stay_details as stay_details_service
 from app.services.price_watch import query_to_json
 from app.services.providers import CATEGORIES, SORTS, ListingQuery, registry
@@ -55,7 +56,8 @@ def search_inventory(
         preferences=_preferences(session, user.id, currency),
     )
     registry.timeout = get_settings().provider_timeout_seconds
-    listings = [listing_row(item) for item in registry.search(query, sort)]
+    to_home = fx.converter(session, query.preferences["currency"])
+    listings = [listing_row(item) for item in registry.search(query, sort, convert=to_home)]
     return InventoryOut(
         providers=registry.names(), listings=listings, cards=registry.cards(query),
         errors=dict(registry.last_errors), searched=list(registry.last_searched),

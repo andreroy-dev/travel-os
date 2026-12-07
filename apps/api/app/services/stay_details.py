@@ -1,10 +1,10 @@
-"""Everything about one hotel for the stay detail screen (B4): rooms, photos, reviews, prices elsewhere.
+"""Everything about one hotel for the stay detail screen (B4): rooms, photos, reviews, booking links.
 
-Built from LiteAPI's hotel data, live rates for the dates, recent guest reviews and, when allowed,
-cached public prices from other booking sites. The provider's name is never shown to travellers.
-The three free calls run side by side; the paid public-price lookup ($0.02 a call) is counted in
-`provider_usage` and stops at `liteapi_public_prices_monthly_cap`. Missing fields become None or
-empty lists, never made-up values.
+Built from LiteAPI's hotel data, live rates for the dates and recent guest reviews: free calls only,
+run side by side. Other sites are offered as links (their own search, dates filled in), never as a
+paid price lookup. Prices come back in the traveller's currency; an amount the provider returns in
+another currency is converted at the published rate. The provider's name is never shown to
+travellers. Missing fields become None or empty lists, never made-up values.
 """
 
 import html
@@ -21,17 +21,13 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.services.fx import converter
 from app.services.liteapi import _money
-from app.services.place_photos import reserve
 from app.services.provider_links import affiliate
 
-PRICES_METER = "liteapi_public_prices"
 HOTEL_TTL = 24 * 3600
-PRICES_TTL = 6 * 3600
-OTA_NAMES = {"booking": "Booking.com", "expedia": "Expedia", "hotels": "Hotels.com", "agoda": "Agoda", "trip": "Trip.com"}
 
 _hotel_cache: dict[str, tuple[float, dict]] = {}
-_prices_cache: dict[tuple, tuple[float, dict]] = {}
 
 
 def _text(value) -> str | None:
@@ -116,33 +112,6 @@ def _rates(client: httpx.Client, hotel_id: str, start: date, end: date, guests: 
             o["pay_at_hotel"] = str(o["pay_at_hotel"])
     return offers
 
-
-def _public_prices(session: Session, client: httpx.Client, hotel_id: str, start: date, end: date, guests: int) -> dict:
-    """Other sites' cached prices for the same stay. USD only (the provider's limit)."""
-    key = (hotel_id, start, end, guests)
-    hit = _prices_cache.get(key)
-    if hit and time.time() - hit[0] < PRICES_TTL:
-        return hit[1]
-    if not reserve(session, PRICES_METER, 1, get_settings().liteapi_public_prices_monthly_cap):
-        return {"offers": [], "limited": "cap"}
-    try:
-        payload = _get(client, "/prices/public", {"hotelId": hotel_id, "checkin": start.isoformat(), "checkout": end.isoformat(), "adults": max(1, guests), "currency": "USD"})
-    except httpx.HTTPStatusError as exc:
-        out = {"offers": [], "limited": "not_found" if exc.response.status_code == 404 else "error"}
-        _prices_cache[key] = (time.time(), out)
-        return out
-    data = payload.get("data") or {}
-    best: dict[str, dict] = {}
-    for o in data.get("offers") or []:
-        provider = str(o.get("provider") or "").lower()
-        total = _money(o.get("stayTotalWithFees")) or _money(o.get("amount"))
-        if not provider or total is None:
-            continue
-        if provider not in best or total < Decimal(best[provider]["amount"]):
-            best[provider] = {"provider_id": provider, "provider": OTA_NAMES.get(provider, provider.replace("_", " ").title()), "amount": str(total), "currency": data.get("currency") or "USD", "includes_fees": o.get("stayTotalWithFees") is not None}
-    out = {"offers": sorted(best.values(), key=lambda o: Decimal(o["amount"])), "fetched_at": data.get("fetchedAt"), "limited": None}
-    _prices_cache[key] = (time.time(), out)
-    return out
 
 
 def book_links(name: str, city: str | None, start: date | None, end: date | None, guests: int, rooms: int, hotel_id: str) -> list[dict]:
@@ -235,12 +204,17 @@ def details(
         offers = rates_f.result() if rates_f else []
     except (httpx.HTTPError, ValueError):
         offers, problems = [], [*problems, "rates"]
-    prices = {"offers": [], "limited": "no_dates"}
-    if dated:
-        try:
-            prices = _public_prices(session, client, hotel_id, start, end, guests)
-        except (httpx.HTTPError, ValueError):
-            prices = {"offers": [], "limited": "error"}
+    to_home = converter(session, currency)
+    for o in offers:
+        amount, cur, changed = to_home(Decimal(o["amount"]), o["currency"])
+        if changed:
+            o["converted_from"] = {"amount": o["amount"], "currency": o["currency"]}
+            if o["pay_at_hotel"] is not None:
+                o["pay_at_hotel"] = str(to_home(Decimal(o["pay_at_hotel"]), o["currency"])[0])
+            o["amount"], o["currency"] = str(amount), cur
+        else:
+            o["converted_from"] = None
+    offers.sort(key=lambda o: Decimal(o["amount"]))
 
     images = sorted(hotel.get("hotelImages") or [], key=lambda i: (not i.get("defaultImage"), i.get("order") or 0))
     photos = [i.get("urlHd") or i.get("url") for i in images if i.get("urlHd") or i.get("url")][:30]
@@ -278,7 +252,6 @@ def details(
         "nights": nights,
         "cheapest": cheapest,
         "reviews": reviews,
-        "prices_elsewhere": prices,
         "book": book_links(hotel.get("name") or "", hotel.get("city"), start if dated else None, end if dated else None, guests, rooms, hotel_id),
         "unavailable": problems,
         "checked_at": datetime.now(UTC).isoformat(),

@@ -121,6 +121,25 @@ class NormalizedListing:
     details: dict = field(default_factory=dict)
 
 
+def in_currency(item: NormalizedListing, convert: Callable) -> NormalizedListing:
+    """The listing with its price (and any room prices) in the traveller's currency.
+
+    The provider's own amount is kept in details["original_price"], since the site may charge in it.
+    """
+    amount, currency, changed = convert(item.price_amount, item.price_currency)
+    if not changed:
+        return item
+    details = dict(item.details)
+    details["original_price"] = {"amount": str(item.price_amount), "currency": item.price_currency}
+    rooms = []
+    for room in details.get("rooms") or []:
+        r_amount, r_currency, r_changed = convert(Decimal(str(room["amount"])), room.get("currency"))
+        rooms.append({**room, "amount": str(r_amount), "currency": r_currency} if r_changed else room)
+    if rooms:
+        details["rooms"] = rooms
+    return replace(item, price_amount=amount, price_currency=currency, details=details)
+
+
 class LiveAdapter(Protocol):
     record: ProviderRecord
 
@@ -214,7 +233,9 @@ class ProviderRegistry:
     def live_adapter(self, provider_id: str) -> LiveAdapter | None:
         return next((a for a in self._live if a.record.id == provider_id), None)
 
-    def search(self, query: ListingQuery, sort: str = "best") -> list[NormalizedListing]:
+    def search(self, query: ListingQuery, sort: str = "best", convert: Callable | None = None) -> list[NormalizedListing]:
+        """Every active provider's listings, ranked. With `convert` (see fx.converter), prices are
+        shown in the traveller's currency first, so price sorting compares like with like."""
         listings: list[NormalizedListing] = []
         now = self._clock()
         self.last_errors = {}
@@ -247,6 +268,8 @@ class ProviderRegistry:
                 self._cache[key] = (now + adapter.record.cache_ttl, found)
                 listings.extend(found)
             pool.shutdown(wait=False, cancel_futures=True)
+        if convert:
+            listings = [in_currency(item, convert) for item in listings]
         return rank(dedupe(listings), sort, query.preferences)
 
     def lookup(self, provider_id: str, external_id: str, query: ListingQuery) -> NormalizedListing | None:

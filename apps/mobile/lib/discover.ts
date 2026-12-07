@@ -267,6 +267,8 @@ export type StayOffer = {
   max_occupancy: number | null;
   pay_at_hotel: string | null;
   perks: string[];
+  /** The provider's own amount when it was converted into the traveller's currency. */
+  converted_from: { amount: string; currency: string } | null;
 };
 
 export type StayRoom = {
@@ -310,11 +312,6 @@ export type StayDetail = {
   nights: number | null;
   cheapest: StayOffer | null;
   reviews: { total: number; items: StayReview[] };
-  prices_elsewhere: {
-    offers: { provider_id: string; provider: string; amount: string; currency: string; includes_fees: boolean }[];
-    fetched_at?: string | null;
-    limited: string | null;
-  };
   book: { provider_id: string; provider: string; url: string }[];
   unavailable: string[];
 };

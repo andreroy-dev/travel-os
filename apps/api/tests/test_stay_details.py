@@ -1,8 +1,10 @@
-"""Stay detail (B4): rooms with photos and offers, reviews, other sites' prices under a cap, booking links."""
+"""Stay detail (B4): rooms with photos and offers, reviews, booking links, prices in the traveller's currency, no paid calls."""
 
+import json
 import os
 import tempfile
-from datetime import date
+from datetime import UTC, date, datetime
+from decimal import Decimal
 
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/test.db")
 
@@ -14,8 +16,10 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.core.database import get_engine  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.models.usage import ProviderUsage  # noqa: E402
+from app.models.fx import FxSnapshot  # noqa: E402
 from app.services import stay_details  # noqa: E402
+from app.services.providers import NormalizedListing, in_currency  # noqa: E402
+from app.services.fx import converter  # noqa: E402
 
 HOTEL = {
     "id": "lp1", "name": "Casa Azul", "city": "Lisbon", "address": "Rua 1", "starRating": 4, "rating": 8.6, "reviewCount": 120,
@@ -42,7 +46,7 @@ def rate(name, amount, tag, room_id=None):
     }]}
 
 
-def _liteapi(calls, prices_status=200):
+def _liteapi(calls):
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request.url.path)
         assert request.headers["X-API-Key"] == "test-key"
@@ -55,12 +59,6 @@ def _liteapi(calls, prices_status=200):
             return httpx.Response(200, json={"data": [{"hotelId": "lp1", "roomTypes": [
                 rate("Double Room Flexible", 240, "RFN", 11), rate("Double Room Saver", 200, "NRFN", 11), rate("Family Room", 300, "RFN"),
             ]}]})
-        if path.endswith("/prices/public"):
-            if prices_status != 200:
-                return httpx.Response(prices_status, json={"status": "not_found"})
-            return httpx.Response(200, json={"data": {"currency": "USD", "fetchedAt": "2026-12-01T00:00:00Z", "offers": [
-                {"provider": "booking", "stayTotalWithFees": 260}, {"provider": "booking", "stayTotalWithFees": 250}, {"provider": "expedia", "amount": 270},
-            ]}})
         return httpx.Response(404)
 
     return httpx.Client(transport=httpx.MockTransport(handler))
@@ -73,9 +71,9 @@ def db(monkeypatch):
     monkeypatch.setattr(get_settings(), "liteapi_api_key", "test-key")
     monkeypatch.setattr(get_settings(), "liteapi_booking_domain", None)
     stay_details._hotel_cache.clear()
-    stay_details._prices_cache.clear()
     with Session(get_engine()) as session:
-        session.query(ProviderUsage).delete()
+        session.query(FxSnapshot).delete()  # a fresh table: no rate lookups leave the test
+        session.add(FxSnapshot(id=1, base="EUR", rate_date="2026-12-01", rates_json=json.dumps({"date": "2026-12-01", "rates": {"USD": 1.25, "INR": 100}}), fetched_at=datetime.now(UTC)))
         session.commit()
         yield session
 
@@ -97,39 +95,51 @@ def test_rooms_reviews_prices_and_links(db):
     assert out["cheapest"]["amount"] == "200"
     assert out["reviews"]["items"][0]["country"] == "PT" and out["reviews"]["items"][0]["cons"] is None
     assert out["highlights"]["pros"] == ["Location"]
-    assert [(o["provider"], o["amount"]) for o in out["prices_elsewhere"]["offers"]] == [("Booking.com", "250"), ("Expedia", "270")]
+    assert "prices_elsewhere" not in out and double["offers"][0]["converted_from"] is None
     names = [b["provider"] for b in out["book"]]
     assert names[:2] == ["Booking.com", "Expedia"] and "Vyago" not in names
     assert "checkin=2027-01-10" in out["book"][0]["url"] and "Casa+Azul" in out["book"][0]["url"]
     assert "LiteAPI" not in str(out) and "liteapi" not in str(out).lower().replace("lp1", "")
 
 
-def test_public_prices_stop_at_cap_and_are_cached(db, monkeypatch):
-    monkeypatch.setattr(get_settings(), "liteapi_public_prices_monthly_cap", 1)
+def test_never_calls_a_paid_endpoint(db):
     calls: list[str] = []
     client = _liteapi(calls)
     stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "EUR", "PT", client)
-    stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "EUR", "PT", client)  # cached
-    assert sum(p.endswith("/prices/public") for p in calls) == 1
-    out = stay_details.details(db, "lp1", date(2027, 2, 10), date(2027, 2, 13), 2, 1, "EUR", "PT", client)
-    assert out["prices_elsewhere"] == {"offers": [], "limited": "cap"}
-    assert sum(p.endswith("/prices/public") for p in calls) == 1
+    assert sorted(set(p.rsplit("/", 2)[-2] + "/" + p.rsplit("/", 1)[-1] for p in calls)) == ["data/hotel", "data/reviews", "hotels/rates"]
+    stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "EUR", "PT", client)
     assert sum(p.endswith("/data/hotel") for p in calls) == 1  # hotel data cached for a day
+
+
+def test_prices_in_another_currency_are_converted(db):
+    out = stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "USD", "PT", _liteapi([]))
+    cheap = out["rooms"][0]["offers"][0]
+    assert (cheap["amount"], cheap["currency"]) == ("250.00", "USD")
+    assert cheap["converted_from"] == {"amount": "200", "currency": "EUR"} and cheap["pay_at_hotel"] == "5.00"
+    assert out["cheapest"]["amount"] == "250.00"
+
+
+def test_search_listing_converted_with_original_kept(db):
+    item = NormalizedListing(provider="x", external_id="1", name="H", category="stay", price_amount=Decimal("80"), price_currency="EUR",
+                             details={"rooms": [{"name": "Double", "amount": "80", "currency": "EUR"}]})
+    out = in_currency(item, converter(db, "INR"))
+    assert (out.price_amount, out.price_currency) == (Decimal("8000.00"), "INR")
+    assert out.details["original_price"] == {"amount": "80", "currency": "EUR"} and out.details["rooms"][0]["amount"] == "8000.00"
+    assert in_currency(item, converter(db, "XYZ")) is item  # unknown rate: left as it is, never guessed
 
 
 def test_without_dates_shows_rooms_but_no_prices(db):
     calls: list[str] = []
     out = stay_details.details(db, "lp1", None, None, 2, 1, "EUR", "PT", _liteapi(calls))
     assert [r["name"] for r in out["rooms"]] == ["Double Room", "Suite"]
-    assert out["prices_elsewhere"]["limited"] == "no_dates" and out["cheapest"] is None
-    assert not any(p.endswith(("/hotels/rates", "/prices/public")) for p in calls)
+    assert out["cheapest"] is None
+    assert not any(p.endswith("/hotels/rates") for p in calls)
 
 
 def test_white_label_link_comes_first(db, monkeypatch):
     monkeypatch.setattr(get_settings(), "liteapi_booking_domain", "book.example.com")
-    out = stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "EUR", "PT", _liteapi([], prices_status=404))
+    out = stay_details.details(db, "lp1", date(2027, 1, 10), date(2027, 1, 13), 2, 1, "EUR", "PT", _liteapi([]))
     assert out["book"][0]["provider"] == "Vyago" and out["book"][0]["url"].startswith("https://book.example.com/hotels/lp1?")
-    assert out["prices_elsewhere"]["limited"] == "not_found"
 
 
 def test_endpoint_needs_the_key(db, monkeypatch):

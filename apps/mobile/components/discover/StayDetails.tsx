@@ -64,6 +64,9 @@ function Offer({ offer, nights }: { offer: StayOffer; nights: number | null }) {
         <Text style={styles.offerPrice}>{money(Number(offer.amount), offer.currency)}</Text>
         <Text style={styles.small}>{nights ? `total, ${nights} night${nights === 1 ? '' : 's'}` : 'total'}</Text>
         {offer.pay_at_hotel ? <Text style={styles.small}>+ {money(Number(offer.pay_at_hotel), offer.currency)} at the hotel</Text> : null}
+        {offer.converted_from ? (
+          <Text style={styles.small}>≈ {money(Number(offer.converted_from.amount), offer.converted_from.currency)} charged</Text>
+        ) : null}
       </View>
     </View>
   );
@@ -149,8 +152,6 @@ export function StayDetails({
   if (!detail) return null;
 
   const first = detail.book[0];
-  const bookFor = (id: string) => detail.book.find((b) => b.provider_id === id);
-  const elsewhere = detail.prices_elsewhere.offers;
   const facilities = facilitiesOpen ? detail.facilities : detail.facilities.slice(0, 10);
   const reviews = reviewsOpen ? detail.reviews.items : detail.reviews.items.slice(0, 3);
   const h = detail.highlights;
@@ -193,50 +194,8 @@ export function StayDetails({
         ))}
       </Section>
 
-      {datesKnown ? (
-        <Section title="Prices on other sites">
-          <View style={styles.table}>
-            {detail.cheapest ? (
-              <View style={styles.priceRow}>
-                <Text style={[styles.priceSite, { fontWeight: '800' }]}>Best live rate here</Text>
-                <Text style={styles.priceValue}>{money(Number(detail.cheapest.amount), detail.cheapest.currency)}</Text>
-              </View>
-            ) : null}
-            {elsewhere.map((o) => {
-              const link = bookFor(o.provider_id);
-              return (
-                <Pressable
-                  key={o.provider_id}
-                  onPress={link ? () => open(link.url) : undefined}
-                  disabled={!link}
-                  accessibilityRole={link ? 'link' : 'text'}
-                  style={styles.priceRow}>
-                  <Text style={styles.priceSite}>
-                    {o.provider}
-                    {link ? ' ↗' : ''}
-                  </Text>
-                  <Text style={styles.priceValue}>{money(Number(o.amount), o.currency)}</Text>
-                </Pressable>
-              );
-            })}
-            {!elsewhere.length ? (
-              <Text style={styles.meta}>
-                {detail.prices_elsewhere.limited === 'cap'
-                  ? 'Price comparison is paused for this month.'
-                  : 'No other sites have a recent price for these dates. Check them with the links below.'}
-              </Text>
-            ) : null}
-          </View>
-          {elsewhere.length ? (
-            <Text style={styles.small}>
-              Recent prices for the whole stay in {elsewhere[0].currency}, with taxes and fees where the site shows them. The final price is on each site.
-            </Text>
-          ) : null}
-        </Section>
-      ) : null}
-
       {detail.book.length ? (
-        <Section title="Book on">
+        <Section title="Compare and book">
           <View style={styles.bookGrid}>
             {detail.book.map((b) => (
               <PressableScale key={b.provider_id} onPress={() => open(b.url)} accessibilityRole="link" style={styles.bookChip}>
@@ -244,7 +203,9 @@ export function StayDetails({
               </PressableScale>
             ))}
           </View>
-          <Text style={styles.small}>Each site opens with this hotel and your dates. You book and pay there.</Text>
+          <Text style={styles.small}>
+            Each site opens with this hotel and your dates, so you can compare its price with the rooms above. You book and pay there.
+          </Text>
         </Section>
       ) : null}
 
@@ -350,10 +311,6 @@ const styles = createStyles(() => ({
   offerPrice: { color: theme.ink, fontSize: 16, fontWeight: '800' },
   bookRoom: { alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: theme.mossSoft },
   bookRoomText: { color: theme.moss, fontWeight: '800', fontSize: 14 },
-  table: { backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14, paddingVertical: 4 },
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.line },
-  priceSite: { color: theme.ink, fontSize: 15, fontWeight: '600' },
-  priceValue: { color: theme.ink, fontSize: 15, fontWeight: '800' },
   bookGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   bookChip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card },
   bookChipText: { color: theme.ink, fontWeight: '700', fontSize: 14 },

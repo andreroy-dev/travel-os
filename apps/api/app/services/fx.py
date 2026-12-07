@@ -106,3 +106,27 @@ def convert(amounts: dict[str, Decimal], home: str, payload: dict | None) -> dic
         "stale": bool(payload.get("stale")),
         "note": NOTE if complete else "A currency in this trip is not in the rate table, so no combined total is shown.",
     }
+
+
+def converter(session: Session, home: str):
+    """Turn (amount, currency) into the traveller's currency at the published rate.
+
+    The rate table is loaded once, and only when an amount is in another currency. When a
+    rate is unknown the amount is left as it is, never guessed. Returns (amount, currency, converted).
+    """
+    home = home.upper()
+    table: dict[str, Decimal] | None = None
+
+    def to_home(amount, currency: str | None):
+        nonlocal table
+        if amount is None or not currency or currency.upper() == home:
+            return amount, currency, False
+        if table is None:
+            payload = latest_rates(session)
+            table = _table(payload) if payload else {}
+        per_from, per_home = table.get(currency.upper()), table.get(home)
+        if not per_from or not per_home:
+            return amount, currency, False
+        return (Decimal(str(amount)) * per_home / per_from).quantize(Decimal("0.01")), home, True
+
+    return to_home
