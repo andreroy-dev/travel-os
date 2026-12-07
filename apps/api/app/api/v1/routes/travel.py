@@ -219,9 +219,22 @@ def replace_cities(space_id: UUID, payload: TripCityPlanIn, user: CurrentUser, s
 def trip_days(space_id: UUID, user: CurrentUser, session: DbSession) -> TripDaysOut:
     """Which city the traveller is in on each day of the trip, and where they go next."""
     space = owned(session, TravelSpace, space_id, user.id)
-    plan = day_plan(session, space)
+    plan = _without_dismissed(session, user.id, space.id, day_plan(session, space))
     session.commit()
     return TripDaysOut.model_validate(plan)
+
+
+def _without_dismissed(session, user_id: UUID, space_id: UUID, plan: dict) -> dict:
+    """Drop the people gaps this user said were not needed."""
+    hidden = set(session.scalars(
+        select(PromptDismissal.prompt_key).where(
+            PromptDismissal.user_id == user_id,
+            PromptDismissal.travel_space_id == space_id,
+            PromptDismissal.kind == "people",
+        )
+    ))
+    plan["people_gaps"] = [gap for gap in plan.get("people_gaps", []) if gap["key"] not in hidden]
+    return plan
 
 
 @router.post("/travel-spaces/{space_id}/cities/follow-booking", response_model=TripDaysOut)
@@ -233,7 +246,7 @@ def follow_booking_route(space_id: UUID, payload: TripConflictIn, user: CurrentU
         follow_booking(session, space, payload.start, payload.end)
     except NoConflict as exc:
         raise AppError(409, str(exc)) from exc
-    plan = day_plan(session, space)
+    plan = _without_dismissed(session, user.id, space.id, day_plan(session, space))
     session.commit()
     return TripDaysOut.model_validate(plan)
 

@@ -113,7 +113,12 @@ export type Booking = {
     }[];
     [key: string]: string | number | undefined | object;
   } | null;
+  /** Trip members this booking is for; null means just the person who added it. */
+  traveller_ids?: string[] | null;
+  seats?: Seat[] | null;
 };
+
+export type Seat = { user_id: string | null; name: string | null; seat: string };
 
 export type ItineraryItem = {
   id: string;
@@ -295,7 +300,42 @@ export type TripConflict = {
   booking_ids: string[];
 };
 
-export type TripDays = { days: TripDay[]; stops: TripStop[]; conflicts?: TripConflict[] };
+export type BookingRef = { id: string; provider: string; city: string | null };
+
+/** One person has stays in different towns on the same nights. */
+export type BookingClash = {
+  cities: string[];
+  travellers: string[];
+  start: string;
+  end: string;
+  nights: number;
+  booking_ids: string[];
+  bookings: BookingRef[];
+};
+
+export type GapPerson = { user_id: string; name: string };
+
+/** A stay or ride that covers some of the group and not the rest. */
+export type PeopleGap = {
+  kind: 'stay' | 'travel';
+  category: string;
+  city: string | null;
+  start: string;
+  end: string;
+  nights: number;
+  missing: GapPerson[];
+  covered: GapPerson[];
+  bookings: BookingRef[];
+  key: string;
+};
+
+export type TripDays = {
+  days: TripDay[];
+  stops: TripStop[];
+  conflicts?: TripConflict[];
+  clashes?: BookingClash[];
+  people_gaps?: PeopleGap[];
+};
 
 export type StayCoverage = {
   nights: CoverageNight[];

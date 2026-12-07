@@ -301,10 +301,16 @@ def day_plan(session: Session, space: TravelSpace) -> dict:
                 for c in _unique(cities)
             ],
             "conflicts": [],
+            **_checks(session, space),
         }
     start, end = span
     city_of = lay_out(start, end, cities)
-    conflicts = find_conflicts(start, end, cities)
+    checks = _checks(session, space)
+    # Where two bookings disagree, the plan is not the question yet: settle the bookings first.
+    conflicts = [
+        c for c in find_conflicts(start, end, cities)
+        if not any(c["start"] < k["end"] and c["end"] > k["start"] for k in checks["clashes"])
+    ]
 
     stops: list[dict] = []
     for night in sorted(city_of):
@@ -342,7 +348,14 @@ def day_plan(session: Session, space: TravelSpace) -> dict:
         days.append(entry)
     for stop in stops:
         stop.pop("_city")
-    return {"days": days, "stops": stops, "conflicts": conflicts}
+    return {"days": days, "stops": stops, "conflicts": conflicts, **checks}
+
+
+def _checks(session: Session, space: TravelSpace) -> dict:
+    from app.services.group_coverage import check_bookings
+
+    found = check_bookings(session, space)
+    return {"clashes": found["clashes"], "people_gaps": found["gaps"]}
 
 
 def _unique(cities: list[TripCity]) -> list[TripCity]:

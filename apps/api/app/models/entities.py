@@ -415,6 +415,11 @@ class Booking(Base):
     cancellation_policy: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
     details: Mapped[dict | None] = mapped_column(JSON)
+    # Trip members this booking is for, as user id strings. Empty means just the
+    # person who added it (see `travellers`).
+    traveller_ids: Mapped[list | None] = mapped_column(JSON)
+    # Booked seats: [{"user_id": str | None, "name": str | None, "seat": "14C"}].
+    seats: Mapped[list | None] = mapped_column(JSON)
     source_channel: Mapped[str | None] = mapped_column(String(32))
     sender_domain: Mapped[str | None] = mapped_column(String(255))
     booking_url: Mapped[str | None] = mapped_column(String(500))
@@ -423,6 +428,17 @@ class Booking(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    @property
+    def travellers(self) -> set[uuid.UUID]:
+        """Who the booking is for: the chosen members, or whoever added it."""
+        chosen = set()
+        for value in self.traveller_ids or []:
+            try:
+                chosen.add(uuid.UUID(str(value)))
+            except ValueError:
+                continue
+        return chosen or {self.user_id}
 
     @property
     def start_day(self) -> date | None:

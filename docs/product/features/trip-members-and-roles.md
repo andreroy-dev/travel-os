@@ -5,6 +5,7 @@
 - A trip can have several people. The People screen lists everyone with their role and username.
 - Roles: **owner** (the creator, full control), **editor** (can change the trip), **contributor** (can add suggestions and vote, cannot change confirmed items), **viewer** (read only).
 - The owner changes anyone's role or removes them. Anyone but the owner can leave the trip.
+- Each booking says which members it is for (Everyone by default). Only people on the trip can be on a booking, and the trip warns when a member has no stay or ride where the others do (see [Itinerary and stay gaps](itinerary-and-stay-gaps.md)). Anyone who can edit the trip can add bookings for all or some of the group.
 - When someone leaves or is removed, their own bookings stay on the trip for the others, and the leaver keeps a private copy of what they added.
 
 ## How it works
@@ -40,9 +41,11 @@ All paths are prefixed with `/api/v1`.
 n/a. Role rules are in `apps/api/app/api/permissions.py`.
 
 ## Tests
+- `apps/api/tests/test_booking_people.py`: a non-member cannot be put on a booking; people gaps name only members.
 - `apps/api/tests/test_trip_members.py`: single-member trips unchanged; non-members get 404 everywhere; viewers read but cannot write; contributors are read-only on confirmed items; editors cannot do owner actions; the owner manages members; joined trips appear in the list; leaving keeps personal copies and originals; removing a member revokes access and keeps copies; the migration backfills owner rows.
 
 ## History
+- HASHXXX 2026-12-07 Bookings name the members they are for; gaps for members left out.
 - 8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.
 - a4d9000 2026-11-29 Record who changed what: audit log for bookings and trip members, with a per-trip activity feed.
 - 598ab65 2026-11-29 Add trip invites and shared decisions.
@@ -60,4 +63,4 @@ n/a. Role rules are in `apps/api/app/api/permissions.py`.
 - [Usernames](usernames.md)
 - [Bookings](bookings.md)
 
-*Last reviewed: 2026-12-05 against commit d4fa775.*
+*Last reviewed: 2026-12-07 against commit HASHXXX.*

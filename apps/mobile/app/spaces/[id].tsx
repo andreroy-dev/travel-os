@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/motion';
 import { Button, DangerButton, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { Sheet } from '@/components/Sheet';
+import { BookingChecks } from '@/components/BookingChecks';
 import { FixDates } from '@/components/FixDates';
 import { BookingReviews } from '@/components/BookingReviews';
 import { TripSuggestions } from '@/components/TripSuggestions';
@@ -100,11 +101,15 @@ export default function SpaceDetailScreen() {
   const [loaded, setLoaded] = useState(false);
   const [suggestKey, setSuggestKey] = useState(0);
   const [canLeave, setCanLeave] = useState(false);
+  const [memberCount, setMemberCount] = useState(1);
 
   useEffect(() => {
     if (!token || !id) return;
     api<{ role: string; is_you: boolean }[]>(`/travel-spaces/${id}/members`, { token })
-      .then((m) => setCanLeave(m.some((x) => x.is_you && x.role !== 'owner')))
+      .then((m) => {
+        setCanLeave(m.some((x) => x.is_you && x.role !== 'owner'));
+        setMemberCount(m.length);
+      })
       .catch(() => setCanLeave(false));
   }, [id, token]);
 
@@ -302,7 +307,7 @@ export default function SpaceDetailScreen() {
       ) : (
         <SkeletonList count={2} />
       )}
-      {space ? <FixDates token={token} spaceId={space.id} version={`${space.start_date}|${space.end_date}|${bookings.length}`} onFixed={() => void load()} /> : null}
+      {space ? <FixDates token={token} spaceId={space.id} version={`${space.start_date}|${space.end_date}|${bookings.map((b) => `${b.id}:${b.starts_at}:${b.ends_at}:${b.status}`).join(',')}`} onFixed={() => void load()} /> : null}
       <TripSuggestions token={token} reloadKey={suggestKey} />
       <View style={styles.segment}>
         {tabs.map((item) => (
@@ -353,6 +358,17 @@ export default function SpaceDetailScreen() {
               </PressableScale>
             ))}
           </ScrollView>
+          {/* Bookings against each other: two towns on one night, or group members left without a stay or ride. */}
+          {space && dayPlan && (dayPlan.clashes?.length || dayPlan.people_gaps?.length) ? (
+            <BookingChecks
+              token={token}
+              spaceId={space.id}
+              clashes={dayPlan.clashes ?? []}
+              gaps={dayPlan.people_gaps ?? []}
+              group={memberCount > 1}
+              onChanged={() => void load()}
+            />
+          ) : null}
           {/* A booked stay in another city than the plan: ask which is right. */}
           {space && dayPlan?.conflicts?.length ? (
             <TripConflicts token={token} spaceId={space.id} conflicts={dayPlan.conflicts} onResolved={() => void load()} />

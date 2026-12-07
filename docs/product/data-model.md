@@ -84,7 +84,7 @@ erDiagram
 
 | Table | Purpose | Key columns and notes |
 |---|---|---|
-| `bookings` | A reservation or ticket. | `category` (flight, accommodation, activity, restaurant, car_rental, train, bus, ferry, transfer, cruise, insurance, other; stored as text, so ferry needed no migration; the travel ones form the Travel group in the app), `provider`, `confirmation_reference`, `status` (confirmed, modified, cancelled, completed, planned), `source` (manual, gmail, upload, screenshot, forward), `starts_at`, `ends_at`, `timezone`, `end_timezone`, `location_label`, coordinates, `price_amount`, `price_currency`, `cancellation_policy`, `notes`, `details` (JSON; type-specific data such as flight numbers, or for buses the operator, boarding and dropping points, ticket number and bus type; ferries carry operator and vessel), plus how it was found: `source_channel`, `sender_domain`, `booking_url`, and `dedup_key` (used to spot the same booking arriving twice). Indexed on user and start time. |
+| `bookings` | A reservation or ticket. | `category` (flight, accommodation, activity, restaurant, car_rental, train, bus, ferry, transfer, cruise, insurance, other; stored as text, so ferry needed no migration; the travel ones form the Travel group in the app), `provider`, `confirmation_reference`, `status` (confirmed, modified, cancelled, completed, planned), `source` (manual, gmail, upload, screenshot, forward), `starts_at`, `ends_at`, `timezone`, `end_timezone`, `location_label`, coordinates, `price_amount`, `price_currency`, `cancellation_policy`, `notes`, `details` (JSON; type-specific data such as flight numbers, or for buses the operator, boarding and dropping points, ticket number and bus type; ferries carry operator and vessel), plus how it was found: `source_channel`, `sender_domain`, `booking_url`, and `dedup_key` (used to spot the same booking arriving twice), `traveller_ids` (JSON list of user ids the booking is for; empty means the person who added it) and `seats` (JSON list of `{seat, user_id, name}`). Indexed on user and start time. |
 | `stays` | A longer accommodation period. | `title`, `accommodation_type`, `destination_id`, `start_date`, `end_date`, `notes`. |
 | `journeys` | A leg of travel between two places, without a ticket. | `origin_label`, `destination_label`, `mode` (default other), `depart_on`, `arrive_on`, `notes`. |
 | `itinerary_items` | The timeline the app shows. Each row mirrors one booking, stay or journey (or stands alone as a reminder or activity). | `kind` (flight, accommodation, activity, transport, destination, restaurant, reminder, stay, journey), `status` (planned, confirmed, completed), `title`, date and datetime fields with `timezone` and `end_timezone`, coordinates, and `city` (the town its booking points at). `booking_id`, `stay_id` and `journey_id` are each unique and cascade on delete, so removing the source removes its itinerary row. |
@@ -203,8 +203,9 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-07 against commit 021b7e8.*
+*Last reviewed: 2026-12-07 against commit HASHXXX.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
+| 34 | `d4a8c2e6f1b3` booking travellers and seats | 2026-12-07 | Adds `traveller_ids` and `seats` (JSON, default empty list) to bookings. |
 | 33 | `c3e7a9d1f4b2` trip city nights | 2026-12-07 | Adds nullable `nights` to trip_cities. |
 | 32 | `b8d4f2a6c3e7` trip cities | 2026-12-07 | Creates `trip_cities` and adds nullable `city` to itinerary_items. |
 | 31 | `a7c3e9f1b5d2` option live price | 2026-12-05 | Adds nullable `provider_id`, `external_id`, `listing_query`, `details`, `price_previous`, `price_checked_at`, `availability` to `slot_options`, for the price watch. |

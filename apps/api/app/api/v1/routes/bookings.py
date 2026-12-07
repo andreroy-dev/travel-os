@@ -13,6 +13,7 @@ from app.schemas import (
     BookingOut,
     BookingPatch,
     BookingSourceOut,
+    SeatIn,
     AddToItineraryIn,
     FiledBookingOut,
     PendingBookingOut,
@@ -23,6 +24,7 @@ from app.schemas import (
 from app.services.audit import record_audit
 from app.services.booking_details import field_catalog, rekind_details
 from app.services.itinerary_sync import sync_booking_itinerary
+from app.services.slots import member_ids
 from app.services.trip_cities import sync_trip_cities
 from app.services.pending import (
     clear_pending_notifications,
@@ -181,6 +183,36 @@ def _apply(booking: Booking, payload: BookingIn) -> None:
     booking.details = payload.details
 
 
+def _people(
+    session, booking: Booking, traveller_ids: list[UUID] | None, seats: list | None
+) -> tuple[list[str] | None, list[dict] | None]:
+    """Check who a booking is for and its seats against the trip's members.
+
+    Only people on the trip can be travellers. A booking with no trip is just for
+    the person who added it. A seat may name a member or, for someone without an
+    account, just a name.
+    """
+    if booking.travel_space_id is not None:
+        space = session.get(TravelSpace, booking.travel_space_id)
+        allowed = member_ids(session, space) if space else {booking.user_id}
+    else:
+        allowed = {booking.user_id}
+    chosen = list(dict.fromkeys(traveller_ids or []))
+    if any(person not in allowed for person in chosen):
+        raise AppError(422, "Only people on this trip can be on a booking.")
+    travellers = set(chosen) or {booking.user_id}
+    cleaned: list[dict] = []
+    for seat in seats or []:
+        if seat.user_id is not None and seat.user_id not in travellers:
+            raise AppError(422, "A seat can only go to someone this booking is for.")
+        cleaned.append({
+            "user_id": str(seat.user_id) if seat.user_id else None,
+            "name": (seat.name or "").strip() or None,
+            "seat": seat.seat.strip().upper(),
+        })
+    return ([str(person) for person in chosen] or None), (cleaned or None)
+
+
 @router.get("/bookings", response_model=list[BookingOut])
 def list_bookings(
     user: CurrentUser,
@@ -202,6 +234,7 @@ def create_booking(payload: BookingIn, user: CurrentUser, session: DbSession) ->
         owned(session, TravelSpace, payload.travel_space_id, user.id)
     booking = Booking(user_id=user.id, category=payload.category, provider=payload.provider)
     _apply(booking, payload)
+    booking.traveller_ids, booking.seats = _people(session, booking, payload.traveller_ids, payload.seats)
     session.add(booking)
     session.flush()
     sync_booking_itinerary(session, booking)
@@ -256,7 +289,7 @@ def update_booking(
     if "details" in sent:
         reject_large_details(payload.details)
     changes: dict = {}
-    for name in sent:
+    for name in sent - {"traveller_ids", "seats"}:
         value = getattr(payload, name)
         if name == "provider":
             value = value.strip()
@@ -276,6 +309,26 @@ def update_booking(
         old = changes["category"]["from"]
         booking.details = rekind_details(old, _plain(booking.category), booking.details or {})
         changes["details"] = "changed"
+    if sent & {"traveller_ids", "seats", "travel_space_id"}:
+        # Moving a booking to another trip keeps only the people who are on that trip.
+        keep = payload.traveller_ids if "traveller_ids" in sent else [UUID(v) for v in booking.traveller_ids or []]
+        if "travel_space_id" in sent and "traveller_ids" not in sent and booking.travel_space_id is not None:
+            space = session.get(TravelSpace, booking.travel_space_id)
+            allowed = member_ids(session, space) if space else set()
+            keep = [person for person in keep if person in allowed]
+        current = [SeatIn(**seat) for seat in booking.seats or []]
+        wanted = payload.seats if "seats" in sent else current
+        if "seats" not in sent:
+            # Seats of people taken off the booking go with them.
+            still = set(keep) or {booking.user_id}
+            wanted = [seat for seat in wanted if seat.user_id is None or seat.user_id in still]
+        travellers, seats = _people(session, booking, keep, wanted)
+        if travellers != booking.traveller_ids:
+            changes["travellers"] = "changed"
+            booking.traveller_ids = travellers
+        if seats != booking.seats:
+            changes["seats"] = {"from": [s["seat"] for s in booking.seats or []], "to": [s["seat"] for s in seats or []]}
+            booking.seats = seats
     ensure_datetime_order(booking.starts_at, booking.ends_at)
     sync_booking_itinerary(session, booking)
     if changes:

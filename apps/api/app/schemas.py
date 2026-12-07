@@ -284,10 +284,50 @@ class TripConflictIn(BaseModel):
     end: date
 
 
+class BookingRefOut(BaseModel):
+    id: str
+    provider: str
+    city: str | None = None
+
+
+class BookingClashOut(BaseModel):
+    """Nights where one person has stays booked in different towns."""
+
+    cities: list[str]
+    travellers: list[str] = []
+    start: date
+    end: date
+    nights: int
+    booking_ids: list[str] = []
+    bookings: list[BookingRefOut] = []
+
+
+class GapPersonOut(BaseModel):
+    user_id: UUID
+    name: str
+
+
+class PeopleGapOut(BaseModel):
+    """A stay or ride booked for some of the group and not the others."""
+
+    kind: str
+    category: str
+    city: str | None = None
+    start: date
+    end: date
+    nights: int = 0
+    missing: list[GapPersonOut]
+    covered: list[GapPersonOut] = []
+    bookings: list[BookingRefOut] = []
+    key: str
+
+
 class TripDaysOut(BaseModel):
     days: list[TripDayOut]
     stops: list[TripStopOut]
     conflicts: list[TripConflictOut] = []
+    clashes: list[BookingClashOut] = []
+    people_gaps: list[PeopleGapOut] = []
 
 
 class TravelSpacePatch(BaseModel):
@@ -422,6 +462,14 @@ class SavedPlaceOut(BaseModel):
     notes: str | None
 
 
+class SeatIn(BaseModel):
+    """One booked seat. `user_id` is the trip member in it, when known."""
+
+    user_id: UUID | None = None
+    name: str | None = Field(default=None, max_length=80)
+    seat: str = Field(min_length=1, max_length=12)
+
+
 class BookingIn(BaseModel):
     travel_space_id: UUID | None = None
     category: BookingCategory
@@ -440,6 +488,8 @@ class BookingIn(BaseModel):
     cancellation_policy: str | None = None
     notes: str | None = None
     details: dict | None = None
+    traveller_ids: list[UUID] | None = Field(default=None, max_length=50)
+    seats: list[SeatIn] | None = Field(default=None, max_length=50)
 
 
 class BookingPatch(BaseModel):
@@ -462,6 +512,8 @@ class BookingPatch(BaseModel):
     cancellation_policy: str | None = None
     notes: str | None = None
     details: dict | None = None
+    traveller_ids: list[UUID] | None = Field(default=None, max_length=50)
+    seats: list[SeatIn] | None = Field(default=None, max_length=50)
 
 
 class BookingOut(BaseModel):
@@ -485,6 +537,8 @@ class BookingOut(BaseModel):
     cancellation_policy: str | None
     notes: str | None
     details: dict | None
+    traveller_ids: list[UUID] | None = None
+    seats: list[SeatIn] | None = None
 
 
 class BookingSourceOut(BaseModel):
@@ -729,7 +783,7 @@ class InboundResultOut(BaseModel):
 
 
 class PromptDismissIn(BaseModel):
-    kind: str = Field(pattern="^(gap|move)$")
+    kind: str = Field(pattern="^(gap|move|people)$")
     key: str = Field(min_length=10, max_length=32)
 
 

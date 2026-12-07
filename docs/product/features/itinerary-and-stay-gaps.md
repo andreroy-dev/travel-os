@@ -6,6 +6,7 @@
 - The hub tells you how many nights are sorted ("N of M nights sorted"). Each night with no stay shows as a gap: "I'm staying somewhere" (add your own stay), "Find a place to book" (provider search links) or "I've sorted this" (dismiss).
 - Each day of the itinerary, and the sheet that opens when you tap an item, shows the city you are in ("In Goa", "Goa → Mumbai" on a travel day, "Leaving Mumbai" on the last day) and the next city ahead, from the trip's booked and planned cities (see [Trip cities](trip-cities.md)).
 - When you change city between two nights, the app asks how you are getting there ("Travel to Salzburg"). Moving to another hotel in the same city, or staying at your own place, never asks. You can add the travel or dismiss the question.
+- **People gaps (group trips):** when a stay covers some members and not others ("There's a stay in Munich booked for Asha and Ben (2 nights, …), but no stay for Cy"), or a flight, train, bus or ferry arrives somewhere for some members only, a card says who has none. **Add Cy to the booking** (when one booking is involved), **Add a booking**, or **Not needed** (hides it for you). Back-to-back nights that leave out the same people are one card, even when the bookings change partway. Solo trips never show these. Tours, activities, car hire and the rest can be for anyone, so they never warn.
 - You can add a simple plan (a title and a day) to the trip without making a booking.
 - Dismissals are personal: dismissing a gap hides it for you only.
 
@@ -20,6 +21,7 @@
   - A move is a change of city between two consecutive covered nights. Each booked night's city comes from its hotel (`services/trip_cities.py`), compared in a normalised form (case, accents and punctuation ignored). A night with no booked city uses the trip's planned city for that night (`trip_cities.night_cities`), so a planned change of city also asks how you are getting there. A night with no city either way never makes a move. Moves carry `from_city` and `to_city`; nights carry `city`. `has_transport` is true if a transfer, car rental, flight, train, bus or cruise booking starts that day, or a journey departs that day.
   - With no dates, or an end on or before the start, the result is empty. Maximum 400 nights are considered.
   - Gaps and moves you dismissed are filtered out for you.
+- **People gaps** (`services/group_coverage.py`, `people_gaps`, no AI): only on trips with two or more members, counting members only. Stays are checked night by night: the people covered are the union of every live stay's travellers that night; nights with the same missing and covered people form runs, and each run lists the stays on its nights. Rides (flight, train, bus, ferry) are grouped by arrival town and day. Each gap has a `key`; dismissing with kind `people` hides it for that user (`_without_dismissed` in `routes/travel.py`). Returned by `GET /days` as `people_gaps`.
 - **Stay search:** `GET /travel-spaces/{id}/stay-search` returns provider search links and a disclosure text only. No listings, prices or availability are fetched. 422 if end is not after start, or "Add the city you want to stay in." when there is no city and no destination.
 - **Known gaps:**
   - Stay search is links only.
@@ -27,6 +29,7 @@
   - Existing itinerary rows get their `city` the next time their booking is synced.
 
 ## Screens and components
+- `apps/mobile/components/BookingChecks.tsx`: people gap and booking clash cards above the itinerary.
 - `apps/mobile/app/spaces/[id].tsx`: summary line, gap cards, move cards ("Travel to {city}", "From {city}", Add travel, which opens the journey form with both cities filled in), the city on each itinerary row, the city line on each day (from `GET /travel-spaces/{id}/days`), the Cities card (`components/TripCitiesBar.tsx`) above the summary (not shown on a one-city trip), remove buttons for your own stay, journey and plan, a departure-day note and the empty state "Nothing on the itinerary yet."
 - `apps/mobile/components/SpaceCalendar.tsx`: month grid with a dot for days with something planned, tap a day, nights coloured by status, each month's cities above the grid and a short city name on arrival days.
 - `apps/mobile/components/StaySearchSheet.tsx`: city field, "Search providers", disclosure text.
@@ -54,10 +57,12 @@ All paths are prefixed with `/api/v1`.
 n/a. The 400-night limit is a constant in code.
 
 ## Tests
+- `apps/api/tests/test_booking_people.py`: a member missing from a stay or a flight arrival gets a gap, solo trips get none, dismissing hides it, back-to-back nights with changing stays are one gap.
 - `apps/api/tests/test_stay_coverage.py`: a multi-night stay covers until checkout; gaps are grouped by nights; back-to-back stays leave no gap; a friend's place fills a gap; an overnight flight covers its night and a cancelled hotel does not; switching hotels between cities asks how you travel unless travel is booked; two hotels in the same city, or hotels with no city, never ask.
 - `apps/api/tests/test_timezones.py`, `test_pending_bookings.py`, `test_booking_reviews.py`: itinerary dates and cancellation effects.
 
 ## History
+- HASHXXX 2026-12-07 People gaps on group trips: members with no stay or ride where the others have one.
 - 7801d97 2026-12-07 City line in the item sheet; cities on the calendar.
 - 2403f9a 2026-12-07 City line on every day; planned city changes also ask how you get there.
 - b33cc9a 2026-12-07 Travel prompts only between different cities; city on itinerary rows.
@@ -78,4 +83,4 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 7846aa3.*
+*Last reviewed: 2026-12-07 against commit HASHXXX.*

@@ -489,6 +489,7 @@ def _flight_details(text: str, extracted: ExtractedBooking, people: str | None) 
     details["departure_terminal"] = _labeled(text, ("departure terminal", "departing terminal"))
     details["arrival_terminal"] = _labeled(text, ("arrival terminal", "arriving terminal"))
     details["cabin"] = _cabin(text)
+    details["seat"] = _labeled(text, ("seat number", "seat no", "seats", "seat"))
     return details
 
 

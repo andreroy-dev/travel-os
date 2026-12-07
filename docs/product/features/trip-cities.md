@@ -8,6 +8,7 @@
 - **New-trip wizard** asks, for an international trip, "More than one country?" and then, for every trip, "Going to more than one city?". One city is a single picker; several cities use the same nights editor. A domestic trip lists your home country's **cities** (India no longer lists states). See [Travel Spaces](travel-spaces.md#new-trip-wizard).
 - **Imported bookings** (Gmail, forwarding, typed) set their own cities: where a flight, train, bus or ferry arrives, where a hotel is, where a rental car is dropped off. A hotel shows only its town, never its name: "MEININGER Hotel München Olympiapark" is Munich, an address "…, Köln, Deutschland" is Cologne. A booking whose town cannot be found (no address and no known city in its name) adds no city. A booked city takes the nights its bookings cover; planned cities fill the other nights.
 - **Plan vs booking conflicts**: when every planned city has its nights and a booked stay falls on nights the plan gives to another city ("3 nights Berlin, 4 Munich, 3 Frankfurt", but the hotel on two Munich nights is in Frankfurt), an alert above the itinerary reads "There's a conflict: Your itinerary has Munich for 2 nights, … but your booking for those nights is in Frankfurt." **Change the nights?** opens **Which is right?**: *Frankfurt, as booked* changes the plan so those nights are in Frankfurt (Munich gets fewer); *Munich, as planned* keeps the itinerary and says the booking needs changing, with **Open the booking**. The alert stays until the plan and the booking agree. A plan of even shares (no nights set) never conflicts.
+- **Booking clashes**: two stays in different towns on the same night for the same person (a Munich hotel and a Berlin hotel both on 30 December) show "There's a conflict in bookings. We have one booking that says Munich, and another one that says Berlin", with Open buttons for each booking. On a group trip the card names who is affected. Plan vs booking conflicts are not shown on those nights, so the app never quietly changes the city to one of the clashing bookings. Works for solo and group trips.
 - **AI planner**: a request like "3 nights in Lisbon and 2 nights in Porto" becomes a city plan with nights, saved when the draft is made (see [AI planner](ai-planner.md)).
 - A planned change of city asks how you are getting there, the same as a booked one (see [Itinerary and stay gaps](itinerary-and-stay-gaps.md)).
 
@@ -21,6 +22,7 @@
   - `day_plan` returns every day of the trip (start to end inclusive) with `city`, `country_code`, `source`, `from_city` (set on a day you change city), `departure` (last day, no night) and `next_city`/`next_on`, plus `stops`: consecutive nights in one city merged into dated stops with their night counts. With no trip dates it uses the span of the booked cities; with neither, `days` is empty and `stops` lists every city in order with no dates and `nights` only where planned.
   - `find_conflicts` (only when every planned city has nights or dates): lays out the plan alone, compares it night by night with booked stays (bookings with a check-out day), and returns runs of nights where the cities differ as `conflicts` in `GET /days` (`planned_city`, `booked_city`, `start`, `end` = the morning after the last night, `nights`, `booking_ids`).
   - `follow_booking` (the booking is right): takes the plan's nights, puts the booked city on the conflict's nights, and saves the result as the new plan (cities with nights, in order; a city visited twice gets two entries). 409 when there is no conflict on those nights.
+  - Booking clashes come from `services/group_coverage.py` (`booking_clashes`): per person per night, live accommodation bookings with a town; two or more different towns is a clash, and back-to-back nights between the same bookings are one clash. `day_plan` returns them as `clashes` and drops `conflicts` on any night that overlaps a clash.
   - `night_cities` feeds stay coverage, so planned cities also make "how are you getting there" prompts.
 - Sync runs whenever a booking's itinerary item is synced (`services/itinerary_sync.py`, which also sets `itinerary_items.city`) and when a booking is deleted; `GET /days` also syncs before laying out.
 - Names are compared with `norm` (lower case, accents and punctuation dropped, local names mapped to the app's: "München" equals "Munich").
@@ -32,6 +34,7 @@
   - The city list in the pickers is the bundled `lib/places.ts` list; other towns are typed.
 
 ## Screens and components
+- `apps/mobile/components/BookingChecks.tsx`: the booking clash cards (and people gaps, see [Itinerary and stay gaps](itinerary-and-stay-gaps.md)), above the plan conflicts.
 - `apps/mobile/components/TripConflicts.tsx`: the conflict alert and the "Which is right?" sheet, above the Cities card.
 - `apps/mobile/components/TripCitiesBar.tsx`: the Cities card and its editor sheet (the plan covers the whole trip, booked cities included), above the coverage summary on the Itinerary tab of `app/spaces/[id].tsx`, which hides it when the `/days` stops name exactly one city.
 - `apps/mobile/components/CityPlan.tsx`: the ordered city list with nights steppers (or a single picker), `shownNights` and `planLine` ("Goa 3n · Mumbai 2n"). Used by the wizard and the Cities card.
@@ -66,12 +69,15 @@ n/a.
 ## Tests
 - `apps/api/tests/test_trip_cities.py`: name normalising, city from each booking type, route merging and home-city drop, create with cities, add/edit/remove, a booking setting a planned city's dates while the plan keeps it, 409 and 404 cases, the town from an address or property name (never the name itself).
 - `apps/api/tests/test_trip_days.py`: planned nights in order, even shares and leftovers, booked cities winning, a planned change of city asking for travel, `/days` from the wizard plan and `PUT /cities`, an imported booking setting its days' city, the planner draft saving the plan, an undated trip still listing its cities, a hotel in another city than planned being a conflict that `follow-booking` resolves, an even-share plan never conflicting.
+- `apps/api/tests/test_booking_people.py`: a Munich and a Berlin stay on the same night clash (and hide the plan conflict), solo and group.
 - `apps/api/tests/test_stay_coverage.py`: moves only between different known cities.
 
 ## History
 - b33cc9a 2026-12-07 Add trip cities, the Route card and city-based travel prompts.
 - 2403f9a 2026-12-07 Cities with nights, a city on every itinerary day, the Cities card and editor, multi-city and multi-country wizard questions, planner stops; Route card removed.
 - 7801d97 2026-12-07 City line in the item sheet; cities on the Calendar tab.
+- 021b7e8 2026-12-07 Booked cities are towns, never hotel names; plan vs booking conflicts.
+- HASHXXX 2026-12-07 Booking clashes (two towns on one night); plan conflicts hidden where bookings clash.
 - 7846aa3 2026-12-07 Cities show on trips without dates or nights; no Cities card on one-city trips.
 - 021b7e8 2026-12-07 Booked cities are the town, never the hotel name; local names match (München = Munich); plan vs booking conflicts with "Which is right?".
 
@@ -82,4 +88,4 @@ n/a.
 - [Bookings](bookings.md)
 - [Journeys and stays](journeys-and-stays.md)
 
-*Last reviewed: 2026-12-07 against commit 021b7e8.*
+*Last reviewed: 2026-12-07 against commit HASHXXX.*

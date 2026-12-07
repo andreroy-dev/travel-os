@@ -4,11 +4,15 @@ import { useEffect, useState } from 'react';
 import { isoDate } from '@/components/DateField';
 import { DateRangeField } from '@/components/DateRangeField';
 import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
-import { Button, ErrorNote, Field, Screen } from '@/components/ui';
+import { Button, Chip, ChipRow, ErrorNote, Field, Muted, Screen } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { categoryGroup, isTravel, otherKinds, travelKinds } from '@/lib/bookingFields';
 import { useSession } from '@/lib/session';
-import type { Booking, TravelSpace } from '@/lib/types';
+import type { Booking, Seat, TravelSpace } from '@/lib/types';
+
+type Member = { user_id: string; display_name: string | null; username: string | null; is_you: boolean; space?: string };
+
+const memberName = (m: Member) => (m.is_you ? 'You' : m.display_name || m.username || 'Someone');
 
 // Travel first, then the other types; picking Travel opens the second picker (Flight, Bus, Train…).
 const groups = [{ value: 'travel', label: 'Travel' }, ...otherKinds];
@@ -48,6 +52,17 @@ export default function NewBookingScreen() {
   const [currency, setCurrency] = useState('USD');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Who the booking is for (trip members) and the seat each one has, for flights, trains, buses and ferries.
+  const [members, setMembers] = useState<Member[]>([]);
+  const [travellers, setTravellers] = useState<string[] | null>(null);
+  const [seats, setSeats] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!token || !spaceId) return;
+    api<Member[]>(`/travel-spaces/${spaceId}/members`, { token })
+      .then((list) => setMembers(list.map((m) => ({ ...m, space: spaceId }))))
+      .catch(() => setMembers([]));
+  }, [token, spaceId]);
 
   useEffect(() => {
     if (!token) return;
@@ -68,6 +83,9 @@ export default function NewBookingScreen() {
         setAmount(booking.price_amount ?? '');
         if (booking.price_currency) setCurrency(booking.price_currency);
         setStatus(booking.status as (typeof statuses)[number]);
+        // Seats already on the booking; else the seat read from the email.
+        if (booking.seats?.length) setSeats(Object.fromEntries(booking.seats.map((x) => [x.user_id ?? '', x.seat])));
+        else if (typeof booking.details?.seat === 'string') setSeats({ '': booking.details.seat });
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load this booking.'));
   }, [token, params.id]);
@@ -75,6 +93,45 @@ export default function NewBookingScreen() {
   const travel = isTravel(category);
   // From/To are asked for ground and sea travel; flights keep their segments.
   const askRoute = travel && category !== 'flight' && category !== 'car_rental';
+
+  // Members of the trip picked now (a stale list from another trip is ignored).
+  const tripMembers = members.filter((m) => m.space === spaceId);
+  const group = tripMembers.length > 1;
+  const me = tripMembers.find((m) => m.is_you)?.user_id;
+  // Who it is for: what was picked, else the booking's own list, else just you; only people on this trip.
+  const picked = (travellers ?? original?.traveller_ids ?? (me ? [me] : [])).filter((id) => tripMembers.some((m) => m.user_id === id));
+  const chosen = group ? (picked.length ? picked : me ? [me] : []) : [];
+  const askSeats = travel && category !== 'car_rental' && category !== 'transfer' && category !== 'cruise';
+  // One seat field per person on a group booking; a single field otherwise.
+  const seatSlots: { key: string; label: string }[] = group
+    ? tripMembers.filter((m) => chosen.includes(m.user_id)).map((m) => ({ key: m.user_id, label: `${memberName(m)}: seat` }))
+    : [{ key: '', label: 'Seat' }];
+
+  function toggle(id: string) {
+    const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
+    if (next.length) setTravellers(next); // a booking is for at least one person
+  }
+
+  function seatList(): Seat[] | undefined {
+    if (!askSeats) return undefined;
+    const out: Seat[] = [];
+    for (const slot of seatSlots) {
+      // A one-field seat keeps whichever value was typed or prefilled for anyone.
+      const value = (seats[slot.key] ?? (group ? '' : seats[''] ?? Object.values(seats)[0] ?? '')).trim();
+      if (!value) continue;
+      out.push({ user_id: group ? slot.key : me ?? null, name: null, seat: value });
+    }
+    if (!out.length && !original?.seats?.length) return undefined;
+    return out;
+  }
+
+  function people() {
+    const seatsOut = seatList();
+    return {
+      ...(group && (travellers || !original) ? { traveller_ids: chosen } : {}),
+      ...(seatsOut ? { seats: seatsOut } : {}),
+    };
+  }
 
   function routeDetails(base: Booking['details']) {
     if (!askRoute) return undefined;
@@ -107,6 +164,7 @@ export default function NewBookingScreen() {
             price_currency: amount.trim() ? currency : null,
             status,
             ...(askRoute ? { details: routeDetails(original.details) } : {}),
+            ...people(),
           },
         });
         router.back();
@@ -126,6 +184,7 @@ export default function NewBookingScreen() {
           price_currency: amount.trim() ? currency : null,
           status: 'confirmed',
           ...(askRoute ? { details: routeDetails(null) } : {}),
+          ...people(),
         },
       });
       router.back();
@@ -168,6 +227,32 @@ export default function NewBookingScreen() {
         placeholder="Choose the dates"
         firstPrompt="Tap the day it starts"
       />
+      {group ? (
+        <>
+          <Muted>Who is this booking for?</Muted>
+          <ChipRow>
+            <Chip
+              label="Everyone"
+              selected={chosen.length === tripMembers.length}
+              onPress={() => setTravellers(tripMembers.map((m) => m.user_id))}
+            />
+            {tripMembers.map((m) => (
+              <Chip key={m.user_id} label={memberName(m)} selected={chosen.includes(m.user_id)} onPress={() => toggle(m.user_id)} />
+            ))}
+          </ChipRow>
+        </>
+      ) : null}
+      {askSeats
+        ? seatSlots.map((slot) => (
+            <Field
+              key={slot.key || 'seat'}
+              label={slot.label}
+              value={seats[slot.key] ?? (group ? '' : Object.values(seats)[0] ?? '')}
+              onChangeText={(value) => setSeats((current) => (group ? { ...current, [slot.key]: value } : { '': value }))}
+              placeholder="14C"
+            />
+          ))
+        : null}
       <Field label="Amount" value={amount} onChangeText={setAmount} placeholder="240" keyboardType="decimal-pad" />
       <CurrencyPicker value={currency} onChange={setCurrency} />
       {editing ? (
