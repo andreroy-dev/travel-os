@@ -63,9 +63,10 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`, `GMAIL_SYNC_LIMIT` (default 100).
 
 ## Tests
-`test_travel_types.py` (MakeMyTrip-style bus ticket and its invoice, train, ferry, flight), `test_marketing_filter.py` (promotions ignored, real confirmations and cancellations kept), `test_gmail_accounts.py`, `test_sync_sanity.py`, `test_e2e_sanity.py`, `test_v1_connections.py` in `apps/api/tests`.
+`test_travel_types.py` (MakeMyTrip-style bus ticket and its invoice, train, ferry, flight, seats and berths), `test_marketing_filter.py` (promotions ignored, real confirmations and cancellations kept), `test_gmail_accounts.py`, `test_sync_sanity.py`, `test_e2e_sanity.py`, `test_v1_connections.py` in `apps/api/tests`.
 
 ## History
+- 817d8e7 2026-12-07 Seat and berth numbers read for trains, buses, ferries and cruises as well as flights, and filled into the booking's seat list.
 - 84bbf30 2026-12-07 Bus, train and ferry detection, overnight arrivals, invoices no longer overwrite a ticket's type or dates, references lose a leading "-".
 - (uncommitted) 2026-12-04 Boarding-pass barcode and .pkpass ingestion (`services/passes.py`, `POST /documents/barcode`); tests in `test_passes.py`.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
