@@ -19,7 +19,9 @@ import type { Slot, TravelSpace } from '@/lib/types';
  */
 export default function NewDecisionScreen() {
   useScheme();
-  const { space } = useLocalSearchParams<{ space: string }>();
+  const params = useLocalSearchParams<{ space?: string; edit?: string }>();
+  const editId = params.edit;
+  const [space, setSpace] = useState(params.space);
   const router = useRouter();
   const { token } = useSession();
   const [trip, setTrip] = useState<TravelSpace | null>(null);
@@ -39,6 +41,26 @@ export default function NewDecisionScreen() {
   const timed = kind === 'activity' || kind === 'restaurant';
 
   useEffect(() => {
+    if (!editId) return;
+    let live = true;
+    api<Slot>(`/slots/${editId}`, { token })
+      .then((s) => {
+        if (!live) return;
+        setSpace(s.travel_space_id);
+        setKind(s.kind as typeof kind);
+        setTitle(s.title);
+        setDay(dateFromIso(s.day));
+        setEndDay(dateFromIso(s.end_day));
+        setTime(s.time ?? '');
+      })
+      .catch(() => live && setLoadError('Could not load this decision.'));
+    return () => {
+      live = false;
+    };
+  }, [editId, token]);
+
+  useEffect(() => {
+    if (!space) return;
     let live = true;
     api<TravelSpace>(`/travel-spaces/${space}`, { token })
       .then((t) => live && setTrip(t))
@@ -66,17 +88,18 @@ export default function NewDecisionScreen() {
     setBusy(true);
     setError(null);
     try {
-      const slot = await api<Slot>(`/travel-spaces/${space}/slots`, {
-        method: 'POST',
-        token,
-        body: {
-          title: title.trim(),
-          kind,
-          day: day ? isoDate(day) : null,
-          end_day: kind === 'stay' && endDay ? isoDate(endDay) : null,
-          time: timed ? time : null,
-        },
-      });
+      const fields = {
+        title: title.trim(),
+        day: day ? isoDate(day) : null,
+        end_day: kind === 'stay' && endDay ? isoDate(endDay) : null,
+        time: timed ? time : null,
+      };
+      if (editId) {
+        await api<Slot>(`/slots/${editId}`, { method: 'PATCH', token, body: fields });
+        router.back();
+        return;
+      }
+      const slot = await api<Slot>(`/travel-spaces/${space}/slots`, { method: 'POST', token, body: { ...fields, kind } });
       setMade(slot);
     } catch (e) {
       setError(e instanceof ApiError && e.message ? e.message : 'Could not make the decision.');
@@ -117,11 +140,11 @@ export default function NewDecisionScreen() {
 
   return (
     <Screen>
-      <Title>Make a decision</Title>
+      <Title>{editId ? 'Edit decision' : 'Make a decision'}</Title>
       <Text style={styles.label}>Type</Text>
       <View style={{ gap: 8 }}>
-        {DECISION_KINDS.map((k) => (
-          <PressableScale key={k.kind} onPress={() => pickKind(k.kind)} style={[styles.radio, kind === k.kind && styles.radioOn]} accessibilityRole="radio" accessibilityState={{ selected: kind === k.kind }}>
+        {DECISION_KINDS.filter((k) => !editId || k.kind === kind).map((k) => (
+          <PressableScale key={k.kind} onPress={() => (editId ? undefined : pickKind(k.kind))} style={[styles.radio, kind === k.kind && styles.radioOn]} accessibilityRole="radio" accessibilityState={{ selected: kind === k.kind }}>
             <Text style={styles.radioTitle}>{k.label}</Text>
             <Muted>{k.ask}</Muted>
           </PressableScale>
@@ -158,7 +181,7 @@ export default function NewDecisionScreen() {
         </>
       ) : null}
       <ErrorNote message={error} />
-      <Button label="Make decision" busy={busy} onPress={() => void create()} />
+      <Button label={editId ? 'Save changes' : 'Make decision'} busy={busy} onPress={() => void create()} />
     </Screen>
   );
 }

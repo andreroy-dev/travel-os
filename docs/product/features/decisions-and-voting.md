@@ -14,6 +14,7 @@
 - **Split the expense:** when attaching a booking, a switch (on by default) splits the cost with the group. This does not go through the owner. The booked decision shows "Expense added", the total, who paid and each share.
 - **Booked is locked** on the itinerary and cannot be removed. Booked decisions show "Not booked" on the itinerary until then.
 - **Cleanup:** the old per-tile cards, "Let's do it" / "Not going" buttons, day picker were removed from the screens. (The endpoints remain for older apps.)
+- **Decision page buttons:** the progress chips and the "All decisions for this trip" link are gone (Back returns to the list). The title row has a pencil (edit) and a trash icon (remove). Edit reopens the make-a-decision form for that decision, with its type locked, and saves with `PATCH /slots/{id}`. "Suggest another option" stays.
 - **Clear all decisions:** an owner-only button on the Decisions page (shown when there are decisions) removes every decision on the trip, booked ones included, after a confirmation. A booked decision is no longer a decision, so only its card goes: its itinerary item, booking and expense stay.
 - Following a tile's link is remembered; see [Booking return loop](booking-return-loop.md). The owner is reminded about decisions made but not booked, and ties.
 - **Live prices (2026-12-05):** options from live listings keep their price current ("was X", "checked N min ago", "No longer available"); a price change or sell-out notifies the trip.

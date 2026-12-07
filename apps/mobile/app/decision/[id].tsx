@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { SymbolView } from 'expo-symbols';
 import { Text, View } from 'react-native';
 
 import { BookingPicker, type Bookable } from '@/components/BookingPicker';
@@ -102,11 +103,26 @@ export default function DecisionScreen() {
 
   const tied = slot.status === 'open' && slot.tie;
   const allVoted = slot.status === 'open' && slot.voters > 0 && slot.voted >= slot.voters;
+  const canEdit = role !== 'viewer' && (isOwner || role === 'editor' || (meId != null && slot.created_by_id === meId));
   const canRemove = slot.status !== 'booked' && (isOwner || (meId != null && slot.created_by_id === meId));
 
   return (
     <Screen>
-      <Title>{slot.title}</Title>
+      <View style={styles.head}>
+        <View style={{ flex: 1 }}>
+          <Title>{slot.title}</Title>
+        </View>
+        {canEdit ? (
+          <PressableScale onPress={() => router.push({ pathname: '/decision/new', params: { edit: slot.id } } as never)} style={styles.iconBtn} accessibilityLabel="Edit decision">
+            <SymbolView name="pencil" tintColor={theme.ink} size={18} />
+          </PressableScale>
+        ) : null}
+        {canRemove ? (
+          <PressableScale onPress={() => void remove()} style={styles.iconBtn} accessibilityLabel="Remove decision">
+            <SymbolView name="trash" tintColor={theme.danger} size={18} />
+          </PressableScale>
+        ) : null}
+      </View>
       <View style={styles.row}>
         <Badge label={state.label} tone={state.tone} />
         {slot.status === 'decided' ? <Badge label="Not booked" tone="danger" /> : null}
@@ -189,19 +205,13 @@ export default function DecisionScreen() {
         </View>
       ) : null}
 
-      <View style={styles.row}>
-        <Badge label="Proposed" tone="muted" />
-        <Badge label="Voted" tone={slot.status === 'open' ? 'muted' : 'moss'} />
-        <Badge label="Confirmed" tone={slot.status === 'decided' || slot.status === 'booked' ? 'moss' : 'muted'} />
-        <Badge label="Booked" tone={slot.status === 'booked' ? 'moss' : 'muted'} />
-      </View>
-      <LinkButton label="All decisions for this trip" onPress={() => router.push(`/decisions/${slot.travel_space_id}` as never)} />
-      {canRemove ? <LinkButton label="Remove decision" tone="danger" onPress={() => void remove()} /> : null}
     </Screen>
   );
 }
 
 const styles = createStyles(() => ({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line },
   row: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' },
   banner: { backgroundColor: theme.coralSoft, borderRadius: 14, padding: 12 },
   bannerText: { color: theme.ink, fontWeight: '700' },
