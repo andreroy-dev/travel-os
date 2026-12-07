@@ -4,7 +4,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -18,7 +18,8 @@ import { api } from '@/lib/api';
 import { applyAppearance } from '@/lib/appearance';
 import { useOnline } from '@/lib/online';
 import { flushOutbox } from '@/lib/outbox';
-import { onboardingWasSkipped } from '@/lib/onboarding';
+import { markWelcomeSeen, onboardingWasSkipped, welcomeSeen } from '@/lib/onboarding';
+import { Welcome } from '@/components/Welcome';
 import { registerForPush } from '@/lib/push';
 import { setReportingToken } from '@/lib/report';
 import { useSession, SessionProvider } from '@/lib/session';
@@ -86,6 +87,10 @@ function RootNavigator() {
   const pathname = usePathname();
   const router = useRouter();
   const online = useOnline();
+  const [welcome, setWelcome] = useState<'checking' | 'show' | 'done'>('checking');
+  useEffect(() => {
+    void welcomeSeen().then((seen) => setWelcome(seen ? 'done' : 'show'));
+  }, []);
 
   // Back online: send what was queued while the phone had no connection.
   useEffect(() => {
@@ -131,7 +136,21 @@ function RootNavigator() {
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: theme.paper }} />;
   // Development builds can open the place card prototype without signing in.
-  if (!token) return __DEV__ && pathname === '/place-card-lab' ? <PlaceCardLab /> : <SignInScreen />;
+  if (!token) {
+    if (__DEV__ && pathname === '/place-card-lab') return <PlaceCardLab />;
+    if (welcome === 'checking') return <View style={{ flex: 1, backgroundColor: theme.paper }} />;
+    if (welcome === 'show') {
+      return (
+        <Welcome
+          onDone={() => {
+            markWelcomeSeen();
+            setWelcome('done');
+          }}
+        />
+      );
+    }
+    return <SignInScreen />;
+  }
 
   return (
       <Stack
@@ -151,6 +170,7 @@ function RootNavigator() {
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ title: 'About you' }} />
+        <Stack.Screen name="tour" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="notify-prime" options={{ title: '', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="new-space" options={{ title: 'New space', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="spaces/[id]" options={{ headerShown: false }} />

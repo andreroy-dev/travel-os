@@ -55,4 +55,6 @@ None on the server. Native map keys and permissions are set in the app config (`
 ## Related
 [Memories](memories.md), [Bookings](bookings.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Discover and providers](discover-and-providers.md), [Travel spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-02 against commit 662e5b6.*
+**2026-12-08:** the trip map shares Discover's palette (light/dark styles, Google provider when a Maps key is present; Expo Go on iOS still shows Apple Maps) and opens centred on the trip's main city (geocoded from the trip destination), fitting only pins within about 1.5 degrees of it.
+
+*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*

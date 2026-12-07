@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.errors import AppError
-from app.services import place_photos
+from app.services import city_search, place_photos
 
 router = APIRouter()
 
@@ -22,3 +22,9 @@ def photos(
     if not name.strip():
         raise AppError(422, "A place name is needed.")
     return asdict(place_photos.find(session, name.strip(), lat, lng))
+
+
+@router.get("/places/cities")
+def cities(user: CurrentUser, q: str = Query(max_length=60)) -> list[dict]:
+    """Cities starting with what was typed. Nothing under two letters."""
+    return city_search.search(q)

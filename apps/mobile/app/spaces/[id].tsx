@@ -10,6 +10,7 @@ import { TileState, suggestedLine } from '@/components/TileDecision';
 import { TripAlertsSheet, tripAlertCount } from '@/components/TripAlerts';
 import { TripCitiesBar } from '@/components/TripCitiesBar';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
+import { PassportPrompt } from '@/components/PassportPrompt';
 import { SpaceHub, type SpaceSummary } from '@/components/SpaceHub';
 import { SpacePlaces } from '@/components/SpacePlaces';
 import { StaySearchSheet } from '@/components/StaySearchSheet';
@@ -327,6 +328,7 @@ export default function SpaceDetailScreen() {
   return (
     <Screen safeTop onRefresh={load} refreshing={refreshing}>
       {space ? (
+        <>
         <SpaceHub
           space={space}
           summary={summary}
@@ -343,6 +345,8 @@ export default function SpaceDetailScreen() {
             setAlertsOpen(true);
           }}
         />
+        {token ? <PassportPrompt token={token} /> : null}
+        </>
       ) : (
         <SkeletonList count={2} />
       )}

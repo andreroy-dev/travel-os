@@ -83,6 +83,26 @@
       "port": 8081
     },
     {
+      "name": "mobile-expo-go-lan-local",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EXPO_PUBLIC_API_URL=http://192.168.1.8:8002",
+        "EXPO_NO_DOTENV=1",
+        "npx",
+        "--prefix",
+        "apps/mobile",
+        "expo",
+        "start",
+        "--go",
+        "--lan",
+        "--clear",
+        "--port",
+        "8081"
+      ],
+      "cwd": "apps/mobile",
+      "port": 8081
+    },
+    {
       "name": "web",
       "runtimeExecutable": "python3",
       "runtimeArgs": [
@@ -127,6 +147,46 @@
       ],
       "cwd": "apps/mobile",
       "port": 8081
+    },
+    {
+      "name": "mobile-expo-go-render-8082",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EXPO_PUBLIC_API_URL=https://api.vyago.app",
+        "CI=1",
+        "npx",
+        "--prefix",
+        "apps/mobile",
+        "expo",
+        "start",
+        "--tunnel",
+        "--go",
+        "--clear",
+        "--port",
+        "8082"
+      ],
+      "cwd": "apps/mobile",
+      "port": 8082
+    },
+    {
+      "name": "mobile-expo-go-cloudflare",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EXPO_PUBLIC_API_URL=https://api.vyago.app",
+        "EXPO_PACKAGER_PROXY_URL=https://infrared-menus-jets-keep.trycloudflare.com",
+        "CI=1",
+        "npx",
+        "--prefix",
+        "apps/mobile",
+        "expo",
+        "start",
+        "--go",
+        "--clear",
+        "--port",
+        "8083"
+      ],
+      "cwd": "apps/mobile",
+      "port": 8083
     }
   ]
 }

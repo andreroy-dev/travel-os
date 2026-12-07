@@ -1,12 +1,15 @@
 import { theme } from '@/components/ui';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, {
   FadeIn,
+  FadeInDown,
   FadeInRight,
   FadeOut,
   FadeOutLeft,
+  ZoomIn,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -19,8 +22,9 @@ import { ApiError, api } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
 import { currencies } from '@/lib/currencies';
 import { COUNTRY_CURRENCY, airportLabel, airportsInCountry, airportsOf, citiesOf } from '@/lib/places';
-import { success, tap } from '@/lib/haptics';
-import { markOnboardingSkipped } from '@/lib/onboarding';
+import { success, tap, warning } from '@/lib/haptics';
+import { Building } from '@/components/BuildingTrip';
+import { markOnboardingSkipped, setDreamPreview } from '@/lib/onboarding';
 import { useSession } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
@@ -41,19 +45,19 @@ const c = {
 
 type Country = { code: string; name: string };
 type CountryTarget = 'home_country' | 'residency_country' | 'passport_nationality';
-type PickTarget = CountryTarget | 'home_city' | 'nearest_airport';
+type PickTarget = CountryTarget | 'home_city' | 'nearest_airport' | 'dream';
 type PickItem = { key: string; label: string; sub?: string };
 type Prefs = Partial<Preferences>;
 type Option<T extends string> = { value: T; label: string; hint?: string };
 
-// First run asks only the six answers that change what the app shows on day one (UI/UX plan 7).
-// Currency comes before interests so later money questions are asked in the traveller's own currency.
-const FIRST_RUN = [0, 1, 2, 4, 14, 9] as const;
+// First run is five short questions that build the first trip: the dream, home, who is coming, interests, style.
+// Currency follows the home country, and passport is asked later, when a visa note needs it.
+const FIRST_RUN = [15, 0, 2, 9, 4] as const;
 // "Finish your profile" from Profile asks the rest, in the same screens.
 const MORE = [3, 5, 6, 7, 8, 10, 11, 12, 13] as const;
 const SECTION: Record<number, string> = {
   0: 'HOME', 1: 'HOME', 2: 'TRAVEL', 3: 'TRAVEL', 4: 'BUDGET', 5: 'BUDGET', 6: 'STAYS', 7: 'STAYS',
-  8: 'FLIGHTS', 9: 'INTERESTS', 10: 'STYLE', 11: 'STYLE', 12: 'NEEDS', 13: 'PROVIDERS', 14: 'CURRENCY',
+  8: 'FLIGHTS', 9: 'INTERESTS', 10: 'STYLE', 11: 'STYLE', 12: 'NEEDS', 13: 'PROVIDERS', 14: 'CURRENCY', 15: 'YOUR DREAM',
 };
 
 // Rough units per US dollar, only to pick a sensible starting point and step for the nightly spend.
@@ -116,6 +120,15 @@ const PROVIDER_REGION: Option<'home' | 'destination'>[] = [
   { value: 'home', label: 'From home', hint: 'Providers I know in my country' },
   { value: 'destination', label: 'At the destination', hint: 'Local providers where I am going' },
 ];
+const MAX_INTERESTS = 5;
+const DREAMS: { name: string; country: string }[] = [
+  { name: 'Bali', country: 'ID' }, { name: 'Tokyo', country: 'JP' }, { name: 'Paris', country: 'FR' }, { name: 'Santorini', country: 'GR' },
+  { name: 'Lisbon', country: 'PT' }, { name: 'Rome', country: 'IT' }, { name: 'Bangkok', country: 'TH' }, { name: 'Dubai', country: 'AE' },
+  { name: 'New York', country: 'US' }, { name: 'Cape Town', country: 'ZA' }, { name: 'Reykjavik', country: 'IS' }, { name: 'Marrakech', country: 'MA' },
+  { name: 'Sydney', country: 'AU' }, { name: 'Barcelona', country: 'ES' }, { name: 'London', country: 'GB' }, { name: 'Singapore', country: 'SG' },
+  { name: 'Istanbul', country: 'TR' }, { name: 'Mexico City', country: 'MX' }, { name: 'Cusco', country: 'PE' }, { name: 'Maldives', country: 'MV' },
+];
+const dreamKey = (d: { name: string; country: string }) => `${d.name}|${d.country}`;
 const PROVIDERS = ['Booking.com', 'Agoda', 'Skyscanner', 'Viator', 'Google Maps'];
 
 function findCountry(code: string | null | undefined): Country | null {
@@ -133,12 +146,13 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const { part } = useLocalSearchParams<{ part?: string }>();
-  const more = part === 'more';
-  const ORDER: readonly number[] = more ? MORE : FIRST_RUN;
+  const more = part === 'more' || part === 'passport';
+  // "passport" asks only for the passport and residence, from the getting-started checklist or a visa note.
+  const ORDER: readonly number[] = part === 'passport' ? [1] : more ? MORE : FIRST_RUN;
   const TOTAL = ORDER.length;
   const [prefs, setPrefs] = useState<Prefs>({});
   const [step, setStep] = useState(0);
-  const [phase, setPhase] = useState<'steps' | 'setting' | 'done'>('steps');
+  const [phase, setPhase] = useState<'steps' | 'building'>('steps');
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState<PickTarget | null>(null);
@@ -181,18 +195,15 @@ export default function OnboardingScreen() {
         return;
       }
       if (next >= TOTAL) {
-        setPhase('setting');
-        patch({ onboarding_step: TOTAL });
-        setTimeout(() => {
-          success();
-          setPhase('done');
-        }, reduced ? 400 : 1400);
+        patch({ onboarding_step: TOTAL, onboarding_done: true });
+        if (prefs.dream_destination && prefs.dream_country && prefs.home_country) setPhase('building');
+        else leave('/(tabs)');
         return;
       }
       setStep(next);
       if (!more) patch({ onboarding_step: next });
     },
-    [patch, reduced, more, TOTAL, router],
+    [patch, more, TOTAL, router, prefs.dream_destination, prefs.dream_country, prefs.home_country],
   );
 
   const countryOf = (target: CountryTarget) => findCountry(prefs[target]);
@@ -204,6 +215,12 @@ export default function OnboardingScreen() {
       const near = airportsOf(prefs.home_country, prefs.home_city);
       const codes = near.length ? near : airportsInCountry(prefs.home_country);
       list = codes.map((code) => ({ key: code, label: airportLabel(code) }));
+    } else if (picking === 'dream') {
+      const known = new Set(DREAMS.map((d) => d.name));
+      list = [
+        ...DREAMS.map((d) => ({ key: dreamKey(d), label: d.name, sub: findCountry(d.country)?.name })),
+        ...COUNTRIES.filter((x) => !known.has(x.name)).map((x) => ({ key: `${x.name}|${x.code}`, label: x.name, sub: 'Country' })),
+      ];
     } else if (picking) list = COUNTRIES.map((x) => ({ key: x.code, label: x.name, sub: x.code }));
     if (!needle) return list;
     return list.filter((i) => i.label.toLowerCase().includes(needle) || i.key.toLowerCase().includes(needle));
@@ -211,7 +228,11 @@ export default function OnboardingScreen() {
 
   function choose(key: string) {
     if (!picking) return;
-    if (picking === 'home_country') {
+    if (picking === 'dream') {
+      const [name, code] = key.split('|');
+      patch({ dream_destination: name, dream_country: code });
+      success();
+    } else if (picking === 'home_country') {
       // A new home country clears the city and airport that belonged to the old one, and suggests its currency.
       const currency = COUNTRY_CURRENCY[key];
       patch({
@@ -248,51 +269,18 @@ export default function OnboardingScreen() {
     );
   }
 
-  if (phase === 'setting') {
+  if (phase === 'building') {
     return (
-      <View style={[styles.root, { justifyContent: 'center', alignItems: 'center', gap: 16 }]}>
-        <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
-        <ActivityIndicator color={c.coral} size="large" />
-        <Text style={styles.title}>Setting up Vyago</Text>
-        <Text style={styles.sub}>Tuning Discover to the way you travel…</Text>
-      </View>
-    );
-  }
-
-  if (phase === 'done') {
-    return (
-      <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16 }]}>
-        <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
-        <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 24 }}>
-          <Animated.View entering={reduced ? FadeIn.duration(120) : FadeInRight.duration(320)} style={{ gap: 14 }}>
-            <Text style={styles.eyebrow}>ALL DONE</Text>
-            <Text style={styles.title}>You are set</Text>
-            <Text style={styles.sub}>Here is what Vyago will use. Add stays, flights, pace and food needs any time from Profile.</Text>
-            <View style={styles.summary}>
-              <SummaryRow k="Home" v={[prefs.home_city, countryOf('home_country')?.name].filter(Boolean).join(', ')} />
-              <SummaryRow k="Travelling" v={[prefs.travelling_party && label(prefs.travelling_party), prefs.group_size ? `${prefs.group_size} people` : ''].filter(Boolean).join(' · ')} />
-              <SummaryRow k="Budget" v={prefs.budget_level === 'shoestring' ? 'Lean' : prefs.budget_level === 'comfort' ? 'Comfortable' : prefs.budget_level === 'luxury' ? 'Treat myself' : ''} />
-              <SummaryRow k="Interests" v={(prefs.interests ?? []).slice(0, 4).join(', ')} />
-              <SummaryRow k="Passport" v={countryOf('passport_nationality')?.name ?? ''} />
-              <SummaryRow k="Currency" v={prefs.home_currency ?? ''} />
-            </View>
-            {!(prefs.home_country && prefs.passport_nationality) ? (
-              <Pressable
-                onPress={() => {
-                  setPhase('steps');
-                  setStep(1);
-                }}
-                style={styles.notice}>
-                <Text style={styles.noticeText}>Add your home country and passport so visa notes work. Tap to add.</Text>
-              </Pressable>
-            ) : null}
-          </Animated.View>
-        </ScrollView>
-        <PrimaryButton label="Create my first Travel Space" onPress={() => leave('/new-space')} />
-        <Pressable style={styles.skip} onPress={() => leave('/(tabs)')} accessibilityRole="button">
-          <Text style={styles.skipText}>Explore Discover</Text>
-        </Pressable>
-      </View>
+      <Building
+        token={token}
+        home={prefs.home_city ?? countryOf('home_country')?.name ?? 'home'}
+        dream={prefs.dream_destination ?? 'your dream'}
+        country={prefs.dream_country ?? ''}
+        onDone={(data) => {
+          setDreamPreview(data);
+          leave('/tour');
+        }}
+      />
     );
   }
 
@@ -317,9 +305,42 @@ export default function OnboardingScreen() {
   let subtitle = '';
   let body: ReactNode = null;
   switch (ORDER[step]) {
+    case 15: {
+      title = 'If you could travel anywhere in the world, where would it be?';
+      subtitle = 'Pick a place, or search for any city or country. Dream big.';
+      const chosen = prefs.dream_destination;
+      body = (
+        <View style={{ gap: 16 }}>
+          <DropdownField
+            label="Your dream destination"
+            value={chosen ? [chosen, findCountry(prefs.dream_country)?.name].filter((x, i, a) => x && a.indexOf(x) === i).join(', ') : null}
+            placeholder="Search anywhere"
+            onPress={() => setPicking('dream')}
+          />
+          <Text style={styles.fieldLabel}>Popular dreams</Text>
+          <Chips
+            items={DREAMS.slice(0, 12).map((d) => d.name)}
+            selected={chosen ? [chosen] : []}
+            onToggle={(i) => {
+              const d = DREAMS.find((x) => x.name === i);
+              if (d) {
+                success();
+                patch({ dream_destination: d.name, dream_country: d.country });
+              }
+            }}
+          />
+          {chosen ? (
+            <Animated.Text key={chosen} entering={reduced ? FadeIn : ZoomIn.springify()} style={styles.reaction}>
+              {`${chosen}. Great pick. Let us see what it takes to get there.`}
+            </Animated.Text>
+          ) : null}
+        </View>
+      );
+      break;
+    }
     case 0:
-      title = 'Where do you start from?';
-      subtitle = 'We use this to find flights and the right providers.';
+      title = 'And where are you starting from?';
+      subtitle = 'We will look for flights from here to your dream.';
       body = (
         <View style={{ gap: 14 }}>
           {countryStep('home_country', 'Home country')}
@@ -337,6 +358,9 @@ export default function OnboardingScreen() {
             disabled={!prefs.home_city}
             onPress={() => setPicking('nearest_airport')}
           />
+          {prefs.home_country && prefs.home_currency ? (
+            <Animated.Text entering={reduced ? FadeIn : FadeInDown} style={styles.reaction}>{`Prices will show in ${prefs.home_currency}.`}</Animated.Text>
+          ) : null}
         </View>
       );
       break;
@@ -351,13 +375,18 @@ export default function OnboardingScreen() {
       );
       break;
     case 2:
-      title = 'Who do you usually travel with?';
-      subtitle = 'Pick the one that fits most trips.';
+      title = 'Who is coming along?';
+      subtitle = 'We will size flights and stays for your group.';
       body = (
         <View style={{ gap: 14 }}>
           <Choices options={PARTY} value={prefs.travelling_party} onPick={(v) => patch({ travelling_party: v, group_size: v === 'solo' ? 1 : v === 'couple' ? 2 : prefs.group_size ?? null })} />
           {prefs.travelling_party === 'family' || prefs.travelling_party === 'friends' ? (
             <Stepper label="Usual group size" value={prefs.group_size ?? 3} min={2} max={20} onChange={(v) => patch({ group_size: v })} />
+          ) : null}
+          {prefs.travelling_party ? (
+            <Animated.Text key={prefs.travelling_party} entering={reduced ? FadeIn : ZoomIn.springify()} style={styles.reaction}>
+              {{ solo: 'Solo trips are the best for finding yourself.', couple: 'A trip for two. Lovely.', family: 'Family trips make the best stories.', friends: 'Friends make the best trips. You can even vote on plans together.' }[prefs.travelling_party]}
+            </Animated.Text>
           ) : null}
         </View>
       );
@@ -373,8 +402,8 @@ export default function OnboardingScreen() {
       );
       break;
     case 4:
-      title = 'What is your budget style?';
-      subtitle = 'This sets how Discover sorts and what it shows first.';
+      title = 'How do you like to travel?';
+      subtitle = 'This shapes which stays, food and flights we pick for you.';
       body = <Choices options={BUDGET} value={prefs.budget_level as 'shoestring' | 'comfort' | 'luxury' | null | undefined} onPick={(v) => patch({ budget_level: v })} />;
       break;
     case 5:
@@ -407,9 +436,25 @@ export default function OnboardingScreen() {
       );
       break;
     case 9:
-      title = 'What are you into?';
-      subtitle = 'Pick as many as you like.';
-      body = <Chips items={INTERESTS} selected={prefs.interests ?? []} onToggle={(i) => patch({ interests: toggle(prefs.interests, i) })} />;
+      title = 'What makes a trip great for you?';
+      subtitle = `Pick up to ${MAX_INTERESTS}. We use these to draft your days.`;
+      body = (
+        <View style={{ gap: 14 }}>
+          <Chips
+            items={INTERESTS}
+            selected={prefs.interests ?? []}
+            onToggle={(i) => {
+              const now = prefs.interests ?? [];
+              if (!now.includes(i) && now.length >= MAX_INTERESTS) {
+                warning();
+                return;
+              }
+              patch({ interests: toggle(now, i) });
+            }}
+          />
+          <Text style={styles.reaction}>{`${(prefs.interests ?? []).length} of ${MAX_INTERESTS} picked`}</Text>
+        </View>
+      );
       break;
     case 10:
       title = 'What pace suits you?';
@@ -508,8 +553,8 @@ export default function OnboardingScreen() {
       </KeyboardAvoidingView>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <PrimaryButton label={last ? 'Finish' : 'Continue'} onPress={() => (last ? go(TOTAL) : go(step + 1))} />
-      <Text style={styles.footer}>Saved as you go. Change any answer later in Profile.</Text>
+      <PrimaryButton label={last ? (more ? 'Finish' : 'Build my trip') : 'Continue'} onPress={() => (last ? go(TOTAL) : go(step + 1))} />
+      <Text style={styles.footer}>{more ? 'Saved as you go. Change any answer later in Profile.' : 'About a minute. Change any answer later in Profile.'}</Text>
       <Pressable onPress={exit} style={{ alignSelf: 'center', paddingVertical: 6 }}>
         <Text style={styles.footer}>Do this later</Text>
       </Pressable>
@@ -517,7 +562,7 @@ export default function OnboardingScreen() {
       <Modal visible={picking !== null} animationType="slide" onRequestClose={() => setPicking(null)}>
         <View style={styles.modal}>
           <Text style={styles.modalTitle}>
-            {picking === 'home_city' ? 'Choose your city' : picking === 'nearest_airport' ? 'Choose your airport' : 'Choose a country'}
+            {picking === 'dream' ? 'Where to?' : picking === 'home_city' ? 'Choose your city' : picking === 'nearest_airport' ? 'Choose your airport' : 'Choose a country'}
           </Text>
           <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor="#8d8680" style={styles.search} autoCapitalize="none" />
           <FlatList
@@ -705,16 +750,6 @@ function DropdownField({ label: text, value, placeholder, disabled, onPress }: {
   );
 }
 
-function SummaryRow({ k, v }: { k: string; v: string }) {
-  useScheme();
-  return (
-    <View style={styles.summaryRow}>
-      <Text style={styles.summaryKey}>{k}</Text>
-      <Text style={styles.summaryVal}>{v || 'Not set'}</Text>
-    </View>
-  );
-}
-
 const styles = createStyles(() => ({
   root: { flex: 1, backgroundColor: c.teal, paddingHorizontal: 22 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
@@ -753,10 +788,8 @@ const styles = createStyles(() => ({
   primaryText: { color: c.ink, fontSize: 17, fontWeight: '800' },
   footer: { color: c.onTeal, fontSize: 13, textAlign: 'center', marginTop: 8 },
   error: { color: theme.coralSoft, fontSize: 14, textAlign: 'center', marginBottom: 4 },
+  reaction: { color: c.white, fontSize: 16, fontWeight: '600', lineHeight: 22 },
   summary: { backgroundColor: c.cream, borderRadius: 22, padding: 18, gap: 12, marginTop: 8 },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  summaryKey: { color: theme.muted, fontSize: 15 },
-  summaryVal: { color: c.ink, fontSize: 15, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
   notice: { backgroundColor: c.tealSoft, borderRadius: 14, padding: 14 },
   noticeText: { color: c.white, fontSize: 14 },
   modal: { flex: 1, backgroundColor: theme.paper, padding: 20, paddingTop: 64, gap: 12 },

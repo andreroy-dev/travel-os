@@ -196,3 +196,19 @@ def test_suggest_a_provider_listing_to_a_trip():
         assert bad.status_code == 422
         stranger = _login(client, "sug-stranger@travelos.test")
         assert client.post(f"{API}/travel-spaces/{space}/suggest", json=body, headers=stranger).status_code in (403, 404)
+
+
+def test_space_reports_how_many_travellers_are_going():
+    with TestClient(create_app()) as c:
+        owner, guest = (_login(c, f"{n}-tc@t.test") for n in ("o", "g"))
+        space = _trip(c, owner)
+
+        def count():
+            return next(s for s in c.get(f"{API}/travel-spaces", headers=owner).json() if s["id"] == space)["travellers"]
+
+        assert count() == 1  # solo
+        _join(c, owner, space, guest, "viewer")  # one joined member
+        assert count() == 2
+        c.post(f"{API}/travel-spaces/{space}/invites", json={"invitee_name": "Sam"}, headers=owner)  # one invited, not yet joined
+        assert count() == 3
+        assert c.get(f"{API}/travel-spaces/{space}", headers=owner).json()["travellers"] == 3

@@ -56,4 +56,6 @@ n/a.
 - [Bookings](bookings.md)
 - [Discover and providers](discover-and-providers.md)
 
-*Last reviewed: 2026-12-07 against commit 29e0ade.*
+**2026-12-08:** a stay's location is picked from a city typeahead (nothing listed until two letters; names starting with the letters, e.g. MA gives Macau, Madrid) instead of free text. The chosen city is stored as the stay's location, so the trip's itinerary puts the stay's nights in that city (a Macau stay inside a Hong Kong trip makes those days Macau) while the other days keep the plan.
+
+*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*

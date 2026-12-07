@@ -92,6 +92,10 @@ class PreferenceIn(BaseModel):
     flight_sort: Literal["cheapest", "fastest", "best_match"] | None = None
     preferred_providers: list[str] | None = None
     onboarding_step: int | None = Field(default=None, ge=0, le=40)
+    dream_destination: str | None = Field(default=None, max_length=120)
+    dream_country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
+    onboarding_done: bool | None = None
+    checklist_dismissed: bool | None = None
 
     @field_validator("nearest_airport")
     @classmethod
@@ -103,7 +107,12 @@ class PreferenceIn(BaseModel):
     def _city(cls, value: str | None) -> str | None:
         return (" ".join(value.split()) or None) if value else value
 
-    @field_validator("home_country", "residency_country", "passport_nationality")
+    @field_validator("dream_destination")
+    @classmethod
+    def _dream(cls, value: str | None) -> str | None:
+        return (" ".join(value.split()) or None) if value else value
+
+    @field_validator("home_country", "residency_country", "passport_nationality", "dream_country")
     @classmethod
     def _upper(cls, value: str | None) -> str | None:
         return value.upper() if value else value
@@ -184,7 +193,7 @@ class PreferenceOut(PreferenceIn):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def onboarding_complete(self) -> bool:
-        return bool(self.home_country and self.passport_nationality)
+        return bool(self.home_country and (self.passport_nationality or self.onboarding_done))
 
 
 class TripCityIn(BaseModel):
@@ -364,6 +373,7 @@ class TravelSpaceOut(BaseModel):
     start_mode: str | None = None
     currency: str | None = None
     date_mode: str = "open_ended"  # fixed (dates), flexible (a month) or open_ended (neither)
+    travellers: int = 1  # members plus unused personal invites; the owner counts
 
 
 class StayIn(BaseModel):

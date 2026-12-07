@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,6 +39,7 @@ export default function MapScreen() {
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pinning, setPinning] = useState<string | null>(null);
+  const [centre, setCentre] = useState<{ latitude: number; longitude: number } | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -60,6 +61,20 @@ export default function MapScreen() {
       load().catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load the map.'));
     }, [load]),
   );
+
+  // The map opens on the trip's main city, found on the phone (Apple's geocoder, free), as Discover does.
+  const city = spaces.find((trip) => trip.id === spaceId)?.destination_name ?? null;
+  useEffect(() => {
+    setCentre(null);
+    if (!city) return;
+    let live = true;
+    Location.geocodeAsync(city)
+      .then((found) => live && found[0] && setCentre({ latitude: found[0].latitude, longitude: found[0].longitude }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [city]);
 
   /** Look up addresses on the phone and save the coordinates, so every module gets the pin. */
   async function pinAll() {
@@ -122,7 +137,7 @@ export default function MapScreen() {
     <View style={styles.page}>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.mapArea}>
-        <TripMap ref={map} points={visible} selected={selected} onSelect={(id) => setSelected(id)} />
+        <TripMap ref={map} points={visible} selected={selected} centre={centre} onSelect={(id) => setSelected(id)} />
         <View style={[styles.overlay, { paddingTop: insets.top + 8 }]}>
           <View style={styles.topRow}>
             <PressableScale onPress={() => router.back()} style={styles.round}>

@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { Dropdown } from '@/components/Dropdown';
+import { DreamDraft, GettingStarted } from '@/components/GettingStarted';
 import { HomeSituation } from '@/components/HomeSituation';
 import { BookingReviews } from '@/components/BookingReviews';
 import { PendingBookings } from '@/components/PendingBookings';
@@ -21,7 +22,7 @@ import { categoryNames, currentBooking } from '@/lib/currentBooking';
 import { clock as clockOf, localDay, prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import { useAiEnabled } from '@/lib/aiEnabled';
-import type { Booking, Dashboard, ItineraryItem, TravelSpace } from '@/lib/types';
+import type { Booking, Dashboard, ItineraryItem, Preferences, TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
 function ReminderStrip({ token }: { token: string | null }) {
@@ -108,10 +109,12 @@ export default function HomeScreen() {
   const [sharedTrip, setChosenId] = useCurrentTrip();
   const chosenId = sharedTrip || null;
   const [trips, setTrips] = useState<TravelSpace[]>([]);
+  const [dream, setDream] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
     setRefreshing(true);
+    api<Preferences>('/preferences', { token }).then((p) => setDream(p.dream_destination ?? null)).catch(() => {});
     api<TravelSpace[]>('/travel-spaces', { token })
       .then((all) => {
         // Trips still ahead or under way, plus ones that ended in the last two weeks.
@@ -210,11 +213,19 @@ export default function HomeScreen() {
           </Text>
         </View>
       ) : loaded && !space ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.section}>No trip in progress</Text>
-          <Muted>Your next trips and travel history are below.</Muted>
-        </View>
+        dream && !trips.length ? (
+          <DreamDraft
+            dream={dream}
+            onCreate={() => router.push(`/new-space?title=${encodeURIComponent(`${dream} trip`)}&place=${encodeURIComponent(dream)}` as never)}
+          />
+        ) : (
+          <View style={styles.emptyCard}>
+            <Text style={styles.section}>No trip in progress</Text>
+            <Muted>Your next trips and travel history are below.</Muted>
+          </View>
+        )
       ) : null}
+      {loaded && token ? <GettingStarted token={token} hasTrip={trips.length > 0 || !!space} dream={dream} /> : null}
 
       {loaded ? <BookingReviews token={token} onChanged={load} /> : null}
       {loaded ? <PendingBookings token={token} onChanged={load} /> : null}

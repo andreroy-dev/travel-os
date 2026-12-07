@@ -2,6 +2,7 @@
 > A Home screen that changes with your situation: planning, packing, on holiday, living abroad, or just back, it shows what matters right now and nothing else.
 
 ## What it does (for users)
+- With no trip yet, Home shows the dream trip from onboarding as a draft card ("Create this trip") and, below, a getting-started checklist that can be hidden. See [Onboarding](onboarding-and-travel-profile.md).
 - Opening the app shows a Home screen tuned to where you are in your travels. Before a trip it counts down the days and shows open nights, confirmed bookings and packing progress. On a short holiday it shows tonight's stay, spend this month and places to visit. On a long stay it shows the month's spend, the tightest visa count and a shortcut to local life. Back from a trip, it points to memories and spend.
 - **Switch trip (2026-12-07).** With more than one trip still ahead, under way or ended in the last two weeks, the heading itself is the switcher: the trip name with a down arrow. Tapping it opens a menu of those trips (each with its status and start date); picking one puts that trip's name in the heading and reloads the whole screen for it. It starts on the current trip. With one trip the heading is plain text and the status pill shows under it.
 - **Same trip as Discover (2026-12-07).** The trip chosen on Home is the trip Discover searches, and picking a trip on Discover changes Home too. The choice is kept on the phone (`lib/currentTrip.ts`); Discover's Anywhere leaves Home on its own current trip.
@@ -84,4 +85,4 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 
 **Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Since 2026-12-06 that banner shows only when AI features are on (`useAiEnabled()`). Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 742f704.*
+*Last reviewed: 2026-12-07 against commit 45d39e9 (plus uncommitted changes).*

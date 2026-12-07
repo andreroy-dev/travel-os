@@ -148,6 +148,11 @@ export default function DiscoverScreen() {
     keepDates.current = false;
     lastTrip.current = id;
   }, [trip?.id]);
+  // Travellers follow the trip: the owner plus everyone joined or invited, so a solo trip searches for one.
+  const tripTravellers = trip?.travellers;
+  useEffect(() => {
+    if (tripTravellers) setParty((p) => (p.guests === tripTravellers ? p : { ...p, guests: tripTravellers }));
+  }, [trip?.id, tripTravellers]);
   useEffect(() => {
     if (!token || !trip?.id || !trip.start_date || !trip.end_date) return;
     let live = true;

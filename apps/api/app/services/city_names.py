@@ -92,6 +92,10 @@ def _known() -> dict[str, str]:
     if path.exists():
         for city in json.loads(path.read_text(encoding="utf-8")):
             names[_key(city)] = city
+    from app.services.city_search import EXTRA_CITIES
+
+    for city in EXTRA_CITIES:
+        names.setdefault(_key(city), city)
     for alias, city in _ALIASES.items():
         names[alias] = city
     return names

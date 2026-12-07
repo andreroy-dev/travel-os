@@ -125,3 +125,30 @@ def test_city_comes_from_the_address_or_the_property_name_never_the_name_itself(
     assert booking_city(hostel)[0] == "Munich"
     unknown = _b(BookingCategory.accommodation, date(2027, 1, 1), date(2027, 1, 3), details={"property_name": "MeetMe23"})
     assert booking_city(unknown) is None
+
+
+def test_a_stay_in_another_city_moves_the_itinerary_there_for_its_nights():
+    with TestClient(create_app()) as c:
+        r = c.post(f"{API}/auth/dev-login", json={"email": "macau@t.test", "display_name": "M"})
+        h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        start = date.today() + timedelta(days=60)
+        space = c.post(
+            f"{API}/travel-spaces",
+            json={
+                "title": "Hong Kong",
+                "start_date": start.isoformat(),
+                "end_date": (start + timedelta(days=6)).isoformat(),
+                "cities": [{"name": "Hong Kong", "country_code": "HK", "nights": 6}],
+            },
+            headers=h,
+        ).json()
+        sid = space["id"]
+        with Session(get_engine()) as s:
+            user = s.scalar(select(User).where(User.email == "macau@t.test"))
+            s.add(_b(BookingCategory.accommodation, start + timedelta(days=2), start + timedelta(days=4), label="Macau", user_id=user.id, space_id=uuid.UUID(sid)))
+            s.commit()
+        plan = c.get(f"{API}/travel-spaces/{sid}/days", headers=h)
+        assert plan.status_code == 200, plan.text
+        names = [d["city"] for d in plan.json()["days"]]
+        assert names[2] == "Macau" and names[3] == "Macau", names
+        assert names[0] == "Hong Kong" and names[5] == "Hong Kong", names

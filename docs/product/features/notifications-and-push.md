@@ -3,6 +3,7 @@
 > An in-app inbox plus phone pushes for bookings, reviews, reminders and the morning summary.
 
 ## What it does (for users)
+- The priming screen (`notify-prime.tsx`) now shows an animated example notification, tagged "Example", before the system prompt. It still appears after the first trip is created.
 - A notifications screen lists everything that needs your attention, grouped Today and Earlier with an unread dot. Filter chips: All, Votes, Bookings, Money. **Mark all read** clears the unread count. Tapping one marks it read and opens the right tab. Tapping a push about a price change, a sold-out option, a vote deadline or a decision opens that trip's Decisions; other pushes open the notifications screen.
 - **Notification settings** (Profile): per trip, switch New suggestions, Votes, Decisions, Not booked yet and Deadlines on or off. Booking changes are always on. A muted topic creates no notification at all.
 - **Quiet hours:** a start and end time (24-hour, in your time zone, can span midnight). Alerts inside the window are saved in the inbox and their push waits until the window ends.
@@ -59,4 +60,4 @@ Under `/api/v1`, in `routes/inbox.py` and `routes/account.py`.
 ## Related
 [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Email forwarding](email-forwarding.md), [Decisions and voting](decisions-and-voting.md), [Visa day tracking](visa-day-tracking.md), [Wallet and documents](wallet-and-documents.md)
 
-*Last reviewed: 2026-12-06 against commit d27a666.*
+*Last reviewed: 2026-12-07 against commit 45d39e9 (plus uncommitted changes).*

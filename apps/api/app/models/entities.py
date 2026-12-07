@@ -213,6 +213,11 @@ class UserPreference(Base):
     preferred_providers: Mapped[list | None] = mapped_column(JSON, default=list)
     # Last onboarding step reached, so the flow resumes where it stopped.
     onboarding_step: Mapped[int | None] = mapped_column()
+    # The dream trip asked in onboarding, and the two flags that close onboarding and its Home checklist.
+    dream_destination: Mapped[str | None] = mapped_column(String(120))
+    dream_country: Mapped[str | None] = mapped_column(String(2))
+    onboarding_done: Mapped[bool] = mapped_column(Boolean, default=False, server_default=expression.false())
+    checklist_dismissed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=expression.false())
 
     user: Mapped[User] = relationship(back_populates="preference")
 

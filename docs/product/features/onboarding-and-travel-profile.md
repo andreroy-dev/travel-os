@@ -3,6 +3,13 @@
 > Tell the app how you like to travel once, and it uses that for suggestions, the home screen and time zones.
 
 ## What it does (for users)
+- **Welcome (before sign-in, first launch only):** 3 short animated screens: a looping preview of the product, the group-decision idea, and "Let's start with a dream". Seen once, stored on the phone (`welcomeSeen`).
+- **Dream first run (5 questions, after sign-in):** dream destination ("If you had a chance to travel to anywhere in the world, where would it be?", searchable list), home country, city and airport (the currency follows the home country), who is coming (with group size), interests (up to 5) and style (Lean, Comfortable, Treat myself). Each answer saves at once and shows a short reaction line. Passport and residence are no longer asked up front; they are asked when needed (Home checklist, `/onboarding?part=passport`).
+- **Building your trip:** a loading screen with real progress steps while `GET /onboarding/preview` runs.
+- **Guided tour (`/tour`):** five tappable cards: best days to go, flights from home (opens the flight detail page), plan it with AI (3-day draft), Memories (sample album with six bundled CC0 stock photos from Wikimedia Commons, tagged "Example"; credits in `apps/mobile/assets/images/memories/CREDITS.md`) and bookings that file themselves (Gmail sync example). Anything that has no live data is tagged "Example". Gmail is not requested during onboarding.
+- **Passport, just in time:** a card on a trip's screen asks for the passport country ("Add" opens `/onboarding?part=passport`, "Later" hides it on this phone). Component `components/PassportPrompt.tsx`.
+- **Start exploring:** Home shows the dream trip as a draft ("Create this trip") and a getting-started checklist (save a flight or stay, create the trip, invite a friend, turn on reminders, add passport, share first photos, connect Gmail). "Hide" dismisses it for good (`checklist_dismissed`).
+- *Older description of the 6-step flow below is superseded for first run; the "Finish your profile" mode is unchanged.*
 - A 6-step animated first-run flow asks one question per screen: home, passport and residence, who you travel with (with group size), budget, currency and interests. Each step has Back, Skip and a progress bar. Each answer is saved the moment you tap, and the flow resumes where you left off. It ends with a "Setting up" screen and a "You are set" summary with "Create my first Travel Space" and "Explore Discover". Reduce Motion swaps the slides for a short fade. The summary shows home, passport, budget and interests and says the rest can be added from Profile.
 - **Finish your profile:** Profile shows "Finish your profile (N)" while later questions are unanswered. It opens the same flow with only the other steps: trip length and date flexibility, nightly spend, stay types and priority, flight preferences, pace, climate, food and access needs and provider priority. This mode does not change the resume point and returns to Profile when done.
 - The flow no longer asks about notifications. The phone permission is asked after the first trip is created, see [Notifications and push](notifications-and-push.md).
@@ -22,13 +29,17 @@
 - Home pickers: home country, home city and nearest airport are dropdowns that depend on each other. The city list is the chosen country's main cities and the airport list is that city's airports (data in `apps/mobile/lib/places.ts`, about 59 countries). Changing the country clears the city and airport; picking a city fills its first airport. A typed city, or a typed 3-letter airport code, is accepted when it is not listed. Choosing a home country also suggests its currency.
 - Order: the currency step comes before Typical spend per night. The spend stepper starts at roughly 80 US dollars worth and steps by a round amount in the chosen currency (for example 1,000 for yen); changing currency resets the spend to that currency's starting value.
 - Wireframe mapping: Lean = shoestring, Comfortable = comfort, Treat myself = luxury; Cool = cold. Accessibility tags are joined into `accessibility_notes`.
-- `onboarding_complete` is still true when home country and passport nationality are set; skipping those steps brings the flow back next launch.
+- `onboarding_complete` is true when home country is set and either a passport nationality is set or `onboarding_done` is true (set at the end of the dream flow), so passport is no longer a gate.
+- New fields: `dream_destination`, `dream_country` (2 letters), `onboarding_done`, `checklist_dismissed`.
+- `GET /onboarding/preview?destination=&country=` returns best months to go (cached fares), flights from the home airport, a 3-day itinerary draft and `live` flags saying which parts are real. Missing data is shown as "Example", never invented as the user's own.
+- Checklist detection: saved item from `GET /saved-listings`, a trip existing, passport and reminders from preferences; invite, photos and Gmail count once the person opens that place (local flag in AsyncStorage).
 - Known gaps:
   - Notifications are one on/off flag; per-type toggles are not modelled.
   - Nothing consumes the new planning inputs yet; Discover and the planner will.
   - Which screens consume each preference field (for example interests) was not traced in full; the assistant context uses some of them, see [AI companion](ai-companion.md).
 
 ## Screens and components
+- `apps/mobile/components/Welcome.tsx`, `components/BuildingTrip.tsx`, `app/tour.tsx`, `components/GettingStarted.tsx` (checklist and dream draft on Home).
 - `apps/mobile/app/onboarding.tsx` (first-run steps `FIRST_RUN`, the `part=more` steps `MORE`, setting-up and summary screens).
 - `apps/mobile/components/TravelProfile.tsx` (profile settings), shown in `apps/mobile/app/(tabs)/profile.tsx` (summary card with Edit).
 
@@ -37,19 +48,21 @@
 |---|---|---|---|
 | GET | /preferences | Read own travel profile | Signed-in user |
 | PUT | /preferences | Update the fields sent | Signed-in user |
+| GET | /onboarding/preview | Best days, flights and itinerary draft for a dream destination | Signed-in user |
 
 Under `/api/v1`, in `apps/api/app/api/v1/routes/account.py`. The request model is `PreferenceIn` in `apps/api/app/schemas.py`.
 
 ## Data
-`user_preferences`: home_currency, locale, timezone, timezone_auto, budget_level, travel_style, interests, food_preferences, accommodation_preferences, accessibility_notes, notifications_enabled, home_country, residency_country, passport_nationality, trip_type, pace, climate, available_time, provider_priority, home_city, nearest_airport, travelling_party, group_size, trip_length, date_flexibility, nightly_spend, stay_priority, flight_stops, flight_times, preferred_airlines, flight_sort, preferred_providers, onboarding_step.
+`user_preferences`: home_currency, locale, timezone, timezone_auto, budget_level, travel_style, interests, food_preferences, accommodation_preferences, accessibility_notes, notifications_enabled, home_country, residency_country, passport_nationality, trip_type, pace, climate, available_time, provider_priority, home_city, nearest_airport, travelling_party, group_size, trip_length, date_flexibility, nightly_spend, stay_priority, flight_stops, flight_times, preferred_airlines, flight_sort, preferred_providers, onboarding_step, dream_destination, dream_country, onboarding_done, checklist_dismissed (migration e5b9d2a7c314).
 
 ## Settings
 None specific. `PUSH_ENABLED` affects the notification switch, see [Notifications and push](notifications-and-push.md).
 
 ## Tests
-`test_onboarding_profile.py`, `test_profile_preferences.py`, `test_timezones.py` in `apps/api/tests`.
+`test_onboarding_profile.py`, `test_profile_preferences.py`, `test_timezones.py`, `test_onboarding_dream.py` in `apps/api/tests`.
 
 ## History
+- (uncommitted) 2026-12-07 Dream onboarding: welcome, 5 dream questions, building screen, guided tour, Home checklist and dream draft; passport made just-in-time.
 - d27a666 2026-12-06 UI/UX plan build: 6-step first run; the other questions moved to "Finish your profile"; notifications step removed.
 - 8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.
 - (uncommitted) 2026-12-04 Cascading country, city and airport dropdowns; currency asked before nightly spend, which is in the home currency (API limit raised).
@@ -59,4 +72,6 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 ## Related
 [Sign-in and account](sign-in-and-account.md), [Time zones](time-zones.md), [Currency and FX](currency-and-fx.md), [Trip suggestions](trip-suggestions.md)
 
-*Last reviewed: 2026-12-06 against commit d27a666.*
+**2026-12-08:** fixed: a partial preferences save no longer resets `home_currency` to USD (the upper-casing was marking the field as sent). The just-in-time passport card now re-checks on focus and disappears once the passport is saved.
+
+*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*

@@ -49,6 +49,10 @@ export type Preferences = {
   flight_sort?: 'cheapest' | 'fastest' | 'best_match' | null;
   preferred_providers?: string[];
   onboarding_step?: number | null;
+  dream_destination?: string | null;
+  dream_country?: string | null;
+  onboarding_done?: boolean;
+  checklist_dismissed?: boolean;
 };
 
 export type TravelSpace = {
@@ -67,6 +71,8 @@ export type TravelSpace = {
   start_mode?: 'booked' | 'planning' | 'both' | null;
   currency?: string | null;
   date_mode?: 'fixed' | 'flexible' | 'open_ended';
+  /** Travellers going: the owner, joined members and unused personal invites. */
+  travellers?: number;
 };
 
 export type Stay = {

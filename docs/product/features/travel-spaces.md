@@ -98,4 +98,6 @@ n/a. No environment variables are specific to this feature.
 - [Trip suggestions](trip-suggestions.md)
 - [Map](map.md)
 
-*Last reviewed: 2026-12-07 against commit 4bb5827.*
+**2026-12-08:** `TravelSpaceOut.travellers` reports how many people are going (members including the owner, plus unused personal invites).
+
+*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*

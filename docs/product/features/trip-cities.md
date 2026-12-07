@@ -88,4 +88,6 @@ n/a.
 - [Bookings](bookings.md)
 - [Journeys and stays](journeys-and-stays.md)
 
-*Last reviewed: 2026-12-07 against commit 88e07aa.*
+**2026-12-08:** stays in a city outside the plan already take their own nights in the day plan; the typeahead and `places/cities` make sure the city is one the server recognises (`city_names` now knows the extra cities in `city_search.EXTRA_CITIES`).
+
+*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*

@@ -23,7 +23,7 @@ export const googleMapsEnabled =
   !!Constants.expoConfig?.extra?.googleMaps && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 // The app's palette on Google's map: soft sage land, muted roads, teal water, fewer labels.
-const LIGHT: MapStyleElement[] = [
+export const LIGHT: MapStyleElement[] = [
   { elementType: 'geometry', stylers: [{ color: '#EEF1EA' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#5B6B66' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#F5F5ED' }] },
@@ -34,7 +34,7 @@ const LIGHT: MapStyleElement[] = [
   { featureType: 'transit', stylers: [{ visibility: 'simplified' }] },
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#BFDCD5' }] },
 ];
-const DARK: MapStyleElement[] = [
+export const DARK: MapStyleElement[] = [
   { elementType: 'geometry', stylers: [{ color: '#171E1B' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#9AA8A3' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#101513' }] },

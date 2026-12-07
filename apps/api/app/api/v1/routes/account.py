@@ -170,7 +170,9 @@ def update_preferences(
 ) -> UserPreference:
     ensure_currency(payload.home_currency)
     ensure_timezone(payload.timezone)
-    payload.home_currency = payload.home_currency.upper()
+    if "home_currency" in payload.model_fields_set:
+        # Assigning would mark the field as sent, so only normalise it when the client really sent it.
+        payload.home_currency = payload.home_currency.upper()
     preference = session.get(UserPreference, user.id)
     if preference is None:
         preference = UserPreference(user_id=user.id)
@@ -179,7 +181,7 @@ def update_preferences(
     sent = payload.model_dump(exclude_unset=True)
     if sent.get("timezone_auto") is None:
         sent.pop("timezone_auto", None)
-    for required in ("ai_enabled", "distance_unit", "appearance"):
+    for required in ("ai_enabled", "distance_unit", "appearance", "onboarding_done", "checklist_dismissed"):
         if sent.get(required) is None:
             sent.pop(required, None)
     # Quiet hours are a window: both ends, or neither.

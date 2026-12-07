@@ -4,16 +4,23 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 4bb5827 (2026-12-07)
+**Logged through commit:** 45d39e9 (2026-12-07)
 
 **Pending (uncommitted):** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
 Entries before 2026-12-02 were reconstructed from git history. Their "Docs updated" column reads *initial docs set* because the whole documentation set was first written on 2026-12-02.
 
+## 2026-12-08
+
+| Commit | What changed | Docs updated |
+|---|---|---|
+| (uncommitted) | Fixes from phone testing: home currency no longer resets to USD on partial saves; stay city typeahead (`/places/cities`, `CityField`) and Macau-style stays move the itinerary city for their nights; trips report `travellers` and Discover uses it; trip map uses Discover's styled map and opens on the trip city; passport prompt disappears once saved. | api-reference, mobile-app, features: map, discover-and-providers, travel-spaces, journeys-and-stays, trip-cities, onboarding-and-travel-profile |
+
 ## 2026-12-07
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| (uncommitted) | Dream onboarding: 3-screen welcome before sign-in, 5 dream questions, building screen, 5-card interactive tour, Home dream draft and getting-started checklist; passport moved to just-in-time; `GET /onboarding/preview`; new preference fields (migration e5b9d2a7c314, verified with upgrade and downgrade on a copy of a database); notification priming previews an example notification; passport prompt on the trip screen; Memories card uses CC0 stock photos. | `features/onboarding-and-travel-profile.md`, `features/home-dashboard.md`, `api-reference.md`, `data-model.md`, `mobile-app.md`, `features/notifications-and-push.md` |
 | 4bb5827 | Decisions are Discover tiles. Suggest from Discover (stays, flights, things to do, food, gyms, coworking) takes a day and a message; each tile is its own decision on the Decisions tab (Let's do it, Not going, Remove; owner **Clear all decisions**). The itinerary day shows "<name> suggested we do this on this day", opening the full tile (`/decision/[id]`). Accepted tiles show Booked (locked) or Not booked yet. The companion's "Draft a whole itinerary for me" builds a tile plan; **Yes, go ahead** places it (`planner/push`). Trip type pill (Group trip / Solo trip) next to the status. Migration `d4a8c1e6f902`. | features/decisions-and-voting, features/ai-companion, features/itinerary-and-stay-gaps, features/travel-spaces, features/discover-and-providers, api-reference, data-model, mobile-app |
 | 5b463a1 | Discover: switching tabs shows the loading screen at once instead of the old tab's results. Flight cards show the airline logo and local times; tapping one opens a flight detail page (legs, airports, times, price, Good to know, then booking options). Flight results gain airline, airport and time details from Aviasales' free reference data. The **Saved for {place}** strip, **Save a link** and its empty text are replaced by a top-right bookmark that opens the saved items, each removable. | features/discover-and-providers, mobile-app, api-reference |
 | 0cce93b | Stay page: Compare removed; a map icon sits beside the hotel name, with a View on map button below. **Book this room** opens that room's checkout on the white-label site (`/booking?offerId=…`) when `LITEAPI_BOOKING_DOMAIN` is set, else the first booking site. Booking links now go straight to each site (no Travelpayouts redirect) and open through `Linking`, so Booking.com, Expedia, Hotels.com and Agoda open in their apps when installed. Google Hotels is replaced by Google Maps on the hotel's place, which opens the Google Maps app. | features/discover-and-providers, mobile-app, api-reference |

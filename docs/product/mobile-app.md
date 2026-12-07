@@ -84,6 +84,7 @@ All API paths below are under `/api/v1`.
 | Route | File | Purpose | Main API calls |
 |---|---|---|---|
 | `/sign-in` | `app/sign-in.tsx` | Sign in: Apple (iOS), Google OAuth, email one-time code, and a Developer sign-in when the API allows it. | `GET /auth/config` (dev-login flag); everything else goes through Supabase |
+| `/tour` | `app/tour.tsx` | Guided tour of 5 tappable cards after the building screen (best days, flights, plan with AI, Memories example, Gmail booking example); Start exploring opens Home. | `GET /onboarding/preview` |
 | `/onboarding` | `app/onboarding.tsx` | 6 animated single-question first-run steps: home, passport, who you travel with, budget, currency, interests (home country, city and airport are dependent dropdowns; teal, coral progress bar, Back, Skip, Continue), each answer saved immediately with the step number for resume; ends with Setting up and You are set screens. `?part=more` (from Profile's "Finish your profile (N)") runs only the other questions, without touching the resume point. Tokens: teal #176B61, coral #FF8A65, cream #F5F5ED. Home country and passport are needed for `onboarding_complete`. Can be skipped until the app is closed. Profile shows a summary card with Edit that reopens it. | `GET`/`PUT /preferences` |
 | `/premium` | `app/premium/index.tsx` | Paywall: perks, monthly/yearly toggle, Continue (no purchase until billing is connected). Shows the store price from `storePrices()` in `lib/plan.ts` when there is one, otherwise "Price shown at checkout"; no made-up prices or savings label. Footer: cancel any time in App Store or Google Play settings. Redirects to welcome when already Premium. | `GET /plan` |
 | `/premium/compare` | `app/premium/compare.tsx` | Free vs Premium table with real limits. | `GET /plan` |
@@ -191,7 +192,8 @@ The file names above follow the route names; the `File` column gives the expecte
 | `push.ts` | Sets the notification handler (banner and list, no sound or badge). `registerForPush(token, enabled, ask = false)` asks for permission only when `ask` is true (the priming screen); at launch it registers only if permission was already granted. Uses the EAS project setting, gets the Expo push token and posts it to `POST /push-tokens`; returns whether push is allowed. `pushNotAskedYet()` is true while the system prompt is still unused. Never throws; does nothing on web. |
 | `notify.ts` | `scheduleReminderNotes`: schedules a local notification at 09:00 on each reminder date, de-duplicated through the AsyncStorage key `scheduled-reminders`; past dates are skipped. |
 | `invite.ts` | `inviteMessage(code, name)`: builds the share text with `Linking.createURL('invite/<code>')` and repeats the code for the Join screen. |
-| `onboarding.ts` | In-memory "skipped this launch" flag. |
+| `PassportPrompt.tsx` | Trip-screen card asking for the passport country until one is saved. |
+| `onboarding.ts` | In-memory "skipped this launch" flag, welcome-seen flag and the dream preview hand-off. |
 | `gmail.ts` | `loadGmail`, `connectGmail` (`POST /integrations/gmail/connect` with a return link from `Linking.createURL('/gmail')`, then `WebBrowser.openAuthSessionAsync`), `accountName`. |
 | `photoSync.ts` | Photo window, permission and place names; home's quiet metadata sync (section 10). |
 | `photoShare.ts` | Lists trip gallery photos, uploads originals with a preview, saves originals to the phone (see [Memories](features/memories.md)). |
@@ -331,4 +333,6 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-07 against commit 4bb5827.*
+*Last reviewed: 2026-12-08 against commit 45d39e9 (plus uncommitted changes).*
+
+**2026-12-08 changes:** the trip map (`/map`) now uses Discover's palette-styled map where Google Maps is available (Apple Maps in Expo Go) and opens on the trip's main city; the stay form's Location is a `CityField` typeahead (suggestions after two letters, from `/places/cities`); the passport prompt re-checks on focus so it disappears once a passport is saved; Discover's guest count follows the trip's `travellers`.

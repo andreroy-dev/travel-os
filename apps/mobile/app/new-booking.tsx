@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { CityField } from '@/components/CityField';
 import { isoDate } from '@/components/DateField';
 import { DateRangeField } from '@/components/DateRangeField';
 import { ChoicePicker, CurrencyPicker } from '@/components/Pickers';
@@ -233,7 +234,11 @@ export default function NewBookingScreen() {
         </>
       ) : null}
       <Field label="Confirmation" value={reference} onChangeText={setReference} placeholder="ABC123" />
-      <Field label="Location" value={location} onChangeText={setLocation} placeholder="LIS → CDG" />
+      {category === 'accommodation' ? (
+        <CityField label="City" value={location} onChange={setLocation} token={token} placeholder="Start typing a city" />
+      ) : (
+        <Field label="Location" value={location} onChangeText={setLocation} placeholder="LIS → CDG" />
+      )}
       <DateRangeField
         label="Dates"
         start={starts}
