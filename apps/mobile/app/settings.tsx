@@ -12,6 +12,7 @@ import { applyAppearance, type AppearanceChoice } from '@/lib/appearance';
 import { select } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import type { Preferences, TravelSpace } from '@/lib/types';
+import { applePlaceCardAvailable } from '@/modules/apple-place-card';
 import { createStyles, useScheme } from '@/components/theme';
 
 function Segment<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
@@ -126,6 +127,12 @@ export default function SettingsScreen() {
         <Text style={styles.label}>Prices from</Text>
         <Segment value={prefs.provider_priority ?? 'home'} options={[{ value: 'home', label: 'Home country' }, { value: 'destination', label: 'Destination' }]} onChange={(provider_priority) => void save({ provider_priority })} />
       </Card>
+      {applePlaceCardAvailable() ? (
+        <Card>
+          <Text style={styles.label}>Labs</Text>
+          <Row label="Free place photos" value="›" onPress={() => router.push('/place-card-lab' as never)} />
+        </Card>
+      ) : null}
       <Card>
         <Text style={styles.label}>Export to calendar</Text>
         <Muted>Download a trip as an .ics file for Apple Calendar, Google Calendar or Outlook.</Muted>

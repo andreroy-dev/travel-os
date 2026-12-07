@@ -69,7 +69,7 @@ def normalize(row: dict, currency: str) -> NormalizedListing | None:
         start_at=_when(row.get("departure_at")), end_at=_when(row.get("return_at")),
         duration_minutes=row.get("duration_to") or row.get("duration"), stops=stops,
         price_label=PRICE_LABEL,
-        details={k: v for k, v in {"airline": airline or None, "flight_number": row.get("flight_number"), "return_stops": row.get("return_transfers")}.items() if v is not None},
+        details={k: v for k, v in {"airline": airline or None, "flight_number": row.get("flight_number"), "return_stops": row.get("return_transfers"), "origin": origin, "destination": dest}.items() if v is not None},
     )
 
 

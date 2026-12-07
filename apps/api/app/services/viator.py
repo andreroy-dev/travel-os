@@ -16,15 +16,18 @@ from app.services.providers import ListingQuery, NormalizedListing, ProviderReco
 ATTRIBUTION = "Tours and prices from Viator. Prices are indicative and confirmed on Viator."
 
 
-def _image(item: dict) -> str | None:
+def _images(item: dict, limit: int = 8) -> tuple[str, ...]:
+    """One URL per product photo: the smallest variant at least 400px wide, else the largest."""
+    out: list[str] = []
     for img in item.get("images") or []:
         variants = sorted(img.get("variants") or [], key=lambda v: v.get("width") or 0)
-        for v in variants:
-            if (v.get("width") or 0) >= 400 and v.get("url"):
-                return v["url"]
-        if variants and variants[-1].get("url"):
-            return variants[-1]["url"]
-    return None
+        url = next((v["url"] for v in variants if (v.get("width") or 0) >= 400 and v.get("url")), None)
+        url = url or (variants[-1].get("url") if variants else None)
+        if url and url not in out:
+            out.append(url)
+        if len(out) >= limit:
+            break
+    return tuple(out)
 
 
 def _price(item: dict) -> Decimal | None:
@@ -40,14 +43,13 @@ def normalize(item: dict, currency: str) -> NormalizedListing | None:
     if not code or not title:
         return None
     reviews = item.get("reviews") or {}
-    image = _image(item)
     return NormalizedListing(
         provider="viator", external_id=str(code), name=title, category="activity",
         description=item.get("description"),
         price_amount=_price(item), price_currency=currency if _price(item) is not None else None,
         price_basis="per_person",
         rating=reviews.get("combinedAverageRating"), review_count=reviews.get("totalReviews"),
-        rating_source="Viator", images=(image,) if image else (), attribution=ATTRIBUTION,
+        rating_source="Viator", images=_images(item), attribution=ATTRIBUTION,
         booking_url=item.get("productUrl"),
     )
 

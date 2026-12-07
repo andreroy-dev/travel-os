@@ -58,6 +58,15 @@ class Settings(BaseSettings):
     tp_program_klook: str | None = None
     # Google Places API (New) for places and restaurants. Off while empty.
     google_places_api_key: str | None = None
+    # Place photos at $0 (docs/DISCOVER_COSTS.md 4.3): monthly caps kept 10% under Google's
+    # free allowance (Place Photos 1,000, Text Search Pro 5,000). The server stops calling
+    # Google once a cap is reached.
+    google_photos_monthly_cap: int = 900
+    google_photo_lookups_monthly_cap: int = 4500
+    google_photos_per_place: int = 4
+    # Maps Embed API key (free, unlimited) for in-app Street View. It reaches the phone inside
+    # the embed URL, so restrict it to the Maps Embed API only. Off while empty.
+    google_maps_embed_key: str | None = None
     # Price watch: how often (minutes) a price saved on a trip is checked again, and the
     # smallest change (percent) that is worth telling the group about.
     price_watch_minutes: int = 60

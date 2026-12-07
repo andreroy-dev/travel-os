@@ -45,6 +45,30 @@ def _cheapest(entry: dict) -> tuple[Decimal | None, str | None, bool | None, str
     return best
 
 
+def _rooms(entry: dict, limit: int = 5) -> list[dict]:
+    """Each room offer as name, total, currency and refundable, cheapest first (B6 room types)."""
+    rooms: list[dict] = []
+    for room in entry.get("roomTypes") or []:
+        rates = room.get("rates") or []
+        first = rates[0] if rates else {}
+        offer = room.get("offerRetailRate") or {}
+        amount, currency = _money(offer.get("amount")), offer.get("currency")
+        if amount is None:
+            total = ((first.get("retailRate") or {}).get("total") or [{}])[0]
+            amount, currency = _money(total.get("amount")), total.get("currency")
+        if amount is None:
+            continue
+        tag = (first.get("cancellationPolicies") or {}).get("refundableTag")
+        rooms.append({
+            "name": first.get("name") or room.get("name") or "Room",
+            "amount": str(amount), "currency": currency,
+            "refundable": True if tag == "RFN" else False if tag == "NRFN" else None,
+            "board": first.get("boardName"),
+        })
+    rooms.sort(key=lambda r: Decimal(r["amount"]))
+    return rooms[:limit]
+
+
 def booking_url(hotel_id: str, query: ListingQuery) -> str | None:
     domain = get_settings().liteapi_booking_domain
     if not domain or not query.start_date or not query.end_date:
@@ -73,7 +97,7 @@ def normalize(entry: dict, hotel: dict, query: ListingQuery) -> NormalizedListin
         images=(photo,) if photo else (), attribution=ATTRIBUTION, refundable=refundable,
         address=hotel.get("address"), booking_url=booking_url(str(hotel_id), query),
         availability="available" if amount is not None else "unverified",
-        details={k: v for k, v in {"room": room, "nights": nights, "stars": hotel.get("stars")}.items() if v is not None},
+        details={k: v for k, v in {"room": room, "nights": nights, "stars": hotel.get("stars"), "rooms": _rooms(entry) or None}.items() if v is not None},
     )
 
 

@@ -1,6 +1,6 @@
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -10,6 +10,7 @@ import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import PlaceCardLab from '@/app/place-card-lab';
 import SignInScreen from '@/app/sign-in';
 import { theme } from '@/components/ui';
 import { ThemeProvider, useScheme } from '@/components/theme';
@@ -82,6 +83,7 @@ function Shell() {
 function RootNavigator() {
   useScheme();
   const { ready, token } = useSession();
+  const pathname = usePathname();
   const router = useRouter();
   const online = useOnline();
 
@@ -128,7 +130,8 @@ function RootNavigator() {
   }, [router]);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: theme.paper }} />;
-  if (!token) return <SignInScreen />;
+  // Development builds can open the place card prototype without signing in.
+  if (!token) return __DEV__ && pathname === '/place-card-lab' ? <PlaceCardLab /> : <SignInScreen />;
 
   return (
       <Stack
@@ -186,6 +189,10 @@ function RootNavigator() {
         <Stack.Screen name="privacy/data" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="privacy/log" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="compare/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="discover/listing" options={{ headerShown: false }} />
+        <Stack.Screen name="discover/map" options={{ headerShown: false }} />
+        <Stack.Screen name="discover/providers" options={{ title: 'More providers', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="discover/compare" options={{ title: 'Compare and book', headerBackTitle: 'Back' }} />
         <Stack.Screen name="sync" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="tools" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="planner/[id]" options={{ title: 'Plan with AI', headerBackTitle: 'Back' }} />

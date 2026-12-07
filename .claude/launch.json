@@ -63,6 +63,70 @@
       ],
       "cwd": "apps/mobile",
       "port": 8081
+    },
+    {
+      "name": "mobile-expo-go",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EXPO_NO_DOTENV=1",
+        "npx",
+        "--prefix",
+        "apps/mobile",
+        "expo",
+        "start",
+        "--lan",
+        "--clear",
+        "--port",
+        "8081"
+      ],
+      "cwd": "apps/mobile",
+      "port": 8081
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8090",
+        "--directory",
+        "apps/web"
+      ],
+      "port": 8090
+    },
+    {
+      "name": "mobile-expo-go-render",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EXPO_PUBLIC_API_URL=https://api.vyago.app",
+        "CI=1",
+        "npx",
+        "--prefix",
+        "apps/mobile",
+        "expo",
+        "start",
+        "--tunnel",
+        "--go",
+        "--clear",
+        "--port",
+        "8081"
+      ],
+      "cwd": "apps/mobile",
+      "port": 8081
+    },
+    {
+      "name": "mobile-metro",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "apps/mobile",
+        "expo",
+        "start",
+        "--port",
+        "8081"
+      ],
+      "cwd": "apps/mobile",
+      "port": 8081
     }
   ]
 }

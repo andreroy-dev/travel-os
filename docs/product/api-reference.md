@@ -47,6 +47,7 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | dashboard | 1 |
 | assistant | 1 |
 | inventory | 5 |
+| places | 1 |
 | living | 22 |
 | memories | 8 |
 | map | 1 |
@@ -58,9 +59,9 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | reviews | 4 |
 | forwarding | 5 |
 | jobs | 1 |
-| **Total** | **146** |
+| **Total** | **147** |
 
-The 146 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
+The 147 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
 
 ---
 
@@ -208,11 +209,19 @@ Provider search and saved listings. Travel OS does not book; opening a listing l
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/inventory/search` | Search provider listings. | Signed-in user | query `q`, `category` (stay, activity, flight, ground, place, event; `accommodation` still accepted), `country`, `start`, `end`, `guests`, `origin`, `sort` (best, price, rating), `currency` (defaults to the caller's home currency, else USD) | `InventoryOut`: `providers[]`, `listings[]` (ranked, normalised), `cards[]` (link-provider cards with a pre-filled URL and disclosure), `errors{}` (live provider id to reason), `searched[]` (live providers asked), `query` (the search as run; send back as `listing_query` when suggesting) |
+| GET | `/api/v1/inventory/search` | Search provider listings. | Signed-in user | query `q`, `category` (stay, activity, flight, ground, place, event; `accommodation` still accepted), `country`, `start`, `end`, `guests`, `rooms` (1 to 9, default 1), `origin`, `sort` (best, price, rating), `currency` (defaults to the caller's home currency, else USD) | `InventoryOut`: `providers[]`, `listings[]` (ranked, normalised), `cards[]` (link-provider cards with a pre-filled URL and disclosure), `errors{}` (live provider id to reason), `searched[]` (live providers asked), `query` (the search as run; send back as `listing_query` when suggesting) |
 | GET | `/api/v1/saved-listings` | List your saved listings. | Signed-in user | none | `SavedListingOut[]`: `id, name, url, category, travel_space_id, notes` |
 | POST | `/api/v1/saved-listings` | Save a listing. | Signed-in user | `SavedListingIn`: `name, url (8-500), category = "accommodation", travel_space_id?, notes? (max 500)` | `SavedListingOut` (201) |
 | POST | `/api/v1/saved-listings/{listing_id}/open` | Log a click and get the provider URL. | Listing owner (or trip member if filed to a trip) | none | `{url, disclosure}` |
 | DELETE | `/api/v1/saved-listings/{listing_id}` | Delete a saved listing. | Listing owner (or trip editor) | none | 204 |
+
+## places
+
+Google photos of a place, kept inside Google's free monthly allowance. Source: `routes/places.py`, `services/place_photos.py`.
+
+| Method | Path | Purpose | Auth | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/places/photos` | Up to `GOOGLE_PHOTOS_PER_PLACE` Google photos of a place and its Google Maps links. Stops calling Google once a monthly cap is reached. | Signed-in user | query `name` (1-200), `lat`, `lng` | `{name, place_id, google_maps_url, street_view_url, street_view_embed_url, photos[{url, authors}], photos_total, limited, attribution}`; 422 for a blank name |
 
 ## living
 
@@ -389,7 +398,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit 34e06d9.*
+*Last reviewed: 2026-12-07 against commit 49b7c36 (plus the uncommitted Discover rebuild).*
 
 ## Booking return loop
 

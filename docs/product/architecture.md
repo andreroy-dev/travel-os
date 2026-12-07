@@ -170,9 +170,16 @@ apps/mobile/
   components/      shared UI (SpaceHub, TravelProfile, ForwardingCard,
                    BookingReviews, TripMap, ...)
   lib/             api.ts (HTTP client), supabase.ts, cache.ts, dates.ts,
-                   currencies.ts, countries.ts, ...
+                   currencies.ts, countries.ts, free-place-photos.ts
+                   (Wikimedia Commons and website images; prototype), ...
   constants/       theme constants
+  modules/         local Expo native modules, autolinked into development
+                   builds: apple-place-card (Swift, MapKit search,
+                   Apple's place card and Look Around, iOS 18+;
+                   `eta` travel times via MKDirections)
   app.json         Expo config (runtimeVersion, updates, plugins)
+  app.config.ts    extends app.json; adds the Google Maps iOS key
+                   from the build environment when set
   eas.json         EAS build profiles and update channels
 ```
 
@@ -208,4 +215,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the inbound Email Worker).*
+*Last reviewed: 2026-12-07 against commit 49b7c36 (plus the inbound Email Worker, the uncommitted `modules/` folder and `app.config.ts`).*

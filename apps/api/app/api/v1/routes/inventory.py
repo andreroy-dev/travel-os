@@ -37,6 +37,7 @@ def search_inventory(
     start: date | None = None,
     end: date | None = None,
     guests: int = 1,
+    rooms: int = 1,
     origin: str | None = None,
     sort: str = "best",
     currency: str | None = None,
@@ -48,7 +49,7 @@ def search_inventory(
         raise AppError(422, "Unknown sort.")
     query = ListingQuery(
         category=category, query=q, country=country, destination=q or None, origin=origin,
-        start_date=start, end_date=end, guests=max(1, min(guests, 20)),
+        start_date=start, end_date=end, guests=max(1, min(guests, 20)), rooms=max(1, min(rooms, 9)),
         preferences=_preferences(session, user.id, currency),
     )
     registry.timeout = get_settings().provider_timeout_seconds

@@ -122,7 +122,12 @@ All API paths below are under `/api/v1`.
 | `/notifications` | `app/notifications.tsx` | Notification inbox with All, Votes, Bookings, Money chips, Today and Earlier groups, Mark all read. Tapping an item routes by type (section 11). | `GET /notifications?group=`, `POST /notifications/{id}/read`, `POST /notifications/read-all` |
 | `/notification-settings` | `app/notification-settings.tsx` | Per-trip topic switches and quiet hours; "Turn on notifications on this phone" (opens `/notify-prime`) while the phone has not been asked. | `GET`/`PUT /travel-spaces/{id}/notification-settings`, `PUT /preferences` |
 | `/notify-prime` | `app/notify-prime.tsx` | Modal priming screen before the system notification prompt: three reasons, "Turn on notifications" and "Not now". Pushed after the first trip is created when `pushNotAskedYet()`. | `PUT /preferences` (`notifications_enabled`), `POST /push-tokens` |
-| `/settings` | `app/settings.tsx` | Language, currency, time zone, units, look, price source, calendar export. | `GET`/`PUT /preferences`, `GET /travel-spaces/{id}/calendar.ics` |
+| `/settings` | `app/settings.tsx` | Language, currency, time zone, units, look, price source, calendar export. A **Labs** card ("Free place photos") shows only on an iOS 18+ build that includes the `apple-place-card` module. | `GET`/`PUT /preferences`, `GET /travel-spaces/{id}/calendar.ics` |
+| `/place-card-lab` | `app/place-card-lab.tsx` | Prototype (uncommitted), titled "Free place photos": searches Apple Maps (sample chips such as "Restaurants in Ubud", "Temples in Ubud", "Cafes in Shibuya"). Picking a result shows a card with a horizontal photo strip from Wikimedia Commons (photos within 150 m, with author and licence; tap opens the Commons page) and the business website's share image, plus **Look Around** (Apple street-level imagery as a sheet; says so when Apple has none) and **Apple card** (Apple's place card). Free, no key; iOS 18+ development or store build only (not Expo Go, not Android). Uses `lib/free-place-photos.ts` and the local module `modules/apple-place-card`. Development builds can open it signed out via `vyago://place-card-lab` (`_layout.tsx` bypasses the sign-in gate for this route under `__DEV__` only). Findings: Apple's card has no photos; Wikimedia suits sights, not single cafés; Look Around works in Tokyo, not in Ubud (see `docs/DISCOVER_COSTS.md` §4.2). | Wikimedia Commons API, the place's website (both from the device) |
+| `/discover/listing` | `app/discover/listing.tsx` | Listing detail (uncommitted): photo strip with back and bookmark, rating, address, tags, description, room types, View on map, Compare, "Not verified as bookable", footer with price, Suggest to a trip and View on provider. For places, up to 4 Google photos with credit and "See photos on Google" (in-app browser). | `GET /places/photos`, `POST`/`DELETE /saved-listings`, `POST /travel-spaces/{id}/suggest` |
+| `/discover/map` | `app/discover/map.tsx` | Results map (uncommitted): price pins, a card for the picked one with walk and drive times (Apple directions via `appleEta`, else estimates) and a scooter estimate, from you or the centre; Directions (Apple Maps) and Open on Google Maps leave the app. | none |
+| `/discover/compare` | `app/discover/compare.tsx` | Compare (uncommitted): the listing you opened, other live prices by best match, lowest price or free cancellation, then "Search on" provider cards. | `POST /travel-spaces/{id}/suggest` |
+| `/discover/providers` | `app/discover/providers.tsx` | Every provider site for the search, one row each with its disclosure (uncommitted). | none |
 | `/username` | `app/username.tsx` | Edit username and who can find you. | `PATCH /users/me`, `GET /users/username-check` |
 
 The file names above follow the route names; the `File` column gives the expected path for each route. **Unclear:** file extensions and exact file names were taken from the route list, not re-listed after this summary, so confirm with `ls apps/mobile/app` if a path looks off.
@@ -164,6 +169,8 @@ The file names above follow the route names; the `File` column gives the expecte
 | `FlightCard.tsx` | Boarding-pass style flight card. |
 | `StayCard.tsx` | Stay card. |
 | `MoneyRow.tsx` | Money line with confirm-to-delete; the delete control is a 44×44 trash button with an accessibility label. |
+| `discover/parts.tsx`, `discover/sheets.tsx`, `discover/useSuggest.tsx` | Discover pieces (uncommitted): photo strip, stars and tags; dates, party, filter and suggest sheets; the suggest-to-a-trip flow. |
+| `discover/StyledMap.tsx` | Map with price pins for Discover (uncommitted). Google's map with the app's light and dark styles when the build has a Google Maps iOS key (`extra.googleMaps`), otherwise Apple Maps. `StyledMap.web.tsx` is a stub. |
 | `TripMap.tsx` | `react-native-maps` map. Exports `MapPoint`, `TripMapHandle`, `pinColor`. |
 | `TripMap.web.tsx` | Web placeholder: "The map opens in the iPhone and Android app." |
 | `theme.tsx` | `ThemeProvider`, `useScheme()` and `createStyles()` for light and dark mode (section 6). |
@@ -320,4 +327,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-07 against commit 18ad100.*
+*Last reviewed: 2026-12-07 against commit 49b7c36 (plus the uncommitted free place photos prototype and Discover rebuild).*

@@ -41,6 +41,10 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `TRAVELPAYOUTS_MARKER`, `TRAVELPAYOUTS_TRS` | Travelpayouts partner marker and project id, used to tag affiliate links. | Optional | Render dashboard |
 | `TP_PROGRAM_BOOKING`, `TP_PROGRAM_AGODA`, `TP_PROGRAM_TRIP_COM`, `TP_PROGRAM_HOSTELWORLD`, `TP_PROGRAM_OMIO`, `TP_PROGRAM_12GO`, `TP_PROGRAM_GETYOURGUIDE`, `TP_PROGRAM_KLOOK` | Travelpayouts programme id per partner. A link card is affiliate-tagged only when its id and the marker are set. | Optional | Environment only |
 | `GOOGLE_PLACES_API_KEY` | Google Places API (New) key. Turns on place search. | Optional | Render dashboard |
+| `GOOGLE_PHOTOS_MONTHLY_CAP` | Google place photos fetched per month before the server stops. Default 900 (Google's free allowance is 1,000). Uses `GOOGLE_PLACES_API_KEY`. | Optional | Environment only |
+| `GOOGLE_PHOTO_LOOKUPS_MONTHLY_CAP` | Google Text Search (Pro) lookups per month for place photos. Default 4500 (free allowance 5,000). | Optional | Environment only |
+| `GOOGLE_PHOTOS_PER_PLACE` | Photos returned per place. Default 4. | Optional | Environment only |
+| `GOOGLE_MAPS_EMBED_KEY` | Maps Embed API key for an in-app Street View link. It reaches the phone inside the embed URL, so restrict it to the Maps Embed API. Off while empty. | Optional | Render dashboard |
 | `PROVIDER_TIMEOUT_SECONDS` | Time each live provider gets per search. Default 10. | Optional | Environment only |
 | `PRICE_WATCH_MINUTES` | Minimum minutes between price checks of one decision option. Default 60. | Optional | Environment only |
 | `PRICE_WATCH_MIN_CHANGE_PCT` | Smallest price move, in percent, that updates an option and alerts the trip. Default 1.0. | Optional | Environment only |
@@ -115,6 +119,10 @@ No secret is stored in GitHub. The API trusts the call only if the token's repos
 | Plugins | expo-router, splash, apple-authentication, secure-store, web-browser, media-library, location, sharing, image-picker, image, expo-system-ui |
 | `userInterfaceStyle` | `automatic`: the app follows the phone's light or dark setting. `expo-system-ui` sets the root view background to match. Changing either needs a new build (or an Expo Go restart); system bar colours may not apply in Expo Go. |
 | Other | typed routes on; `runtimeVersion` policy `appVersion`; updates URL on `u.expo.dev` for the project's EAS id; owner `andreroy-dev` |
+
+### Mobile: `app.config.ts` (uncommitted)
+
+Extends `app.json`. When the build environment has `GOOGLE_MAPS_IOS_API_KEY` (a Maps SDK for iOS key, restricted to the app's bundle id), it adds the `react-native-maps` plugin with that key and sets `extra.googleMaps` to true, so the Discover map is Google's in the app's colours. Without it, `extra.googleMaps` is false and the map is Apple Maps. Set the key as an EAS environment variable, never in a file; it needs a new build, not an EAS update. Check with `npx expo config` (shows `googleMaps`).
 
 ### Mobile: `eas.json`
 
@@ -388,4 +396,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-07 against commit e9c77a9 (plus the inbound Email Worker).*
+*Last reviewed: 2026-12-07 against commit 49b7c36 (plus the inbound Email Worker and the uncommitted Discover rebuild).*

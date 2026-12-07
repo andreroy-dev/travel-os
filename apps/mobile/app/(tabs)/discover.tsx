@@ -1,118 +1,120 @@
+import * as Location from 'expo-location';
 import { SymbolView } from 'expo-symbols';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { Dropdown } from '@/components/Dropdown';
+import {
+  FlightResult,
+  OfflineResults,
+  ProviderErrorBanner,
+  ResultCard,
+  ResultSkeleton,
+} from '@/components/discover/parts';
+import { CABINS, DEFAULT_PARTY, FilterSheet, PartySheet, SortSheet, type Party } from '@/components/discover/sheets';
+import { useSuggest } from '@/components/discover/useSuggest';
+import { FloatingToast, PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
-import { Badge, Button, Empty, ErrorNote, Field, Muted, Screen, theme, timeAgo } from '@/components/ui';
+import { createStyles, useScheme } from '@/components/theme';
+import { Button, Chip, Empty, ErrorNote, Field, IconButton, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { prettyDay } from '@/lib/dates';
+import { loadCached } from '@/lib/cache';
+import { addDays, prettyDay } from '@/lib/dates';
+import {
+  NO_FILTERS,
+  TABS,
+  applyFilters,
+  distanceTo,
+  filterCount,
+  listingKey,
+  providerLabel,
+  putStash,
+  savedCategory,
+  sortListings,
+  sortsFor,
+  tabOf,
+  type Filters,
+  type Listing,
+  type ProviderCard,
+  type SearchOut,
+  type SortKey,
+  type TabKey,
+} from '@/lib/discover';
+import { useOnline } from '@/lib/online';
 import { useSession } from '@/lib/session';
 import { bookableDates, tripTargets, type SearchTarget } from '@/lib/tripTargets';
 import type { StayCoverage, TravelSpace, TripDays, TripStop } from '@/lib/types';
-import { createStyles, useScheme } from '@/components/theme';
 
-type SavedListing = {
-  id: string;
-  name: string;
-  url: string;
-  category: string;
-  travel_space_id: string | null;
-  notes: string | null;
-};
-
-type ProviderCard = { provider: string; provider_id: string; kind: string; url: string; disclosure: string };
-type Listing = {
-  provider: string;
-  external_id: string;
-  name: string;
-  price_amount: string | null;
-  price_currency: string | null;
-  price_basis: string | null;
-  rating: number | null;
-  booking_url: string | null;
-  last_updated: string;
-  provider_id?: string | null;
-  price_label?: string | null;
-  details?: Record<string, unknown> | null;
-  /** The category this listing was searched as, so "All" can mix stays, things to do and flights. */
-  category?: string;
-  /** Which city of the trip it was searched for. */
-  target?: string;
-};
-type SearchOut = {
-  cards: ProviderCard[];
-  listings: Listing[];
-  errors?: Record<string, string>;
-  searched?: string[];
-  query?: Record<string, unknown>;
-};
-type Suggestion = {
-  title: string;
-  provider: string;
-  url: string;
-  cost?: number;
-  currency?: string | null;
-  provider_id?: string | null;
-  external_id?: string | null;
-  details?: Record<string, unknown> | null;
-  category?: string;
-  target?: string;
-};
+type SavedListing = { id: string; name: string; url: string; category: string; travel_space_id: string | null; notes: string | null };
 type GapRow = { space: string; spaceId: string; start: string; end: string; nights: number };
+type Results = {
+  live: Listing[];
+  cards: (ProviderCard & { target: string })[];
+  failed: Record<string, string>;
+  queries: Record<string, Record<string, unknown> | null>;
+  searchedAt: string;
+};
+const EMPTY: Results = { live: [], cards: [], failed: {}, queries: {}, searchedAt: '' };
 
 export default function DiscoverScreen() {
   useScheme();
   const { token } = useSession();
   const router = useRouter();
+  const online = useOnline();
   const [gaps, setGaps] = useState<GapRow[]>([]);
   const [saved, setSaved] = useState<SavedListing[]>([]);
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('all');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [showGaps, setShowGaps] = useState(false);
-  const [cards, setCards] = useState<(ProviderCard & { target: string })[]>([]);
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
-  const [suggesting, setSuggesting] = useState<Suggestion | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [origin, setOrigin] = useState<string | null>(null);
   const [country, setCountry] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // What is searched.
+  const [tab, setTab] = useState<TabKey>('stay');
+  const [query, setQuery] = useState('');
   const [from, setFrom] = useState('');
-  const [live, setLive] = useState<Listing[]>([]);
-  const [failed, setFailed] = useState<Record<string, string>>({});
-  const [listingQueries, setListingQueries] = useState<Record<string, Record<string, unknown> | null>>({});
-  const [searching, setSearching] = useState(false);
+  const [party, setParty] = useState<Party>(DEFAULT_PARTY);
   // null follows the next trip; '' searches anywhere (typed places only).
   const [tripId, setTripId] = useState<string | null>(null);
   const [cityKey, setCityKey] = useState('all');
   const [stopsFor, setStopsFor] = useState<{ key: string; stops: TripStop[] }>({ key: '', stops: [] });
+  // How results are shown. Sorting and filtering run on the phone.
+  const [sort, setSort] = useState<SortKey>('best');
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [results, setResults] = useState<Results>(EMPTY);
+  const [fromCache, setFromCache] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [dismissed, setDismissed] = useState('');
+  const [centres, setCentres] = useState<Record<string, { latitude: number; longitude: number }>>({});
+  // Sheets.
+  const [sheet, setSheet] = useState<'party' | 'sort' | 'filter' | 'gaps' | 'save' | null>(null);
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const [spaces, listings] = await Promise.all([
-        api<TravelSpace[]>('/travel-spaces', { token }),
-        api<SavedListing[]>('/saved-listings', { token }),
+      const [all, listings] = await Promise.all([
+        loadCached('discover:spaces', () => api<TravelSpace[]>('/travel-spaces', { token })),
+        loadCached('discover:saved', () => api<SavedListing[]>('/saved-listings', { token })),
       ]);
-      const dated = spaces.filter((space) => space.start_date && space.end_date && space.status !== 'archived');
-      const coverage = await Promise.all(
-        dated.map((space) => api<StayCoverage>(`/travel-spaces/${space.id}/coverage`, { token })),
-      );
+      setSpaces(all.filter((space) => space.status !== 'archived'));
+      setSaved(listings);
+      api<{ nearest_airport: string | null; home_country: string | null }>('/preferences', { token })
+        .then((p) => {
+          setOrigin(p.nearest_airport);
+          setCountry(p.home_country);
+        })
+        .catch(() => {});
+      const dated = all.filter((space) => space.start_date && space.end_date && space.status !== 'archived');
+      const coverage = await Promise.all(dated.map((space) => api<StayCoverage>(`/travel-spaces/${space.id}/coverage`, { token }).catch(() => null)));
       const rows: GapRow[] = [];
       dated.forEach((space, index) => {
-        for (const gap of coverage[index].gaps) {
-          rows.push({ space: space.title, spaceId: space.id, start: gap.start, end: gap.end, nights: gap.nights });
-        }
+        for (const gap of coverage[index]?.gaps ?? []) rows.push({ space: space.title, spaceId: space.id, start: gap.start, end: gap.end, nights: gap.nights });
       });
       setGaps(rows);
-      setSpaces(spaces.filter((space) => space.status !== 'archived'));
-      setSaved(listings);
-      api<{ nearest_airport: string | null; home_country: string | null }>('/preferences', { token }).then((p) => { setOrigin(p.nearest_airport); setCountry(p.home_country); }).catch(() => {});
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load Discover.');
@@ -121,19 +123,6 @@ export default function DiscoverScreen() {
 
   useFocusEffect(useCallback(() => void load(), [load]));
 
-  // What each filter searches. "All" asks for stays, things to do and (with a home airport) flights.
-  // Food, coworking and gyms are Google Maps place searches with a fixed term.
-  const placeTerm: Record<string, string> = { food: 'restaurants', coworking: 'coworking spaces', gym: 'gyms' };
-  const searches: string[] =
-    category === 'all'
-      ? ['stay', 'activity', ...(origin ? ['flight'] : [])]
-      : category === 'accommodation'
-        ? ['stay']
-        : placeTerm[category]
-          ? ['place']
-          : [category];
-  const searchKey = searches.join(',');
-  const searchable = searches.length > 0;
   // Discover searches one trip at a time: the next one unless another is picked.
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = spaces
@@ -153,124 +142,178 @@ export default function DiscoverScreen() {
     // tripKey stands in for the trip, so a reload with the same dates does not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, tripKey]);
-  // Stops fetched for another trip are ignored until this trip's arrive.
   const stops = stopsFor.key === tripKey ? stopsFor.stops : [];
   const tripGaps = trip ? gaps.filter((gap) => gap.spaceId === trip.id) : [];
   const cities = trip ? tripTargets(trip, stops, tripGaps, today) : [];
   const picked = cityKey === 'all' ? cities.slice(0, 4) : cities.filter((city) => city.key === cityKey);
   const typed = query.trim();
-  // A typed place replaces the trip's cities but keeps the trip's dates.
   const tripDates = picked[0]?.start ? { start: picked[0].start, end: picked[0].end } : trip ? bookableDates(trip.start_date, trip.end_date, today) : null;
-  const targets: SearchTarget[] = typed
+  // Dates picked in the dates sheet replace the trip's for every city searched.
+  const baseTargets: SearchTarget[] = typed
     ? [{ key: 'typed', place: typed, country: null, label: typed, start: tripDates?.start ?? null, end: tripDates?.end ?? null }]
     : picked;
+  const targets = party.start ? baseTargets.map((t) => ({ ...t, start: party.start, end: party.end })) : baseTargets;
   const targetsKey = JSON.stringify(targets);
-  const place = targets.map((t) => t.label).join(', ');
-  const missingDates = targets.some((t) => !t.start);
+  const info = tabOf(tab);
+  const flight = tab === 'flight';
+  const liveFlights = !flight || party.cabin === 'economy';
+  const searchable = targets.length > 0 && (!flight || !!origin) && (tab !== 'ground' || !!from.trim() || !!country);
+  const searchKey = `${tab}|${targetsKey}|${party.guests}|${party.rooms}|${party.tripType}|${origin}|${country}|${from}|${retry}`;
+
   useEffect(() => {
-    if (!token || !targets.length || !searchable) {
-      setCards([]);
-      setLive([]);
-      setFailed({});
-      setListingQueries({});
-      return;
-    }
+    if (!token || !searchable) return;
     const timer = setTimeout(async () => {
       setSearching(true);
-      const one = async ({ kind, target }: { kind: string; target: SearchTarget }) => {
-        const term = kind === 'place' ? placeTerm[category] : null;
-        // Stays look the city up by name and need its country when the name alone is not enough;
-        // things to do and places read better as "Munich, Germany".
-        const q = kind === 'stay' || kind === 'flight' || kind === 'ground' ? target.place : term ? `${term} in ${target.label}` : target.label;
-        const qs = new URLSearchParams({ q, category: kind });
+      const one = async (target: SearchTarget) => {
+        const kind = info.kind;
+        const q = kind === 'stay' || kind === 'flight' || kind === 'ground' ? target.place : info.term ? `${info.term} in ${target.label}` : target.label;
+        const qs = new URLSearchParams({ q, category: kind, guests: String(party.guests), rooms: String(party.rooms) });
         if (kind === 'ground') {
           if (from.trim()) qs.set('origin', from.trim());
-          // Ground providers are regional, so the home country helps pick them.
           if (country) qs.set('country', country);
         } else if (kind === 'flight' && origin) qs.set('origin', origin);
         else if (target.country) qs.set('country', target.country);
-        if (target.start && target.end) {
-          qs.set('start', target.start);
-          qs.set('end', target.end);
-        }
+        if (target.start) qs.set('start', target.start);
+        // One-way flights leave the end date out; Aviasales then searches one way.
+        if (target.end && !(kind === 'flight' && party.tripType === 'one_way')) qs.set('end', target.end);
         const out = await api<SearchOut>(`/inventory/search?${qs}`, { token });
-        return { kind, target: target.key, out };
+        return { target: target.key, kind, out };
       };
-      // Every city gets stays and things to do; flights and trains go to the first city picked.
-      const jobs = targets.flatMap((target, index) =>
-        searches.filter((kind) => index === 0 || (kind !== 'flight' && kind !== 'ground')).map((kind) => ({ kind, target })),
-      );
+      // Flights and trains go to the first city picked; everything else searches every city.
+      const jobs = info.kind === 'flight' || info.kind === 'ground' ? targets.slice(0, 1) : targets;
       try {
-        const results = await Promise.allSettled(jobs.map(one));
-        const nextCards: (ProviderCard & { target: string })[] = [];
-        const nextLive: Listing[] = [];
-        const nextFailed: Record<string, string> = {};
-        const nextQueries: Record<string, Record<string, unknown> | null> = {};
-        for (const result of results) {
-          if (result.status !== 'fulfilled') continue;
-          const { kind, target, out } = result.value;
-          nextLive.push(...out.listings.map((item) => ({ ...item, category: kind, target })));
-          for (const card of out.cards) {
-            if (!nextCards.some((c) => c.provider_id === card.provider_id && c.target === target)) nextCards.push({ ...card, target });
+        // The last good answer for this search is kept on the phone, for offline (B11).
+        const next = await loadCached<Results>(`discover:results:${searchKey.replace(/\|\d+$/, '')}`, async () => {
+          const settled = await Promise.allSettled(jobs.map(one));
+          if (settled.every((r) => r.status === 'rejected')) throw (settled[0] as PromiseRejectedResult).reason;
+          const out: Results = { live: [], cards: [], failed: {}, queries: {}, searchedAt: new Date().toISOString() };
+          for (const result of settled) {
+            if (result.status !== 'fulfilled') continue;
+            const { target, kind, out: found } = result.value;
+            out.live.push(...found.listings.map((item) => ({ ...item, kind, category: item.category ?? kind, target })));
+            for (const card of found.cards) {
+              if (!out.cards.some((c) => c.provider_id === card.provider_id && c.target === target)) out.cards.push({ ...card, target });
+            }
+            Object.assign(out.failed, found.errors ?? {});
+            out.queries[target] = found.query ?? null;
           }
-          Object.assign(nextFailed, out.errors ?? {});
-          nextQueries[`${target}:${kind}`] = out.query ?? null;
-        }
-        setCards(nextCards);
-        setLive(nextLive);
-        setFailed(nextFailed);
-        setListingQueries(nextQueries);
+          return out;
+        });
+        setResults(next);
+        setFromCache(Date.now() - new Date(next.searchedAt).getTime() > 60_000);
+        setError(null);
+      } catch (err) {
+        setResults(EMPTY);
+        setError(err instanceof ApiError ? err.message : online ? 'Could not search right now.' : null);
       } finally {
         setSearching(false);
       }
     }, 350);
     return () => clearTimeout(timer);
-    // searchKey and targetsKey stand in for `searches` and `targets`, so a new array each render does not loop.
+    // searchKey stands in for everything the search reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, targetsKey, searchKey, searchable, origin, country, from, category]);
+  }, [token, searchKey, searchable]);
 
-  async function suggest(space: TravelSpace) {
-    if (!token || !suggesting) return;
+  // "Closest" measures from each city's centre, found on the phone (Apple's geocoder, free).
+  const labels = targets.map((t) => t.label).join('|');
+  useEffect(() => {
+    let live = true;
+    for (const target of targets) {
+      if (centres[target.label]) continue;
+      Location.geocodeAsync(target.label)
+        .then((found) => {
+          if (live && found[0]) setCentres((c) => ({ ...c, [target.label]: { latitude: found[0].latitude, longitude: found[0].longitude } }));
+        })
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
+    // labels stands in for targets.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labels]);
+  const centreOf = (item: Listing) => {
+    const target = targets.find((t) => t.key === item.target);
+    return target ? (centres[target.label] ?? null) : null;
+  };
+
+  const all = useMemo(() => (liveFlights && searchable ? results.live : []), [results.live, liveFlights, searchable]);
+  const singleCentre = targets.length === 1 ? (centres[targets[0].label] ?? null) : null;
+  const shown = useMemo(() => sortListings(applyFilters(all, filters), sort, singleCentre), [all, filters, sort, singleCentre]);
+  // A search that no longer applies (no place, no airport) shows nothing, without clearing state in an effect.
+  const res = searchable ? results : EMPTY;
+  const providerCount = new Set([...res.live.map((l) => l.provider), ...res.cards.map((c) => c.provider_id)]).size;
+  const failedNames = Object.keys(res.failed).map(providerLabel);
+  const errorKey = `${searchKey}:${failedNames.join(',')}`;
+  const savedUrls = new Set(saved.map((s) => s.url));
+  const filtersOn = filterCount(filters);
+  const sortLabel = sortsFor(tab).find((s) => s.key === sort)?.label ?? 'Best match';
+  const place = targets.map((t) => t.label).join(', ');
+  const openNights = gaps.reduce((total, gap) => total + gap.nights, 0);
+  const firstDates = targets[0];
+  const currency = all.find((l) => l.price_currency)?.price_currency ?? 'USD';
+  const mappable = shown.filter((l) => l.latitude != null && l.longitude != null);
+
+  const { open: openSuggest, sheet: suggestSheet } = useSuggest({ token, defaultSpaceId: trip?.id ?? null, onDone: setNotice });
+
+  function subtitle() {
+    const dates = firstDates?.start
+      ? flight && party.tripType === 'one_way'
+        ? prettyDay(firstDates.start)
+        : `${prettyDay(firstDates.start)}${firstDates.end ? ` – ${prettyDay(firstDates.end)}` : ''}`
+      : 'Add dates';
+    if (flight) return `${dates} · ${party.guests} traveller${party.guests === 1 ? '' : 's'} · ${CABINS.find((c) => c.value === party.cabin)?.label}`;
+    if (tab === 'stay') return `${dates} · ${party.guests} guest${party.guests === 1 ? '' : 's'} · ${party.rooms} room${party.rooms === 1 ? '' : 's'}`;
+    return `${dates} · ${party.guests} ${party.guests === 1 ? 'person' : 'people'}`;
+  }
+
+  function context() {
+    return { place, dates: subtitle(), party: subtitle(), centre: singleCentre, tab };
+  }
+
+  function openDetail(item: Listing) {
+    const id = putStash({ listing: item, listings: shown, cards: res.cards, query: res.queries[item.target ?? ''] ?? null, context: context() });
+    router.push({ pathname: '/discover/listing', params: { id } });
+  }
+
+  function openProviders() {
+    const id = putStash({ cards: res.cards, listings: shown, context: context() });
+    router.push({ pathname: '/discover/providers', params: { id } });
+  }
+
+  function openMap() {
+    const id = putStash({ listings: mappable, cards: res.cards, query: res.queries[targets[0]?.key ?? ''] ?? null, context: context() });
+    router.push({ pathname: '/discover/map', params: { id } });
+  }
+
+  async function toggleSave(item: Listing) {
+    if (!token || !item.booking_url) return;
+    const existing = saved.find((s) => s.url === item.booking_url);
     try {
-      await api(`/travel-spaces/${space.id}/suggest`, {
-        token,
-        body: {
-          kind: kindOf(suggesting.category ?? searches[0]),
-          title: suggesting.title,
-          provider: suggesting.provider,
-          url: suggesting.url,
-          estimated_cost: suggesting.cost ?? null,
-          currency: suggesting.currency ?? null,
-          // Live listings carry what the server needs to check the price again later.
-          ...(suggesting.provider_id && suggesting.external_id
-            ? {
-                provider_id: suggesting.provider_id,
-                external_id: suggesting.external_id,
-                listing_query: listingQueries[`${suggesting.target ?? ''}:${suggesting.category ?? searches[0]}`] ?? null,
-                details: suggesting.details ?? null,
-              }
-            : {}),
-        },
-      });
-      setNotice(`Sent to ${space.title}. Open its Decisions to vote.`);
-      setSuggesting(null);
+      if (existing) {
+        await api(`/saved-listings/${existing.id}`, { method: 'DELETE', token });
+        setSaved((list) => list.filter((s) => s.id !== existing.id));
+      } else {
+        const created = await api<SavedListing>('/saved-listings', {
+          token,
+          body: { name: item.name.slice(0, 200), url: item.booking_url, category: savedCategory(item), travel_space_id: trip?.id ?? null },
+        });
+        setSaved((list) => [created, ...list]);
+        setNotice('Saved. Find it under Saved by you.');
+      }
     } catch (err) {
-      setSuggesting(null);
-      setError(err instanceof ApiError ? err.message : 'Could not send that to the trip.');
+      setError(err instanceof ApiError ? err.message : 'Could not save that.');
     }
   }
 
-  async function save() {
+  async function saveLink() {
     if (!token) return;
     setBusy(true);
     try {
-      await api('/saved-listings', {
-        token,
-        body: { name, url, category: category === 'all' ? 'accommodation' : category },
-      });
+      await api('/saved-listings', { token, body: { name, url, category: tab === 'stay' ? 'accommodation' : tab } });
       setName('');
       setUrl('');
-      setAdding(false);
+      setSheet(null);
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save that link.');
@@ -279,7 +322,7 @@ export default function DiscoverScreen() {
     }
   }
 
-  async function openListing(listing: SavedListing) {
+  async function openSaved(listing: SavedListing) {
     if (!token) return;
     try {
       const opened = await api<{ url: string }>(`/saved-listings/${listing.id}/open`, { method: 'POST', token, body: {} });
@@ -289,281 +332,435 @@ export default function DiscoverScreen() {
     }
   }
 
-  const filters = [
-    ['all', 'All'],
-    ['accommodation', 'Stays'],
-    ['flight', 'Flights'],
-    ['ground', 'Trains & buses'],
-    ['activity', 'Activities'],
-    ['food', 'Food'],
-    ['coworking', 'Coworking'],
-    ['gym', 'Gyms'],
-  ] as const;
-  const openNights = gaps.reduce((total, gap) => total + gap.nights, 0);
-  const needle = query.trim().toLowerCase();
-  const visible = saved.filter((listing) => {
-    const matchesCategory = category === 'all' || listing.category === category;
-    const matchesQuery = !needle || listing.name.toLowerCase().includes(needle);
-    return matchesCategory && matchesQuery;
-  });
+  function widenDates() {
+    const start = firstDates?.start;
+    const end = firstDates?.end;
+    if (!start) return;
+    const earliest = new Date().toISOString().slice(0, 10);
+    const widened = addDays(start, -3);
+    setParty({ ...party, start: widened < earliest ? earliest : widened, end: end ? addDays(end, 3) : null });
+  }
+
+  const title = place ? `${info.label} in ${typed || targets[0]?.label}` : 'Discover';
+  const visibleSaved = saved.filter((s) => !typed || s.name.toLowerCase().includes(typed.toLowerCase()));
 
   return (
-    <Screen safeTop onRefresh={load}>
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Discover</Text>
-          {upcoming.length ? (
-            // Which trip (and, for a multi-city trip, which city) the results are for.
-            <View style={styles.scope}>
-              <Dropdown
-                variant="link"
-                label="Trip"
-                value={trip?.id ?? ''}
-                options={[
-                  ...upcoming.map((space) => ({ value: space.id, label: space.title, meta: space.start_date ? prettyDay(space.start_date) : null })),
-                  { value: '', label: 'Anywhere', meta: 'Search any city you type' },
-                ]}
-                onChange={(id) => {
-                  setTripId(id);
-                  setCityKey('all');
-                }}
-              />
-              {cities.length > 1 && !typed ? (
-                <Dropdown
-                  variant="link"
-                  muted
-                  label="City"
-                  value={cities.some((city) => city.key === cityKey) ? cityKey : 'all'}
-                  options={[
-                    { value: 'all', label: 'All cities', meta: `${cities.length} on this trip` },
-                    ...cities.map((city) => ({
-                      value: city.key,
-                      label: city.label,
-                      meta: city.start && city.end ? `${prettyDay(city.start)} → ${prettyDay(city.end)}` : null,
-                    })),
-                  ]}
-                  onChange={setCityKey}
-                />
+    <>
+      <Screen safeTop onRefresh={load}>
+        <View style={styles.header}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.title} numberOfLines={2} accessibilityRole="header">
+              {title}
+            </Text>
+            {place ? (
+              <PressableScale
+                onPress={() => setSheet('party')}
+                style={styles.subtitle}
+                accessibilityRole="button"
+                accessibilityLabel={`${subtitle()}. Change dates and ${flight ? 'travellers' : 'guests'}`}>
+                <Text style={styles.subtitleText} numberOfLines={1}>
+                  {subtitle()}
+                </Text>
+                <SymbolView name="chevron.down" size={11} tintColor={theme.moss} />
+              </PressableScale>
+            ) : null}
+          </View>
+          {gaps.length > 0 ? (
+            <Pressable
+              onPress={() => setSheet('gaps')}
+              style={styles.round}
+              accessibilityRole="button"
+              accessibilityLabel={`${openNights} ${openNights === 1 ? 'night' : 'nights'} still need a stay. Show them.`}>
+              <SymbolView name="bell" tintColor={theme.ink} size={18} />
+              <View style={styles.dot}>
+                <Text style={styles.dotText}>{openNights > 99 ? '99+' : openNights}</Text>
+              </View>
+            </Pressable>
+          ) : null}
+          {place && !flight ? (
+            <View>
+              <IconButton icon="slider.horizontal.3" filled onPress={() => setSheet('filter')} accessibilityLabel={filtersOn ? `Filters, ${filtersOn} on` : 'Filters'} />
+              {filtersOn ? (
+                <View style={[styles.dot, { backgroundColor: theme.moss }]} pointerEvents="none">
+                  <Text style={[styles.dotText, { color: theme.onAccent }]}>{filtersOn}</Text>
+                </View>
               ) : null}
             </View>
           ) : null}
         </View>
-        {gaps.length > 0 ? (
-          <Pressable
-            onPress={() => setShowGaps(true)}
-            style={styles.alert}
-            accessibilityRole="button"
-            accessibilityLabel={`${openNights} ${openNights === 1 ? 'night' : 'nights'} still need a stay. Show them.`}
-          >
-            <SymbolView name="bed.double.fill" tintColor={theme.ink} size={18} />
-            <View style={styles.alertDot}>
-              <Text style={styles.alertCount}>{openNights > 99 ? '99+' : openNights}</Text>
-            </View>
-          </Pressable>
+
+        {upcoming.length ? (
+          <View style={styles.scope}>
+            <Dropdown
+              variant="link"
+              label="Trip"
+              value={trip?.id ?? ''}
+              options={[
+                ...upcoming.map((space) => ({ value: space.id, label: space.title, meta: space.start_date ? prettyDay(space.start_date) : null })),
+                { value: '', label: 'Anywhere', meta: 'Search any city you type' },
+              ]}
+              onChange={(id) => {
+                setTripId(id);
+                setCityKey('all');
+                setParty({ ...party, start: null, end: null });
+              }}
+            />
+            {cities.length > 1 && !typed ? (
+              <Dropdown
+                variant="link"
+                muted
+                label="City"
+                value={cities.some((city) => city.key === cityKey) ? cityKey : 'all'}
+                options={[
+                  { value: 'all', label: 'All cities', meta: `${cities.length} on this trip` },
+                  ...cities.map((city) => ({ value: city.key, label: city.label, meta: city.start && city.end ? `${prettyDay(city.start)} → ${prettyDay(city.end)}` : null })),
+                ]}
+                onChange={setCityKey}
+              />
+            ) : null}
+          </View>
         ) : null}
-      </View>
-      <Muted>Search a place for stays, flights and activities, or browse what you saved.</Muted>
-      <View style={styles.search}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search a city or your saved links"
-          placeholderTextColor={theme.placeholder}
-          style={styles.searchInput}
-        />
-      </View>
-      <View style={styles.filters}>
-        {filters.map(([value, label]) => (
-          <Pressable key={value} onPress={() => setCategory(value)} style={[styles.filter, category === value && styles.filterOn]}>
-            <Text style={[styles.filterText, category === value && styles.filterTextOn]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {category === 'ground' ? (
+
         <View style={styles.search}>
-          <TextInput value={from} onChangeText={setFrom} placeholder="Travelling from (city)" placeholderTextColor={theme.placeholder} style={styles.searchInput} />
+          <SymbolView name="magnifyingglass" size={16} tintColor={theme.muted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={trip ? 'Search another city' : 'Search a city'}
+            placeholderTextColor={theme.placeholder}
+            style={styles.searchInput}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+          />
         </View>
-      ) : null}
-      <ErrorNote message={error} />
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-      {targets.length && searchable ? (
-        <>
-          <Text style={styles.section}>{typed ? 'Where to look' : `For ${trip?.title ?? place}`}</Text>
-          {searching && live.length === 0 ? <Muted>Searching…</Muted> : null}
-          {Object.keys(failed).map((provider) => (
-            <Text key={provider} style={styles.providerError} accessibilityRole="alert">
-              {providerName(provider)} didn&apos;t respond, try again.
-            </Text>
-          ))}
-          {targets.map((target) => {
-            const found = live.filter((item) => item.target === target.key);
-            const links = cards.filter((card) => card.target === target.key);
-            if (!found.length && !links.length) return null;
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
+          {TABS.map((t) => {
+            const on = t.key === tab;
             return (
-              <View key={target.key} style={{ gap: 10 }}>
-                <View style={styles.cityHead}>
-                  <SymbolView name="mappin.and.ellipse" tintColor={theme.clayDeep} size={15} />
-                  <Text style={styles.cityHeadText}>{target.label}</Text>
-                  {target.start && target.end ? <Text style={styles.fresh}>{`${prettyDay(target.start)} → ${prettyDay(target.end)}`}</Text> : null}
-                </View>
-                {found.map((item) => {
-                  const updated = timeAgo(item.last_updated);
-                  const caveat = item.price_label && /check live/i.test(item.price_label) ? item.price_label : null;
-                  return (
-                    <View key={`${target.key}-${item.provider}-${item.external_id}`} style={styles.card}>
-                      <View style={styles.cardRow}>
-                        <Badge label={[item.category ? sectionLabel(item.category) : null, item.provider].filter(Boolean).join(' · ')} tone="muted" />
-                        {updated ? <Text style={styles.fresh}>Updated {updated}</Text> : null}
-                      </View>
-                      <Text style={styles.cardTitle}>{item.name}</Text>
-                      <Muted>
-                        {[item.price_amount ? `${item.price_currency ?? ''} ${item.price_amount}${item.price_basis ? ` ${item.price_basis.replaceAll('_', ' ')}` : ''}` : null, item.rating ? `${item.rating} rating` : null]
-                          .filter(Boolean)
-                          .join(' · ') || 'Price on the provider'}
-                      </Muted>
-                      {caveat ? <Text style={styles.caveat}>{caveat}</Text> : null}
-                      {item.booking_url ? <Button label="Open on provider" tone="quiet" onPress={() => Linking.openURL(item.booking_url!)} /> : null}
-                      {item.booking_url ? (
-                        <Button
-                          label="Send to trip"
-                          tone="quiet"
-                          onPress={() =>
-                            setSuggesting({
-                              title: item.name,
-                              provider: item.provider,
-                              url: item.booking_url!,
-                              cost: item.price_amount ? Number(item.price_amount) : undefined,
-                              currency: item.price_currency,
-                              provider_id: item.provider_id ?? null,
-                              external_id: item.external_id,
-                              details: item.details ?? null,
-                              category: item.category,
-                              target: item.target,
-                            })
-                          }
-                        />
-                      ) : null}
-                    </View>
-                  );
-                })}
-                {links.map((card) => (
-                  <View key={`${target.key}-${card.provider_id}`} style={styles.card}>
-                    <View style={styles.cardRow}>
-                      <Text style={styles.cardTitle}>{card.provider}</Text>
-                      <Text style={styles.chip}>{card.kind}</Text>
-                    </View>
-                    <Muted>{card.disclosure}</Muted>
-                    <Button label="Search on provider" tone="quiet" onPress={() => Linking.openURL(card.url)} />
-                    <Button label="Send to trip" tone="quiet" onPress={() => setSuggesting({ title: `${card.provider}: ${target.label}`, provider: card.provider, url: card.url })} />
-                  </View>
-                ))}
-              </View>
+              <PressableScale
+                key={t.key}
+                onPress={() => {
+                  setTab(t.key);
+                  setSort(t.key === 'flight' ? 'price' : 'best');
+                  setFilters(NO_FILTERS);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                style={[styles.tab, on && styles.tabOn]}>
+                <SymbolView name={t.icon} size={15} tintColor={on ? theme.onAccent : theme.ink} />
+                <Text style={[styles.tabText, on && { color: theme.onAccent }]}>{t.label}</Text>
+              </PressableScale>
             );
           })}
-          {cards.length === 0 && live.length === 0 && !searching ? (
-            <Empty
-              icon="magnifyingglass"
-              title="No results yet"
-              body={searches.includes('stay') && missingDates
-                ? 'Stay prices need dates. Add dates to a trip and they fill in here.'
-                : category === 'flight' && !origin
-                  ? 'Flights need a departure airport. Set your nearest airport in your travel profile.'
-                  : 'Nothing matched that search. Try another place or category.'}
-            />
-          ) : null}
-        </>
-      ) : !typed && !trip ? (
-        <Muted>Type a city to search, or pick a trip above.</Muted>
-      ) : null}
-      <Text style={styles.section}>Saved by you</Text>
-      {visible.length === 0 ? <Empty icon="bookmark" title="Nothing saved yet" body="Save a stay or activity link to compare later. A saved link is not a booking and has no verified price." /> : null}
-      {visible.map((listing) => (
-        <View key={listing.id} style={styles.card}>
-          <Text style={styles.cardTitle}>{listing.name}</Text>
-          <Muted>{listing.category.replaceAll('_', ' ')} · Opens the provider. Vyago does not make the booking.</Muted>
-          <Button label="Open on provider" tone="quiet" onPress={() => openListing(listing)} />
-        </View>
-      ))}
-      <Button label="Save a link" onPress={() => setAdding(true)} />
-      <Sheet visible={showGaps} title="Nights to book" onClose={() => setShowGaps(false)}>
+        </ScrollView>
+
+        {flight && place && origin ? (
+          <PressableScale onPress={() => setSheet('party')} style={styles.route} accessibilityRole="button" accessibilityLabel="Change trip type, travellers and cabin">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.routeText}>
+                {origin} {party.tripType === 'one_way' ? '→' : '⇄'} {targets[0]?.label}
+              </Text>
+              <Text style={styles.routeMeta}>
+                {party.tripType === 'one_way' ? 'One way' : 'Return'} · {CABINS.find((c) => c.value === party.cabin)?.label}
+              </Text>
+            </View>
+            <SymbolView name="pencil" size={15} tintColor={theme.moss} />
+          </PressableScale>
+        ) : null}
+        {flight && !origin ? (
+          <Empty icon="airplane" title="Add your home airport" body="Flights need a departure airport. Set your nearest airport in your travel profile." action="Open settings" onAction={() => router.push('/settings')} />
+        ) : null}
+        {tab === 'ground' ? (
+          <View style={styles.search}>
+            <SymbolView name="location" size={16} tintColor={theme.muted} />
+            <TextInput value={from} onChangeText={setFrom} placeholder="Travelling from (city)" placeholderTextColor={theme.placeholder} style={styles.searchInput} />
+          </View>
+        ) : null}
+
+        <ErrorNote message={error} />
+        {!online ? <OfflineResults savedAt={res.searchedAt && fromCache ? prettyDay(res.searchedAt.slice(0, 10)) : null} /> : null}
+        {failedNames.length && dismissed !== errorKey ? (
+          <ProviderErrorBanner
+            names={failedNames}
+            others={Math.max(0, providerCount - failedNames.length)}
+            onRetry={() => setRetry((n) => n + 1)}
+            onDismiss={() => setDismissed(errorKey)}
+          />
+        ) : null}
+
+        {searchable ? (
+          <>
+            <View style={styles.resultsHead}>
+              <Text style={styles.count}>
+                {searching && !all.length ? 'Searching…' : `${shown.length} ${info.noun} · ${providerCount} provider${providerCount === 1 ? '' : 's'}`}
+              </Text>
+              {all.length > 1 && !flight ? (
+                <PressableScale onPress={() => setSheet('sort')} style={styles.sortPill} accessibilityRole="button" accessibilityLabel={`Sorted by ${sortLabel}. Change sort`}>
+                  <SymbolView name="arrow.up.arrow.down" size={12} tintColor={theme.ink} />
+                  <Text style={styles.sortText}>{sortLabel}</Text>
+                </PressableScale>
+              ) : null}
+            </View>
+            {flight && all.length > 1 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {sortsFor('flight').map((s) => (
+                  <Chip key={s.key} label={s.label} selected={sort === s.key} onPress={() => setSort(s.key)} />
+                ))}
+              </ScrollView>
+            ) : null}
+            {filtersOn ? <FilterChips filters={filters} onChange={setFilters} currency={currency} /> : null}
+            {mappable.length > 1 && !flight ? <Button label="View on map" icon="map" variant="secondary" size="md" onPress={openMap} /> : null}
+
+            {searching && !all.length ? <ResultSkeleton /> : null}
+            {!liveFlights ? (
+              <Muted>Recent fares are economy only. Search {CABINS.find((c) => c.value === party.cabin)?.label.toLowerCase()} on a provider below.</Muted>
+            ) : null}
+            {shown.map((item) =>
+              item.kind === 'flight' ? (
+                <FlightResult
+                  key={listingKey(item)}
+                  item={item}
+                  onSuggest={() => openSuggest(item, res.queries[item.target ?? ''] ?? null)}
+                  onOpen={() => item.booking_url && Linking.openURL(item.booking_url)}
+                />
+              ) : (
+                <ResultCard
+                  key={listingKey(item)}
+                  item={item}
+                  distance={distanceTo(item, centreOf(item))}
+                  saved={!!item.booking_url && savedUrls.has(item.booking_url)}
+                  dimmed={searching}
+                  onOpen={() => openDetail(item)}
+                  onSave={() => void toggleSave(item)}
+                  onSuggest={() => openSuggest(item, res.queries[item.target ?? ''] ?? null)}
+                />
+              ),
+            )}
+
+            {!searching && all.length > 0 && shown.length === 0 ? (
+              <NoResults
+                title={`No ${info.noun} match your filters`}
+                body="Try removing a filter, or widen the dates."
+                filters={filters}
+                currency={currency}
+                onFilters={setFilters}
+                onWiden={firstDates?.start ? widenDates : null}
+                onProviders={res.cards.length ? openProviders : null}
+              />
+            ) : null}
+            {!searching && all.length === 0 && liveFlights && online ? (
+              <NoResults
+                title={`No ${info.noun} with live prices`}
+                body={
+                  tab === 'stay' && !firstDates?.start
+                    ? 'Stay prices need dates. Pick dates above.'
+                    : res.cards.length
+                      ? 'The providers below still search this place on their own sites.'
+                      : 'Nothing matched. Try another place or category.'
+                }
+                filters={NO_FILTERS}
+                currency={currency}
+                onFilters={setFilters}
+                onWiden={firstDates?.start ? widenDates : null}
+                onProviders={res.cards.length ? openProviders : null}
+              />
+            ) : null}
+
+            {res.cards.length ? (
+              <PressableScale onPress={openProviders} style={styles.moreRow} accessibilityRole="button">
+                <View style={styles.moreIcon}>
+                  <SymbolView name="square.stack" size={17} tintColor={theme.moss} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.moreTitle}>More providers</Text>
+                  <Text style={styles.moreBody} numberOfLines={1}>
+                    {[...new Set(res.cards.map((c) => c.provider))].slice(0, 4).join(', ')}
+                  </Text>
+                </View>
+                <SymbolView name="chevron.right" size={13} tintColor={theme.muted} />
+              </PressableScale>
+            ) : null}
+          </>
+        ) : !targets.length ? (
+          <Muted>Type a city to search, or pick a trip above.</Muted>
+        ) : null}
+
+        <Text style={styles.section}>Saved by you</Text>
+        {visibleSaved.length === 0 ? (
+          <Empty icon="bookmark" title="Nothing saved yet" body="Tap the bookmark on a result, or save a link you found elsewhere. A saved link is not a booking." />
+        ) : null}
+        {visibleSaved.map((listing) => (
+          <PressableScale key={listing.id} onPress={() => void openSaved(listing)} style={styles.savedRow} accessibilityRole="link">
+            <SymbolView name="bookmark.fill" size={15} tintColor={theme.clayDeep} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.moreTitle} numberOfLines={1}>
+                {listing.name}
+              </Text>
+              <Text style={styles.moreBody}>{listing.category === 'accommodation' ? 'Stay' : listing.category.replaceAll('_', ' ')} · opens the provider</Text>
+            </View>
+            <SymbolView name="arrow.up.right" size={13} tintColor={theme.muted} />
+          </PressableScale>
+        ))}
+        <Button label="Save a link" variant="secondary" icon="plus" onPress={() => setSheet('save')} />
+      </Screen>
+
+      <PartySheet
+        visible={sheet === 'party'}
+        tab={tab}
+        party={party}
+        tripDates={baseTargets[0] ? { start: baseTargets[0].start, end: baseTargets[0].end } : null}
+        onClose={() => setSheet(null)}
+        onApply={(next) => {
+          setParty(next);
+          setSheet(null);
+        }}
+      />
+      <SortSheet
+        visible={sheet === 'sort'}
+        tab={tab}
+        value={sort}
+        onClose={() => setSheet(null)}
+        onPick={(key) => {
+          setSort(key);
+          setSheet(null);
+        }}
+      />
+      <FilterSheet
+        visible={sheet === 'filter'}
+        tab={tab}
+        value={filters}
+        items={all}
+        currency={currency}
+        onClose={() => setSheet(null)}
+        onApply={(next) => {
+          setFilters(next);
+          setSheet(null);
+        }}
+      />
+      {suggestSheet}
+      <Sheet visible={sheet === 'gaps'} title="Nights to book" onClose={() => setSheet(null)}>
         <Muted>
           {openNights} {openNights === 1 ? 'night has' : 'nights have'} no stay booked yet.
         </Muted>
         {gaps.map((gap) => (
           <View key={`${gap.spaceId}-${gap.start}`} style={styles.gapRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.gapTitle}>{gap.space}</Text>
+              <Text style={styles.moreTitle}>{gap.space}</Text>
               <Muted>
                 {gap.nights} {gap.nights === 1 ? 'night' : 'nights'} · {prettyDay(gap.start)} → {prettyDay(gap.end)}
               </Muted>
             </View>
             <Button
-              label="Open trip"
-              tone="quiet"
+              label="Find stays"
+              size="sm"
               onPress={() => {
-                setShowGaps(false);
-                router.push(`/spaces/${gap.spaceId}`);
+                setSheet(null);
+                setTripId(gap.spaceId);
+                setQuery('');
+                setTab('stay');
+                setParty({ ...party, start: gap.start, end: gap.end });
               }}
             />
           </View>
         ))}
       </Sheet>
-      <Sheet visible={suggesting !== null} title="Send to which trip?" onClose={() => setSuggesting(null)}>
-        {spaces.length === 0 ? <Muted>Create a trip first.</Muted> : null}
-        {[...spaces].sort((a, b) => Number(b.id === trip?.id) - Number(a.id === trip?.id)).map((space) => (
-          <Button key={space.id} label={space.title} tone="quiet" onPress={() => void suggest(space)} />
-        ))}
-        <Muted>It becomes an option in that trip's decisions, so everyone can vote. Nothing is booked.</Muted>
-      </Sheet>
-      <Sheet visible={adding} title="Save a link" onClose={() => setAdding(false)}>
+      <Sheet visible={sheet === 'save'} title="Save a link" onClose={() => setSheet(null)} footer={<Button label="Save link" onPress={saveLink} busy={busy} />}>
         <Field label="Name" value={name} onChangeText={setName} placeholder="A place you found" />
         <Field label="Link" value={url} onChangeText={setUrl} placeholder="https://" keyboardType="url" />
         <Muted>This opens the provider later. It is not a booking, and the price is not stored.</Muted>
-        <Button label="Save link" onPress={save} busy={busy} />
       </Sheet>
-    </Screen>
+      <FloatingToast message={notice} onHide={() => setNotice(null)} />
+    </>
+  );
+}
+
+/** B9: the filters that are on, each removable. */
+function FilterChips({ filters, onChange, currency }: { filters: Filters; onChange: (f: Filters) => void; currency: string }) {
+  useScheme();
+  const chips: { label: string; remove: () => void }[] = [];
+  if (filters.priceMax != null) chips.push({ label: `Up to ${currency} ${filters.priceMax}`, remove: () => onChange({ ...filters, priceMax: null }) });
+  if (filters.minRating != null) chips.push({ label: `${filters.minRating}+ stars`, remove: () => onChange({ ...filters, minRating: null }) });
+  for (const type of filters.types) chips.push({ label: type, remove: () => onChange({ ...filters, types: filters.types.filter((t) => t !== type) }) });
+  for (const need of filters.mustHaves) chips.push({ label: need, remove: () => onChange({ ...filters, mustHaves: filters.mustHaves.filter((t) => t !== need) }) });
+  if (filters.freeCancellation) chips.push({ label: 'Free cancellation', remove: () => onChange({ ...filters, freeCancellation: false }) });
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      {chips.map((chip) => (
+        <PressableScale key={chip.label} onPress={chip.remove} style={styles.filterChip} accessibilityRole="button" accessibilityLabel={`Remove filter ${chip.label}`}>
+          <Text style={styles.filterChipText}>{chip.label}</Text>
+          <SymbolView name="xmark" size={10} tintColor={theme.onAccent} />
+        </PressableScale>
+      ))}
+    </ScrollView>
+  );
+}
+
+function NoResults({
+  title,
+  body,
+  filters,
+  currency,
+  onFilters,
+  onWiden,
+  onProviders,
+}: {
+  title: string;
+  body: string;
+  filters: Filters;
+  currency: string;
+  onFilters: (f: Filters) => void;
+  onWiden: (() => void) | null;
+  onProviders: (() => void) | null;
+}) {
+  useScheme();
+  return (
+    <View style={styles.noResults}>
+      <View style={styles.moreIcon}>
+        <SymbolView name="magnifyingglass" size={18} tintColor={theme.moss} />
+      </View>
+      <Text style={styles.moreTitle}>{title}</Text>
+      <Text style={[styles.moreBody, { textAlign: 'center' }]}>{body}</Text>
+      {filterCount(filters) ? <FilterChips filters={filters} onChange={onFilters} currency={currency} /> : null}
+      <View style={{ gap: 8, alignSelf: 'stretch' }}>
+        {filterCount(filters) ? <Button label="Clear filters" size="md" width="full" onPress={() => onFilters(NO_FILTERS)} /> : null}
+        {onWiden ? <Button label="Widen dates by 3 days" variant="secondary" size="md" width="full" onPress={onWiden} /> : null}
+        {onProviders ? <Button label="Try link-only providers" variant="quiet" size="md" width="full" onPress={onProviders} /> : null}
+      </View>
+    </View>
   );
 }
 
 const styles = createStyles(() => ({
-  title: { fontSize: 32, fontWeight: '800', color: theme.ink },
-  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  scope: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 16, rowGap: 4, marginTop: 2 },
-  alert: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' },
-  alertDot: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
-  alertCount: { fontSize: 11, fontWeight: '800', color: '#1B1B1B' },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  title: { fontSize: 30, fontWeight: '800', color: theme.ink },
+  subtitle: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingVertical: 2 },
+  subtitleText: { color: theme.moss, fontSize: 15, fontWeight: '700' },
+  scope: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 16, rowGap: 4 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
+  dotText: { fontSize: 11, fontWeight: '800', color: '#1B1B1B' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14 },
+  searchInput: { flex: 1, height: 46, color: theme.ink, fontSize: 16 },
+  tabs: { gap: 8, paddingVertical: 2 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, minHeight: 40, borderWidth: 1, borderColor: theme.line },
+  tabOn: { backgroundColor: theme.moss, borderColor: theme.moss },
+  tabText: { color: theme.ink, fontWeight: '700', fontSize: 14 },
+  route: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.card, borderRadius: 18, borderWidth: 1, borderColor: theme.line, padding: 14 },
+  routeText: { color: theme.ink, fontSize: 18, fontWeight: '800' },
+  routeMeta: { color: theme.muted, fontSize: 14 },
+  resultsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 },
+  count: { flex: 1, color: theme.ink, fontSize: 15, fontWeight: '700' },
+  sortPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.card, paddingHorizontal: 12, minHeight: 36 },
+  sortText: { color: theme.ink, fontWeight: '700', fontSize: 14 },
+  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.moss, borderRadius: 999, paddingHorizontal: 12, minHeight: 32 },
+  filterChipText: { color: theme.onAccent, fontWeight: '700', fontSize: 13 },
+  noResults: { alignItems: 'center', gap: 8, backgroundColor: theme.card, borderRadius: 22, borderWidth: 1, borderColor: theme.line, padding: 18 },
+  moreRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.card, borderRadius: 18, borderWidth: 1, borderColor: theme.line, padding: 14 },
+  moreIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: theme.mossSoft, alignItems: 'center', justifyContent: 'center' },
+  moreTitle: { color: theme.ink, fontSize: 16, fontWeight: '700' },
+  moreBody: { color: theme.muted, fontSize: 13 },
+  section: { fontSize: 18, fontWeight: '800', color: theme.ink, marginTop: 10 },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, padding: 14 },
   gapRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: theme.line },
-  gapTitle: { fontSize: 16, fontWeight: '700', color: theme.ink },
-  fresh: { fontSize: 12, color: theme.muted },
-  caveat: { fontSize: 13, fontWeight: '600', color: theme.clayDeep },
-  providerError: { color: theme.danger, fontWeight: '600' },
-  section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 8 },
-  notice: { color: theme.moss, fontWeight: '700' },
-  cardRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chip: { fontSize: 12, fontWeight: '700', color: theme.moss, backgroundColor: theme.mossSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
-  card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 6, borderWidth: 1, borderColor: theme.line },
-  cardTitle: { fontSize: 17, fontWeight: '700', color: theme.ink },
-  search: { backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14 },
-  searchInput: { height: 48, color: theme.ink, fontSize: 16 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  filter: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
-  filterOn: { backgroundColor: theme.moss, borderColor: theme.moss },
-  filterText: { color: theme.ink, fontWeight: '600' },
-  filterTextOn: { color: theme.onAccent },
-  cityHead: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 4 },
-  cityHeadText: { fontSize: 15, fontWeight: '700', color: theme.ink },
 }));
-
-function kindOf(category: string): 'transport' | 'activity' | 'stay' {
-  if (category === 'flight' || category === 'ground') return 'transport';
-  if (category === 'activity' || category === 'place') return 'activity';
-  return 'stay';
-}
-
-function sectionLabel(category: string): string {
-  return { stay: 'Stay', flight: 'Flight', ground: 'Train or bus', activity: 'Thing to do', place: 'Place' }[category] ?? category;
-}
-
-function providerName(id: string): string {
-  return id.replaceAll('_', ' ').replace(/^\w/, (c) => c.toUpperCase());
-}
