@@ -11,7 +11,7 @@
   - *Bell:* the Discover bell counts and lists only the selected trip's nights to book ("Nights to book · {trip}") and changes with the trip.
   - *Saved stays:* bookmarks and saved links now sit in their own **Saved for {place}** strip above the results, with **Save a link**. Each save records its trip and city, and the strip shows only what was saved for the selected trip and city (Goa's saved stays never show while Nuremberg is picked). The old "Saved by you" section at the bottom is gone.
   - *More results:* live stays ask for up to 60 hotels (was 20), flights up to 30 fares (was a handful), activities 30 (was 12).
-  - *Search this area:* on the stays map, moving or zooming the map shows **Search this area**. It searches live stays inside the visible map (its centre and the distance to the nearer edge) with the same dates, guests, rooms and currency, and replaces the pins. With nothing found it says so.
+  - *Search this area:* on the stays map, moving or zooming the map shows **Search this area**. It searches live stays inside the visible map (its centre and the distance to the nearer edge) with the same dates, guests, rooms and currency, and replaces the pins, with nothing picked. With nothing found it says so. The map opens with no stay picked from the list's "View on map", and on the stay from a stay's own "View on map"; the stay card's close button (or a tap on the map) unpicks it and goes back to the earlier view.
   - *Right city for flights and stays:* "Goa" was being read as Genoa (airport code GOA) for flights and as a place in the United States for stays. Flights now look the place up in the trip's country, preferring an exact name, and every flight link (Google Flights, Skyscanner, KAYAK and others) carries airport codes (BLR to GOI), so no site has to guess. A return search with no cached return fare falls back to one-way fares. Stays no longer use LiteAPI's place lookup (a paid call, about $0.01 each): they search by city name in the trip's country, then by the city's area from the bundled airport list (for Goa, the state's airports, 40 km).
 - Save a link with a name and a web address. Filter by type and search by name. "Open on provider" takes you to the provider's own site.
 - From a trip's open nights, "Find a place to book" builds search links for those exact dates at Booking.com, Airbnb and Google Hotels. Travel OS does not make the booking, shows no prices or availability, and says so. Once you book, forward or import the confirmation and it fills the gap.
@@ -122,6 +122,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 - 18ad100 2026-12-07 Trip and city switcher moved under the Discover title as text with a down arrow; the boxed dropdowns under the search box are gone.
 - 34e06d9 2026-12-07 Trip dropdown and, for multi-city trips, a City dropdown; results grouped by city.
 - f41653c 2026-12-07 Discover searches your next trip without typing, All mixes stays, things to do and flights, open nights move into a top-right alert; LiteAPI searches by place id, Google Places answers activities, Aviasales asks by month.
+- PENDING 2026-12-07 Stays map: opens with nothing picked from the list, close button on the stay card, Search this area shows after any drag.
 - 742f704 2026-12-07 Home and Discover share the trip; slow-search animation; bell per trip; saved stays by trip and city; more results; Search this area; airport codes for flights and free area lookup for stays (Goa no longer Genoa or the US).
 - e243417 2026-12-07 Provider failures report the HTTP status to the app and log the status and a short reply to the server log.
 - 4d3d46f 2026-12-05 LiteAPI, Aviasales and Google Places live adapters, Travelpayouts affiliate links, home-currency prices, provider errors and the search query in the response.
@@ -129,7 +130,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 ## Related
 [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Travel spaces](travel-spaces.md), [Home dashboard](home-dashboard.md)
 
-*Last reviewed: 2026-12-07 against commit 3cb8f81.*
+*Last reviewed: 2026-12-07 against commit PENDING.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

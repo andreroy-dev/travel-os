@@ -43,7 +43,8 @@ export default function DiscoverMapScreen() {
   const listings = useMemo(() => (found ?? data?.listings ?? []).filter((l) => l.latitude != null && l.longitude != null), [data, found]);
   const query = (data?.query ?? null) as Record<string, unknown> | null;
   const canSearchArea = !!token && !!query && (query.category === 'stay' || data?.context?.tab === 'stay');
-  const [selected, setSelected] = useState<string | null>(first ?? listings[0]?.external_id ?? null);
+  // Nothing is picked from the list's "View on map"; a stay's own "View on map" opens on that stay.
+  const [selected, setSelected] = useState<string | null>(first ?? null);
   const [from, setFrom] = useState<{ point: Point; label: string } | null>(data?.context?.centre ? { point: data.context.centre, label: 'from the centre' } : null);
   const [etasFor, setEtasFor] = useState<{ key: string; rows: Eta[] }>({ key: '', rows: [] });
 
@@ -92,10 +93,28 @@ export default function DiscoverMapScreen() {
 
   const etas = etasFor.key === `${lat},${lng}` ? etasFor.rows : [];
 
+  // Opened from a stay: after the map fits every pin, zoom to that stay. Closing it shows every pin again.
+  useEffect(() => {
+    if (!first) return;
+    const timer = setTimeout(() => {
+      const l = listings.find((x) => x.external_id === first);
+      if (l) map.current?.focus({ id: l.external_id, label: '', latitude: l.latitude!, longitude: l.longitude! }, false);
+    }, 900);
+    return () => clearTimeout(timer);
+    // Only on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function pick(pinId: string) {
     setSelected(pinId);
     const pin = pins.find((p) => p.id === pinId);
     if (pin) map.current?.focus(pin);
+  }
+
+  function unpick() {
+    if (!selected) return;
+    setSelected(null);
+    map.current?.release();
   }
 
   function onArea(next: MapArea, byUser: boolean) {
@@ -128,7 +147,7 @@ export default function DiscoverMapScreen() {
         setAreaNote(query.start_date ? 'No stays with prices in this area. Try zooming out.' : 'Pick dates first to search an area.');
       } else {
         setFound(stays);
-        setSelected(placed[0].external_id);
+        setSelected(null);
         setAreaNote(null);
       }
       setArea(null);
@@ -157,7 +176,7 @@ export default function DiscoverMapScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.surface }}>
       {listings.length ? (
-        <StyledMap ref={map} pins={pins} selected={selected} onSelect={pick} bottomInset={260} onArea={onArea} />
+        <StyledMap ref={map} pins={pins} selected={selected} onSelect={pick} bottomInset={item ? 260 : 40} onArea={onArea} onMapPress={unpick} />
       ) : (
         <View style={{ padding: 20, paddingTop: insets.top + 70 }}>
           <Empty icon="map" title="No locations to show" body="These results did not come with a location." />
@@ -197,11 +216,14 @@ export default function DiscoverMapScreen() {
 
       {item ? (
         <View style={[styles.card, { bottom: insets.bottom + 12 }]}>
+          <Pressable onPress={unpick} style={styles.close} accessibilityRole="button" accessibilityLabel="Close this stay and browse the map" hitSlop={10}>
+            <SymbolView name="xmark" size={12} weight="bold" tintColor={theme.ink} />
+          </Pressable>
           <PressableScale onPress={() => openDetail(item)} style={styles.cardTop} accessibilityRole="button" accessibilityLabel={`${item.name}. Open details`}>
             <View style={{ width: 92 }}>
               <PhotoCarousel images={(item.images ?? []).slice(0, 1)} height={92} radius={14} />
             </View>
-            <View style={{ flex: 1, gap: 3 }}>
+            <View style={{ flex: 1, gap: 3, paddingRight: 26 }}>
               <Text style={styles.name} numberOfLines={2}>
                 {item.name}
               </Text>
@@ -248,6 +270,10 @@ const styles = createStyles(() => ({
   eta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   etaValue: { color: theme.ink, fontWeight: '700', fontSize: 13 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  close: {
+    position: 'absolute', top: 10, right: 10, zIndex: 2, width: 28, height: 28, borderRadius: 14,
+    backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center',
+  },
   areaRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   areaPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.floating, borderRadius: 999, borderWidth: 1, borderColor: theme.line,

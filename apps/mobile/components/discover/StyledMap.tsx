@@ -7,7 +7,12 @@ import { createStyles, useScheme } from '@/components/theme';
 import { theme } from '@/components/ui';
 
 export type Pin = { id: string; label: string; latitude: number; longitude: number };
-export type StyledMapHandle = { focus: (pin: Pin) => void };
+export type StyledMapHandle = {
+  /** Zooms to a pin. With `remember`, the view before it is kept so `release` can go back to it. */
+  focus: (pin: Pin, remember?: boolean) => void;
+  /** Back to the view before the first `focus` (or every pin, when there is none). */
+  release: () => void;
+};
 export type MapArea = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
 
 /**
@@ -48,26 +53,47 @@ export const StyledMap = forwardRef<StyledMapHandle, {
   bottomInset?: number;
   /** Called when the visible area settles; `byUser` is true when a finger moved or zoomed the map. */
   onArea?: (area: MapArea, byUser: boolean) => void;
+  /** A tap on the map itself (not on a pin). */
+  onMapPress?: () => void;
 }>(
-  function StyledMap({ pins, selected, onSelect, bottomInset = 200, onArea }, ref) {
+  function StyledMap({ pins, selected, onSelect, bottomInset = 200, onArea, onMapPress }, ref) {
     const scheme = useScheme();
     const map = useRef<MapView>(null);
     // Apple Maps does not say whether a move was a gesture, so a touch on the map marks the next move as the user's.
     const touched = useRef(false);
+    // Where the map is now, and the view to go back to when a picked stay is closed.
+    const region = useRef<MapArea | null>(null);
+    const back = useRef<MapArea | null>(null);
+
+    function fitAll() {
+      touched.current = false;
+      if (!pins.length) return;
+      map.current?.fitToCoordinates(
+        pins.map((p) => ({ latitude: p.latitude, longitude: p.longitude })),
+        { edgePadding: { top: 120, right: 60, bottom: bottomInset + 40, left: 60 }, animated: true },
+      );
+    }
 
     useImperativeHandle(ref, () => ({
-      focus: (pin) => map.current?.animateToRegion({ latitude: pin.latitude, longitude: pin.longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 }, 350),
+      focus: (pin, remember = true) => {
+        touched.current = false;
+        if (remember && !back.current && region.current) back.current = region.current;
+        map.current?.animateToRegion({ latitude: pin.latitude, longitude: pin.longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 }, 350);
+      },
+      release: () => {
+        touched.current = false;
+        const to = back.current;
+        back.current = null;
+        if (to) map.current?.animateToRegion(to, 350);
+        else fitAll();
+      },
     }));
 
     const key = pins.map((p) => p.id).join(',');
     useEffect(() => {
       if (!pins.length) return;
-      const timer = setTimeout(() => {
-        map.current?.fitToCoordinates(
-          pins.map((p) => ({ latitude: p.latitude, longitude: p.longitude })),
-          { edgePadding: { top: 120, right: 60, bottom: bottomInset + 40, left: 60 }, animated: true },
-        );
-      }, 250);
+      back.current = null;
+      const timer = setTimeout(fitAll, 250);
       return () => clearTimeout(timer);
       // Refit only when the set of pins changes.
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,10 +111,19 @@ export const StyledMap = forwardRef<StyledMapHandle, {
         onTouchStart={() => {
           touched.current = true;
         }}
-        onRegionChangeComplete={(region, details) => {
-          const byUser = details?.isGesture ?? touched.current;
+        onPanDrag={() => {
+          touched.current = true;
+        }}
+        onPress={(event) => {
+          // Apple Maps also reports pin taps here; only a tap on the map itself counts.
+          if (event.nativeEvent.action !== 'marker-press') onMapPress?.();
+        }}
+        onRegionChangeComplete={(next, details) => {
+          // Apple Maps can report isGesture as false for a real drag, so a touch also counts.
+          const byUser = !!details?.isGesture || touched.current;
           touched.current = false;
-          onArea?.(region, byUser);
+          region.current = next;
+          onArea?.(next, byUser);
         }}>
         {pins.map((pin) => {
           const on = pin.id === selected;
@@ -96,7 +131,11 @@ export const StyledMap = forwardRef<StyledMapHandle, {
             <Marker
               key={`${pin.id}-${on}`}
               coordinate={{ latitude: pin.latitude, longitude: pin.longitude }}
-              onPress={() => onSelect(pin.id)}
+              onPress={(event) => {
+                event.stopPropagation();
+                touched.current = false;
+                onSelect(pin.id);
+              }}
               tracksViewChanges={false}
               zIndex={on ? 10 : 1}>
               <View style={[styles.pin, on && styles.pinOn]}>
