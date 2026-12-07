@@ -22,7 +22,7 @@
   3. In a trip sync, promotions, mail with no confirmation number, and mail dated outside the trip are skipped.
   4. Mail with no confirmation number, no start date and no mentioned dates is saved as needs review, with a "A message needs a look" notification (not in a trip sync).
   5. Cancellations and changes never edit a booking directly. They create a review, see [Booking reviews](booking-reviews.md).
-  6. Confirmations create or update a booking. Duplicates are found by a hash of provider, confirmation reference, surname and start date, or by confirmation reference alone. Same provider and same start day with a different reference is flagged `possible_duplicate_of` but never merged.
+  6. Confirmations create or update a booking. For flights, trains, buses, ferries and cruises, seat and berth numbers in the email fill the booking's seats when it has none, see [Bookings](bookings.md). Duplicates are found by a hash of provider, confirmation reference, surname and start date, or by confirmation reference alone. Same provider and same start day with a different reference is flagged `possible_duplicate_of` but never merged.
   7. Times are read as local clock times and converted to real instants using the place time zones, see [Time zones](time-zones.md).
   8. The booking is matched to a trip by dates, or left unfiled, see [Pending bookings](pending-bookings.md). The itinerary is then updated.
   9. A notification is created: "Imported a booking", "Updated a booking", "Marked a booking cancelled", or "A booking isn't on your itinerary yet".
@@ -78,4 +78,4 @@ Under `/api/v1`, in `apps/api/app/api/v1/routes/inbox.py`.
 ## Related
 [Nightly sync and morning summary](nightly-sync-and-morning-summary.md), [Email forwarding](email-forwarding.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Trip suggestions](trip-suggestions.md), [Notifications and push](notifications-and-push.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-07 against commit 84bbf30.*
+*Last reviewed: 2026-12-07 against commit HASHXXX.*

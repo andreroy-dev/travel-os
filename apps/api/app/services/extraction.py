@@ -185,6 +185,8 @@ class ExtractedBooking:
     details: dict = field(default_factory=dict)
     start_timezone: str | None = None
     end_timezone: str | None = None
+    # Seat numbers the email gives ("14C", "S4/23"), in the order printed.
+    seats: list[str] = field(default_factory=list)
 
     @property
     def is_actionable(self) -> bool:
@@ -332,6 +334,8 @@ def extract_booking(subject: str, body: str, classification: EmailClassification
     extracted.category = _category_from_text(text)
     extracted.cancellation_policy = _cancellation_policy(text)
     extracted.details = _structured_details(text, extracted)
+    if extracted.category in _SEATED:
+        extracted.seats = _seats(text)
     _apply_clocks(extracted)
     from app.services.provider_parse import apply_known_provider
 
@@ -436,6 +440,15 @@ def _category_from_text(text: str) -> BookingCategory:
     return BookingCategory.other
 
 
+_SEATED = (
+    BookingCategory.flight,
+    BookingCategory.train,
+    BookingCategory.bus,
+    BookingCategory.ferry,
+    BookingCategory.cruise,
+)
+
+
 def _structured_details(text: str, extracted: ExtractedBooking) -> dict:
     category = extracted.category
     details: dict = {}
@@ -459,7 +472,8 @@ def _structured_details(text: str, extracted: ExtractedBooking) -> dict:
         details["ship"] = _labeled(text, ("ship", "vessel"))
         details["embarkation"] = _labeled(text, ("embarkation", "departs from", "from"))
         details["disembarkation"] = _labeled(text, ("disembarkation", "arrives at"))
-        details["cabin"] = _labeled(text, ("cabin", "stateroom"))
+        details["cabin"] = _labeled(text, ("cabin number", "cabin no", "cabin", "stateroom"))
+        details["seat"] = _seat_text(text)
         details["passengers"] = people
     elif category == BookingCategory.insurance:
         details["policy_number"] = _labeled(text, ("policy number", "policy"))
@@ -489,7 +503,7 @@ def _flight_details(text: str, extracted: ExtractedBooking, people: str | None) 
     details["departure_terminal"] = _labeled(text, ("departure terminal", "departing terminal"))
     details["arrival_terminal"] = _labeled(text, ("arrival terminal", "arriving terminal"))
     details["cabin"] = _cabin(text)
-    details["seat"] = _labeled(text, ("seat number", "seat no", "seats", "seat"))
+    details["seat"] = _seat_text(text)
     return details
 
 
@@ -547,7 +561,7 @@ def _ground_details(text: str, extracted: ExtractedBooking, people: str | None, 
         "destination": destination,
         "departure_time": _clock_after(text, ("departure", "departs", "boarding time", "reporting time")),
         "arrival_time": _clock_after(text, ("arrival", "arrives", "dropping time", "reaching")),
-        "seat": _labeled(text, ("seat number", "seat no", "seats", "seat")),
+        "seat": _seat_text(text),
         "passengers": people,
     }
     if category == BookingCategory.bus:
@@ -630,6 +644,40 @@ def _labeled(text: str, labels: tuple[str, ...]) -> str | None:
     if not value or len(value) > 160:
         return None
     return value
+
+
+_SEAT_CODE = r"(?-i:[A-Z]{0,3})\d{1,3}(?-i:[A-Z]{0,2})"
+_SEAT = re.compile(
+    r"\b(?:seat\s*/\s*berth|coach\s*/\s*(?:seat|berth)|berths?|seats?|seat\(s\))"
+    r"(?:\s*(?:numbers?|nos?\.?|\(s\)|#))?\s*[:#\-]?\s*"
+    rf"({_SEAT_CODE}(?:\s*/\s*{_SEAT_CODE})?(?:\s*(?:,|&|\band\b)\s*{_SEAT_CODE}(?:\s*/\s*{_SEAT_CODE})?)*)"
+    r"(?![\w/])",
+    re.IGNORECASE,
+)
+
+
+def _seats(text: str) -> list[str]:
+    """Every seat or berth the email names: "Seat: 14C", "Seat No 23", "Seats: L4, L5",
+    "Berth: 32", "Coach/Berth: S4/23". A count ("No. of seats: 2") is not a seat."""
+    found: list[str] = []
+    for match in _SEAT.finditer(text):
+        before = text[max(0, match.start() - 14):match.start()].lower()
+        if re.search(r"(?:\bof|total|\bno\.?|number|selected)\s*$", before):
+            continue
+        for part in re.split(r"\s*(?:,|&|\band\b)\s*", match.group(1), flags=re.IGNORECASE):
+            seat = re.sub(r"\s+", "", part).upper()
+            if seat and len(seat) <= 12 and seat not in found:
+                found.append(seat)
+    return found[:50]
+
+
+def _seat_text(text: str) -> str | None:
+    seats = _seats(text)
+    if seats:
+        return ", ".join(seats)
+    # No seat code: keep a worded value ("Free seating"), never a bare count.
+    value = _labeled(text, ("seat number", "seat no", "seats", "seat", "berth"))
+    return None if value is None or value.isdigit() else value
 
 
 def _people(text: str) -> str | None:

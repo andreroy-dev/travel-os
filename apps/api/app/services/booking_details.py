@@ -91,6 +91,7 @@ CATEGORY_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
         ("embarkation", "Embarks"),
         ("disembarkation", "Disembarks"),
         ("cabin", "Cabin"),
+        ("seat", "Seat"),
         ("passengers", "Passengers"),
     ),
     "insurance": (

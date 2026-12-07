@@ -84,8 +84,15 @@ export default function NewBookingScreen() {
         if (booking.price_currency) setCurrency(booking.price_currency);
         setStatus(booking.status as (typeof statuses)[number]);
         // Seats already on the booking; else the seat read from the email.
-        if (booking.seats?.length) setSeats(Object.fromEntries(booking.seats.map((x) => [x.user_id ?? '', x.seat])));
-        else if (typeof booking.details?.seat === 'string') setSeats({ '': booking.details.seat });
+        // Seats with nobody named (read from an email) share the '' key: "L4, U4".
+        if (booking.seats?.length) {
+          const next: Record<string, string> = {};
+          for (const x of booking.seats) {
+            const key = x.user_id ?? '';
+            next[key] = next[key] ? `${next[key]}, ${x.seat}` : x.seat;
+          }
+          setSeats(next);
+        } else if (typeof booking.details?.seat === 'string') setSeats({ '': booking.details.seat });
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load this booking.'));
   }, [token, params.id]);
@@ -101,11 +108,25 @@ export default function NewBookingScreen() {
   // Who it is for: what was picked, else the booking's own list, else just you; only people on this trip.
   const picked = (travellers ?? original?.traveller_ids ?? (me ? [me] : [])).filter((id) => tripMembers.some((m) => m.user_id === id));
   const chosen = group ? (picked.length ? picked : me ? [me] : []) : [];
-  const askSeats = travel && category !== 'car_rental' && category !== 'transfer' && category !== 'cruise';
-  // One seat field per person on a group booking; a single field otherwise.
+  const askSeats = travel && category !== 'car_rental' && category !== 'transfer';
+  // One seat field per person on a group booking; a single field otherwise ("L4, U4" for several).
   const seatSlots: { key: string; label: string }[] = group
     ? tripMembers.filter((m) => chosen.includes(m.user_id)).map((m) => ({ key: m.user_id, label: `${memberName(m)}: seat` }))
     : [{ key: '', label: 'Seat' }];
+  // Seats nobody is named in (from an email) go, in order, to the people without one yet.
+  const loose = splitSeats(seats[''] ?? '');
+  const seatFor: Record<string, string> = {};
+  if (group) {
+    // Fixed by who already had a seat, so typing in one field never shifts the others.
+    const assigned = new Set((original?.seats ?? []).map((x) => x.user_id).filter(Boolean));
+    let next = 0;
+    for (const slot of seatSlots) {
+      const fallback = assigned.has(slot.key) ? '' : loose[next++] ?? '';
+      seatFor[slot.key] = seats[slot.key] ?? fallback;
+    }
+  } else {
+    seatFor[''] = Object.entries(seats).map(([, v]) => v).filter((v) => v.trim()).join(', ');
+  }
 
   function toggle(id: string) {
     const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
@@ -116,10 +137,7 @@ export default function NewBookingScreen() {
     if (!askSeats) return undefined;
     const out: Seat[] = [];
     for (const slot of seatSlots) {
-      // A one-field seat keeps whichever value was typed or prefilled for anyone.
-      const value = (seats[slot.key] ?? (group ? '' : seats[''] ?? Object.values(seats)[0] ?? '')).trim();
-      if (!value) continue;
-      out.push({ user_id: group ? slot.key : me ?? null, name: null, seat: value });
+      for (const seat of splitSeats(seatFor[slot.key] ?? '')) out.push({ user_id: group ? slot.key : me ?? null, name: null, seat });
     }
     if (!out.length && !original?.seats?.length) return undefined;
     return out;
@@ -247,7 +265,7 @@ export default function NewBookingScreen() {
             <Field
               key={slot.key || 'seat'}
               label={slot.label}
-              value={seats[slot.key] ?? (group ? '' : Object.values(seats)[0] ?? '')}
+              value={seatFor[slot.key] ?? ''}
               onChangeText={(value) => setSeats((current) => (group ? { ...current, [slot.key]: value } : { '': value }))}
               placeholder="14C"
             />
@@ -273,4 +291,11 @@ export default function NewBookingScreen() {
       <Button label={editing ? 'Save changes' : 'Save booking'} onPress={save} busy={busy} />
     </Screen>
   );
+}
+
+function splitSeats(value: string) {
+  return value
+    .split(/\s*(?:,|&|\band\b)\s*/i)
+    .map((seat) => seat.trim())
+    .filter(Boolean);
 }

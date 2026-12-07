@@ -442,6 +442,9 @@ def _apply_extracted(
             **({"possible_duplicate_of": existing.details["possible_duplicate_of"]}
                if existing.details and "possible_duplicate_of" in existing.details else {}),
         }
+    if extracted.seats and not existing.seats:
+        # Seats from the email fill the booking's seat list; ones you set yourself stay.
+        existing.seats = [{"user_id": None, "name": None, "seat": seat} for seat in extracted.seats]
     if extracted.price_amount is not None:
         existing.price_amount = extracted.price_amount
         existing.price_currency = extracted.price_currency

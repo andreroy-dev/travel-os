@@ -11,7 +11,7 @@
 - Changing the type (for example a bus that was imported as a flight) keeps what still fits the new type, drops what doesn't (flight number, flight segments) and carries the airline across as the operator.
 - On a group trip, a priced booking that is not cancelled shows "Split this with the group", which opens the trip ledger's add sheet filled with the booking's name, amount, currency and category, linked by `booking_id`.
 - **Who is this booking for?** On a group trip, pick Everyone or some of the members. Only people on the trip can be picked. A stay, tour or activity can be for a subset; the trip then warns about members with no stay or ride (see [Itinerary and stay gaps](itinerary-and-stay-gaps.md)). With nobody picked, the booking is for the person who added it.
-- **Seats:** flights, trains, buses and ferries record booked seats: one Seat field per traveller on a group trip, else a single Seat. Seat numbers are upper-cased. Flight seats are also read from imported emails ("Seat 14C", "Seat no", "Seats").
+- **Seats:** flights, trains, buses, ferries and cruises record booked seats: one Seat field per traveller on a group trip, else a single Seat that takes several seats separated by commas ("L4, U4"). Seat numbers are upper-cased. Seats are also read from every imported email, forward, pasted text, PDF or screenshot for these five types (`extraction.py` `_seats`): "Seat: 14C", "Seat No 23", "Seats: L4, U4", "Seat(s): 7A, 7B and 7C", "Berth: 32", "Coach/Berth: S4/23". A count such as "No. of seats: 2" is not a seat. The seats fill the booking's seat list with nobody named, unless it already has seats; on a group trip the app hands them, in order, to the travellers without a seat.
 - Bookings show per trip and in a full list, cancelled ones marked as such.
 
 ## How it works
@@ -46,15 +46,16 @@
 Under `/api/v1`, in `apps/api/app/api/v1/routes/bookings.py`. Pending and filing routes are in [Pending bookings](pending-bookings.md).
 
 ## Data
-`bookings` (see fields above plus latitude, longitude, notes, details JSON). Bus details: operator, origin, destination, boarding_point, dropping_point, departure_time, arrival_time, seat, ticket_number, bus_type, passengers. Ferry details: operator, vessel, origin, destination, departure_time, arrival_time, seat, passengers. Flight details include `seat`. Columns `traveller_ids` and `seats` (JSON lists, migration `d4a8c2e6f1b3_booking_travellers_and_seats`). Migration `b7d1e4a9c302_booking_identity_fields`. Details rules: `apps/api/app/services/booking_details.py`.
+`bookings` (see fields above plus latitude, longitude, notes, details JSON). Bus details: operator, origin, destination, boarding_point, dropping_point, departure_time, arrival_time, seat, ticket_number, bus_type, passengers. Ferry details: operator, vessel, origin, destination, departure_time, arrival_time, seat, passengers. Flight and cruise details include `seat`. Columns `traveller_ids` and `seats` (JSON lists, migration `d4a8c2e6f1b3_booking_travellers_and_seats`). Migration `b7d1e4a9c302_booking_identity_fields`. Details rules: `apps/api/app/services/booking_details.py`.
 
 ## Settings
 n/a
 
 ## Tests
-`test_travel_types.py` (bus not read as a flight, overnight dates, train and ferry detection, invoice guard, type change), `test_booking_identity.py`, `test_e2e_sanity.py`, `test_audit_log.py`, `test_booking_people.py` (only members as travellers, seats tied to travellers, upper-casing) in `apps/api/tests`.
+`test_travel_types.py` (bus not read as a flight, overnight dates, train and ferry detection, invoice guard, type change, bus, train, ferry and cruise seats read from email, a seat count is not a seat), `test_booking_identity.py`, `test_e2e_sanity.py`, `test_audit_log.py`, `test_booking_people.py` (only members as travellers, seats tied to travellers, upper-casing) in `apps/api/tests`.
 
 ## History
+- HASHXXX 2026-12-07 Bus, train, ferry and cruise seats (and berths) read from imported emails and filled into the seat list; seat field for cruises.
 - 88e07aa 2026-12-07 Who a booking is for, and booked seats per traveller; flight seats read from email.
 - 84bbf30 2026-12-07 Travel group with flight, bus, train, ferry, cruise, transfer and car rental; type picker; details reshaped on a type change; better bus, train and ferry detection from email.
 - d27a666 2026-12-06 UI/UX plan build: "Split this with the group" on priced bookings in group trips.
@@ -69,4 +70,4 @@ n/a
 ## Related
 [Gmail inbox sync](gmail-inbox-sync.md), [Email forwarding](email-forwarding.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Activity feed](activity-feed.md), [Time zones](time-zones.md), [Wallet and documents](wallet-and-documents.md)
 
-*Last reviewed: 2026-12-07 against commit 88e07aa.*
+*Last reviewed: 2026-12-07 against commit HASHXXX.*

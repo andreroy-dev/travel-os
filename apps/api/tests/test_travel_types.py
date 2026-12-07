@@ -121,3 +121,49 @@ def test_forwarded_ticket_with_bold_asterisks():
     assert (b.details or {}).get("operator") == "Shri Abinesh Roadways"
     assert b.starts_at.replace(tzinfo=None) == datetime(2026, 12, 9, 21, 30)
     assert b.ends_at.replace(tzinfo=None) == datetime(2026, 12, 10, 8, 0)
+
+
+def test_bus_seats_are_read_and_fill_the_seat_list():
+    b = extract_booking(BUS_SUBJECT, BUS_BODY, EmailClassification.confirmation)
+    assert b.details["seat"] == "L4, U4"
+    assert b.seats == ["L4", "U4"]
+    session, uid = _session()
+    ingest_message(session, uid, InboundMessage("g-seat", BUS_SUBJECT, BUS_BODY, BookingSourceKind.gmail))
+    session.commit()
+    booking = session.scalars(select(Booking)).one()
+    assert [s["seat"] for s in booking.seats] == ["L4", "U4"]
+
+
+def test_train_berth_and_coach_seats_are_read():
+    body = "IRCTC train e-ticket\nPNR 4512\nTrain No: 12658\nDate of Journey: 03 Feb 2027\nCoach/Berth: S4/23, S4/24\n"
+    b = extract_booking("IRCTC train e-ticket", body, EmailClassification.confirmation)
+    assert b.category == BookingCategory.train
+    assert b.seats == ["S4/23", "S4/24"]
+    euro = "Your train booking\nDeparture: 12 April 2027 08:01\nCoach: 7\nSeat: 64\nSeat: 65\n"
+    t = extract_booking("Eurostar train ticket", euro, EmailClassification.confirmation)
+    assert t.seats == ["64", "65"]
+    assert t.details["carriage"] == "7"
+
+
+def test_ferry_and_cruise_seats_are_read():
+    ferry = extract_booking(
+        "Your ferry booking",
+        "Ferry crossing Dover to Calais\nDeparture date: 3 March 2027\nSeats: 112A and 112B\n",
+        EmailClassification.confirmation,
+    )
+    assert ferry.category == BookingCategory.ferry
+    assert ferry.seats == ["112A", "112B"]
+    cruise = extract_booking(
+        "Your cruise booking confirmation",
+        "Cruise departs 10 May 2027\nShip: Aurora\nCabin: 8124\nSeat No: 14\n",
+        EmailClassification.confirmation,
+    )
+    assert cruise.category == BookingCategory.cruise
+    assert cruise.details["seat"] == "14"
+    assert cruise.seats == ["14"]
+
+
+def test_a_seat_count_is_not_a_seat():
+    b = extract_booking("Your bus booking", "Bus ticket\nJourney Date: 14 Jan 2027\nNo. of Seats: 2\n", EmailClassification.confirmation)
+    assert b.seats == []
+    assert "seat" not in b.details
