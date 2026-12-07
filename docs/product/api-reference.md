@@ -399,7 +399,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit 6145cc8, plus uncommitted currency changes.*
+*Last reviewed: 2026-12-07 against commit b17e68c.*
 
 ## Booking return loop
 
