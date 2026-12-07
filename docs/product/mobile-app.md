@@ -171,7 +171,7 @@ The file names above follow the route names; the `File` column gives the expecte
 | `MoneyRow.tsx` | Money line with confirm-to-delete; the delete control is a 44×44 trash button with an accessibility label. |
 | `discover/parts.tsx`, `discover/sheets.tsx`, `discover/useSuggest.tsx` | Discover pieces: photo strip, stars and tags; dates, party, filter and suggest sheets; the suggest-to-a-trip flow. |
 | `discover/SlowSearch.tsx` | `useSlow` (true once a load passes one second) and the animated loading screen used by Discover and the hotel's rooms; respects reduced motion. |
-| `discover/StyledMap.tsx` | Map with price pins for Discover; `onArea` reports where the map settled and whether the user moved it. Google's map with the app's light and dark styles when the build has a Google Maps iOS key (`extra.googleMaps`), otherwise Apple Maps. `StyledMap.web.tsx` is a stub. |
+| `discover/StyledMap.tsx` | Map with price pins for Discover; `onArea` reports where the map settled and whether the user moved it. Uses Google's map only in builds made with a Google Maps key and never in Expo Go (which has no Google Maps on iOS); otherwise Apple Maps. Google's map with the app's light and dark styles when the build has a Google Maps iOS key (`extra.googleMaps`), otherwise Apple Maps. `StyledMap.web.tsx` is a stub. |
 | `TripMap.tsx` | `react-native-maps` map. Exports `MapPoint`, `TripMapHandle`, `pinColor`. |
 | `TripMap.web.tsx` | Web placeholder: "The map opens in the iPhone and Android app." |
 | `theme.tsx` | `ThemeProvider`, `useScheme()` and `createStyles()` for light and dark mode (section 6). |
@@ -328,4 +328,4 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 **PRD v4 cleanup (2026-12-05, 4d3d46f):** button-style delete and undo, decluttered space hub, day-grouped activity feed, live prices and Refresh price on decisions, Discover freshness and provider errors, AI entry points hidden when AI is off, push deep links to Decisions, no placeholder paywall prices, a single expenses empty state.
 
-*Last reviewed: 2026-12-07 against commit 742f704.*
+*Last reviewed: 2026-12-07 against commit PENDING.*

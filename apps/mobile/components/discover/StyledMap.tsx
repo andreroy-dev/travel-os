@@ -1,4 +1,4 @@
-import Constants from 'expo-constants';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, type MapStyleElement } from 'react-native-maps';
@@ -10,8 +10,12 @@ export type Pin = { id: string; label: string; latitude: number; longitude: numb
 export type StyledMapHandle = { focus: (pin: Pin) => void };
 export type MapArea = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
 
-/** True when the build was made with a Google Maps key (see app.config.ts). Otherwise Apple Maps. */
-export const googleMapsEnabled = !!Constants.expoConfig?.extra?.googleMaps;
+/**
+ * True when the build was made with a Google Maps key (see app.config.ts). Otherwise Apple Maps.
+ * Expo Go has no Google Maps on iOS, so it always uses Apple Maps (a Google map there is blank).
+ */
+export const googleMapsEnabled =
+  !!Constants.expoConfig?.extra?.googleMaps && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 // The app's palette on Google's map: soft sage land, muted roads, teal water, fewer labels.
 const LIGHT: MapStyleElement[] = [
