@@ -12,6 +12,6 @@ What the app does and how it is built, kept in step with the code.
 Every change updates the affected feature and reference pages, adds a row at the top of the edit log, moves its "Logged through commit" line and refreshes `Last reviewed`. The rule is in the repo's `CLAUDE.md`; run `/travel-os-docs` to catch up on commits not yet logged.
 
 ## Confluence
-Partly published: personal site andreadityaroy.atlassian.net (cloudId f0752765-cfdc-49ce-b8f6-eac5bd0ae2cc), space MFS ("My first space"), parent page "Travel OS" (id 655361) with child pages "Travel OS: Features" (720897, index only) and "Travel OS: Edit Log" (720919). Reference pages and per-feature pages are not mirrored yet; the repo is the source of truth. Use the Atlassian (Personal) connector. Do not use the Simplelyft space.
+Fully mirrored on 2026-12-07 at commit bfbcf2b: personal site andreadityaroy.atlassian.net (cloudId f0752765-cfdc-49ce-b8f6-eac5bd0ae2cc), space MFS ("My first space"), parent page "Travel OS" (id 655361). Every reference and planning page is a child of it as "Travel OS: <page title>"; "Travel OS: Features" (720897) holds the index and one child page per feature; "Travel OS: Edit Log" (720919) mirrors EDIT_LOG.md. The repo is the source of truth: mirror changed pages after each change. Use the Atlassian (Personal) connector. Do not use the Simplelyft space.
 
 Never write secrets, key values, tokens or personal data here. Name settings only.
