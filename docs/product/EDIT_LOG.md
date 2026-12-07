@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** PENDING (2026-12-07)
+**Logged through commit:** ab072e7 (2026-12-07)
 
 **Pending (uncommitted):** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| PENDING | Stays map: the list's "View on map" opens with no stay picked; a stay's own "View on map" zooms to it. The stay card has a close button (a tap on the map also closes it) that goes back to the earlier view. **Search this area** now shows after any drag or zoom (Apple Maps could report a drag as not a gesture) and leaves nothing picked. | features/discover-and-providers, mobile-app |
+| ab072e7 | Stays map: the list's "View on map" opens with no stay picked; a stay's own "View on map" zooms to it. The stay card has a close button (a tap on the map also closes it) that goes back to the earlier view. **Search this area** now shows after any drag or zoom (Apple Maps could report a drag as not a gesture) and leaves nothing picked. | features/discover-and-providers, mobile-app |
 | 5019f51 | Fix: maps were blank in Expo Go. The app asked for Google's map whenever the config had a Google Maps key, but Expo Go has no Google Maps on iOS; it now uses Apple Maps there. | mobile-app |
 | 3cb8f81 | Fix: Goa stays showed one hotel. LiteAPI lists only one hotel under the city name "Goa", so a city-name search with fewer than 20 hotels now adds the hotels around the place (no duplicates). | features/discover-and-providers |
 | 742f704 | Home and Discover share the selected trip (`lib/currentTrip.ts`). Searches over a second show an animated loading screen (`SlowSearch`), also for hotel rooms. The Discover bell shows only the selected trip's nights to book. Saved stays have their own **Saved for {place}** strip above the results, scoped to trip and city (`saved_listings.city`, migration `c9e2f4a7d813`). More live results (LiteAPI 60, Aviasales 30, Viator 30). **Search this area** on the stays map (`latitude`, `longitude`, `radius` on `/inventory/search`). Fix: "Goa" no longer resolves to Genoa for flights; places are looked up in the trip's country and every flight link carries airport codes; return searches fall back to one-way fares. Fix: stays no longer call LiteAPI's paid place lookup (it also picked a US "Goa"); they search by city and country, then the city's area from bundled airport data. | features/discover-and-providers, features/home-dashboard, api-reference, data-model, mobile-app |
