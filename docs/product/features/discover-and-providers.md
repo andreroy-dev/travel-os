@@ -101,7 +101,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 
 - (uncommitted) 2026-12-04 Provider framework, flight and activity link cards, Discover restyle.
 - d82d8c0 2026-12-06 Launch provider set: Expedia, Hotels.com, KAYAK, Expedia and Trip.com flights, Klook and Tripadvisor links; guests, rooms and dates on more links; Hostelworld via web search.
-- uncommitted 2026-12-07 Hotel detail: rooms with photos and rates, prices on other sites, Book on links, guest highlights and reviews; LiteAPI name removed from the app.
+- 6145cc8 2026-12-07 Hotel detail: rooms with photos and rates, prices on other sites, Book on links, guest highlights and reviews; LiteAPI name removed from the app.
 - ecdfa87 2026-12-07 Discover rebuild: dates sheet, tabs, sort and filter, photo cards, more providers, listing detail with room types, map with travel times, compare; capped Google place photos; `rooms` on search.
 - 18ad100 2026-12-07 Trip and city switcher moved under the Discover title as text with a down arrow; the boxed dropdowns under the search box are gone.
 - 34e06d9 2026-12-07 Trip dropdown and, for multi-city trips, a City dropdown; results grouped by city.
@@ -112,7 +112,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 ## Related
 [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Travel spaces](travel-spaces.md), [Home dashboard](home-dashboard.md)
 
-*Last reviewed: 2026-12-07 against the uncommitted stay detail change (after commit cbabf29).*
+*Last reviewed: 2026-12-07 against commit 6145cc8.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.
