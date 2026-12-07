@@ -3,6 +3,7 @@
 
 ## What it does (for users)
 - Opening the app shows a Home screen tuned to where you are in your travels. Before a trip it counts down the days and shows open nights, confirmed bookings and packing progress. On a short holiday it shows tonight's stay, spend this month and places to visit. On a long stay it shows the month's spend, the tightest visa count and a shortcut to local life. Back from a trip, it points to memories and spend.
+- **Switch trip (2026-12-07).** With more than one trip still ahead, under way or ended in the last two weeks, a **Showing** dropdown under the heading picks which trip Home is about (each with its status and start date). Picking one reloads the whole screen for that trip; it starts on the current trip. With one trip the status pill shows instead.
 - With no active trip, Home lists your next trips (up to three) and how many trips you have completed, or invites you to create a Travel Space.
 - The heading says the day and the place, for example "Day 7 in Florence". The place is read from where your itinerary says you are today, not only from the trip's destination.
 - Below the situation cards, Home always shows four shortcuts (Map, Expenses, Docs, Memories), today's plan (or what is coming next), one tile per kind of booking, and reminder cards.
@@ -14,6 +15,7 @@
 - upcoming status with a start date in the future (or no start date): `upcoming`. Trips are no longer given this status (a future trip stays planning), so this mode only appears for an old row before its first roll.
 - paused: `paused`.
 - otherwise, if the trip is a long stay: `long_stay`, headline "Living in <place>"; else `short_holiday`, headline "Today in <place>".
+- A chosen trip (`?travel_space_id=`) wins over the current one when it is yours and not archived: completed gives `post_trip`, anything else the mode above for that trip. A trip id that is not yours is ignored.
 - With no current trip: if the most recently completed trip ended within 14 days (`POST_TRIP_DAYS`), mode is `post_trip` ("Back from <place>"); else `at_home`.
 
 A trip counts as a long stay when its kind is `long_stay`, `relocation` or `open_ended`, when it has no end date, or when it lasts more than 21 days (`SHORT_STAY_DAYS`).
@@ -37,7 +39,7 @@ Known gaps:
 - The Home screen computes "Day N" and today's plan using the phone's local date, while the API uses the header zone; they can differ briefly around midnight in unusual setups.
 
 ## Screens and components
-- `apps/mobile/app/(tabs)/index.tsx`: the Home tab. Greeting, heading, status pill, bell to notifications, review and pending-booking cards, the situation block, shortcuts, today's plan, ticket tiles, and the reminder strip (calls `/reminders` and schedules local notifications). It also starts a background gallery photo sync for the current trip.
+- `apps/mobile/app/(tabs)/index.tsx`: the Home tab. Greeting, heading, status pill or the Showing trip dropdown (`components/Dropdown.tsx`; trips from `GET /travel-spaces`; each choice cached as `home:<token>:<trip id>`), bell to notifications, review and pending-booking cards, the situation block, shortcuts, today's plan, ticket tiles, and the reminder strip (calls `/reminders` and schedules local notifications). It also starts a background gallery photo sync for the current trip.
 - `apps/mobile/components/HomeSituation.tsx`: the per-mode cards listed above.
 - `apps/mobile/components/PendingBookings.tsx` and `BookingReviews.tsx`: cards shown above the situation block (see [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md)).
 - `apps/mobile/lib/currentBooking.ts`: picks the booking each ticket tile shows.
@@ -45,7 +47,7 @@ Known gaps:
 ## API
 | Method | Path | Purpose | Who may call |
 |---|---|---|---|
-| GET | `/api/v1/dashboard` | Mode, headline, current trip, focus list, today's itinerary items, situation facts | Signed-in user (own trips only) |
+| GET | `/api/v1/dashboard?travel_space_id=` | Mode, headline, current trip (or the chosen one), focus list, today's itinerary items, situation facts | Signed-in user (own trips only) |
 | GET | `/api/v1/reminders` | Reminder cards for the strip (flight/check-in tomorrow, open nights within 7 days, visa, documents, slot reminders); also files unread notifications | Signed-in user |
 
 ## Data
@@ -55,9 +57,10 @@ Reads, never writes (except status rolling): `TravelSpace`, `Destination`, `Itin
 None specific. The time zone logic uses the user's saved preference (see [Time zones](time-zones.md)).
 
 ## Tests
-- `apps/api/tests/test_dashboard_situation.py`: long-stay facts (day number, tonight, night coverage, packing, bookings); at-home lists upcoming trips; gap search links carry dates; trip summary counts booking prices and drops cancelled; today follows `X-Timezone` and ignores bad zone names; Home names the place from hotels, then from the latest flight.
+- `apps/api/tests/test_dashboard_situation.py`: long-stay facts (day number, tonight, night coverage, packing, bookings); at-home lists upcoming trips; gap search links carry dates; trip summary counts booking prices and drops cancelled; today follows `X-Timezone` and ignores bad zone names; Home names the place from hotels, then from the latest flight; Home switches to a chosen trip and ignores someone else's (`test_home_switches_to_a_chosen_trip`).
 
 ## History
+- (this change) 2026-12-07 Showing dropdown to switch Home between trips; `/dashboard?travel_space_id=`.
 - d27a666 2026-12-06 UI/UX plan build: assistant banner hidden when AI is off; colours moved to theme tokens.
 - `0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.`
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
@@ -78,4 +81,4 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 
 **Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Since 2026-12-06 that banner shows only when AI features are on (`useAiEnabled()`). Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit b33cc9a.*
+*Last reviewed: 2026-12-07 against commit 93e4a85.*

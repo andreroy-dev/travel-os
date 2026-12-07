@@ -4,6 +4,7 @@
 ## What it does (for users)
 - The **Discover** tab is a personal shelf of saved links (stays, activities, food, coworking, gyms). Nights in your trips with no stay booked are no longer listed on the page: a small bed button at the top right shows how many nights are open, and tapping it opens **Nights to book** (each trip, its nights and dates, and "Open trip"). The button is hidden when every night has a stay.
 - **Search without typing (2026-12-07).** With nothing typed, Discover searches your next trip's destination ("For your trip to Lisbon"), using its first open nights or else the trip's dates. **All** now searches stays, things to do and, once your nearest airport is set, flights, and each result is labelled Stay, Flight, Thing to do or Place. **Food**, **Coworking** and **Gyms** search Google Maps for restaurants, coworking spaces or gyms in the place.
+- **Trip and city dropdowns (2026-12-07).** Under the search box a **Trip** dropdown picks which trip Discover searches: your upcoming trips (with start dates), or **Anywhere** to search only what you type. It starts on your next trip. When the chosen trip has more than one city (from its planned and booked cities), a second **City** dropdown opens below it: **All cities** (up to four) or one city, each with its own nights. Results are grouped under each city with its dates. Every city gets stays and things to do; flights and trains are searched for the first city only. Typing a place replaces the cities but keeps the trip's dates. "Send to which trip?" lists the chosen trip first.
 - Save a link with a name and a web address. Filter by type and search by name. "Open on provider" takes you to the provider's own site.
 - From a trip's open nights, "Find a place to book" builds search links for those exact dates at Booking.com, Airbnb and Google Hotels. Travel OS does not make the booking, shows no prices or availability, and says so. Once you book, forward or import the confirmation and it fills the gap.
 - **Live prices (2026-12-05).** Once their keys are set, Discover shows live results from four providers: LiteAPI hotel rates for stays, Aviasales fares for flights (cached fares, labelled "Recent price, check live"), Viator tours for activities and Google Places for places. Each result names its provider and says when the price was seen. Results only come from providers that serve the destination's country, and prices are asked for in your home currency. If a provider fails or times out, the screen says which one and shows the rest.
@@ -35,7 +36,9 @@ Known gaps:
 - Currency symbol parsing in provider emails handles euro, pound, dollar and rupee only.
 
 ## Screens and components
-- `apps/mobile/app/(tabs)/discover.tsx`: Discover tab (search with live results and provider cards, filter pills, the open-nights button and "Nights to book" sheet, saved links, "Save a link" sheet).
+- `apps/mobile/app/(tabs)/discover.tsx`: Discover tab (search, Trip and City dropdowns, live results and provider cards grouped by city, filter pills, the open-nights button and "Nights to book" sheet, saved links, "Save a link" sheet).
+- `apps/mobile/components/Dropdown.tsx`: the shared select used for Trip and City (a row with the current choice that opens a menu anchored under it).
+- `apps/mobile/lib/tripTargets.ts`: turns a trip's cities (`GET /travel-spaces/{id}/days` stops) into search targets with each city's bookable nights; falls back to the destination and its first open nights.
 - `apps/mobile/components/StaySearchSheet.tsx`: "Find a place to book" sheet opened from a trip's gap (`app/spaces/[id].tsx`).
 
 ## API
@@ -76,6 +79,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 
 - (uncommitted) 2026-12-04 Provider framework, flight and activity link cards, Discover restyle.
 - d82d8c0 2026-12-06 Launch provider set: Expedia, Hotels.com, KAYAK, Expedia and Trip.com flights, Klook and Tripadvisor links; guests, rooms and dates on more links; Hostelworld via web search.
+- (this change) 2026-12-07 Trip dropdown and, for multi-city trips, a City dropdown; results grouped by city.
 - f41653c 2026-12-07 Discover searches your next trip without typing, All mixes stays, things to do and flights, open nights move into a top-right alert; LiteAPI searches by place id, Google Places answers activities, Aviasales asks by month.
 - e243417 2026-12-07 Provider failures report the HTTP status to the app and log the status and a short reply to the server log.
 - 4d3d46f 2026-12-05 LiteAPI, Aviasales and Google Places live adapters, Travelpayouts affiliate links, home-currency prices, provider errors and the search query in the response.
@@ -83,7 +87,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 ## Related
 [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Bookings](bookings.md), [Pending bookings](pending-bookings.md), [Travel spaces](travel-spaces.md), [Home dashboard](home-dashboard.md)
 
-*Last reviewed: 2026-12-07 against commit f41653c.*
+*Last reviewed: 2026-12-07 against commit 93e4a85.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

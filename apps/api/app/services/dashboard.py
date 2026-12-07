@@ -22,21 +22,16 @@ class DashboardMode:
     focus: list[FocusItem]
 
 
-def determine_dashboard(spaces: list[TravelSpace], today: date) -> DashboardMode:
+def determine_dashboard(spaces: list[TravelSpace], today: date, chosen: TravelSpace | None = None) -> DashboardMode:
+    """The home screen's mode. `chosen` is a trip the person switched to; otherwise the current one."""
+    if chosen is not None and chosen.status != TravelSpaceStatus.archived:
+        if chosen.status == TravelSpaceStatus.completed:
+            return _mode("post_trip", chosen, f"Back from { _place(chosen) }")
+        return _for_space(chosen, today)
     visible = [space for space in spaces if space.status != TravelSpaceStatus.archived]
     current = _current_space(visible, today)
     if current is not None:
-        if current.status == TravelSpaceStatus.planning:
-            return _mode("planning", current, f"Planning {current.title}")
-        if current.status == TravelSpaceStatus.upcoming and (
-            current.start_date is None or current.start_date > today
-        ):
-            return _mode("upcoming", current, f"Upcoming · {current.title}")
-        if current.status == TravelSpaceStatus.paused:
-            return _mode("paused", current, f"Paused · {current.title}")
-        if _is_long_stay(current):
-            return _mode("long_stay", current, f"Living in { _place(current) }")
-        return _mode("short_holiday", current, f"Today in { _place(current) }")
+        return _for_space(current, today)
 
     completed = [
         space
@@ -52,6 +47,20 @@ def determine_dashboard(spaces: list[TravelSpace], today: date) -> DashboardMode
         headline="At home",
         focus=_focus("at_home"),
     )
+
+
+def _for_space(current: TravelSpace, today: date) -> DashboardMode:
+    if current.status == TravelSpaceStatus.planning:
+        return _mode("planning", current, f"Planning {current.title}")
+    if current.status == TravelSpaceStatus.upcoming and (
+        current.start_date is None or current.start_date > today
+    ):
+        return _mode("upcoming", current, f"Upcoming · {current.title}")
+    if current.status == TravelSpaceStatus.paused:
+        return _mode("paused", current, f"Paused · {current.title}")
+    if _is_long_stay(current):
+        return _mode("long_stay", current, f"Living in { _place(current) }")
+    return _mode("short_holiday", current, f"Today in { _place(current) }")
 
 
 def _current_space(spaces: list[TravelSpace], today: date) -> TravelSpace | None:

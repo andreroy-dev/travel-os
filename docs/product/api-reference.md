@@ -185,7 +185,7 @@ Source: `routes/dashboard.py`.
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/dashboard` | Adaptive home screen. | Signed-in user | none (uses `X-Timezone`) | `DashboardOut`: `mode, headline, travel_space, focus[], today[], situation` |
+| GET | `/api/v1/dashboard` | Adaptive home screen, for the current trip or `travel_space_id` (a trip of yours; others are ignored). | Signed-in user | `travel_space_id` (optional; uses `X-Timezone`) | `DashboardOut`: `mode, headline, travel_space, focus[], today[], situation` |
 
 ## assistant
 
@@ -389,7 +389,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-07 against commit 88e07aa.*
+*Last reviewed: 2026-12-07 against commit 93e4a85.*
 
 ## Booking return loop
 

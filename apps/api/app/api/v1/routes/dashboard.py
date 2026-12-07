@@ -1,3 +1,5 @@
+import uuid
+
 
 from fastapi import APIRouter
 from sqlalchemy import select
@@ -14,7 +16,10 @@ router = APIRouter()
 
 
 @router.get("/dashboard", response_model=DashboardOut)
-def dashboard(user: CurrentUser, session: DbSession, today: Today) -> DashboardOut:
+def dashboard(
+    user: CurrentUser, session: DbSession, today: Today, travel_space_id: uuid.UUID | None = None
+) -> DashboardOut:
+    """Home for the current trip, or for `travel_space_id` when the person switched to another one."""
     spaces = list(
         session.scalars(
             select(TravelSpace)
@@ -24,7 +29,8 @@ def dashboard(user: CurrentUser, session: DbSession, today: Today) -> DashboardO
     )
     if roll_statuses(spaces, today):
         session.commit()
-    mode = determine_dashboard(spaces, today)
+    chosen = next((s for s in spaces if s.id == travel_space_id), None) if travel_space_id else None
+    mode = determine_dashboard(spaces, today, chosen)
     space = mode.travel_space
     today_items: list[ItineraryItem] = []
     if space is not None:

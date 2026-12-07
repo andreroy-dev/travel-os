@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
+import { Dropdown } from '@/components/Dropdown';
 import { HomeSituation } from '@/components/HomeSituation';
 import { BookingReviews } from '@/components/BookingReviews';
 import { PendingBookings } from '@/components/PendingBookings';
@@ -19,7 +20,7 @@ import { categoryNames, currentBooking } from '@/lib/currentBooking';
 import { clock as clockOf, localDay, prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import { useAiEnabled } from '@/lib/aiEnabled';
-import type { Booking, Dashboard, ItineraryItem } from '@/lib/types';
+import type { Booking, Dashboard, ItineraryItem, TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
 function ReminderStrip({ token }: { token: string | null }) {
@@ -102,12 +103,27 @@ export default function HomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // null shows the current trip; an id shows the trip the person switched to.
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [trips, setTrips] = useState<TravelSpace[]>([]);
 
   const load = useCallback(async () => {
     if (!token) return;
     setRefreshing(true);
+    api<TravelSpace[]>('/travel-spaces', { token })
+      .then((all) => {
+        // Trips still ahead or under way, plus ones that ended in the last two weeks.
+        const since = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
+        setTrips(
+          all
+            .filter((t) => t.status !== 'archived' && (!t.end_date || t.end_date >= since))
+            .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999')),
+        );
+      })
+      .catch(() => {});
     try {
-      const next = await loadCached(`home:${token}`, () => api<Dashboard>('/dashboard', { token }));
+      const path = chosenId ? `/dashboard?travel_space_id=${chosenId}` : '/dashboard';
+      const next = await loadCached(`home:${token}:${chosenId ?? 'now'}`, () => api<Dashboard>(path, { token }));
       if (next.travel_space) {
         // Trip photos flow in from the gallery in the background (throttled, never prompts).
         void syncTripPhotos(token, next.travel_space, false).catch(() => undefined);
@@ -130,7 +146,7 @@ export default function HomeScreen() {
       setRefreshing(false);
       setLoaded(true);
     }
-  }, [token]);
+  }, [token, chosenId]);
 
   useFocusEffect(useCallback(() => void load(), [load]));
 
@@ -167,7 +183,19 @@ export default function HomeScreen() {
       {error ? <Muted>{error}</Muted> : null}
       <OfflineBanner />
       {!loaded ? <SkeletonList count={4} /> : null}
-      {loaded && space ? (
+      {loaded && trips.length > 1 ? (
+        <Dropdown
+          label="Showing"
+          value={space?.id ?? ''}
+          options={trips.map((trip) => ({
+            value: trip.id,
+            label: trip.title,
+            meta: [trip.status, trip.start_date ? prettyDay(trip.start_date) : null].filter(Boolean).join(' · '),
+          }))}
+          onChange={setChosenId}
+          placeholder="Pick a trip"
+        />
+      ) : loaded && space ? (
         <View style={styles.pill}>
           <Text style={styles.pillText}>
             {space.status} · {space.title}

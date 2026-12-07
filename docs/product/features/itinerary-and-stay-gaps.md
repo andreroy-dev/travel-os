@@ -3,7 +3,7 @@
 
 ## What it does (for users)
 - The itinerary lists everything on a trip in date order: bookings, stays you arranged yourself, journeys and simple plans. You can view it as a list, a calendar or on a map.
-- The hub tells you how many nights are sorted ("N of M nights sorted"). Each night with no stay shows as a gap: "I'm staying somewhere" (add your own stay), "Find a place to book" (provider search links) or "I've sorted this" (dismiss).
+- **Needs your attention (2026-12-07).** Things that need an answer no longer stack above the itinerary. A bell with a count sits beside ••• at the top of the trip; it opens **Needs your attention**: dates to fix, changes found in email, booking clashes and people gaps, plan vs booking conflicts, **Nights still open** (Find a place, I'm staying somewhere, Sorted) and **Travel between places** (Add travel, Sorted). The bell is hidden when nothing is open. In the itinerary itself an open gap or missing travel shows as a one-line chip ("2 nights with nowhere to stay", "No travel to Munich yet") that opens the same sheet. "Find a place" fills in the city you are in on those nights.
 - Each day of the itinerary, and the sheet that opens when you tap an item, shows the city you are in ("In Goa", "Goa → Mumbai" on a travel day, "Leaving Mumbai" on the last day) and the next city ahead, from the trip's booked and planned cities (see [Trip cities](trip-cities.md)).
 - When you change city between two nights, the app asks how you are getting there ("Travel to Salzburg"). Moving to another hotel in the same city, or staying at your own place, never asks. You can add the travel or dismiss the question.
 - **People gaps (group trips):** when a stay covers some members and not others ("There's a stay in Munich booked for Asha and Ben (2 nights, …), but no stay for Cy"), or a flight, train, bus or ferry arrives somewhere for some members only, a card says who has none. **Add Cy to the booking** (when one booking is involved), **Add a booking**, or **Not needed** (hides it for you). Back-to-back nights that leave out the same people are one card, even when the bookings change partway. Solo trips never show these. Tours, activities, car hire and the rest can be for anyone, so they never warn.
@@ -29,7 +29,8 @@
   - Existing itinerary rows get their `city` the next time their booking is synced.
 
 ## Screens and components
-- `apps/mobile/components/BookingChecks.tsx`: people gap and booking clash cards above the itinerary.
+- `apps/mobile/components/TripAlerts.tsx`: `AlertButton` (bell with count, in `SpaceHub`), `tripAlertCount` and `TripAlertsSheet` ("Needs your attention"), which holds FixDates, BookingReviews, BookingChecks, TripConflicts, open nights and missing travel.
+- `apps/mobile/components/BookingChecks.tsx`: people gap and booking clash cards, inside the alerts sheet.
 - `apps/mobile/app/spaces/[id].tsx`: summary line, gap cards, move cards ("Travel to {city}", "From {city}", Add travel, which opens the journey form with both cities filled in), the city on each itinerary row, the city line on each day (from `GET /travel-spaces/{id}/days`), the Cities card (`components/TripCitiesBar.tsx`) above the summary (not shown on a one-city trip), remove buttons for your own stay, journey and plan, a departure-day note and the empty state "Nothing on the itinerary yet."
 - `apps/mobile/components/SpaceCalendar.tsx`: month grid with a dot for days with something planned, tap a day, nights coloured by status, each month's cities above the grid and a short city name on arrival days.
 - `apps/mobile/components/StaySearchSheet.tsx`: city field, "Search providers", disclosure text.
@@ -62,6 +63,7 @@ n/a. The 400-night limit is a constant in code.
 - `apps/api/tests/test_timezones.py`, `test_pending_bookings.py`, `test_booking_reviews.py`: itinerary dates and cancellation effects.
 
 ## History
+- (this change) 2026-12-07 Trip alerts move into a bell and a "Needs your attention" sheet; gaps and missing travel become one-line chips.
 - 88e07aa 2026-12-07 People gaps on group trips: members with no stay or ride where the others have one.
 - 7801d97 2026-12-07 City line in the item sheet; cities on the calendar.
 - 2403f9a 2026-12-07 City line on every day; planned city changes also ask how you get there.
@@ -83,4 +85,4 @@ n/a. The 400-night limit is a constant in code.
 
 **Visual refresh (2026-12-04):** trip tabs are teal pills; day pills are teal when active; each item is a white card with a Booked (has a booking), Confirmed or Proposed (planned, dashed coral border) tag; empty days show a dashed coral open-slot card linking to the assistant; Add item and View on map buttons sit under the days. Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 88e07aa.*
+*Last reviewed: 2026-12-07 against commit 93e4a85.*

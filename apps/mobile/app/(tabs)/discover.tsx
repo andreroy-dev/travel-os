@@ -3,12 +3,14 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 
+import { Dropdown } from '@/components/Dropdown';
 import { Sheet } from '@/components/Sheet';
 import { Badge, Button, Empty, ErrorNote, Field, Muted, Screen, theme, timeAgo } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
-import type { StayCoverage, TravelSpace } from '@/lib/types';
+import { bookableDates, tripTargets, type SearchTarget } from '@/lib/tripTargets';
+import type { StayCoverage, TravelSpace, TripDays, TripStop } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
 type SavedListing = {
@@ -36,6 +38,8 @@ type Listing = {
   details?: Record<string, unknown> | null;
   /** The category this listing was searched as, so "All" can mix stays, things to do and flights. */
   category?: string;
+  /** Which city of the trip it was searched for. */
+  target?: string;
 };
 type SearchOut = {
   cards: ProviderCard[];
@@ -54,6 +58,7 @@ type Suggestion = {
   external_id?: string | null;
   details?: Record<string, unknown> | null;
   category?: string;
+  target?: string;
 };
 type GapRow = { space: string; spaceId: string; start: string; end: string; nights: number };
 
@@ -71,7 +76,7 @@ export default function DiscoverScreen() {
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [showGaps, setShowGaps] = useState(false);
-  const [cards, setCards] = useState<ProviderCard[]>([]);
+  const [cards, setCards] = useState<(ProviderCard & { target: string })[]>([]);
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
   const [suggesting, setSuggesting] = useState<Suggestion | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -82,6 +87,10 @@ export default function DiscoverScreen() {
   const [failed, setFailed] = useState<Record<string, string>>({});
   const [listingQueries, setListingQueries] = useState<Record<string, Record<string, unknown> | null>>({});
   const [searching, setSearching] = useState(false);
+  // null follows the next trip; '' searches anywhere (typed places only).
+  const [tripId, setTripId] = useState<string | null>(null);
+  const [cityKey, setCityKey] = useState('all');
+  const [stopsFor, setStopsFor] = useState<{ key: string; stops: TripStop[] }>({ key: '', stops: [] });
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -125,21 +134,41 @@ export default function DiscoverScreen() {
           : [category];
   const searchKey = searches.join(',');
   const searchable = searches.length > 0;
-  // With nothing typed, search the next trip's destination.
+  // Discover searches one trip at a time: the next one unless another is picked.
   const today = new Date().toISOString().slice(0, 10);
-  const nextTrip = spaces
+  const upcoming = spaces
     .filter((space) => space.destination_name && (!space.end_date || space.end_date >= today))
-    .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'))[0];
-  const typed = query.trim();
-  const place = typed || nextTrip?.destination_name || '';
-  const first = gaps[0];
-  const dates = first
-    ? { start: first.start, end: first.end }
-    : nextTrip?.start_date && nextTrip.end_date && nextTrip.start_date >= today
-      ? { start: nextTrip.start_date, end: nextTrip.end_date }
-      : null;
+    .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'));
+  const trip = tripId === '' ? null : ((tripId ? upcoming.find((space) => space.id === tripId) : null) ?? upcoming[0] ?? null);
+  const tripKey = trip ? `${trip.id}:${trip.start_date}:${trip.end_date}` : '';
   useEffect(() => {
-    if (!token || !place || !searchable) {
+    if (!token || !trip?.id || !trip.start_date || !trip.end_date) return;
+    let live = true;
+    api<TripDays>(`/travel-spaces/${trip.id}/days`, { token })
+      .then((plan) => live && setStopsFor({ key: tripKey, stops: plan.stops ?? [] }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // tripKey stands in for the trip, so a reload with the same dates does not refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, tripKey]);
+  // Stops fetched for another trip are ignored until this trip's arrive.
+  const stops = stopsFor.key === tripKey ? stopsFor.stops : [];
+  const tripGaps = trip ? gaps.filter((gap) => gap.spaceId === trip.id) : [];
+  const cities = trip ? tripTargets(trip, stops, tripGaps, today) : [];
+  const picked = cityKey === 'all' ? cities.slice(0, 4) : cities.filter((city) => city.key === cityKey);
+  const typed = query.trim();
+  // A typed place replaces the trip's cities but keeps the trip's dates.
+  const tripDates = picked[0]?.start ? { start: picked[0].start, end: picked[0].end } : trip ? bookableDates(trip.start_date, trip.end_date, today) : null;
+  const targets: SearchTarget[] = typed
+    ? [{ key: 'typed', place: typed, country: null, label: typed, start: tripDates?.start ?? null, end: tripDates?.end ?? null }]
+    : picked;
+  const targetsKey = JSON.stringify(targets);
+  const place = targets.map((t) => t.label).join(', ');
+  const missingDates = targets.some((t) => !t.start);
+  useEffect(() => {
+    if (!token || !targets.length || !searchable) {
       setCards([]);
       setLive([]);
       setFailed({});
@@ -148,36 +177,44 @@ export default function DiscoverScreen() {
     }
     const timer = setTimeout(async () => {
       setSearching(true);
-      const one = async (kind: string) => {
+      const one = async ({ kind, target }: { kind: string; target: SearchTarget }) => {
         const term = kind === 'place' ? placeTerm[category] : null;
-        const qs = new URLSearchParams({ q: term ? `${term} in ${place}` : place, category: kind });
+        // Stays look the city up by name and need its country when the name alone is not enough;
+        // things to do and places read better as "Munich, Germany".
+        const q = kind === 'stay' || kind === 'flight' || kind === 'ground' ? target.place : term ? `${term} in ${target.label}` : target.label;
+        const qs = new URLSearchParams({ q, category: kind });
         if (kind === 'ground') {
           if (from.trim()) qs.set('origin', from.trim());
           // Ground providers are regional, so the home country helps pick them.
           if (country) qs.set('country', country);
         } else if (kind === 'flight' && origin) qs.set('origin', origin);
-        if (dates) {
-          qs.set('start', dates.start);
-          qs.set('end', dates.end);
+        else if (target.country) qs.set('country', target.country);
+        if (target.start && target.end) {
+          qs.set('start', target.start);
+          qs.set('end', target.end);
         }
         const out = await api<SearchOut>(`/inventory/search?${qs}`, { token });
-        return { kind, out };
+        return { kind, target: target.key, out };
       };
+      // Every city gets stays and things to do; flights and trains go to the first city picked.
+      const jobs = targets.flatMap((target, index) =>
+        searches.filter((kind) => index === 0 || (kind !== 'flight' && kind !== 'ground')).map((kind) => ({ kind, target })),
+      );
       try {
-        const results = await Promise.allSettled(searches.map(one));
-        const nextCards: ProviderCard[] = [];
+        const results = await Promise.allSettled(jobs.map(one));
+        const nextCards: (ProviderCard & { target: string })[] = [];
         const nextLive: Listing[] = [];
         const nextFailed: Record<string, string> = {};
         const nextQueries: Record<string, Record<string, unknown> | null> = {};
         for (const result of results) {
           if (result.status !== 'fulfilled') continue;
-          const { kind, out } = result.value;
-          nextLive.push(...out.listings.map((item) => ({ ...item, category: kind })));
+          const { kind, target, out } = result.value;
+          nextLive.push(...out.listings.map((item) => ({ ...item, category: kind, target })));
           for (const card of out.cards) {
-            if (!nextCards.some((c) => c.provider_id === card.provider_id)) nextCards.push(card);
+            if (!nextCards.some((c) => c.provider_id === card.provider_id && c.target === target)) nextCards.push({ ...card, target });
           }
           Object.assign(nextFailed, out.errors ?? {});
-          nextQueries[kind] = out.query ?? null;
+          nextQueries[`${target}:${kind}`] = out.query ?? null;
         }
         setCards(nextCards);
         setLive(nextLive);
@@ -188,9 +225,9 @@ export default function DiscoverScreen() {
       }
     }, 350);
     return () => clearTimeout(timer);
-    // searchKey stands in for `searches`; dates by value so a new object each render does not loop.
+    // searchKey and targetsKey stand in for `searches` and `targets`, so a new array each render does not loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, place, searchKey, searchable, dates?.start, dates?.end, origin, country, from, category]);
+  }, [token, targetsKey, searchKey, searchable, origin, country, from, category]);
 
   async function suggest(space: TravelSpace) {
     if (!token || !suggesting) return;
@@ -209,7 +246,7 @@ export default function DiscoverScreen() {
             ? {
                 provider_id: suggesting.provider_id,
                 external_id: suggesting.external_id,
-                listing_query: listingQueries[suggesting.category ?? searches[0]] ?? null,
+                listing_query: listingQueries[`${suggesting.target ?? ''}:${suggesting.category ?? searches[0]}`] ?? null,
                 details: suggesting.details ?? null,
               }
             : {}),
@@ -298,6 +335,35 @@ export default function DiscoverScreen() {
           style={styles.searchInput}
         />
       </View>
+      {upcoming.length ? (
+        <Dropdown
+          label="Trip"
+          value={trip?.id ?? ''}
+          options={[
+            ...upcoming.map((space) => ({ value: space.id, label: space.title, meta: space.start_date ? prettyDay(space.start_date) : null })),
+            { value: '', label: 'Anywhere', meta: 'Search any city you type' },
+          ]}
+          onChange={(id) => {
+            setTripId(id);
+            setCityKey('all');
+          }}
+        />
+      ) : null}
+      {cities.length > 1 && !typed ? (
+        <Dropdown
+          label="City"
+          value={cities.some((city) => city.key === cityKey) ? cityKey : 'all'}
+          options={[
+            { value: 'all', label: 'All cities', meta: `${cities.length} on this trip` },
+            ...cities.map((city) => ({
+              value: city.key,
+              label: city.label,
+              meta: city.start && city.end ? `${prettyDay(city.start)} → ${prettyDay(city.end)}` : null,
+            })),
+          ]}
+          onChange={setCityKey}
+        />
+      ) : null}
       <View style={styles.filters}>
         {filters.map(([value, label]) => (
           <Pressable key={value} onPress={() => setCategory(value)} style={[styles.filter, category === value && styles.filterOn]}>
@@ -312,70 +378,85 @@ export default function DiscoverScreen() {
       ) : null}
       <ErrorNote message={error} />
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-      {place && searchable ? (
+      {targets.length && searchable ? (
         <>
-          <Text style={styles.section}>{typed ? 'Where to look' : `For your trip to ${place}`}</Text>
+          <Text style={styles.section}>{typed ? 'Where to look' : `For ${trip?.title ?? place}`}</Text>
           {searching && live.length === 0 ? <Muted>Searching…</Muted> : null}
           {Object.keys(failed).map((provider) => (
             <Text key={provider} style={styles.providerError} accessibilityRole="alert">
               {providerName(provider)} didn&apos;t respond, try again.
             </Text>
           ))}
-          {live.map((item) => {
-            const updated = timeAgo(item.last_updated);
-            const caveat = item.price_label && /check live/i.test(item.price_label) ? item.price_label : null;
+          {targets.map((target) => {
+            const found = live.filter((item) => item.target === target.key);
+            const links = cards.filter((card) => card.target === target.key);
+            if (!found.length && !links.length) return null;
             return (
-              <View key={`${item.provider}-${item.external_id}`} style={styles.card}>
-                <View style={styles.cardRow}>
-                  <Badge label={[item.category ? sectionLabel(item.category) : null, item.provider].filter(Boolean).join(' · ')} tone="muted" />
-                  {updated ? <Text style={styles.fresh}>Updated {updated}</Text> : null}
+              <View key={target.key} style={{ gap: 10 }}>
+                <View style={styles.cityHead}>
+                  <SymbolView name="mappin.and.ellipse" tintColor={theme.clayDeep} size={15} />
+                  <Text style={styles.cityHeadText}>{target.label}</Text>
+                  {target.start && target.end ? <Text style={styles.fresh}>{`${prettyDay(target.start)} → ${prettyDay(target.end)}`}</Text> : null}
                 </View>
-                <Text style={styles.cardTitle}>{item.name}</Text>
-                <Muted>
-                  {[item.price_amount ? `${item.price_currency ?? ''} ${item.price_amount}${item.price_basis ? ` ${item.price_basis.replaceAll('_', ' ')}` : ''}` : null, item.rating ? `${item.rating} rating` : null]
-                    .filter(Boolean)
-                    .join(' · ') || 'Price on the provider'}
-                </Muted>
-                {caveat ? <Text style={styles.caveat}>{caveat}</Text> : null}
-                {item.booking_url ? <Button label="Open on provider" tone="quiet" onPress={() => Linking.openURL(item.booking_url!)} /> : null}
-                {item.booking_url ? (
-                  <Button
-                    label="Send to trip"
-                    tone="quiet"
-                    onPress={() =>
-                      setSuggesting({
-                        title: item.name,
-                        provider: item.provider,
-                        url: item.booking_url!,
-                        cost: item.price_amount ? Number(item.price_amount) : undefined,
-                        currency: item.price_currency,
-                        provider_id: item.provider_id ?? null,
-                        external_id: item.external_id,
-                        details: item.details ?? null,
-                        category: item.category,
-                      })
-                    }
-                  />
-                ) : null}
+                {found.map((item) => {
+                  const updated = timeAgo(item.last_updated);
+                  const caveat = item.price_label && /check live/i.test(item.price_label) ? item.price_label : null;
+                  return (
+                    <View key={`${target.key}-${item.provider}-${item.external_id}`} style={styles.card}>
+                      <View style={styles.cardRow}>
+                        <Badge label={[item.category ? sectionLabel(item.category) : null, item.provider].filter(Boolean).join(' · ')} tone="muted" />
+                        {updated ? <Text style={styles.fresh}>Updated {updated}</Text> : null}
+                      </View>
+                      <Text style={styles.cardTitle}>{item.name}</Text>
+                      <Muted>
+                        {[item.price_amount ? `${item.price_currency ?? ''} ${item.price_amount}${item.price_basis ? ` ${item.price_basis.replaceAll('_', ' ')}` : ''}` : null, item.rating ? `${item.rating} rating` : null]
+                          .filter(Boolean)
+                          .join(' · ') || 'Price on the provider'}
+                      </Muted>
+                      {caveat ? <Text style={styles.caveat}>{caveat}</Text> : null}
+                      {item.booking_url ? <Button label="Open on provider" tone="quiet" onPress={() => Linking.openURL(item.booking_url!)} /> : null}
+                      {item.booking_url ? (
+                        <Button
+                          label="Send to trip"
+                          tone="quiet"
+                          onPress={() =>
+                            setSuggesting({
+                              title: item.name,
+                              provider: item.provider,
+                              url: item.booking_url!,
+                              cost: item.price_amount ? Number(item.price_amount) : undefined,
+                              currency: item.price_currency,
+                              provider_id: item.provider_id ?? null,
+                              external_id: item.external_id,
+                              details: item.details ?? null,
+                              category: item.category,
+                              target: item.target,
+                            })
+                          }
+                        />
+                      ) : null}
+                    </View>
+                  );
+                })}
+                {links.map((card) => (
+                  <View key={`${target.key}-${card.provider_id}`} style={styles.card}>
+                    <View style={styles.cardRow}>
+                      <Text style={styles.cardTitle}>{card.provider}</Text>
+                      <Text style={styles.chip}>{card.kind}</Text>
+                    </View>
+                    <Muted>{card.disclosure}</Muted>
+                    <Button label="Search on provider" tone="quiet" onPress={() => Linking.openURL(card.url)} />
+                    <Button label="Send to trip" tone="quiet" onPress={() => setSuggesting({ title: `${card.provider}: ${target.label}`, provider: card.provider, url: card.url })} />
+                  </View>
+                ))}
               </View>
             );
           })}
-          {cards.map((card) => (
-            <View key={card.provider_id} style={styles.card}>
-              <View style={styles.cardRow}>
-                <Text style={styles.cardTitle}>{card.provider}</Text>
-                <Text style={styles.chip}>{card.kind}</Text>
-              </View>
-              <Muted>{card.disclosure}</Muted>
-              <Button label="Search on provider" tone="quiet" onPress={() => Linking.openURL(card.url)} />
-              <Button label="Send to trip" tone="quiet" onPress={() => setSuggesting({ title: `${card.provider}: ${place}`, provider: card.provider, url: card.url })} />
-            </View>
-          ))}
           {cards.length === 0 && live.length === 0 && !searching ? (
             <Empty
               icon="magnifyingglass"
               title="No results yet"
-              body={searches.includes('stay') && !dates
+              body={searches.includes('stay') && missingDates
                 ? 'Stay prices need dates. Add dates to a trip and they fill in here.'
                 : category === 'flight' && !origin
                   ? 'Flights need a departure airport. Set your nearest airport in your travel profile.'
@@ -383,6 +464,8 @@ export default function DiscoverScreen() {
             />
           ) : null}
         </>
+      ) : !typed && !trip ? (
+        <Muted>Type a city to search, or pick a trip above.</Muted>
       ) : null}
       <Text style={styles.section}>Saved by you</Text>
       {visible.length === 0 ? <Empty icon="bookmark" title="Nothing saved yet" body="Save a stay or activity link to compare later. A saved link is not a booking and has no verified price." /> : null}
@@ -419,7 +502,7 @@ export default function DiscoverScreen() {
       </Sheet>
       <Sheet visible={suggesting !== null} title="Send to which trip?" onClose={() => setSuggesting(null)}>
         {spaces.length === 0 ? <Muted>Create a trip first.</Muted> : null}
-        {spaces.map((space) => (
+        {[...spaces].sort((a, b) => Number(b.id === trip?.id) - Number(a.id === trip?.id)).map((space) => (
           <Button key={space.id} label={space.title} tone="quiet" onPress={() => void suggest(space)} />
         ))}
         <Muted>It becomes an option in that trip's decisions, so everyone can vote. Nothing is booked.</Muted>
@@ -458,6 +541,8 @@ const styles = createStyles(() => ({
   filterOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   filterText: { color: theme.ink, fontWeight: '600' },
   filterTextOn: { color: theme.onAccent },
+  cityHead: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 4 },
+  cityHeadText: { fontSize: 15, fontWeight: '700', color: theme.ink },
 }));
 
 function kindOf(category: string): 'transport' | 'activity' | 'stay' {

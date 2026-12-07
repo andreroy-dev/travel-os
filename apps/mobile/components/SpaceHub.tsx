@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 
 import { Appear, PressableScale, SharedTitle } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
+import { AlertButton } from '@/components/TripAlerts';
 import { Button, IconTile, ListRow, Muted, RowGroup, theme } from '@/components/ui';
 import type { Tint } from '@/components/tokens';
 import { useAiEnabled } from '@/lib/aiEnabled';
@@ -55,6 +56,8 @@ export function SpaceHub({
   onRestore,
   canLeave = false,
   onLeave,
+  alerts = 0,
+  onAlerts,
 }: {
   space: TravelSpace;
   summary: SpaceSummary | null;
@@ -66,6 +69,9 @@ export function SpaceHub({
   /** True for a member who is not the owner: they get "Leave trip" instead of owner-only actions. */
   canLeave?: boolean;
   onLeave?: () => void;
+  /** Things on the trip that need an answer; shows a bell with this count beside •••. */
+  alerts?: number;
+  onAlerts?: () => void;
 }) {
   useScheme();
   const router = useRouter();
@@ -168,15 +174,18 @@ export function SpaceHub({
           <PressableScale onPress={() => router.back()} style={styles.glass}>
             <Text style={styles.glassLabel}>‹</Text>
           </PressableScale>
-          <PressableScale
-            onPress={() => {
-              tap();
-              setMore(true);
-            }}
-            style={styles.glass}
-            accessibilityLabel="More options">
-            <Text style={styles.glassLabel}>•••</Text>
-          </PressableScale>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {onAlerts ? <AlertButton count={alerts} onPress={onAlerts} onHero /> : null}
+            <PressableScale
+              onPress={() => {
+                tap();
+                setMore(true);
+              }}
+              style={styles.glass}
+              accessibilityLabel="More options">
+              <Text style={styles.glassLabel}>•••</Text>
+            </PressableScale>
+          </View>
         </View>
         <View style={styles.statusPill}>
           <Text style={styles.statusText}>{space.status}</Text>

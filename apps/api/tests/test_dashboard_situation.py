@@ -205,3 +205,34 @@ def test_home_names_the_place_you_are_in_today():
         )
         s = client.get("/api/v1/dashboard", headers=h).json()["situation"]
         assert s["current_place"] == "Florence"  # tonight's hotel still wins
+
+
+def test_home_switches_to_a_chosen_trip():
+    today = datetime.now(UTC).date()
+    with TestClient(create_app()) as client:
+        h = _auth(client, "switch@travelos.test")
+
+        def trip(title, start, end):
+            return client.post(
+                "/api/v1/travel-spaces",
+                json={
+                    "title": title, "status": "upcoming",
+                    "start_date": (today + timedelta(days=start)).isoformat(),
+                    "end_date": (today + timedelta(days=end)).isoformat(),
+                },
+                headers=h,
+            ).json()
+
+        trip("Goa", 10, 14)
+        germany = trip("Germany", 60, 70)
+        assert client.get("/api/v1/dashboard", headers=h).json()["travel_space"]["title"] == "Goa"
+
+        chosen = client.get(f"/api/v1/dashboard?travel_space_id={germany['id']}", headers=h).json()
+        assert chosen["travel_space"]["title"] == "Germany"
+        assert chosen["mode"] in ("planning", "upcoming")
+        assert chosen["situation"]["days_until"] == 60
+
+        # Someone else's trip is ignored: home falls back to the current one.
+        other = _auth(client, "switch-other@travelos.test")
+        theirs = client.get(f"/api/v1/dashboard?travel_space_id={germany['id']}", headers=other).json()
+        assert theirs["travel_space"] is None

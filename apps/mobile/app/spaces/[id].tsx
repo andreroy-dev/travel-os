@@ -6,12 +6,8 @@ import { ScrollView, Text, View } from 'react-native';
 import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/motion';
 import { Button, DangerButton, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { Sheet } from '@/components/Sheet';
-import { BookingChecks } from '@/components/BookingChecks';
-import { FixDates } from '@/components/FixDates';
-import { BookingReviews } from '@/components/BookingReviews';
-import { TripSuggestions } from '@/components/TripSuggestions';
+import { TripAlertsSheet, tripAlertCount } from '@/components/TripAlerts';
 import { TripCitiesBar } from '@/components/TripCitiesBar';
-import { TripConflicts } from '@/components/TripConflicts';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
 import { SpaceHub, type SpaceSummary } from '@/components/SpaceHub';
 import { SpacePlaces } from '@/components/SpacePlaces';
@@ -99,7 +95,10 @@ export default function SpaceDetailScreen() {
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [suggestKey, setSuggestKey] = useState(0);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  // Counted here because the sheet's own sections only fetch while it is open.
+  const [reviewCount, setReviewCount] = useState(0);
+  const [dateFix, setDateFix] = useState(false);
   const [canLeave, setCanLeave] = useState(false);
   const [memberCount, setMemberCount] = useState(1);
 
@@ -174,7 +173,6 @@ export default function SpaceDetailScreen() {
       });
       const filed = results.filter((item) => item.status === 'imported' && item.booking_id).length;
       await load();
-      setSuggestKey((k) => k + 1);
       if (filed === 0) {
         setError('No bookings from the past year matched these dates.');
       } else {
@@ -188,6 +186,32 @@ export default function SpaceDetailScreen() {
       setSyncing(false);
     }
   }
+
+  const alertsVersion = space
+    ? `${space.start_date}|${space.end_date}|${bookings.map((b) => `${b.id}:${b.starts_at}:${b.ends_at}:${b.status}`).join(',')}`
+    : '';
+
+  useEffect(() => {
+    if (!token || !id || !alertsVersion) return;
+    let live = true;
+    api<{ suggestion: unknown }>(`/travel-spaces/${id}/date-suggestion`, { token })
+      .then((r) => live && setDateFix(Boolean(r.suggestion)))
+      .catch(() => live && setDateFix(false));
+    api<unknown[]>(`/reviews?travel_space_id=${id}`, { token })
+      .then((r) => live && setReviewCount(Array.isArray(r) ? r.length : 0))
+      .catch(() => live && setReviewCount(0));
+    return () => {
+      live = false;
+    };
+  }, [token, id, alertsVersion]);
+
+  const alertCount = tripAlertCount({
+    dayPlan,
+    gaps: coverage?.gaps ?? [],
+    moves: coverage?.moves ?? [],
+    reviews: reviewCount,
+    dateFix,
+  });
 
   const days = space?.start_date && space.end_date
     ? tripDays(space.start_date, space.end_date)
@@ -303,12 +327,15 @@ export default function SpaceDetailScreen() {
           onRestore={() => void restore()}
           canLeave={canLeave}
           onLeave={() => void leave()}
+          alerts={alertCount}
+          onAlerts={() => {
+            tap();
+            setAlertsOpen(true);
+          }}
         />
       ) : (
         <SkeletonList count={2} />
       )}
-      {space ? <FixDates token={token} spaceId={space.id} version={`${space.start_date}|${space.end_date}|${bookings.map((b) => `${b.id}:${b.starts_at}:${b.ends_at}:${b.status}`).join(',')}`} onFixed={() => void load()} /> : null}
-      <TripSuggestions token={token} reloadKey={suggestKey} />
       <View style={styles.segment}>
         {tabs.map((item) => (
           <PressableScale
@@ -325,7 +352,6 @@ export default function SpaceDetailScreen() {
       <ErrorNote message={error} />
       <Toast message={notice} />
       {!loaded ? <SkeletonList count={4} /> : null}
-      {loaded && id ? <BookingReviews token={token} travelSpaceId={id} onChanged={load} /> : null}
 
       {loaded && tab === 'Itinerary' ? (
         <FadePanel panelKey={`itinerary-${day ?? 'all'}`}>
@@ -358,38 +384,9 @@ export default function SpaceDetailScreen() {
               </PressableScale>
             ))}
           </ScrollView>
-          {/* Bookings against each other: two towns on one night, or group members left without a stay or ride. */}
-          {space && dayPlan && (dayPlan.clashes?.length || dayPlan.people_gaps?.length) ? (
-            <BookingChecks
-              token={token}
-              spaceId={space.id}
-              clashes={dayPlan.clashes ?? []}
-              gaps={dayPlan.people_gaps ?? []}
-              group={memberCount > 1}
-              onChanged={() => void load()}
-            />
-          ) : null}
-          {/* A booked stay in another city than the plan: ask which is right. */}
-          {space && dayPlan?.conflicts?.length ? (
-            <TripConflicts token={token} spaceId={space.id} conflicts={dayPlan.conflicts} onResolved={() => void load()} />
-          ) : null}
           {/* One city only: no Cities card, every day simply reads "In <city>". None yet, or several: show it. */}
           {space && dayPlan && new Set(dayPlan.stops.map((s) => s.name.toLowerCase())).size !== 1 ? (
             <TripCitiesBar token={token} space={space} stops={dayPlan.stops} onSaved={() => void load()} />
-          ) : null}
-          {coverage && coverage.total_nights > 0 ? (
-            <View style={[styles.summary, coverage.gaps.length > 0 && styles.summaryWarn]}>
-              <Text style={styles.itemTitle}>
-                {coverage.covered_nights} of {coverage.total_nights} nights sorted
-              </Text>
-              <Muted>
-                {coverage.gaps.length === 0
-                  ? 'You have somewhere to stay every night of this trip.'
-                  : coverage.gaps
-                      .map((gap) => `${prettyDay(gap.start)} → ${prettyDay(gap.end)} (${gap.nights} ${gap.nights === 1 ? 'night' : 'nights'})`)
-                      .join(' · ') + ' still open'}
-              </Muted>
-            </View>
           ) : null}
           {visibleDays.length === 0 ? <Muted>Nothing on the itinerary yet.</Muted> : null}
           {visibleDays.map((dayKey) => {
@@ -416,14 +413,10 @@ export default function SpaceDetailScreen() {
                   </View>
                 ) : null}
                 {move && !move.has_transport ? (
-                  <View style={styles.prompt}>
-                    <Text style={styles.itemTitle}>Travel to {move.to_city ?? move.to_title}</Text>
-                    <Muted>From {move.from_city ?? move.from_title}</Muted>
-                    <View style={styles.promptActions}>
-                      <Button label="Add travel" onPress={() => addJourney(move)} />
-                      <Button label="I've sorted this" tone="quiet" onPress={() => dismissPrompt('move', move.date)} />
-                    </View>
-                  </View>
+                  <PressableScale onPress={() => setAlertsOpen(true)} style={styles.chip} accessibilityRole="button">
+                    <Text style={styles.chipLabel}>{`No travel to ${move.to_city ?? move.to_title} yet`}</Text>
+                    <Text style={styles.chipAction}>Sort out ›</Text>
+                  </PressableScale>
                 ) : null}
                 {dayItems.map((item) => (
                   <PressableScale
@@ -464,19 +457,10 @@ export default function SpaceDetailScreen() {
                   />
                 ) : null}
                 {gap ? (
-                  <View style={styles.prompt}>
-                    <Text style={styles.itemTitle}>
-                      {gap.nights} {gap.nights === 1 ? 'night' : 'nights'} open
-                    </Text>
-                    <Muted>
-                      {prettyDay(gap.start)} to {prettyDay(gap.end)}
-                    </Muted>
-                    <View style={styles.promptActions}>
-                      <Button label="I'm staying somewhere" onPress={() => addStay(gap)} />
-                      <Button label="Find a place to book" tone="quiet" onPress={() => setSearchGap(gap)} />
-                      <Button label="I've sorted this" tone="quiet" onPress={() => dismissPrompt('gap', gap.start)} />
-                    </View>
-                  </View>
+                  <PressableScale onPress={() => setAlertsOpen(true)} style={styles.chip} accessibilityRole="button">
+                    <Text style={styles.chipLabel}>{`${gap.nights} ${gap.nights === 1 ? 'night' : 'nights'} with nowhere to stay`}</Text>
+                    <Text style={styles.chipAction}>Sort out ›</Text>
+                  </PressableScale>
                 ) : null}
                 {lastDay && !dayItems.length && !night ? <Muted>Departure day.</Muted> : null}
                 {!lastDay && !dayItems.length && !move ? (
@@ -566,8 +550,35 @@ export default function SpaceDetailScreen() {
           spaceId={id}
           token={token}
           gap={searchGap}
-          defaultCity={space?.destination_name ?? ''}
+          defaultCity={(searchGap && cityByDate.get(searchGap.start)?.city) || space?.destination_name || ''}
           onClose={() => setSearchGap(null)}
+        />
+      ) : null}
+      {space ? (
+        <TripAlertsSheet
+          visible={alertsOpen}
+          onClose={() => setAlertsOpen(false)}
+          token={token}
+          spaceId={space.id}
+          version={alertsVersion}
+          dayPlan={dayPlan}
+          gaps={coverage?.gaps ?? []}
+          moves={coverage?.moves ?? []}
+          group={memberCount > 1}
+          onChanged={() => void load()}
+          onAddStay={(gap) => {
+            setAlertsOpen(false);
+            addStay(gap);
+          }}
+          onFindStay={(gap) => {
+            setAlertsOpen(false);
+            setSearchGap(gap);
+          }}
+          onAddTravel={(move) => {
+            setAlertsOpen(false);
+            addJourney(move);
+          }}
+          onDismiss={(kind, key) => void dismissPrompt(kind, key)}
         />
       ) : null}
       <Sheet visible={openItem != null} title={openItem?.title ?? ''} onClose={() => setOpenItem(null)}>
@@ -689,8 +700,9 @@ const styles = createStyles(() => ({
   addItemLabel: { color: theme.onAccent, fontWeight: '700', fontSize: 16 },
   viewMap: { flex: 1, borderRadius: 999, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: theme.moss },
   viewMapLabel: { color: theme.moss, fontWeight: '700', fontSize: 16 },
-  prompt: { backgroundColor: theme.coralSoft, borderRadius: 16, padding: 12, gap: 8 },
-  promptActions: { gap: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: theme.coralSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
+  chipLabel: { flex: 1, color: theme.ink, fontSize: 14, fontWeight: '600' },
+  chipAction: { color: theme.clay, fontSize: 13, fontWeight: '700' },
   item: { backgroundColor: theme.card, borderRadius: 18, padding: 14, flexDirection: 'row', gap: 8, alignItems: 'center' },
   itemTitle: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   clock: { color: theme.moss, fontWeight: '700' },
@@ -705,8 +717,6 @@ const styles = createStyles(() => ({
   moveAction: { alignSelf: 'flex-start', marginTop: 4, backgroundColor: theme.mossSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   moveActionLabel: { color: theme.moss, fontWeight: '700' },
   manage: { gap: 8, marginTop: 12 },
-  summary: { backgroundColor: theme.mossSoft, borderRadius: 18, padding: 14, gap: 4 },
-  summaryWarn: { backgroundColor: theme.coralSoft },
   night: { backgroundColor: theme.mossSoft, borderRadius: 16, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
   nightIcon: { color: theme.moss, fontSize: 18, width: 22, textAlign: 'center' },
   nightTitle: { color: theme.ink, fontSize: 15, fontWeight: '600' },
