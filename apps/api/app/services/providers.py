@@ -12,7 +12,9 @@ reported in `last_errors` and never blocks the others. Ranking is plain code.
 checked again later (see app/services/price_watch.py).
 """
 
+import logging
 import math
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from collections.abc import Callable
@@ -22,6 +24,24 @@ from decimal import Decimal
 from typing import Protocol
 
 from app.core.config import get_settings
+
+log = logging.getLogger(__name__)
+_SECRETISH = re.compile(r"[A-Za-z0-9_\-]{24,}")
+
+
+def describe_failure(provider_id: str, exc: Exception) -> str:
+    """A short reason for the app, and a fuller log line for us. Never logs keys."""
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    if status is not None:
+        try:
+            body = response.text[:300]
+        except Exception:
+            body = ""
+        log.warning("provider %s failed: HTTP %s %s", provider_id, status, _SECRETISH.sub("[hidden]", body))
+        return f"HTTP {status}"
+    log.warning("provider %s failed: %s", provider_id, type(exc).__name__)
+    return type(exc).__name__
 
 CATEGORIES = {"stay", "activity", "flight", "ground", "place", "event"}
 SORTS = {"best", "price", "rating"}
@@ -213,12 +233,13 @@ class ProviderRegistry:
             for fut in pending:  # slow provider: report it, never wait on it
                 adapter, _ = futures[fut]
                 self.errors[adapter.record.id] = self.last_errors[adapter.record.id] = "Timeout"
+                log.warning("provider %s failed: no answer within %ss", adapter.record.id, self.timeout)
             for fut in done:
                 adapter, key = futures[fut]
                 try:
                     found = fut.result()
                 except Exception as exc:  # one provider failing must not break the others
-                    self.errors[adapter.record.id] = self.last_errors[adapter.record.id] = type(exc).__name__
+                    self.errors[adapter.record.id] = self.last_errors[adapter.record.id] = describe_failure(adapter.record.id, exc)
                     continue
                 self.errors.pop(adapter.record.id, None)
                 self._cache[key] = (now + adapter.record.cache_ttl, found)
