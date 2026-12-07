@@ -15,6 +15,7 @@ import httpx
 from app.core.config import get_settings
 from app.services.providers import ListingQuery, NormalizedListing, ProviderRecord, registry
 
+ENOUGH = 20  # fewer hotels than this from the city name: add the area around the place
 ATTRIBUTION = "Live rate. The final price is confirmed on the booking page."
 
 
@@ -188,12 +189,18 @@ class LiteApiLive:
         if not city or not query.start_date or not query.end_date:
             return []
         # Free lookups only: the city name in the trip's country, then the city's area from bundled data.
+        # A state or region ("Goa") matches only the few hotels listed with that exact city name,
+        # so a short list is topped up with the hotels around the place.
+        found: list[NormalizedListing] = []
         if query.country:
             found = self._rates(query, {"cityName": city, "countryCode": query.country.upper()})
-            if found:
+            if len(found) >= ENOUGH:
                 return found
         area = area_of(city, query.country)
-        return self._rates(query, area) if area else []
+        if not area:
+            return found
+        seen = {item.external_id for item in found}
+        return found + [item for item in self._rates(query, area) if item.external_id not in seen]
 
     def lookup(self, external_id: str, query: ListingQuery) -> NormalizedListing | None:
         found = self._rates(query, {"hotelIds": [external_id]})

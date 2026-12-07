@@ -50,3 +50,24 @@ def test_goa_stays_search_goa_in_india_for_free():
     paris = area_of("Paris", None)
     assert paris and 48 < paris["latitude"] < 50  # France, not Paris, Texas
     assert area_of("Atlantis", "IN") is None
+
+
+def test_a_short_city_list_is_topped_up_with_the_area(monkeypatch):
+    """LiteAPI lists one hotel under the city name "Goa"; the rest of Goa comes from the area search."""
+    monkeypatch.setattr(get_settings(), "liteapi_api_key", "k")
+    sent: list[dict] = []
+
+    def hotel(i):
+        return {"hotelId": f"h{i}", "roomTypes": [{"offerRetailRate": {"amount": 100 + i, "currency": "INR"}}]}
+
+    def post(url, json=None, headers=None, timeout=None):
+        sent.append(json)
+        ids = [1] if "cityName" in json else [1, 2, 3]
+        body = {"data": [hotel(i) for i in ids], "hotels": [{"id": f"h{i}", "name": f"Hotel {i}"} for i in ids]}
+        return httpx.Response(200, json=body, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(liteapi.httpx, "post", post)
+    q = ListingQuery(category="stay", query="Goa", country="IN", start_date=date(2027, 1, 1), end_date=date(2027, 1, 3))
+    found = liteapi.LiteApiLive().search(q)
+    assert [x.external_id for x in found] == ["h1", "h2", "h3"]  # no duplicate of the city match
+    assert sent[0]["cityName"] == "Goa" and sent[1]["radius"] == 40_000
