@@ -174,7 +174,25 @@ export default function HomeScreen() {
       <View style={styles.top}>
         <View style={{ flex: 1 }}>
           <Text style={styles.kicker}>{greeting()}</Text>
-          <Text style={styles.heading}>{heading}</Text>
+          {loaded && trips.length > 1 ? (
+            // The heading is the trip switcher: tap the name to show another trip in its place.
+            <View style={{ marginTop: 2 }}>
+              <Dropdown
+                variant="title"
+                label="Trip"
+                value={space?.id ?? ''}
+                options={trips.map((trip) => ({
+                  value: trip.id,
+                  label: trip.title,
+                  meta: [trip.status, trip.start_date ? prettyDay(trip.start_date) : null].filter(Boolean).join(' · '),
+                }))}
+                onChange={setChosenId}
+                placeholder={heading}
+              />
+            </View>
+          ) : (
+            <Text style={styles.heading}>{heading}</Text>
+          )}
         </View>
         <PressableScale onPress={() => router.push('/notifications' as never)} style={styles.bell}>
           <SymbolView name="bell" tintColor={theme.ink} size={18} />
@@ -183,25 +201,13 @@ export default function HomeScreen() {
       {error ? <Muted>{error}</Muted> : null}
       <OfflineBanner />
       {!loaded ? <SkeletonList count={4} /> : null}
-      {loaded && trips.length > 1 ? (
-        <Dropdown
-          label="Showing"
-          value={space?.id ?? ''}
-          options={trips.map((trip) => ({
-            value: trip.id,
-            label: trip.title,
-            meta: [trip.status, trip.start_date ? prettyDay(trip.start_date) : null].filter(Boolean).join(' · '),
-          }))}
-          onChange={setChosenId}
-          placeholder="Pick a trip"
-        />
-      ) : loaded && space ? (
+      {loaded && space && trips.length <= 1 ? (
         <View style={styles.pill}>
           <Text style={styles.pillText}>
             {space.status} · {space.title}
           </Text>
         </View>
-      ) : loaded ? (
+      ) : loaded && !space ? (
         <View style={styles.emptyCard}>
           <Text style={styles.section}>No trip in progress</Text>
           <Muted>Your next trips and travel history are below.</Muted>

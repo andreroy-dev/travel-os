@@ -310,7 +310,44 @@ export default function DiscoverScreen() {
   return (
     <Screen safeTop onRefresh={load}>
       <View style={styles.header}>
-        <Text style={styles.title}>Discover</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Discover</Text>
+          {upcoming.length ? (
+            // Which trip (and, for a multi-city trip, which city) the results are for.
+            <View style={styles.scope}>
+              <Dropdown
+                variant="link"
+                label="Trip"
+                value={trip?.id ?? ''}
+                options={[
+                  ...upcoming.map((space) => ({ value: space.id, label: space.title, meta: space.start_date ? prettyDay(space.start_date) : null })),
+                  { value: '', label: 'Anywhere', meta: 'Search any city you type' },
+                ]}
+                onChange={(id) => {
+                  setTripId(id);
+                  setCityKey('all');
+                }}
+              />
+              {cities.length > 1 && !typed ? (
+                <Dropdown
+                  variant="link"
+                  muted
+                  label="City"
+                  value={cities.some((city) => city.key === cityKey) ? cityKey : 'all'}
+                  options={[
+                    { value: 'all', label: 'All cities', meta: `${cities.length} on this trip` },
+                    ...cities.map((city) => ({
+                      value: city.key,
+                      label: city.label,
+                      meta: city.start && city.end ? `${prettyDay(city.start)} → ${prettyDay(city.end)}` : null,
+                    })),
+                  ]}
+                  onChange={setCityKey}
+                />
+              ) : null}
+            </View>
+          ) : null}
+        </View>
         {gaps.length > 0 ? (
           <Pressable
             onPress={() => setShowGaps(true)}
@@ -335,35 +372,6 @@ export default function DiscoverScreen() {
           style={styles.searchInput}
         />
       </View>
-      {upcoming.length ? (
-        <Dropdown
-          label="Trip"
-          value={trip?.id ?? ''}
-          options={[
-            ...upcoming.map((space) => ({ value: space.id, label: space.title, meta: space.start_date ? prettyDay(space.start_date) : null })),
-            { value: '', label: 'Anywhere', meta: 'Search any city you type' },
-          ]}
-          onChange={(id) => {
-            setTripId(id);
-            setCityKey('all');
-          }}
-        />
-      ) : null}
-      {cities.length > 1 && !typed ? (
-        <Dropdown
-          label="City"
-          value={cities.some((city) => city.key === cityKey) ? cityKey : 'all'}
-          options={[
-            { value: 'all', label: 'All cities', meta: `${cities.length} on this trip` },
-            ...cities.map((city) => ({
-              value: city.key,
-              label: city.label,
-              meta: city.start && city.end ? `${prettyDay(city.start)} → ${prettyDay(city.end)}` : null,
-            })),
-          ]}
-          onChange={setCityKey}
-        />
-      ) : null}
       <View style={styles.filters}>
         {filters.map(([value, label]) => (
           <Pressable key={value} onPress={() => setCategory(value)} style={[styles.filter, category === value && styles.filterOn]}>
@@ -519,7 +527,8 @@ export default function DiscoverScreen() {
 
 const styles = createStyles(() => ({
   title: { fontSize: 32, fontWeight: '800', color: theme.ink },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  scope: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 16, rowGap: 4, marginTop: 2 },
   alert: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' },
   alertDot: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
   alertCount: { fontSize: 11, fontWeight: '800', color: '#1B1B1B' },
