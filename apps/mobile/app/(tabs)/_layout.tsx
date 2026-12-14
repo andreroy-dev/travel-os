@@ -2,11 +2,12 @@ import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { Tabs } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { useReducedMotion } from '@/components/motion';
 import { theme } from '@/components/ui';
 import { useAiEnabled } from '@/lib/aiEnabled';
+import { select } from '@/lib/haptics';
 import { useScheme } from '@/components/theme';
 
 function icon(name: SFSymbol) {
@@ -20,7 +21,14 @@ function TabIcon({ name, focused }: { name: SFSymbol; focused: boolean }) {
   const reduced = useReducedMotion();
   const scale = useSharedValue(focused ? 1 : 0.92);
   useEffect(() => {
-    scale.value = reduced ? 1 : withSpring(focused ? 1 : 0.92, { damping: 14, stiffness: 260 });
+    if (reduced) {
+      scale.value = 1;
+      return;
+    }
+    // Selecting a tab gives its icon a small pop; leaving it settles back.
+    scale.value = focused
+      ? withSequence(withTiming(1.16, { duration: 110 }), withSpring(1, { damping: 10, stiffness: 260 }))
+      : withSpring(0.92, { damping: 14, stiffness: 260 });
   }, [focused, reduced, scale]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
@@ -36,6 +44,8 @@ export default function TabLayout() {
   const aiOn = useAiEnabled();
   return (
     <Tabs
+      // A light tick when a tab is pressed (silent when Haptics is off in Profile).
+      screenListeners={{ tabPress: () => select() }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.moss,

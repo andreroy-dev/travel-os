@@ -10,6 +10,13 @@
 
 Entries before 2026-12-02 were reconstructed from git history. Their "Docs updated" column reads *initial docs set* because the whole documentation set was first written on 2026-12-02.
 
+## 2026-12-15
+
+| Commit | What changed | Docs updated |
+|---|---|---|
+| (next commit) | Visual and feel only: a light haptic on every tab press (the haptics rule now allows the tab bar; still off with the Profile Haptics switch); Trips, Discover and Profile show a small centred title under the status bar once the large title scrolls away (`Screen compactTitle`); tapping the active tab scrolls its screen to the top. No data, API or navigation changes. | `mobile-app.md` |
+| (next commit) | Visual polish only, no behaviour change: switches use a springy `BouncySwitch` (same on/off contract), the selected tab icon pops, and `Button` takes an optional `disabledReason` shown under a disabled button (used on Add stay). Respects Reduce Motion. | `mobile-app.md` |
+
 ## 2026-12-08
 
 | Commit | What changed | Docs updated |

@@ -135,7 +135,7 @@ export default function TripsScreen() {
   const atLimit = plan?.plan === 'free' && cap != null && plan.use.active_spaces >= cap;
 
   return (
-    <Screen safeTop onRefresh={load} refreshing={refreshing}>
+    <Screen compactTitle="Travel Spaces" safeTop onRefresh={load} refreshing={refreshing}>
       <View style={styles.top}>
         <View>
           <Text style={styles.title}>Travel Spaces</Text>

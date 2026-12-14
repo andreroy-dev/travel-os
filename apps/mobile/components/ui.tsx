@@ -1,20 +1,29 @@
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
   RefreshControl,
   ScrollView,
+  Pressable,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
+import { useScrollToTop } from 'expo-router';
+import Animated, {
+  interpolate,
+  useAnimatedKeyboard,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Appear, PressableScale, ShakeNote, SkeletonList } from '@/components/motion';
+import { Appear, PressableScale, ShakeNote, SkeletonList, useReducedMotion } from '@/components/motion';
 import { elevation, radius, space, theme, tints, type, type Tint } from '@/components/tokens';
 
 import { select, tap } from '@/lib/haptics';
@@ -33,16 +42,30 @@ export function Screen({
   onRefresh,
   refreshing,
   safeTop = false,
+  compactTitle,
 }: {
   children: ReactNode;
   onRefresh?: () => void;
   refreshing?: boolean;
   safeTop?: boolean;
+  /** Small centred title that fades in under the status bar once the large title has scrolled away. */
+  compactTitle?: string;
 }) {
   useScheme();
   const insets = useSafeAreaInsets();
-  return (
-    <ScrollView
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
+  // Tapping the active tab again scrolls this screen back to the top.
+  const ref = useRef<Animated.ScrollView>(null);
+  useScrollToTop(ref as any);
+  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [40, 90], [0, 1], 'clamp') }));
+  const scroll = (
+    <Animated.ScrollView
+      ref={ref}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
       // iOS scrolls the focused field above the keyboard; the spacer below lets Android scroll there too.
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="interactive"
@@ -62,7 +85,35 @@ export function Screen({
       }>
       {children}
       {Platform.OS === 'android' ? <KeyboardSpacer /> : null}
-    </ScrollView>
+    </Animated.ScrollView>
+  );
+  if (!compactTitle) return scroll;
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.paper }}>
+      {scroll}
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: insets.top + 44,
+            paddingTop: insets.top,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: theme.paper,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: theme.line,
+          },
+          barStyle,
+        ]}>
+        <Text style={{ color: theme.ink, fontSize: 17, fontWeight: '800' }}>{compactTitle}</Text>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -149,10 +200,13 @@ export function Button({
   width,
   icon,
   accessibilityLabel,
+  disabledReason,
 }: {
   label: string;
   onPress: () => void;
   busy?: boolean;
+  /** Shown under the button while it is disabled, so a grey button says why. */
+  disabledReason?: string;
   /** Shown while busy, for example "Saving…". */
   busyLabel?: string;
   disabled?: boolean;
@@ -171,7 +225,8 @@ export function Button({
   const height = { lg: 52, md: 44, sm: 36 }[size];
   const font = size === 'sm' ? 14 : size === 'md' ? 15 : 16;
   const off = busy || disabled;
-  return (
+  const reason = disabled && !busy ? disabledReason : undefined;
+  const button = (
     <PressableScale
       onPress={() => {
         select();
@@ -199,6 +254,13 @@ export function Button({
         </Text>
       </View>
     </PressableScale>
+  );
+  if (!reason) return button;
+  return (
+    <View style={[{ gap: 6 }, fit && { alignSelf: 'flex-start' }]}>
+      {button}
+      <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>{reason}</Text>
+    </View>
   );
 }
 
@@ -705,6 +767,68 @@ export function IconTile({ icon, tint = 'teal', size = 36 }: { icon: SFSymbol; t
   );
 }
 
+/** An on/off switch with a springy thumb. Same contract as the stock Switch: `value` in, `onValueChange` out. */
+export function BouncySwitch({
+  value,
+  onValueChange,
+  accessibilityLabel,
+}: {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  accessibilityLabel: string;
+}) {
+  useScheme();
+  const reduced = useReducedMotion();
+  const progress = useSharedValue(value ? 1 : 0);
+  const stretch = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) {
+      progress.value = withTiming(value ? 1 : 0, { duration: 120 });
+      return;
+    }
+    progress.value = withSpring(value ? 1 : 0, { damping: 11, stiffness: 260, mass: 0.8 });
+  }, [value, reduced, progress]);
+  const thumb = useAnimatedStyle(() => ({
+    transform: [{ translateX: progress.value * 20 }, { scaleX: 1 + stretch.value * 0.18 }],
+  }));
+  const track = useAnimatedStyle(() => ({
+    backgroundColor: progress.value > 0.5 ? theme.moss : theme.line,
+  }));
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value }}
+      hitSlop={6}
+      onPressIn={() => {
+        if (!reduced) stretch.value = withTiming(1, { duration: 90 });
+      }}
+      onPressOut={() => {
+        stretch.value = withTiming(0, { duration: 140 });
+      }}
+      onPress={() => onValueChange(!value)}>
+      <Animated.View style={[{ width: 51, height: 31, borderRadius: 16, padding: 2, justifyContent: 'center' }, track]}>
+        <Animated.View
+          style={[
+            {
+              width: 27,
+              height: 27,
+              borderRadius: 14,
+              backgroundColor: '#FFFFFF',
+              shadowColor: '#000',
+              shadowOpacity: 0.2,
+              shadowRadius: 2,
+              shadowOffset: { width: 0, height: 1 },
+              elevation: 2,
+            },
+            thumb,
+          ]}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 /** A labelled on/off row. */
 export function SwitchRow({
   title,
@@ -727,13 +851,12 @@ export function SwitchRow({
       icon={icon}
       chevron={false}
       trailing={
-        <Switch
+        <BouncySwitch
           value={value}
           onValueChange={(next) => {
             select();
             onChange(next);
           }}
-          trackColor={{ true: theme.moss, false: theme.line }}
           accessibilityLabel={title}
         />
       }

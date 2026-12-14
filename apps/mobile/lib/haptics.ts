@@ -6,14 +6,14 @@ import { Platform } from 'react-native';
 /**
  * One place that turns meaning into a haptic (UI/UX plan 3.4).
  *
- * - select: chip, segment, picker step, keypad digit
+ * - select: chip, segment, picker step, keypad digit, tab bar press
  * - light: save or heart, pull-to-refresh threshold
  * - medium: long-press pickup, swipe passing its commit point
  * - success: a server-confirmed outcome (saved, settled, created, imported)
  * - warning: price alert, queued offline, shares that do not add up yet
  * - error: validation failure, save failed, rollback
  *
- * Never for plain navigation taps or scrolling. Meaning is never carried by a haptic alone,
+ * Not for scrolling or for taps on ordinary links and rows (the tab bar is the one navigation exception). Meaning is never carried by a haptic alone,
  * because iOS turns them off in Low Power Mode and while dictating. The user can switch them
  * off on this device (Profile, Haptics and motion).
  */

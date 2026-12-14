@@ -115,7 +115,7 @@ export default function ProfileScreen() {
   const money = currencyByCode(prefs?.home_currency ?? '');
 
   return (
-    <Screen safeTop>
+    <Screen compactTitle="Profile" safeTop>
       {/* Who you are */}
       <View style={styles.header}>
         <View style={styles.avatar}>

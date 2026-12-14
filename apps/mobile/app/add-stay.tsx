@@ -108,7 +108,7 @@ export default function AddStayScreen() {
       </Muted>
 
       <ErrorNote message={error} />
-      <Button label="Add to itinerary" onPress={save} busy={busy} disabled={!start || !end} />
+      <Button label="Add to itinerary" onPress={save} busy={busy} disabled={!start || !end} disabledReason="Pick check-in and check-out dates" />
       <Button label="Find a place to book instead" tone="quiet" onPress={() => router.push('/discover')} />
     </Screen>
   );

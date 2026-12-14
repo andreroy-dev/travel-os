@@ -403,7 +403,7 @@ export default function DiscoverScreen() {
 
   return (
     <>
-      <Screen safeTop onRefresh={load}>
+      <Screen compactTitle="Discover" safeTop onRefresh={load}>
         <View style={styles.header}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.title} numberOfLines={2} accessibilityRole="header">
