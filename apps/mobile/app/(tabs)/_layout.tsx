@@ -1,5 +1,5 @@
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import { Tabs } from 'expo-router';
+import { Tabs, router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -7,7 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 import { useReducedMotion } from '@/components/motion';
 import { theme } from '@/components/ui';
 import { useAiEnabled } from '@/lib/aiEnabled';
-import { select } from '@/lib/haptics';
+import { medium, select } from '@/lib/haptics';
 import { useScheme } from '@/components/theme';
 
 function icon(name: SFSymbol) {
@@ -83,7 +83,17 @@ export default function TabLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="trips" options={{ title: 'Travel Spaces', tabBarIcon: icon('briefcase.fill') }} />
+      <Tabs.Screen
+        name="trips"
+        options={{ title: 'Travel Spaces', tabBarIcon: icon('briefcase.fill') }}
+        // Long-press the tab: the same "Create a New Trip" screen as the + menu.
+        listeners={{
+          tabLongPress: () => {
+            medium();
+            router.push('/new-space');
+          },
+        }}
+      />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person.fill') }} />
     </Tabs>
   );

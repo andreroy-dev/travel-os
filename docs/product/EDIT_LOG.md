@@ -14,6 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| (next commit) | Phase 3 of the UI/UX plan: removing an itinerary plan or journey from its sheet is now press-and-hold (about 0.8 s, with a fill and a success haptic) instead of a confirmation dialog; a short tap shows a hint; screen readers still activate it normally. Long-pressing the Travel Spaces tab opens Create a New Trip (same screen as the + menu). Stays and archive keep their dialogs. | `mobile-app.md` |
 | (next commit) | Visual and feel only: a light haptic on every tab press (the haptics rule now allows the tab bar; still off with the Profile Haptics switch); Trips, Discover and Profile show a small centred title under the status bar once the large title scrolls away (`Screen compactTitle`); tapping the active tab scrolls its screen to the top. No data, API or navigation changes. | `mobile-app.md` |
 | (next commit) | Visual polish only, no behaviour change: switches use a springy `BouncySwitch` (same on/off contract), the selected tab icon pops, and `Button` takes an optional `disabledReason` shown under a disabled button (used on Add stay). Respects Reduce Motion. | `mobile-app.md` |
 

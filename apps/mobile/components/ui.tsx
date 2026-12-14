@@ -26,7 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Appear, PressableScale, ShakeNote, SkeletonList, useReducedMotion } from '@/components/motion';
 import { elevation, radius, space, theme, tints, type, type Tint } from '@/components/tokens';
 
-import { select, tap } from '@/lib/haptics';
+import { select, success, tap } from '@/lib/haptics';
 import { createStyles, useScheme } from '@/components/theme';
 
 export { elevation, radius, space, theme, tints, type, type Tint };
@@ -304,14 +304,31 @@ export function DangerButton({
   busy,
   compact,
   accessibilityLabel,
+  holdToConfirm,
 }: {
   label: string;
   onPress: () => void;
   busy?: boolean;
   compact?: boolean;
   accessibilityLabel?: string;
+  /**
+   * Press and hold (about 0.8 s) to run `onPress`, with a fill showing progress; a short tap only shows a hint.
+   * Use it where the hold replaces a confirmation dialog. Screen readers get a normal activate action.
+   */
+  holdToConfirm?: boolean;
 }) {
   useScheme();
+  if (holdToConfirm) {
+    return (
+      <HoldButton
+        label={label}
+        onPress={onPress}
+        busy={busy}
+        compact={compact}
+        accessibilityLabel={accessibilityLabel ?? label}
+      />
+    );
+  }
   return (
     <PressableScale
       onPress={() => {
@@ -326,6 +343,82 @@ export function DangerButton({
         <Text style={styles.dangerLabel}>{label}</Text>
       </View>
     </PressableScale>
+  );
+}
+
+const HOLD_MS = 800;
+
+function HoldButton({
+  label,
+  onPress,
+  busy,
+  compact,
+  accessibilityLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  busy?: boolean;
+  compact?: boolean;
+  accessibilityLabel: string;
+}) {
+  useScheme();
+  const reduced = useReducedMotion();
+  const fill = useSharedValue(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hint, setHint] = useState(false);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
+  function cancel() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    fill.value = withTiming(0, { duration: 160 });
+  }
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint="Double tap to confirm"
+        accessibilityState={{ disabled: !!busy }}
+        accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={() => onPress()}
+        disabled={busy}
+        onPressIn={() => {
+          setHint(false);
+          select();
+          fill.value = withTiming(1, { duration: reduced ? 0 : HOLD_MS });
+          timer.current = setTimeout(() => {
+            timer.current = null;
+            success();
+            onPress();
+            fill.value = withTiming(0, { duration: 160 });
+          }, HOLD_MS);
+        }}
+        onPressOut={() => {
+          if (timer.current) {
+            cancel();
+            setHint(true);
+          }
+        }}
+        style={[styles.dangerButton, compact && styles.compactButton, busy && styles.busy, { overflow: 'hidden' }]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: theme.danger, opacity: 0.18 }, fillStyle]}
+        />
+        <View style={styles.buttonRow}>
+          {busy ? <ActivityIndicator color={theme.danger} /> : null}
+          <Text style={styles.dangerLabel}>{label}</Text>
+        </View>
+      </Pressable>
+      {hint ? (
+        <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>Press and hold to confirm</Text>
+      ) : null}
+    </View>
   );
 }
 

@@ -280,9 +280,9 @@ export default function SpaceDetailScreen() {
     }
   }
 
-  async function removeJourney(item: ItineraryItem) {
+  async function removeJourney(item: ItineraryItem, held = false) {
     if (!token || !item.journey_id) return;
-    const ok = await confirmAction('Remove this journey?', `"${item.title}" will be taken off your itinerary.`, 'Remove');
+    const ok = held || await confirmAction('Remove this journey?', `"${item.title}" will be taken off your itinerary.`, 'Remove');
     if (!ok) return;
     try {
       await api(`/journeys/${item.journey_id}`, { method: 'DELETE', token });
@@ -292,9 +292,9 @@ export default function SpaceDetailScreen() {
     }
   }
 
-  async function removePlan(item: ItineraryItem) {
+  async function removePlan(item: ItineraryItem, held = false) {
     if (!token) return;
-    const ok = await confirmAction('Remove this plan?', `"${item.title}" will be taken off the itinerary.`, 'Remove');
+    const ok = held || await confirmAction('Remove this plan?', `"${item.title}" will be taken off the itinerary.`, 'Remove');
     if (!ok) return;
     try {
       await api(`/itinerary/plans/${item.id}`, { method: 'DELETE', token });
@@ -659,11 +659,13 @@ export default function SpaceDetailScreen() {
             <DangerButton
               label={openItem.journey_id ? 'Remove journey' : 'Remove plan'}
               accessibilityLabel={`Remove ${openItem.title} from the itinerary`}
+              holdToConfirm
               onPress={() => {
                 const item = openItem;
                 setOpenItem(null);
-                if (item.journey_id) void removeJourney(item);
-                else void removePlan(item);
+                // Holding the button is the confirmation, so the dialog is skipped here.
+                if (item.journey_id) void removeJourney(item, true);
+                else void removePlan(item, true);
               }}
             />
           </View>
