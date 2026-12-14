@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 15911e4 (2026-12-08)
+**Logged through commit:** 0003480 (2026-12-15)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,9 +14,9 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| (next commit) | Phase 3 of the UI/UX plan: removing an itinerary plan or journey from its sheet is now press-and-hold (about 0.8 s, with a fill and a success haptic) instead of a confirmation dialog; a short tap shows a hint; screen readers still activate it normally. Long-pressing the Travel Spaces tab opens Create a New Trip (same screen as the + menu). Stays and archive keep their dialogs. | `mobile-app.md` |
-| (next commit) | Visual and feel only: a light haptic on every tab press (the haptics rule now allows the tab bar; still off with the Profile Haptics switch); Trips, Discover and Profile show a small centred title under the status bar once the large title scrolls away (`Screen compactTitle`); tapping the active tab scrolls its screen to the top. No data, API or navigation changes. | `mobile-app.md` |
-| (next commit) | Visual polish only, no behaviour change: switches use a springy `BouncySwitch` (same on/off contract), the selected tab icon pops, and `Button` takes an optional `disabledReason` shown under a disabled button (used on Add stay). Respects Reduce Motion. | `mobile-app.md` |
+| 0003480 | Phase 3 of the UI/UX plan: removing an itinerary plan or journey from its sheet is now press-and-hold (about 0.8 s, with a fill and a success haptic) instead of a confirmation dialog; a short tap shows a hint; screen readers still activate it normally. Long-pressing the Travel Spaces tab opens Create a New Trip (same screen as the + menu). Stays and archive keep their dialogs. | `mobile-app.md` |
+| e994cf8 | Visual and feel only: a light haptic on every tab press (the haptics rule now allows the tab bar; still off with the Profile Haptics switch); Trips, Discover and Profile show a small centred title under the status bar once the large title scrolls away (`Screen compactTitle`); tapping the active tab scrolls its screen to the top. No data, API or navigation changes. | `mobile-app.md` |
+| e994cf8 | Visual polish only, no behaviour change: switches use a springy `BouncySwitch` (same on/off contract), the selected tab icon pops, and `Button` takes an optional `disabledReason` shown under a disabled button (used on Add stay). Respects Reduce Motion. | `mobile-app.md` |
 
 ## 2026-12-08
 
