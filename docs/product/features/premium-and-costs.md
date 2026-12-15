@@ -40,4 +40,4 @@ Known gaps:
 - `apps/api/tests/test_memory_engine.py`: RevenueCat webhook (auth, anonymous ids, Keeper, Premium, expiry ordering, Trip Pass with and without a trip), Keeper and Premium quotas, Trip Pass grant and pooled storage, film teaser versus full.
 - `apps/api/tests/test_plans.py`: free defaults, trip cap on creation only, webhook off/401/grant/lapse, cost view guarded.
 
-*Last reviewed: 2026-12-15 against commit 902dc25 + uncommitted.*
+*Last reviewed: 2026-12-15 against commit 473159d.*

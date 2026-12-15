@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 0003480 (2026-12-15)
+**Logged through commit:** 473159d (2026-12-15)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| uncommitted | RevenueCat purchase flow in the app: `lib/billing.ts` (lazy, off in Expo Go), sign-in as the Travel OS user, Continue buys, Restore purchases, Trip Pass Buy from a trip, store prices; the trip story screen passes the trip to the paywall. Free route's fallback model can carry its own price (`FREE_AI_FALLBACK_PRICE_*`). | `premium-and-costs.md`, `mobile-app.md`, `configuration-and-operations.md`, `ai-companion.md`, `EDIT_LOG.md` |
+| 473159d | RevenueCat purchase flow in the app: `lib/billing.ts` (lazy, off in Expo Go), sign-in as the Travel OS user, Continue buys, Restore purchases, Trip Pass Buy from a trip, store prices; the trip story screen passes the trip to the paywall. Free route's fallback model can carry its own price (`FREE_AI_FALLBACK_PRICE_*`). | `premium-and-costs.md`, `mobile-app.md`, `configuration-and-operations.md`, `ai-companion.md`, `EDIT_LOG.md` |
 | b3f78e8 | Free AI route now defaults to Groq `openai/gpt-oss-20b` with its published prices (0.17 in, 0.36 out per million tokens); no default fallback model. | `configuration-and-operations.md`, `ai-companion.md`, `EDIT_LOG.md` |
 | b3f78e8 | Trip story screen: Moments tab (photos grouped into moments, with contributors) and Film tab (live slideshow preview of the storyboard, watermark on the teaser, unlock prompt, per-person point of view; a 402 for a person's cut on free shows the upgrade card). Entry button on the Memories screen. | features/memories.md, mobile-app.md, EDIT_LOG.md |
 | f649f1c | RevenueCat webhook `POST /plan/revenuecat` (plans, expiry ordering, Trip Pass by trip attribute); Premium AI spend cap default lowered from $6 to $1.50; the paywall shows Memory Keeper, Premium and Trip Pass tiers; the Trips limit card and Plan screen treat Keeper like a paid plan with free trip limits. | features/premium-and-costs.md, api-reference.md, EDIT_LOG.md |

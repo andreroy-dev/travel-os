@@ -67,4 +67,4 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-15 against commit 902dc25 + uncommitted.*
+*Last reviewed: 2026-12-15 against commit 473159d.*

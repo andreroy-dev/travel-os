@@ -20,7 +20,7 @@
 - Confirming a sender imports the held mail; rejecting blocks it; deleting removes the sender entry.
 - Parsing: at most 6 parts, attachments up to 10 MB. PDF, text, .ics and .eml attachments are read, and forwarded messages inside messages are unwrapped. The body prefers plain text. Bold markers (`*text*`) that forwarding leaves in plain text are removed before reading, and a bus operator printed as "<name> Ticket Number: …" is taken as the operator.
 - Imports use source forward and external id `forward:<hash>`, and then follow the ingest steps in [Gmail inbox sync](gmail-inbox-sync.md).
-- Mail from Google's forwarding-confirmation sender creates a "Confirm Gmail forwarding" notification, with the code when one is found.
+- Mail from Google's forwarding-confirmation sender creates a "Confirm Gmail forwarding" notification. The code is looked for in the subject (`(#123456789)`), after "Confirmation code" and after "code" in the body, and the Google confirmation link is included too, so the person can type the code into Gmail's box or just open the link. Nothing needs to be typed into Travel OS.
 - Known gaps:
 - Inbound provider: Cloudflare Email Routing on `in.vyago.app` sends every message (catch-all rule) to the Email Worker `vyago-inbound-mail` (`workers/inbound-mail/src/index.js`). The Worker rejects messages over 14 MB, base64-encodes the raw message and POSTs `{to, from, raw}` to `API_URL` with the `X-Inbound-Secret` header. It retries network errors, 5xx and "forwarding is not set up" 404s five times (2, 5, 10, 20 and 30 s apart, each attempt up to 60 s) so a sleeping Render service has time to wake. A 404 for an unregistered address bounces the mail; 401 and 422 are not retried. If the API never accepts it, the message goes to `FALLBACK_ADDRESS` when set, otherwise the Worker throws.
 - Known gaps:
@@ -51,6 +51,7 @@ Under `/api/v1`, in `routes/forwarding.py` and `routes/inbox.py`.
 `test_forwarding.py`, `test_travel_types.py`, `test_v1_connections.py` in `apps/api/tests`.
 
 ## History
+- 2026-12-08 Gmail confirmation notification now carries the code (also read from the subject) and the confirmation link.
 - 84bbf30 2026-12-07 Forwarded mail uses the same travel-type detection as Gmail (bus, train, ferry, overnight dates, invoice guard); see [Gmail inbox sync](gmail-inbox-sync.md#how-it-works).
 - 2026-12-07 Added the Cloudflare Email Worker for `in.vyago.app` (`workers/inbound-mail`).
 - 92e6f04 2026-12-02 Add place time zones, the nightly Gmail sync, the cancellation review flow and a forwarding address with sender checks.
