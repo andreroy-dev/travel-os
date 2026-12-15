@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Appear, PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
+import { TripVideo } from '@/components/VideoPlayer';
 import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
@@ -29,6 +30,7 @@ type Photo = {
   caption: string | null;
   album: string | null;
   has_file?: boolean;
+  content_type?: string | null;
   file_size?: number;
   uploaded_by?: string | null;
   mine?: boolean;
@@ -39,6 +41,8 @@ type Note = { id: string; on_date: string; body: string };
 type Bundle = { photos: Photo[]; notes: Note[]; located: Photo[] };
 
 const legacyFilesKey = 'memory-files';
+
+const isVideo = (photo: { content_type?: string | null }) => Boolean(photo.content_type?.startsWith('video/'));
 
 function today() {
   const date = new Date();
@@ -121,7 +125,7 @@ export default function MemoriesScreen() {
     setError(null);
     setNotice(null);
     try {
-      const assets = await tripGalleryAssets(space);
+      const assets = await tripGalleryAssets(space, true);
       if (assets === 'needs_permission') {
         setAllowed(false);
         setError('Allow photo access in Settings so you can share trip photos.');
@@ -319,6 +323,7 @@ export default function MemoriesScreen() {
                       <Text style={styles.missingText}>Not shared yet</Text>
                     </View>
                   )}
+                  {isVideo(photo) ? <View style={styles.playBadge}><Text style={styles.playBadgeText}>▶</Text></View> : null}
                   {selecting && picked.has(photo.id) ? <View style={styles.tick}><Text style={styles.tickText}>✓</Text></View> : null}
                 </Pressable>
               ))}
@@ -381,6 +386,7 @@ export default function MemoriesScreen() {
                   setChosen(next);
                 }}>
                 <Image source={{ uri: asset.uri }} style={styles.thumb} contentFit="cover" recyclingKey={asset.id} />
+                {asset.isVideo ? <View style={styles.playBadge}><Text style={styles.playBadgeText}>▶</Text></View> : null}
                 {chosen.has(asset.id) ? <View style={styles.tick}><Text style={styles.tickText}>✓</Text></View> : null}
               </Pressable>
             ))}
@@ -406,7 +412,9 @@ export default function MemoriesScreen() {
               </Pressable>
             ) : null}
           </View>
-          {open && open.has_file && token ? (
+          {open && open.has_file && token && isVideo(open) ? (
+            <TripVideo key={open.id} token={token} photoId={open.id} />
+          ) : open && open.has_file && token ? (
             <Image source={photoSource(token, open.id, 'original')} placeholder={photoSource(token, open.id, 'thumb')} style={styles.full} contentFit="contain" transition={150} />
           ) : open && uris[open.asset_key] ? (
             <Image source={{ uri: uris[open.asset_key] }} style={styles.full} contentFit="contain" transition={150} />
@@ -455,6 +463,8 @@ const styles = createStyles(() => ({
   note: { backgroundColor: theme.card, borderRadius: 16, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line },
   progress: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   saveRow: { flexDirection: 'row', gap: 8 },
+  playBadge: { position: 'absolute', left: 8, bottom: 8, minWidth: 24, height: 24, paddingHorizontal: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+  playBadgeText: { color: '#fff', fontSize: 11 },
   tick: { position: 'absolute', right: 8, top: 8, width: 22, height: 22, borderRadius: 11, backgroundColor: theme.moss, alignItems: 'center', justifyContent: 'center' },
   tickText: { color: theme.onAccent, fontWeight: '800', fontSize: 13 },
   picker: { flex: 1, backgroundColor: theme.paper, gap: 12 },

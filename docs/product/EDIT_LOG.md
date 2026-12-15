@@ -14,6 +14,8 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| uncommitted (after 18147af) | Mobile: videos get a preview frame at upload, show in the trip grid and picker with a play badge, and play in the viewer (`components/VideoPlayer.tsx`, `expo-video`); Save to my phone uses presigned links. | features/memories.md, mobile-app.md |
+| uncommitted (after 18147af) | Tests: three more itinerary draft and push cases (multi-city, failing provider, no dates or listings, out-of-range days). No behaviour change. | features/ai-companion.md |
 | 6d5578e | Mobile: `lib/photoShare.ts` uploads videos directly to R2 (falls back to multipart on 501); video listing flag off by default. | features/memories.md, features/premium-and-costs.md, mobile-app.md |
 | 4803f6f | Cloudflare R2 storage backend with Supabase fallback; presigned direct upload and download (no 250 MB ceiling on that path); `migrate_storage_to_r2` copy job; production check accepts R2; free-person cost target moved to $0.0335 for the R2 price rise. Tests: `test_direct_storage.py`. | features/premium-and-costs.md, features/memories.md, api-reference.md, architecture.md, configuration-and-operations.md |
 | 0293f53 | Per-plan video size caps (100 MB free, 1 GB Trip Pass, 2 GB Keeper, 5 GB Premium, 250 MB server ceiling for now); MP4/MOV accepted on upload; 30-day download window after a Trip Pass ends and a removal job (`app.jobs.expire_trip_media`); free trips confirmed at 5. | `premium-and-costs.md`, `memories.md`, `api-reference.md`, `configuration-and-operations.md`, `EDIT_LOG.md` |

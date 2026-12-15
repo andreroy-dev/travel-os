@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator, manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library/legacy';
+import { createVideoPlayer } from 'expo-video';
 import { Platform } from 'react-native';
 
 import { ApiError, apiUrl } from '@/lib/api';
@@ -61,12 +62,12 @@ export async function tripGalleryAssets(space: SyncSpace, includeVideos = false)
   return out;
 }
 
-async function apiJson(token: string, path: string, body: unknown): Promise<Response> {
+async function apiJson(token: string, path: string, body?: unknown, method: 'GET' | 'POST' = 'POST'): Promise<Response> {
   try {
     return await fetch(apiUrl(path), {
-      method: 'POST',
+      method,
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(body),
+      ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
     });
   } catch {
     throw new ApiError(0, 'Could not reach Vyago. Check your connection and try again.');
@@ -82,14 +83,33 @@ async function failure(response: Response, fallback: string): Promise<ApiError> 
  * Send a video straight to storage with a short-lived link, so large files never pass through the
  * API. Returns 'unavailable' when the server has no direct storage, so the caller can fall back.
  */
+/** A small JPEG of a video's first moments, or null when the phone can't make one (the video then shows a plain tile). */
+async function videoThumbnail(uri: string): Promise<string | null> {
+  const player = createVideoPlayer(uri);
+  try {
+    const [frame] = await player.generateThumbnailsAsync(1, { maxWidth: 480 });
+    if (!frame) return null;
+    const rendered = await ImageManipulator.manipulate(frame).renderAsync();
+    const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.7 });
+    return saved.uri;
+  } catch {
+    return null;
+  } finally {
+    player.release();
+  }
+}
+
 async function shareVideoDirect(token: string, spaceId: string, asset: GalleryAsset, uri: string, size: number, location?: { latitude: number; longitude: number } | null): Promise<'ok' | 'skipped' | 'unavailable'> {
   const type = mimeOf(asset.filename);
+  const thumbUri = await videoThumbnail(uri);
   const ticket = await apiJson(token, '/memories/photos/upload-url', {
-    travel_space_id: spaceId, asset_key: asset.id, filename: asset.filename, size, content_type: type, with_thumb: false,
+    travel_space_id: spaceId, asset_key: asset.id, filename: asset.filename, size, content_type: type, with_thumb: thumbUri !== null,
   });
   if (ticket.status === 501) return 'unavailable';
   if (!ticket.ok) throw await failure(ticket, 'Could not start that video');
-  const { key, upload_url, content_type } = (await ticket.json()) as { key: string; upload_url: string; content_type: string };
+  const { key, upload_url, content_type, thumb_key, thumb_upload_url } = (await ticket.json()) as {
+    key: string; upload_url: string; content_type: string; thumb_key?: string; thumb_upload_url?: string;
+  };
   const sent = await FileSystem.uploadAsync(upload_url, uri, {
     httpMethod: 'PUT',
     uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
@@ -98,8 +118,19 @@ async function shareVideoDirect(token: string, spaceId: string, asset: GalleryAs
     throw new ApiError(0, 'Could not reach Vyago. Check your connection and try again.');
   });
   if (sent.status < 200 || sent.status >= 300) throw new ApiError(sent.status, 'The video did not finish uploading. Try again.');
+  // The preview is optional: if it fails to upload the video is still shared, just with a plain tile.
+  let thumbKey: string | undefined;
+  if (thumbUri && thumb_key && thumb_upload_url) {
+    const preview = await FileSystem.uploadAsync(thumb_upload_url, thumbUri, {
+      httpMethod: 'PUT',
+      uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+      headers: { 'Content-Type': 'image/jpeg' },
+    }).catch(() => null);
+    if (preview && preview.status >= 200 && preview.status < 300) thumbKey = thumb_key;
+  }
   const done = await apiJson(token, '/memories/photos/complete', {
     travel_space_id: spaceId, asset_key: asset.id, filename: asset.filename, key,
+    ...(thumbKey ? { thumb_key: thumbKey } : {}),
     taken_on: localDate(asset.creationTime),
     ...(location ? { latitude: location.latitude, longitude: location.longitude } : {}),
   });
@@ -191,9 +222,16 @@ export async function saveToPhone(token: string, photos: { id: string; filename:
     const name = photo.filename.replace(/[^\w.-]+/g, '_') || `${photo.id}.jpg`;
     const target = `${FileSystem.cacheDirectory}${photo.id}-${name}`;
     try {
-      const result = await FileSystem.downloadAsync(apiUrl(`/memories/photos/${photo.id}/file?download=true`), target, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      // A direct signed link when the file is in R2 (big videos never pass through the API); otherwise the API route.
+      const direct = await apiJson(token, `/memories/photos/${photo.id}/url?download=true`, undefined, 'GET').then(
+        async (r) => (r.ok ? ((await r.json()) as { url: string }).url : null),
+        () => null,
+      );
+      const result = direct
+        ? await FileSystem.downloadAsync(direct, target)
+        : await FileSystem.downloadAsync(apiUrl(`/memories/photos/${photo.id}/file?download=true`), target, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
       if (result.status !== 200) throw new Error('download');
       await MediaLibrary.saveToLibraryAsync(result.uri);
       saved += 1;

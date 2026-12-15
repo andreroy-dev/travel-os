@@ -136,3 +136,49 @@ def test_companion_drafts_then_pushes_itinerary(monkeypatch):
         # a guest asking gets told only the owner can
         r2 = c.post(f"{API}/ai/chat", json={"message": "draft the itinerary", "travel_space_id": space}, headers=guest)
         assert r2.json()["proposal"] is None and "owner" in r2.json()["reply"]
+
+
+def test_draft_covers_each_city_and_survives_a_failing_provider(monkeypatch):
+    def flaky(q):
+        if q.category == "place":
+            raise RuntimeError("provider down")
+        return _fake(q.category, 6)
+
+    monkeypatch.setattr(itinerary_draft.registry, "search", flaky)
+    with TestClient(create_app()) as c:
+        h = _login(c, "tile-m@t.test")
+        space = _trip(c, h, cities=("Berlin", "Munich"))
+        proposal = c.post(f"{API}/ai/chat", json={"message": "plan the day-by-day itinerary", "travel_space_id": space}, headers=h).json()["proposal"]
+        assert proposal is not None
+        tabs = [t["tab"] for t in proposal["tiles"]]
+        assert tabs.count("stay") == 2 and "activity" in tabs
+        assert "food" not in tabs  # the failing provider leaves a gap, not a failed draft
+        assert {t["city"] for t in proposal["tiles"]} == {"Berlin", "Munich"}
+        days = [t["day"] for t in proposal["tiles"]]
+        assert days == sorted(days)
+        assert all(START.isoformat() <= d <= (START + timedelta(days=3)).isoformat() for d in days)
+
+
+def test_draft_without_dates_or_listings_says_why(monkeypatch):
+    monkeypatch.setattr(itinerary_draft.registry, "search", lambda q: [])
+    with TestClient(create_app()) as c:
+        h = _login(c, "tile-n@t.test")
+        space = _trip(c, h)
+        empty = c.post(f"{API}/ai/chat", json={"message": "draft the itinerary", "travel_space_id": space}, headers=h).json()
+        assert empty["proposal"] is None and "couldn't find listings" in empty["reply"]
+        bare = c.post(f"{API}/travel-spaces", json={"title": "Someday"}, headers=h).json()["id"]
+        nodates = c.post(f"{API}/ai/chat", json={"message": "build me an itinerary", "travel_space_id": bare}, headers=h).json()
+        assert nodates["proposal"] is None and "dates" in nodates["reply"]
+
+
+def test_push_skips_days_outside_the_trip_and_untitled_tiles(monkeypatch):
+    monkeypatch.setattr(itinerary_draft.registry, "search", lambda q: _fake(q.category, 5))
+    with TestClient(create_app()) as c:
+        h = _login(c, "tile-p@t.test")
+        space = _trip(c, h)
+        good = c.post(f"{API}/ai/chat", json={"message": "draft the itinerary", "travel_space_id": space}, headers=h).json()["proposal"]["tiles"][0]
+        outside = {**good, "title": "Too late", "day": (START + timedelta(days=30)).isoformat()}
+        untitled = {**good, "title": "  "}
+        r = c.post(f"{API}/travel-spaces/{space}/planner/push", json={"tiles": [good, outside, untitled]}, headers=h).json()
+        assert r == {"placed": 1, "skipped": 2}
+        assert c.post(f"{API}/travel-spaces/{space}/planner/push", json={"tiles": []}, headers=h).status_code == 422

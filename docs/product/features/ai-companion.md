@@ -52,6 +52,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 
 ## Tests
 - `apps/api/tests/test_tile_decisions.py::test_companion_drafts_then_pushes_itinerary`: asking for a draft returns a `draft_itinerary` proposal with tiles; pushing them puts decided, unbooked tiles on the itinerary.
+- Same file, edge cases: `test_draft_covers_each_city_and_survives_a_failing_provider` (two cities get a stay each, days stay inside the trip, a failing provider leaves a gap), `test_draft_without_dates_or_listings_says_why`, and `test_push_skips_days_outside_the_trip_and_untitled_tiles`. A typed "yes" is handled by the app (`companion.tsx` matches the same words and calls push); the server's `is_yes` helper is not used.
 - `apps/api/tests/test_v1_connections.py`: open nights answer has no prices or hotel words; stay, plan and place proposals; date outside the trip; "won't invent" for unknown local places.
 - `apps/api/tests/test_living.py` and `test_memories.py`: spend and recap answers from saved records.
 - `apps/api/tests/test_e2e_sanity.py`: chat in the all-modules run.
@@ -67,4 +68,4 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-15 against commit 473159d.*
+*Last reviewed: 2026-12-15 against commit 18147af plus uncommitted tests.*
