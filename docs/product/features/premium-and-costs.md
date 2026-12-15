@@ -46,4 +46,4 @@ Known gaps:
 - **Largest single video:** free 100 MB, Trip Pass 1 GB, Memory Keeper 2 GB, Premium 5 GB. A Trip Pass on the trip lifts everyone on it. Today the server takes at most 250 MB per request, so larger plan sizes take effect once videos upload straight to storage (the R2 move).
 - **Download window:** when a Trip Pass ends, members keep full access for 30 days. After that, the removal job deletes each person's newest files on that trip until they fit their own plan's storage. Memory Keeper and Premium people lose nothing they have room for. The trip storage screen shows `download_until`.
 
-*Last reviewed: 2026-12-15 against commit fe58403 + uncommitted.*
+*Last reviewed: 2026-12-15 against commit 0293f53.*

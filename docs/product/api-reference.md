@@ -415,7 +415,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-15 against commit fe58403 + uncommitted.*
+*Last reviewed: 2026-12-15 against commit 0293f53.*
 
 ## Booking return loop
 
