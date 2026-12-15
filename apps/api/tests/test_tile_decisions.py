@@ -84,7 +84,7 @@ def test_booked_tile_is_locked_and_clear_all_takes_it_but_keeps_the_itinerary():
         space = _trip(c, h)
         day = START.isoformat()
         stay = c.post(f"{API}/travel-spaces/{space}/suggest", json={**TILE, "kind": "stay", "tab": "stay", "title": "Hotel Adlon", "day": day}, headers=h).json()
-        other = c.post(f"{API}/travel-spaces/{space}/suggest", json={**TILE, "day": day}, headers=h).json()
+        c.post(f"{API}/travel-spaces/{space}/suggest", json={**TILE, "day": day}, headers=h).json()
         c.post(f"{API}/slots/{stay['id']}/accept", headers=h)
         booking = c.post(f"{API}/bookings", json={
             "category": "accommodation", "provider": "Booking.com", "travel_space_id": space,

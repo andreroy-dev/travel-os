@@ -9,7 +9,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, DbSession
-from app.api.ownership import owned
 from app.api.permissions import Role, require_space
 from app.core.errors import AppError
 from app.models.entities import (
