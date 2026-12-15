@@ -81,7 +81,7 @@ Sign-in, profile, preferences, push tokens, health. Source: `routes/account.py`.
 | GET | `/api/v1/users/me/export` | Export all of the user's account data. | Signed-in user | none | JSON object of account data |
 | DELETE | `/api/v1/users/me` | Delete the account and its data. | Signed-in user | none | 204 |
 | POST | `/api/v1/onboarding/events` | Record an onboarding funnel event; body `step` (`^[a-z0-9_-]+$`, max 32) and `action` (`reached`, `skipped`, `finished`). Source `routes/onboarding.py`. | Signed-in user | body | 204 |
-| GET | `/api/v1/onboarding/preview` | Dream trip preview: `destination, origin, currency, best_days[], flights[], dates{start, end, source: fares|estimate}, itinerary{start, days, tiles[]}, live{flights, itinerary}`; the itinerary follows the saved pace, interests, food and budget. Query `destination`, `country`. Source `routes/onboarding.py`, `services/onboarding_preview.py`. | Signed-in user | `destination`, `country` | JSON |
+| GET | `/api/v1/onboarding/preview` | Dream trip preview: `destination, origin, currency, best_days[], flights[], dates{start, end, nights, source: fares|estimate}, stays[] (up to 3, budget-ordered), itinerary{start, days (max 7), tiles[]}, live{flights, itinerary, stays}`; nights follow the saved trip length (weekend 2, week 6, two_three_weeks 14, month_plus 28); the itinerary follows the saved pace, interests, food and budget. Query `destination`, `country`. Source `routes/onboarding.py`, `services/onboarding_preview.py`. | Signed-in user | `destination`, `country` | JSON |
 | GET | `/api/v1/preferences` | Read travel preferences. | Signed-in user | none | `PreferenceOut` |
 | PUT | `/api/v1/preferences` | Replace travel preferences. | Signed-in user | `PreferenceIn`: `home_currency (kept when a partial save leaves it out), locale (BCP 47), timezone, timezone_auto?, budget_level? (shoestring/mid/comfort/luxury), travel_style?, interests[], food_preferences[], accommodation_preferences[] (max 20 tags of 40 chars), accessibility_notes?, notifications_enabled, home_country?, residency_country?, passport_nationality? (2-letter), trip_type?, pace?, climate?, available_time?, provider_priority?, home_city?, nearest_airport? (3 letters), travelling_party?, group_size? (1-20), trip_length?, date_flexibility?, nightly_spend? (0-50,000,000, in the home currency), stay_priority?, flight_stops?, flight_times[], preferred_airlines[], flight_sort?, preferred_providers[], onboarding_step? (0-40), dream_destination?, dream_country? (2-letter), onboarding_done?, checklist_dismissed?, quiet_start? / quiet_end? (HH:MM, both or neither, else 422), distance_unit? (km/mi), appearance? (light/dark/auto)`. All optional and partial. Optional `X-Timezone`. | `PreferenceOut` = the same fields plus `profile_answered`, `profile_total` and `onboarding_complete` (true when home country is set and passport nationality is set or `onboarding_done`) |
 | POST | `/api/v1/push-tokens` | Register a push token for this device. | Signed-in user | `{token (8-255 chars), platform = "ios"}` | 204 |
@@ -419,7 +419,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-16 against the onboarding preview stays and nights change.*
 
 ## Booking return loop
 

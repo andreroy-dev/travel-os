@@ -63,7 +63,7 @@ def test_preview_picks_the_cheapest_months_and_survives_provider_failure(monkeyp
     assert len(data["best_days"]) == 3
     prices = [Decimal(b["price"]) for b in data["best_days"]]
     assert prices == sorted(prices) and prices[0] == Decimal("300")
-    assert data["flights"] and data["live"] == {"flights": True, "itinerary": False}
+    assert data["flights"] and data["live"] == {"flights": True, "itinerary": False, "stays": False}
     assert data["itinerary"]["tiles"] == []
 
 
@@ -96,6 +96,8 @@ def _preview(client, h, prefs):
 
 
 def test_preview_follows_pace_interests_and_diet(monkeypatch):
+    from datetime import date
+
     seen: list = []
     _fake_listings(monkeypatch, seen)
     with TestClient(create_app()) as client:
@@ -106,7 +108,9 @@ def test_preview_follows_pace_interests_and_diet(monkeypatch):
     per_day = lambda data, day: [t for t in data["itinerary"]["tiles"] if t["day"] == day and t["tab"] != "stay"]  # noqa: E731
     first = relaxed["itinerary"]["start"]
     assert len(per_day(relaxed, first)) == 2 and relaxed["itinerary"]["days"] == 3
-    assert len(per_day(packed, packed["itinerary"]["start"])) == 4 and packed["itinerary"]["days"] == 4
+    assert len(per_day(packed, packed["itinerary"]["start"])) == 4 and packed["itinerary"]["days"] == 7
+    # "About a week" is six nights.
+    assert (date.fromisoformat(packed["dates"]["end"]) - date.fromisoformat(packed["dates"]["start"])).days == 6 == packed["dates"]["nights"]
     queries = [q for _, q in seen]
     assert "museums in Lisbon" in queries and "hiking in Lisbon" in queries
     assert "luxury vegan restaurants in Lisbon" in queries
@@ -121,7 +125,7 @@ def test_preview_dates_are_worked_out_from_today_when_there_are_no_fares(monkeyp
     start = date.fromisoformat(data["dates"]["start"])
     assert data["dates"]["source"] == "estimate"
     assert start.weekday() == 4 and (start - date.today()).days >= 21
-    assert data["dates"]["end"] == data["itinerary"]["tiles"][0]["day"] or (date.fromisoformat(data["dates"]["end"]) - start).days == 3
+    assert (date.fromisoformat(data["dates"]["end"]) - start).days == 2 == data["dates"]["nights"]
 
 
 def test_onboarding_events_are_recorded_and_validated():

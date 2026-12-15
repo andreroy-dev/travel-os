@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -22,6 +23,7 @@ import Animated, {
 import { curve, duration, PressableScale, spring, useReducedMotion } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { elevation, radius, space, theme, tints, type, type Tint } from '@/components/tokens';
+import { money, type Listing } from '@/lib/discover';
 import { light, select } from '@/lib/haptics';
 
 /** Brings a piece of a step in after the one before it. `index` sets its place in the queue. */
@@ -308,6 +310,63 @@ export function Note({ children }: { children: ReactNode }) {
   return <Text style={styles.note}>{children}</Text>;
 }
 
+/** A small stay option: a thumbnail, the name and the price a night. Deliberately compact, it is a suggestion. */
+export function StayCard({ stay, nights }: { stay: Listing; nights: number }) {
+  useScheme();
+  const photo = stay.images?.[0];
+  const price = stay.price_amount ? Number(stay.price_amount) : null;
+  // Stay prices are a night rate or the whole stay depending on the provider.
+  const perNight = price == null ? null : stay.price_basis === 'total' ? price / Math.max(1, nights) : price;
+  return (
+    <View style={styles.stay}>
+      {photo ? <Image source={{ uri: photo }} style={styles.stayPhoto} contentFit="cover" /> : (
+        <View style={[styles.stayPhoto, styles.stayBlank]}><SymbolView name="bed.double.fill" size={20} tintColor={theme.moss} /></View>
+      )}
+      <View style={styles.stayText}>
+        <Text style={styles.tileName} numberOfLines={1}>{stay.name}</Text>
+        <Text style={styles.tileSub} numberOfLines={1}>
+          {perNight != null ? `${money(perNight, stay.price_currency)} a night` : 'Price on request'}{stay.rating ? `  ·  ${stay.rating.toFixed(1)} rating` : ''}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** One thing to do. Only activities get a tile like this, meals stay plain lines. */
+export function ActivityTile({ title, listing }: { title: string; listing: Record<string, unknown> }) {
+  useScheme();
+  const images = listing.images as string[] | undefined;
+  const photo = images?.[0];
+  const rating = typeof listing.rating === 'number' ? listing.rating : null;
+  return (
+    <View style={styles.activity}>
+      {photo ? <Image source={{ uri: photo }} style={styles.activityPhoto} contentFit="cover" /> : (
+        <View style={[styles.activityPhoto, styles.stayBlank]}><SymbolView name="figure.walk" size={18} tintColor={theme.clay} /></View>
+      )}
+      <View style={styles.stayText}>
+        <Text style={styles.tileName} numberOfLines={2}>{title}</Text>
+        {rating ? <Text style={styles.tileSub}>{rating.toFixed(1)} rating</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+/** A flight: route, times and price, in a card that looks different from a stay or an activity. */
+export function FlightTile({ flight }: { flight: Listing }) {
+  useScheme();
+  const when = flight.start_at ? new Date(flight.start_at) : null;
+  return (
+    <View style={styles.flight}>
+      <SymbolView name="airplane" size={18} tintColor={theme.onAccent} />
+      <View style={styles.stayText}>
+        <Text style={styles.flightName} numberOfLines={1}>{flight.name}</Text>
+        {when ? <Text style={styles.flightSub}>{when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}{flight.stops === 0 ? '  ·  Direct' : ''}</Text> : null}
+      </View>
+      <Text style={styles.flightPrice}>{flight.price_amount ? money(Number(flight.price_amount), flight.price_currency) : 'See price'}</Text>
+    </View>
+  );
+}
+
 const styles = createStyles(() => ({
   ask: { gap: space.sm, marginBottom: space.lg },
   askTitle: { ...type.title1, color: theme.ink, fontWeight: '800' },
@@ -325,6 +384,16 @@ const styles = createStyles(() => ({
   tileOn: { backgroundColor: theme.heroStrong, borderColor: theme.heroStrong },
   tileName: { ...type.headline, color: theme.ink, fontWeight: '700' },
   tileSub: { ...type.footnote, color: theme.muted },
+  stay: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.sm, marginBottom: space.sm, borderRadius: radius.row, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line },
+  stayPhoto: { width: 52, height: 52, borderRadius: radius.row - 4 },
+  stayBlank: { alignItems: 'center', justifyContent: 'center', backgroundColor: theme.mossSoft },
+  stayText: { flex: 1, gap: 2 },
+  activity: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.card, backgroundColor: theme.elevated, borderWidth: 1, borderColor: theme.line, ...elevation.card },
+  activityPhoto: { width: 64, height: 64, borderRadius: radius.row },
+  flight: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginBottom: space.sm, borderRadius: radius.card, backgroundColor: theme.moss },
+  flightName: { ...type.headline, color: theme.onAccent, fontWeight: '700' },
+  flightSub: { ...type.footnote, color: theme.onAccent, opacity: 0.8 },
+  flightPrice: { ...type.headline, color: theme.onAccent, fontWeight: '800', fontVariant: ['tabular-nums'] },
   slider: { paddingBottom: space.lg, marginBottom: space.lg, borderBottomWidth: 1, borderBottomColor: theme.line },
   sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: space.xs },
   sliderLabel: { ...type.subhead, color: theme.muted, fontWeight: '600' },

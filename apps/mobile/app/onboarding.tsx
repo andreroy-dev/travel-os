@@ -12,12 +12,13 @@ import { DateRangeField } from '@/components/DateRangeField';
 import { Dropdown } from '@/components/Dropdown';
 import { SkeletonList, useReducedMotion } from '@/components/motion';
 import { FlightMap, MAP_OVERLAP } from '@/components/onboarding/FlightMap';
-import { AlertPreview, Ask, BuildStep, Counter, Note, OptionCard, PlaceTile, Rise, StopSlider } from '@/components/onboarding/parts';
+import { ActivityTile, AlertPreview, Ask, BuildStep, Counter, FlightTile, Note, OptionCard, PlaceTile, Rise, StayCard, StopSlider } from '@/components/onboarding/parts';
 import { createStyles, useScheme } from '@/components/theme';
+import { radius } from '@/components/tokens';
 import { Button, Chip, ErrorNote, space, theme, type } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
-import { prettyDay } from '@/lib/dates';
+import { addDays, prettyDay } from '@/lib/dates';
 import { money } from '@/lib/discover';
 import { locate, type MapPoint } from '@/lib/geo';
 import { success } from '@/lib/haptics';
@@ -306,6 +307,23 @@ export default function Onboarding() {
     }
   }
 
+  // The trip window we worked out, plus the cheapest other months, each the same number of nights.
+  const recommended = useMemo(() => {
+    if (!preview) return [];
+    const nights = preview.dates.nights;
+    const out = [{ start: preview.dates.start, end: preview.dates.end, label: `${prettyDay(preview.dates.start)} to ${prettyDay(preview.dates.end)}` }];
+    for (const b of preview.best_days) {
+      if (!b.depart || b.depart < isoDate(new Date())) continue;
+      const end = addDays(b.depart, nights);
+      if (out.some((o) => o.start === b.depart)) continue;
+      out.push({ start: b.depart, end, label: `${prettyDay(b.depart)} to ${prettyDay(end)}` });
+    }
+    return out.slice(0, 3);
+  }, [preview]);
+  const recommendedNote = preview?.dates.source === 'fares'
+    ? `The first is the cheapest time to fly${preview.origin ? ` from ${preview.origin}` : ''}. Pick another or choose your own dates below.`
+    : 'A good time to go for your plan. Pick another or choose your own dates below.';
+
   async function finish(ask: boolean) {
     setBusy(true);
     try {
@@ -316,8 +334,8 @@ export default function Onboarding() {
       }
       track('notify', ask ? 'finished' : 'skipped');
       await api('/preferences', { token, method: 'PUT', body: { onboarding_done: true, onboarding_step: STEPS.length } }).catch(() => undefined);
-      const space = spaceRef.current;
-      router.replace(space ? (`/spaces/${space.id}` as never) : '/(tabs)');
+      // Always land on Home: the new trip is listed there, and it can be deleted from there.
+      router.replace('/(tabs)');
     } finally {
       setBusy(false);
     }
@@ -567,6 +585,22 @@ export default function Onboarding() {
                 <>
                   <Ask title="Make it real" hint={`When do you want to go${named ? ` to ${label}` : ''}? I picked the dates that fit your plan.`} />
                   <Rise index={1} style={styles.fields}>
+                    {recommended.length ? (
+                      <View style={styles.recommend}>
+                        <Text style={styles.recommendHead}>Recommended time to go</Text>
+                        <View style={styles.chips}>
+                          {recommended.map((r) => (
+                            <Chip
+                              key={r.start}
+                              label={r.label}
+                              selected={!!range.start && isoDate(range.start) === r.start}
+                              onPress={() => setRange({ start: fromIso(r.start), end: fromIso(r.end) })}
+                            />
+                          ))}
+                        </View>
+                        <Text style={styles.recommendNote}>{recommendedNote}</Text>
+                      </View>
+                    ) : null}
                     <DateRangeField
                       label="Dates"
                       start={range.start}
@@ -672,58 +706,59 @@ function Building({ name, home, interests, days, ticks, error, onRetry, onSkip }
   );
 }
 
-const TILE_ICON: Record<string, SFSymbol> = { food: 'fork.knife', stay: 'bed.double.fill' };
-
 function Payoff({ preview, name, onEdit }: { preview: DreamPreview; name: string; onEdit: () => void }) {
   useScheme();
   const byDay = useMemo(() => {
     const map = new Map<string, typeof preview.itinerary.tiles>();
-    for (const t of preview.itinerary.tiles) map.set(t.day, [...(map.get(t.day) ?? []), t]);
+    // The stay is shown as its own section, so the day list is only things to do and places to eat.
+    for (const t of preview.itinerary.tiles) if (t.tab !== 'stay') map.set(t.day, [...(map.get(t.day) ?? []), t]);
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(0, 4);
   }, [preview]);
   const best = preview.best_days.slice(0, 3);
   const flights = preview.flights.slice(0, 2);
+  const stays = (preview.stays ?? []).slice(0, 3);
   const basis = preview.dates.source === 'estimate' ? 'suggested dates' : 'the cheapest dates we found';
+  const nights = preview.dates.nights;
   return (
     <View>
       <Ask
         title={name === 'your trip' ? 'Your trip is ready' : `Your ${name} trip is ready`}
-        hint={`${prettyDay(preview.dates.start)} to ${prettyDay(preview.dates.end)}, ${basis}`}
+        hint={`${prettyDay(preview.dates.start)} to ${prettyDay(preview.dates.end)} · ${nights} nights, ${basis}`}
       />
 
       <Rise index={1}>
-        <Text style={[styles.section, styles.sectionFirst]} accessibilityRole="header">Your itinerary</Text>
+        <Text style={[styles.section, styles.sectionFirst]} accessibilityRole="header">Recommended stays for you</Text>
+        {stays.length ? stays.map((st) => <StayCard key={st.external_id} stay={st} nights={nights} />) : <Note>We could not load stays just now. You can pick one inside the trip.</Note>}
+      </Rise>
+
+      <Rise index={2}>
+        <Text style={styles.section} accessibilityRole="header">Your itinerary</Text>
         {preview.live.itinerary ? null : <Note>We could not load places just now. You can plan your days inside the trip.</Note>}
       </Rise>
       {preview.live.itinerary ? byDay.map(([day, tiles], n) => (
-        <Rise key={day} index={n + 2} style={styles.day}>
+        <Rise key={day} index={n + 3} style={styles.day}>
           <View style={styles.rail}>
             <View style={styles.dot} />
             {n < byDay.length - 1 ? <View style={styles.thread} /> : null}
           </View>
           <View style={styles.dayBody}>
             <Text style={styles.dayHead}>Day {n + 1} · {prettyDay(day)}</Text>
-            {tiles.map((t) => (
+            {tiles.map((t) => t.tab === 'food' ? (
               <View key={`${t.tab}-${t.title}`} style={styles.tileRow}>
-                <SymbolView name={TILE_ICON[t.tab] ?? 'figure.walk'} size={15} tintColor={theme.muted} />
+                <SymbolView name="fork.knife" size={15} tintColor={theme.muted} />
                 <Text style={styles.tileText} numberOfLines={1}>{t.title}</Text>
               </View>
-            ))}
+            ) : <ActivityTile key={`${t.tab}-${t.title}`} title={t.title} listing={t.listing} />)}
           </View>
         </Rise>
       )) : null}
 
-      <Rise index={6}>
+      <Rise index={8}>
         <Text style={styles.section} accessibilityRole="header">{preview.origin ? `Flights from ${preview.origin}` : 'Flights'}</Text>
-        {flights.length ? flights.map((f) => (
-          <View key={f.external_id} style={styles.line}>
-            <Text style={styles.lineTitle} numberOfLines={1}>{f.name}</Text>
-            <Text style={styles.price}>{f.price_amount ? money(Number(f.price_amount), f.price_currency) : 'See price'}</Text>
-          </View>
-        )) : <Note>No live flight prices right now. You can search flights any time in Discover.</Note>}
+        {flights.length ? flights.map((f) => <FlightTile key={f.external_id} flight={f} />) : <Note>No live flight prices right now. You can search flights any time in Discover.</Note>}
       </Rise>
 
-      <Rise index={7}>
+      <Rise index={9}>
         <Text style={styles.section} accessibilityRole="header">Best months to go</Text>
         {best.length ? best.map((b) => (
           <View key={b.month} style={styles.line}>
@@ -764,6 +799,9 @@ const styles = createStyles(() => ({
   lineTitle: { ...type.body, color: theme.ink, flex: 1 },
   price: { ...type.body, color: theme.ink, fontWeight: '700', fontVariant: ['tabular-nums'] },
   edit: { marginTop: space.xl },
+  recommend: { gap: space.sm, padding: space.lg, borderRadius: radius.card, backgroundColor: theme.mossSoft },
+  recommendHead: { ...type.footnote, color: theme.moss, fontWeight: '700' },
+  recommendNote: { ...type.footnote, color: theme.muted },
   retry: { gap: space.sm, marginTop: space.lg },
   bar: { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.xs, borderTopWidth: 1, borderTopColor: theme.line, backgroundColor: theme.paper },
 }));
