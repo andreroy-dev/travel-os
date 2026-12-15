@@ -13,7 +13,7 @@ import { galleryPermission, syncWindow, type SyncSpace } from '@/lib/photoSync';
  * preview is made on the phone only so grids load quickly.
  */
 
-export type GalleryAsset = { id: string; uri: string; filename: string; creationTime: number; width: number; height: number };
+export type GalleryAsset = { id: string; uri: string; filename: string; creationTime: number; width: number; height: number; isVideo?: boolean };
 export type ShareProgress = { done: number; total: number; skipped: number; failed: number };
 export type ShareResult = ShareProgress & { stopped: 'quota' | null };
 
@@ -30,11 +30,13 @@ function mimeOf(name: string): string {
   if (ext === 'png') return 'image/png';
   if (ext === 'heic' || ext === 'heif') return 'image/heic';
   if (ext === 'webp') return 'image/webp';
+  if (ext === 'mov') return 'video/quicktime';
+  if (ext === 'mp4' || ext === 'm4v') return 'video/mp4';
   return 'image/jpeg';
 }
 
 /** Photos on this phone taken from the day before the trip to the day after it, newest first. */
-export async function tripGalleryAssets(space: SyncSpace): Promise<GalleryAsset[] | 'needs_permission' | 'outside_trip'> {
+export async function tripGalleryAssets(space: SyncSpace, includeVideos = false): Promise<GalleryAsset[] | 'needs_permission' | 'outside_trip'> {
   if (Platform.OS === 'web') return [];
   const window = syncWindow(space);
   if (!window) return 'outside_trip';
@@ -43,7 +45,7 @@ export async function tripGalleryAssets(space: SyncSpace): Promise<GalleryAsset[
   let after: string | undefined;
   while (out.length < MAX_ASSETS) {
     const page = await MediaLibrary.getAssetsAsync({
-      mediaType: MediaLibrary.MediaType.photo,
+      mediaType: includeVideos ? [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video] : MediaLibrary.MediaType.photo,
       createdAfter: window.from,
       createdBefore: window.to,
       sortBy: [[MediaLibrary.SortBy.creationTime, false]],
@@ -51,7 +53,7 @@ export async function tripGalleryAssets(space: SyncSpace): Promise<GalleryAsset[
       after,
     });
     for (const a of page.assets) {
-      out.push({ id: a.id, uri: a.uri, filename: a.filename || 'photo.jpg', creationTime: a.creationTime, width: a.width, height: a.height });
+      out.push({ id: a.id, uri: a.uri, filename: a.filename || 'photo.jpg', creationTime: a.creationTime, width: a.width, height: a.height, isVideo: a.mediaType === MediaLibrary.MediaType.video });
     }
     if (!page.hasNextPage) break;
     after = page.endCursor;
@@ -59,14 +61,68 @@ export async function tripGalleryAssets(space: SyncSpace): Promise<GalleryAsset[
   return out;
 }
 
+async function apiJson(token: string, path: string, body: unknown): Promise<Response> {
+  try {
+    return await fetch(apiUrl(path), {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'Could not reach Vyago. Check your connection and try again.');
+  }
+}
+
+async function failure(response: Response, fallback: string): Promise<ApiError> {
+  const payload = await response.json().catch(() => null);
+  return new ApiError(response.status, typeof payload?.detail === 'string' ? payload.detail : `${fallback} (error ${response.status}).`);
+}
+
+/**
+ * Send a video straight to storage with a short-lived link, so large files never pass through the
+ * API. Returns 'unavailable' when the server has no direct storage, so the caller can fall back.
+ */
+async function shareVideoDirect(token: string, spaceId: string, asset: GalleryAsset, uri: string, size: number, location?: { latitude: number; longitude: number } | null): Promise<'ok' | 'skipped' | 'unavailable'> {
+  const type = mimeOf(asset.filename);
+  const ticket = await apiJson(token, '/memories/photos/upload-url', {
+    travel_space_id: spaceId, asset_key: asset.id, filename: asset.filename, size, content_type: type, with_thumb: false,
+  });
+  if (ticket.status === 501) return 'unavailable';
+  if (!ticket.ok) throw await failure(ticket, 'Could not start that video');
+  const { key, upload_url, content_type } = (await ticket.json()) as { key: string; upload_url: string; content_type: string };
+  const sent = await FileSystem.uploadAsync(upload_url, uri, {
+    httpMethod: 'PUT',
+    uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+    headers: { 'Content-Type': content_type },
+  }).catch(() => {
+    throw new ApiError(0, 'Could not reach Vyago. Check your connection and try again.');
+  });
+  if (sent.status < 200 || sent.status >= 300) throw new ApiError(sent.status, 'The video did not finish uploading. Try again.');
+  const done = await apiJson(token, '/memories/photos/complete', {
+    travel_space_id: spaceId, asset_key: asset.id, filename: asset.filename, key,
+    taken_on: localDate(asset.creationTime),
+    ...(location ? { latitude: location.latitude, longitude: location.longitude } : {}),
+  });
+  if (done.status === 409) return 'skipped';
+  if (!done.ok) throw await failure(done, 'Could not share that video');
+  return 'ok';
+}
+
 async function shareOne(token: string, spaceId: string, asset: GalleryAsset): Promise<'ok' | 'skipped'> {
   // The original file: on iPhone this is the full-resolution HEIC or JPEG, not a screen-sized copy.
   const info = await MediaLibrary.getAssetInfoAsync(asset.id, { shouldDownloadFromNetwork: true });
   const uri = info.localUri ?? asset.uri;
-  const thumb = await manipulateAsync(uri, [{ resize: { width: 480 } }], { compress: 0.7, format: SaveFormat.JPEG });
+  if (asset.isVideo) {
+    const file = await FileSystem.getInfoAsync(uri);
+    const size = file.exists && 'size' in file ? file.size : 0;
+    const result = await shareVideoDirect(token, spaceId, asset, uri, size, info.location);
+    if (result !== 'unavailable') return result;
+    // No direct storage on this server: the regular upload below takes it (capped at 250 MB).
+  }
+  const thumb = asset.isVideo ? null : await manipulateAsync(uri, [{ resize: { width: 480 } }], { compress: 0.7, format: SaveFormat.JPEG });
   const body = new FormData();
   body.append('file', { uri, name: asset.filename, type: mimeOf(asset.filename) } as unknown as Blob);
-  body.append('thumb', { uri: thumb.uri, name: 'preview.jpg', type: 'image/jpeg' } as unknown as Blob);
+  if (thumb) body.append('thumb', { uri: thumb.uri, name: 'preview.jpg', type: 'image/jpeg' } as unknown as Blob);
   body.append('travel_space_id', spaceId);
   body.append('asset_key', asset.id);
   body.append('filename', asset.filename);

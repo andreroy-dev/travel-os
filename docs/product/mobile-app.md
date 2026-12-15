@@ -200,7 +200,7 @@ The file names above follow the route names; the `File` column gives the expecte
 | `onboarding.ts` | In-memory "skipped this launch" flag, welcome-seen flag and the dream preview hand-off. |
 | `gmail.ts` | `loadGmail`, `connectGmail` (`POST /integrations/gmail/connect` with a return link from `Linking.createURL('/gmail')`, then `WebBrowser.openAuthSessionAsync`), `accountName`. |
 | `photoSync.ts` | Photo window, permission and place names; home's quiet metadata sync (section 10). |
-| `photoShare.ts` | Lists trip gallery photos, uploads originals with a preview, saves originals to the phone (see [Memories](features/memories.md)). |
+| `photoShare.ts` | Lists trip gallery photos, uploads originals with a preview (videos go straight to R2 via a presigned link), saves originals to the phone (see [Memories](features/memories.md)). |
 | `leaveTrip.ts` | Confirm, then offer to take your shared photos when leaving a trip. |
 | `photoMeta.ts` | Turns EXIF data into photo fields. |
 | `walletFiles.ts` | Document kinds, `uploadWalletFile` (`POST /wallet/documents/upload`), `localCopy` (downloads once to the app document directory under `wallet/<id>.<ext>` for offline use), `forgetLocalCopy`. |
