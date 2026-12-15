@@ -173,7 +173,7 @@
       "runtimeExecutable": "env",
       "runtimeArgs": [
         "EXPO_PUBLIC_API_URL=https://api.vyago.app",
-        "EXPO_PACKAGER_PROXY_URL=https://infrared-menus-jets-keep.trycloudflare.com",
+        "EXPO_PACKAGER_PROXY_URL=https://warranty-boxes-timber-life.trycloudflare.com",
         "CI=1",
         "npx",
         "--prefix",
@@ -187,6 +187,26 @@
       ],
       "cwd": "apps/mobile",
       "port": 8083
+    },
+    {
+      "name": "mobile-expo-go-lan-render",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EXPO_PUBLIC_API_URL=https://api.vyago.app",
+        "EXPO_NO_DOTENV=1",
+        "npx",
+        "--prefix",
+        "apps/mobile",
+        "expo",
+        "start",
+        "--go",
+        "--lan",
+        "--clear",
+        "--port",
+        "8081"
+      ],
+      "cwd": "apps/mobile",
+      "port": 8081
     }
   ]
 }

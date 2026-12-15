@@ -275,3 +275,21 @@ def test_org_domain_and_address_normalising():
     assert forwarding.org_domain("em.booking.com") == "booking.com"
     assert forwarding.normalize_address("A.B+x@GoogleMail.com") == "ab@gmail.com"
     assert forwarding.normalize_address("A.B+x@example.com") == "a.b+x@example.com"
+
+
+def test_gmail_confirmation_code_is_found_in_subject_and_link_is_included(monkeypatch):
+    _on(monkeypatch)
+    with TestClient(create_app()) as client:
+        h = _login(client, "gmailfwd2@travelos.test")
+        address = _address(client, h)
+        client.post(
+            INBOUND,
+            json={"to": address, "from": "Gmail Team <forwarding-noreply@google.com>", "dkim": "{@google.com : pass}",
+                  "subject": "(#612345678) Gmail Forwarding Confirmation - Receive Mail from a@gmail.com",
+                  "text": "Please confirm.\nhttps://mail-settings.google.com/mail/vf-abc123-xyz\n"},
+            headers=SECRET,
+        )
+        note = next(n for n in client.get("/api/v1/notifications", headers=h).json()
+                    if n["kind"] == "forward_gmail_confirm")
+        assert "612345678" in note["body"]
+        assert "https://mail-settings.google.com/mail/vf-abc123-xyz" in note["body"]

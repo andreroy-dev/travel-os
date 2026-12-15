@@ -475,18 +475,29 @@ class ForwardOutcome:
     results: list[IngestResult] = field(default_factory=list)
 
 
-_GMAIL_CODE = re.compile(r"confirmation code:\s*(\d{6,})", re.I)
-_GMAIL_LINK = re.compile(r"https://mail(?:-settings)?\.google\.com/\S+", re.I)
+# Gmail's wording has changed over the years: the code has been in the subject ("(#123456789) Gmail
+# Forwarding Confirmation"), after "Confirmation code:" and after "code" on its own, so look in all three.
+_GMAIL_CODE_SUBJECT = re.compile(r"#\s*(\d{6,})")
+_GMAIL_CODE_BODY = re.compile(r"code\W{0,12}(\d{6,})", re.I)
+_GMAIL_LINK = re.compile(r"https://mail(?:-settings)?\.google\.com/[^\s<>\"')]+", re.I)
+
+
+def gmail_confirmation_details(subject: str, text: str) -> tuple[str | None, str | None]:
+    """The confirmation code and link in Google's forwarding-confirmation email, whichever it holds."""
+    found = _GMAIL_CODE_SUBJECT.search(subject or "") or _GMAIL_CODE_BODY.search(text)
+    link = _GMAIL_LINK.search(text)
+    return (found.group(1) if found else None, link.group(0) if link else None)
 
 
 def _gmail_confirmation(session: Session, user: User, parsed: ParsedMail) -> ForwardOutcome:
     text = "\n".join(part.text for part in parsed.parts)
-    code = _GMAIL_CODE.search(text)
-    link = _GMAIL_LINK.search(text)
+    code, link = gmail_confirmation_details(parsed.subject, text)
     if code:
-        body = f"Enter code {code.group(1)} in Gmail's forwarding settings to finish turning it on."
+        body = f"Your Gmail confirmation code is {code}. Type it into the box in Gmail's forwarding settings."
+        if link:
+            body += f" Or open this link instead: {link}"
     elif link:
-        body = "Open Gmail's forwarding confirmation email and follow its link to finish turning it on."
+        body = f"Open this link to finish turning on Gmail forwarding: {link}"
     else:
         body = "Gmail sent a forwarding confirmation. Check its forwarding settings to finish turning it on."
     session.add(Notification(user_id=user.id, kind=GMAIL_CONFIRM_KIND, title="Confirm Gmail forwarding", body=body))
