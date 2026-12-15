@@ -349,6 +349,8 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 - **Onboarding results and dates (2026-12-16):** `components/onboarding/parts.tsx` adds `StayCard` (small stay option), `ActivityTile` (photo card, activities only), `FlightTile` (filled card). The results screen lists recommended stays, then the day-by-day itinerary (activities as tiles, meals as plain lines), then flights. The dates step shows recommended date chips above the picker. Finishing onboarding replaces to `/(tabs)`.
 - **Back navigation and results widgets (2026-12-16 evening):** `lib/nav.ts` `goBack()` replaces every `router.back()`. `parts.tsx` adds `StayHero`, `PlanLine`, `FlightTicket` (animated boarding pass) and drops `FlightTile`.
 
-*Last reviewed: 2026-12-16 against the itinerary-direct change. Discover detail pages now offer Push to itinerary and Make a decision; one-city trips no longer need a city to decide; restaurants never show Not booked.*
+Itinerary rows show time and planned/confirmed/booked looks and open the Discover tile with `PlanActions` (confirm toggle, attach booking, show on map). The companion's draft is a checklist.
+
+*Last reviewed: 2026-12-16 against the confirm/booked itinerary change. Discover detail pages now offer Push to itinerary and Make a decision; one-city trips no longer need a city to decide; restaurants never show Not booked.*
 
 **2026-12-08 changes:** the trip map (`/map`) now uses Discover's palette-styled map where Google Maps is available (Apple Maps in Expo Go) and opens on the trip's main city; the stay form's Location is a `CityField` typeahead (suggestions after two letters, from `/places/cities`); the passport prompt re-checks on focus so it disappears once a passport is saved; Discover's guest count follows the trip's `travellers`.

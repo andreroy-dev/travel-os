@@ -43,6 +43,8 @@ def normalize(item: dict, currency: str) -> NormalizedListing | None:
     if not code or not title:
         return None
     reviews = item.get("reviews") or {}
+    # Viator states the currency it priced in (`pricing.currency`); trust it over the one we asked for.
+    currency = str((item.get("pricing") or {}).get("currency") or currency).upper()
     return NormalizedListing(
         provider="viator", external_id=str(code), name=title, category="activity",
         description=item.get("description"),

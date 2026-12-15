@@ -143,7 +143,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 
 - **Trip cities in Discover (2026-12-08):** opening a trip selects its first city and fills the guest count from the trip. The cities come from the saved plan, so they show even before trip dates are set; "All cities" is a choice in the City dropdown.
 
-*Last reviewed: 2026-12-16 against the itinerary-direct change.*
+*Last reviewed: 2026-12-16 against the confirm/booked itinerary change.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

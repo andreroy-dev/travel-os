@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -7,8 +8,8 @@ from app.api.deps import CurrentUser, DbSession
 from app.api.ownership import owned
 from app.api.permissions import RANK, Role, require_space, role_in_space
 from app.core.errors import AppError
-from app.models.entities import ItineraryItem, ItineraryKind, ItineraryStatus, Slot, SlotStatus, TravelSpace, TripMember
-from app.schemas import ItineraryAddIn, ItineraryOut, ItineraryViewOut, PlanIn
+from app.models.entities import Booking, ItineraryItem, ItineraryKind, ItineraryStatus, Slot, SlotStatus, TravelSpace, TripMember
+from app.schemas import ItineraryAddIn, ItineraryAttachIn, ItineraryOut, ItineraryPatch, ItineraryViewOut, PlanIn
 from app.services import tiles
 from app.services.audit import record_audit
 
@@ -98,6 +99,64 @@ def add_item(space_id: UUID, body: ItineraryAddIn, user: CurrentUser, session: D
     )
     record_audit(session, user.id, "itinerary", item.id, "created", travel_space_id=space.id,
                  summary=f"Added {item.title} to the itinerary")
+    session.commit()
+    session.refresh(item)
+    return item
+
+
+@router.patch("/itinerary/plans/{item_id}", response_model=ItineraryOut)
+def patch_plan(item_id: UUID, body: ItineraryPatch, user: CurrentUser, session: DbSession) -> ItineraryItem:
+    """Toggle an item between planned and confirmed, or move its time or day. Anyone who can edit the trip may."""
+    item = session.get(ItineraryItem, item_id)
+    space = session.get(TravelSpace, item.travel_space_id) if item and item.travel_space_id else None
+    if item is None:
+        raise AppError(404, "Not found.")
+    if space is None:
+        if item.user_id != user.id:
+            raise AppError(404, "Not found.")
+    else:
+        require_space(session, space.id, user.id, Role.contributor)
+    if body.confirmed is not None and item.status != ItineraryStatus.completed:
+        item.status = ItineraryStatus.confirmed if body.confirmed else ItineraryStatus.planned
+    if body.day is not None:
+        if space and ((space.start_date and body.day < space.start_date) or (space.end_date and body.day > space.end_date)):
+            raise AppError(422, "That day is outside this trip.")
+        item.starts_on = body.day
+        if item.ends_on is None or item.ends_on < body.day:
+            item.ends_on = body.day
+    if body.time is not None:
+        day = item.starts_on or (item.starts_at.date() if item.starts_at else None)
+        if day is None:
+            raise AppError(422, "Give this item a day first.")
+        hour, minute = (int(x) for x in body.time.split(":"))
+        item.starts_at = datetime(day.year, day.month, day.day, hour, minute, tzinfo=UTC)
+        item.timezone = "UTC"
+    session.commit()
+    session.refresh(item)
+    return item
+
+
+@router.post("/itinerary/plans/{item_id}/booking", response_model=ItineraryOut)
+def attach_booking(item_id: UUID, body: ItineraryAttachIn, user: CurrentUser, session: DbSession) -> ItineraryItem:
+    """Tie a booking the traveller already made to this pick. The pick turns booked and confirmed."""
+    item = session.get(ItineraryItem, item_id)
+    if item is None or item.travel_space_id is None:
+        raise AppError(404, "Not found.")
+    require_space(session, item.travel_space_id, user.id, Role.contributor)
+    if item.booking_id or item.stay_id or item.journey_id:
+        raise AppError(409, "This already has a booking.")
+    booking = owned(session, Booking, body.booking_id, user.id)
+    # The booking's own itinerary line is replaced by this pick, which keeps the tile and gains the booking.
+    twin = session.scalars(select(ItineraryItem).where(ItineraryItem.booking_id == booking.id)).first()
+    if twin is not None:
+        item.starts_at = item.starts_at or twin.starts_at
+        item.timezone = item.timezone or twin.timezone
+        session.delete(twin)
+        session.flush()
+    item.booking_id = booking.id
+    item.status = ItineraryStatus.confirmed
+    record_audit(session, user.id, "itinerary", item.id, "booking_attached", travel_space_id=item.travel_space_id,
+                 summary=f"Attached a booking to {item.title}")
     session.commit()
     session.refresh(item)
     return item

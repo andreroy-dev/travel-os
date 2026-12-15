@@ -91,6 +91,12 @@ n/a. The 400-night limit is a constant in code.
 - A member can set the days they are on the trip (`TripMember.arrives_on`/`leaves_on`, edited in the "Your days on this trip" sheet, `PUT /travel-spaces/{id}/members/{member_id}/window`). They are then not expected to have a flight or stay before they arrive or after they leave, only see the itinerary days inside that window, and `GET /itinerary?travel_space_id=` leaves out dated items outside it (their own items stay). Nothing is collected at the start: the window is optional and set from the alert or later.
 - Known limit: an arrival is matched by city and day regardless of type, so a train arriving in Munich the same day also covers someone's missing flight. A dismissed ("Not needed") alert stays hidden for that person.
 
-*Last reviewed: 2026-12-16 against the itinerary-direct change.*
+*Last reviewed: 2026-12-16 against the confirm/booked itinerary change.*
 
 > **2026-12-16, itinerary-direct change:** the itinerary no longer depends on decisions. Picks (AI or Discover "Push to itinerary") are plain itinerary items carrying their provider listing and open that page to book; any member can remove them; "Make a decision" is the separate path and notifies the group ("<name> has pushed a thing to be decided"). Only stays, flights and activities are bookable; restaurants are never. One-city trips need no city to decide.
+
+## Confirm, booked and the tile (2026-12-16)
+
+- Every itinerary row shows its time and one of three looks: dashed (planned), green "Confirmed · not booked yet", fully green "Booked".
+- Tapping any row opens the same Discover tile (photos, reviews, booking link). Older decided rows borrow the suggested tile or chosen option.
+- On the tile: Confirm / Confirmed toggles `PATCH /itinerary/plans/{id}`; "Confirm booking" attaches an existing booking (`POST .../booking`). A booked pick shows only "Show on map".

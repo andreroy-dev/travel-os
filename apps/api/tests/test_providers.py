@@ -138,7 +138,7 @@ def test_viator_live_normalizes_and_is_off_without_key(monkeypatch):
     payload = {"products": {"results": [
         {"productCode": "P1", "title": "Colosseum tour", "productUrl": "https://www.viator.com/tours/Rome/x/d1-P1",
          "reviews": {"combinedAverageRating": 4.6, "totalReviews": 820},
-         "pricing": {"summary": {"fromPrice": 59.5}},
+         "pricing": {"summary": {"fromPrice": 59.5}, "currency": "USD"},
          "images": [{"variants": [{"url": "https://img/s.jpg", "width": 200}, {"url": "https://img/l.jpg", "width": 800}]}]},
         {"title": "no code"},
     ]}}

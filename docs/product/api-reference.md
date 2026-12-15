@@ -156,6 +156,8 @@ Source: `routes/itinerary.py`. `ItineraryOut`: `id, booking_id, stay_id, journey
 | GET | `/api/v1/itinerary` | Itinerary for one trip or all of yours. | Signed-in user; trip viewer if filtered | query `travel_space_id?`, `view = chronological` (chronological, calendar or map) | `ItineraryViewOut`: `view, items[]`, plus `days` (calendar) or `located` and `unlocated` (map) |
 | POST | `/api/v1/itinerary/plans` | Add a manual plan item. | Trip editor | `{travel_space_id, title, starts_on, location_label?}` | `ItineraryOut` (201) |
 | POST | `/api/v1/travel-spaces/{id}/itinerary/items` | Put a pick on the itinerary directly, with no decision. Body: `{title, tab?, listing?, day?, end_day?, time?, city?, location_label?, latitude?, longitude?}`; `listing` is the Discover tile (its `booking_url` is the provider link). | Contributor | see left | `ItineraryOut` (201) |
+| PATCH | `/api/v1/itinerary/plans/{item_id}` | Toggle confirmed (status planned and confirmed) and/or change `time` (HH:MM) and `day`. Contributor or higher. | Contributor | `{confirmed?, time?, day?}` | `ItineraryOut` |
+| POST | `/api/v1/itinerary/plans/{item_id}/booking` | Attach a booking you made to this pick: it keeps its tile, gains `booking_id` and turns confirmed. 409 if it already has a booking. | Contributor | `{booking_id}` | `ItineraryOut` |
 | DELETE | `/api/v1/itinerary/plans/{item_id}` | Delete a plan item. Any trip member with contributor or higher may remove it (booked, stay and journey items still return 409). | Contributor | none | 204 |
 
 ## inbox
@@ -205,7 +207,7 @@ Source: `routes/assistant.py`.
 | POST | `/api/v1/ai/chat` | Trip companion chat. A change is only proposed, never written, until the traveller confirms. | Signed-in user | `{message (1-4000), travel_space_id?, conversation_id?}` | `ChatOut`: `conversation_id, reply, used_model, proposal?` (`ActionProposal`: `kind, title, travel_space_id, start_date?, end_date?, starts_on?, slot_id?, tiles?`). For the trip owner, "draft a whole itinerary" returns kind `draft_itinerary` with `tiles[{tab, day, title, listing, city}]`. |
 | POST | `/api/v1/planner/brief` | Turn a request into a validated trip brief. Writes nothing. | Signed-in user (contributor if a trip is given) | `{request (3-1000), travel_space_id?}` | `{brief{destination, start_date, end_date, travellers, budget_level, pace, interests, stops[{city, nights}]}, used_model}` |
 | POST | `/api/v1/travel-spaces/{id}/planner/draft` | Save a brief as open decisions with sourced options (max 14 days). Nothing booked. | Contributor+ | `{brief}` | `{created, skipped, brief, stops}` (201); `brief.stops` replace the trip's planned cities |
-| POST | `/api/v1/travel-spaces/{space_id}/planner/push` | The owner said yes to the companion's draft: each tile becomes a decided decision (`source = assistant`) on its itinerary day. Nothing booked. 422 when empty. | Trip owner | `{tiles (1-60)}` | `{placed, skipped}` |
+| POST | `/api/v1/travel-spaces/{space_id}/planner/push` | The owner said yes to the companion's draft: each chosen tile becomes a plain itinerary item (with the tile and a default time: stay 15:00, activity 10:30, food 19:30, or the tile's `time`). Nothing booked. 422 when empty. | Trip owner | `{tiles (1-60)}` | `{placed, skipped}` |
 | POST | `/api/v1/client-errors` | The phone app reports a crash or caught error. Logged and forwarded to Sentry when on; nothing stored. | Signed-in user | `{message (1-500), stack? (8000), app_version?}` | `{ok}` (202) |
 
 ## inventory
@@ -420,7 +422,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-16 against the itinerary-direct change.*
+*Last reviewed: 2026-12-16 against the confirm/booked itinerary change.*
 
 ## Booking return loop
 

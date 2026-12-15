@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PlanActions, type PlanRef } from '@/components/discover/PlanActions';
 import { PhotoCarousel, Stars, Tag, listingTags, shortAddress } from '@/components/discover/parts';
 import { StayDetails } from '@/components/discover/StayDetails';
 import { useSuggest } from '@/components/discover/useSuggest';
@@ -30,11 +31,12 @@ type PlacePhotos = {
  * Hotels with live rates also load rooms, reviews, other sites' prices and booking links. */
 export default function ListingScreen() {
   useScheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, plan: planParam } = useLocalSearchParams<{ id: string; plan?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { token } = useSession();
   const data = getStash(id);
+  const [plan, setPlan] = useState<PlanRef | null>(() => (planParam ? (JSON.parse(planParam) as PlanRef) : null));
   const item = data?.listing ?? null;
   const [savedId, setSavedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -249,9 +251,15 @@ export default function ListingScreen() {
           ) : null}
         </View>
         <View style={{ gap: 8 }}>
-          <Button label="Push to itinerary" size="md" onPress={() => openSuggest(item, data?.query ?? null, 'itinerary')} />
-          <Button label="Make a decision" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null)} />
-          {bookUrl ? (
+          {plan ? (
+            <PlanActions token={token} plan={plan} onChange={(next) => setPlan({ ...plan, ...next })} />
+          ) : (
+            <>
+              <Button label="Push to itinerary" size="md" onPress={() => openSuggest(item, data?.query ?? null, 'itinerary')} />
+              <Button label="Make a decision" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null)} />
+            </>
+          )}
+          {bookUrl && !plan?.bookingId ? (
             <PressableScale onPress={() => void openOutside(bookUrl)} accessibilityRole="link" style={styles.provider}>
               <Text style={styles.providerText}>{bookLabel}</Text>
             </PressableScale>

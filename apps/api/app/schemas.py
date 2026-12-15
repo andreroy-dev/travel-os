@@ -751,6 +751,18 @@ class PlanIn(BaseModel):
     location_label: str | None = Field(default=None, max_length=240)
 
 
+class ItineraryPatch(BaseModel):
+    """Confirm or un-confirm an itinerary item, or change when it happens."""
+
+    confirmed: bool | None = None
+    time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    day: date | None = None
+
+
+class ItineraryAttachIn(BaseModel):
+    booking_id: UUID
+
+
 class ItineraryAddIn(BaseModel):
     """Put something on the itinerary without a decision: a Discover tile, a place found by search, or a typed plan."""
 

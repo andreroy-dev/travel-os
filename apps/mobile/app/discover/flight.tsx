@@ -12,6 +12,7 @@ import { createStyles, useScheme } from '@/components/theme';
 import { Button, Empty, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { clock, dayShift, duration, localParts, prettyDate, weekday, yourTime, zoneName } from '@/lib/dates';
+import { PlanActions, type PlanRef } from '@/components/discover/PlanActions';
 import { getStash, money, providerLabel, savedCategory, seenOn, unitPrice } from '@/lib/discover';
 import { openOutside } from '@/lib/openOutside';
 import { useSession } from '@/lib/session';
@@ -29,10 +30,11 @@ type Leg = {
 /** Flight detail: everything the fare data carries first, then where to book it. */
 export default function FlightScreen() {
   useScheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, plan: planParam } = useLocalSearchParams<{ id: string; plan?: string }>();
     const insets = useSafeAreaInsets();
   const { token } = useSession();
   const data = getStash(id);
+  const [plan, setPlan] = useState<PlanRef | null>(() => (planParam ? (JSON.parse(planParam) as PlanRef) : null));
   const item = data?.listing ?? null;
   const [savedId, setSavedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -188,9 +190,17 @@ export default function FlightScreen() {
           <Text style={styles.footerPrice}>{unit != null ? money(unit, item.price_currency) : 'Price on provider'}</Text>
           <Text style={styles.meta}>per person</Text>
         </View>
-        <Button label="Push to itinerary" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null, 'itinerary')} />
-        <Button label="Decide" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null)} />
-        {item.booking_url ? <Button label="View" icon="arrow.up.right.square" size="md" onPress={() => void openOutside(item.booking_url!)} /> : null}
+        {plan ? (
+          <View style={{ flex: 2 }}>
+            <PlanActions token={token} plan={plan} onChange={(next) => setPlan({ ...plan, ...next })} />
+          </View>
+        ) : (
+          <>
+            <Button label="Push to itinerary" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null, 'itinerary')} />
+            <Button label="Decide" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null)} />
+          </>
+        )}
+        {item.booking_url && !plan?.bookingId ? <Button label="View" icon="arrow.up.right.square" size="md" onPress={() => void openOutside(item.booking_url!)} /> : null}
       </View>
       {sheet}
       <FloatingToast message={notice} onHide={() => setNotice(null)} />

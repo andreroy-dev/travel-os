@@ -22,6 +22,8 @@ from app.services.providers import ListingQuery, registry
 from app.services.trip_cities import day_plan
 
 MAX_DAYS = 14
+# When each kind of pick happens unless told otherwise: check-in, the day's activity, dinner.
+DEFAULT_TIMES = {"stay": "15:00", "activity": "10:30", "food": "19:30"}
 MAX_TILES = 60
 
 _ASK = re.compile(r"\b(draft|build|make|create|plan|put together|write)\b.*\b(itinerary|whole trip|full plan|day[- ]by[- ]day)\b", re.I)
@@ -88,7 +90,7 @@ def build(session: Session, user: User, space: TravelSpace) -> tuple[str, dict |
         row["target"] = target
         listing = tiles.clean_listing(row, tab)
         out.append({"tab": tab, "day": day.isoformat(), "title": item.name[:160], "listing": listing,
-                    "city": target})
+                    "city": target, "time": DEFAULT_TIMES.get(tab)})
 
     for stop in plan["stops"]:
         if not stop.get("arrive_on"):
@@ -118,8 +120,8 @@ def build(session: Session, user: User, space: TravelSpace) -> tuple[str, dict |
     out.sort(key=lambda t: (t["day"], 0 if t["tab"] == "stay" else 1 if t["tab"] == "activity" else 2))
     lines = []
     for t in out:
-        label = {"stay": "Stay", "activity": "Do", "food": "Eat"}[t["tab"]]
-        lines.append(f"{date.fromisoformat(t['day']).strftime('%a %-d %b')} · {label}: {t['title']}")
+        label = {"stay": "Check in", "activity": "Do", "food": "Eat"}[t["tab"]]
+        lines.append(f"{date.fromisoformat(t['day']).strftime('%a %-d %b')} {t['time']} · {label}: {t['title']}")
     text = (
         f"Here's a draft itinerary with {len(out)} picks from Discover:\n" + "\n".join(lines)
         + "\n\nSay “yes, go ahead” to put it on the itinerary. Nothing gets booked; you can swap anything later."
@@ -131,6 +133,11 @@ def _rating(value) -> Decimal | None:
     if isinstance(value, (int, float)) and 0 <= value <= 10:
         return Decimal(str(round(float(value), 1)))
     return None
+
+
+def _time(value) -> str | None:
+    text = str(value or "")
+    return text if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", text) else None
 
 
 def push(session: Session, user: User, space: TravelSpace, items: list[dict]) -> dict:
@@ -161,7 +168,8 @@ def push(session: Session, user: User, space: TravelSpace, items: list[dict]) ->
         if tab == "stay" and day:
             leave = leave_on.get(day)
             end = leave or day + timedelta(days=1)
-        tiles.add_to_itinerary(session, space, user, title=title, tab=tab, listing=raw.get("listing"), day=day, end_day=end)
+        tiles.add_to_itinerary(session, space, user, title=title, tab=tab, listing=raw.get("listing"), day=day, end_day=end,
+                           time=_time(raw.get("time")), city=str(raw.get("city") or "")[:120] or None)
         placed += 1
     record_audit(session, user.id, "planner", space.id, "draft_pushed", travel_space_id=space.id,
                  summary=f"Vyago put {placed} drafted picks on the itinerary")

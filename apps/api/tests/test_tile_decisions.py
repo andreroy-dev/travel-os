@@ -200,3 +200,26 @@ def test_add_to_itinerary_directly_and_members_can_remove(monkeypatch):
         assert c.get(f"{API}/travel-spaces/{space}/slots", headers=h).json() == []
         assert c.delete(f"{API}/itinerary/plans/{item['id']}", headers=h).status_code in (200, 204)
         assert all(i["id"] != item["id"] for i in _items(c, h, space))
+
+
+def test_confirm_toggle_time_and_attach_booking():
+    with TestClient(create_app()) as c:
+        h = _login(c, "tile-conf@t.test")
+        space = _trip(c, h)
+        item = c.post(f"{API}/travel-spaces/{space}/itinerary/items", headers=h, json={
+            "title": "Museu do Amanhã", "tab": "activity", "day": START.isoformat(), "time": "10:30",
+            "listing": {"name": "Museu do Amanhã", "booking_url": "https://example.com/m"},
+        }).json()
+        assert item["status"] == "planned" and "T10:30" in item["starts_at"]
+        r = c.patch(f"{API}/itinerary/plans/{item['id']}", headers=h, json={"confirmed": True, "time": "11:15"})
+        assert r.status_code == 200 and r.json()["status"] == "confirmed" and "T11:15" in r.json()["starts_at"]
+        assert c.patch(f"{API}/itinerary/plans/{item['id']}", headers=h, json={"confirmed": False}).json()["status"] == "planned"
+        booking = c.post(f"{API}/bookings", headers=h, json={
+            "travel_space_id": space, "category": "activity", "provider": "Museu",
+            "starts_at": f"{START.isoformat()}T11:15:00+00:00",
+        }).json()
+        r = c.post(f"{API}/itinerary/plans/{item['id']}/booking", headers=h, json={"booking_id": booking["id"]})
+        assert r.status_code == 200, r.text
+        assert r.json()["booking_id"] == booking["id"] and r.json()["status"] == "confirmed"
+        assert r.json()["listing"]["name"] == "Museu do Amanhã"
+        assert c.post(f"{API}/itinerary/plans/{item['id']}/booking", headers=h, json={"booking_id": booking["id"]}).status_code == 409

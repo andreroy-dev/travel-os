@@ -162,6 +162,13 @@ def add_to_itinerary(
         hour, minute = (int(x) for x in time.split(":"))
         item.starts_at = datetime(day.year, day.month, day.day, hour, minute, tzinfo=UTC)
         item.timezone = "UTC"
+    start_at = (cleaned or {}).get("start_at")
+    if item.starts_at is None and isinstance(start_at, str):
+        try:  # a flight or ticketed event carries its own time
+            item.starts_at = datetime.fromisoformat(start_at.replace("Z", "+00:00"))
+            item.timezone = item.timezone or "UTC"
+        except ValueError:
+            pass
     address = location_label or (cleaned or {}).get("address")
     item.location_label = str(address)[:240] if address else None
     lat = latitude if latitude is not None else (cleaned or {}).get("latitude")

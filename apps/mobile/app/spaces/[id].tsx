@@ -8,6 +8,7 @@ import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/mot
 import { Button, DangerButton, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { Sheet } from '@/components/Sheet';
 import { TileState, suggestedLine } from '@/components/TileDecision';
+import { planRef } from '@/components/discover/PlanActions';
 import { putStash } from '@/lib/discover';
 import { TripAlertsSheet, tripAlertCount } from '@/components/TripAlerts';
 import { TripCitiesBar } from '@/components/TripCitiesBar';
@@ -440,15 +441,25 @@ export default function SpaceDetailScreen() {
                   <PressableScale
                     key={item.id}
                     onPress={() => {
-                      const pick = item.listing as { name?: string; kind?: string; tab?: string } | null | undefined;
-                      if (pick?.name) {
-                        // A pick on the plan goes straight to its own page, where the provider link books it. Never a vote.
-                        const stash = putStash({ listing: pick as never, listings: [pick as never], query: null });
-                        const flight = pick.kind === 'flight' || pick.tab === 'flight';
-                        router.push({ pathname: flight ? '/discover/flight' : '/discover/listing', params: { id: stash } } as never);
-                      } else if (item.slot_id) router.push(`/decision/${item.slot_id}` as never);
-                      else if (item.booking_id) router.push({ pathname: '/bookings/[id]', params: { id: item.booking_id } });
-                      else setOpenItem(item);
+                      const slot = item.slot_id ? slotById.get(item.slot_id) : undefined;
+                      const option = slot?.options?.[0];
+                      // Plans pushed straight keep their tile; older decided ones borrow the suggested tile or the chosen option.
+                      const pick = (item.listing ?? slot?.listing ?? (option ? {
+                        provider: option.provider ?? 'Provider', external_id: option.provider_id ?? option.id, name: option.title || item.title,
+                        price_amount: option.estimated_cost != null ? String(option.estimated_cost) : null, price_currency: option.currency ?? null,
+                        price_basis: null, rating: null, booking_url: option.url ?? null, last_updated: new Date().toISOString(),
+                        details: option.details ?? null, kind: slot?.kind, latitude: item.latitude, longitude: item.longitude, address: item.location_label,
+                      } : { provider: 'Plan', external_id: item.id, name: item.title, price_amount: null, price_currency: null, price_basis: null, rating: null,
+                        booking_url: null, last_updated: new Date().toISOString(), kind: item.kind === 'accommodation' ? 'stay' : item.kind === 'activity' ? 'activity' : 'place',
+                        latitude: item.latitude, longitude: item.longitude, address: item.location_label })) as { name?: string; kind?: string; tab?: string };
+                      if (item.journey_id || (item.booking_id && !item.listing && !slot)) {
+                        if (item.booking_id) router.push({ pathname: '/bookings/[id]', params: { id: item.booking_id } });
+                        else setOpenItem(item);
+                        return;
+                      }
+                      const stash = putStash({ listing: pick as never, listings: [pick as never], query: null });
+                      const flight = pick.kind === 'flight' || pick.tab === 'flight';
+                      router.push({ pathname: flight ? '/discover/flight' : '/discover/listing', params: { id: stash, plan: JSON.stringify(planRef(item)) } } as never);
                     }}
                     accessibilityLabel={`${item.title}, open details`}
                     style={styles.slot}>
@@ -456,32 +467,26 @@ export default function SpaceDetailScreen() {
                     <View style={styles.rail}>
                       <View style={styles.dot} />
                     </View>
-                    <View style={[styles.slotBody, !item.booking_id && item.status === 'planned' && styles.slotPlanned]}>
+                    <View style={[styles.slotBody, item.booking_id ? styles.slotBooked : item.status === 'confirmed' ? styles.slotConfirmed : styles.slotPlanned]}>
                       <Text style={styles.itemTitle}>{item.title}</Text>
                       <Muted>
                         {item.kind === 'accommodation' ? 'Check-in' : item.kind.replaceAll('_', ' ')}
                         {item.location_label ? ` · ${item.location_label}` : ''}
                         {item.city && !(item.location_label ?? '').toLowerCase().includes(item.city.toLowerCase()) ? ` · ${item.city}` : ''}
                       </Muted>
-                      {item.listing && !item.booking_id ? (
-                        <View style={styles.tags}>
-                          {['restaurant', 'place', 'food'].includes(item.kind) ? null : <Text style={styles.tagHint}>Open to book ›</Text>}
-                          <PressableScale accessibilityRole="button" accessibilityLabel={`Remove ${item.title} from the itinerary`} onPress={() => void removePlan(item)}>
-                            <Text style={styles.tagHint}>Remove</Text>
-                          </PressableScale>
-                        </View>
-                      ) : item.slot_id ? (
-                        <TileState slot={slotById.get(item.slot_id)} booked={!!item.booking_id || item.status === 'confirmed'} />
-                      ) : (
                       <View style={styles.tags}>
                         <View style={[styles.tag, item.booking_id ? styles.tagBooked : item.status === 'confirmed' ? styles.tagConfirmed : styles.tagPlanned]}>
                           <Text style={[styles.tagLabel, (item.booking_id || item.status === 'confirmed') && styles.tagLabelOn]}>
-                            {item.booking_id ? 'Booked' : item.status === 'confirmed' ? 'Confirmed' : 'Proposed'}
+                            {item.booking_id ? 'Booked' : item.status === 'confirmed' ? 'Confirmed · not booked yet' : 'Planned'}
                           </Text>
                         </View>
-                        <Text style={styles.tagHint}>{item.booking_id ? 'Open booking ›' : 'Details ›'}</Text>
+                        <Text style={styles.tagHint}>Details ›</Text>
+                        {!item.booking_id && !item.journey_id ? (
+                          <PressableScale accessibilityRole="button" accessibilityLabel={`Remove ${item.title} from the itinerary`} onPress={() => void removePlan(item)}>
+                            <Text style={styles.tagHint}>Remove</Text>
+                          </PressableScale>
+                        ) : null}
                       </View>
-                      )}
                     </View>
                   </PressableScale>
                 ))}
@@ -765,10 +770,12 @@ const styles = createStyles(() => ({
   rail: { width: 12, alignItems: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.moss, marginTop: 16 },
   slotBody: { flex: 1, backgroundColor: theme.card, borderRadius: 18, padding: 12, gap: 4, borderWidth: 1, borderColor: theme.line },
+  slotConfirmed: { borderColor: theme.moss, backgroundColor: theme.mossSoft },
+  slotBooked: { borderColor: theme.moss, backgroundColor: theme.mossSoft, borderWidth: 2 },
   slotPlanned: { borderStyle: 'dashed', borderColor: theme.clay },
   tags: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, borderWidth: 1 },
-  tagBooked: { backgroundColor: theme.ink, borderColor: theme.ink },
+  tagBooked: { backgroundColor: theme.moss, borderColor: theme.moss },
   tagConfirmed: { backgroundColor: theme.moss, borderColor: theme.moss },
   tagPlanned: { backgroundColor: 'transparent', borderColor: theme.line },
   tagLabel: { fontSize: 12, fontWeight: '700', color: theme.muted },

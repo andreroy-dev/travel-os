@@ -9,7 +9,7 @@ import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
-type DraftTile = { tab: string; day: string; title: string; city?: string | null; listing?: unknown };
+type DraftTile = { tab: string; day: string; title: string; city?: string | null; time?: string | null; listing?: unknown };
 
 type Proposal = {
   kind: 'add_stay' | 'add_plan' | 'save_place' | 'draft_itinerary';
@@ -37,6 +37,8 @@ export default function CompanionScreen() {
   const [spaceId, setSpaceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Draft picks the traveller switched off, by `${day}|${title}`; everything else is pushed.
+  const [off, setOff] = useState<Set<string>>(new Set());
 
   useFocusEffect(
     useCallback(() => {
@@ -61,7 +63,7 @@ export default function CompanionScreen() {
         setBusy(true);
         const result = await api<{ placed: number; skipped: number }>(`/travel-spaces/${proposal.travel_space_id}/planner/push`, {
           token,
-          body: { tiles: proposal.tiles ?? [] },
+          body: { tiles: (proposal.tiles ?? []).filter((tile) => !off.has(`${tile.day}|${tile.title}`)) },
         });
         const skipped = result.skipped ? ` ${result.skipped} were already there or outside the trip dates.` : '';
         setTurns((current) => [
@@ -193,13 +195,32 @@ export default function CompanionScreen() {
                   <Text style={styles.confirmTitle}>Confirm action</Text>
                   <Text style={styles.copy}>
                     {turn.proposal.kind === 'draft_itinerary'
-                      ? `Put these ${turn.proposal.tiles?.length ?? 0} picks on the itinerary? Nothing gets booked.`
+                      ? `Choose what goes on the itinerary (${(turn.proposal.tiles ?? []).filter((t) => !off.has(`${t.day}|${t.title}`)).length} of ${turn.proposal.tiles?.length ?? 0}). Nothing gets booked.`
                       : turn.proposal.kind === 'add_plan'
                       ? `Add “${turn.proposal.title}” to the plan?`
                       : turn.proposal.kind === 'save_place'
                         ? `Save “${turn.proposal.title}” as a place?`
                         : `Add the stay “${turn.proposal.title}”?`}
                   </Text>
+                  {turn.proposal.kind === 'draft_itinerary'
+                    ? (turn.proposal.tiles ?? []).map((tile) => {
+                        const key = `${tile.day}|${tile.title}`;
+                        const on = !off.has(key);
+                        return (
+                          <Pressable
+                            key={key}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: on }}
+                            accessibilityLabel={`${tile.title} on ${tile.day}`}
+                            onPress={() => setOff((current) => { const next = new Set(current); if (on) next.add(key); else next.delete(key); return next; })}
+                            style={[styles.chip, on && styles.chipOn]}>
+                            <Text style={[styles.chipText, on && styles.chipTextOn]}>
+                              {`${on ? '✓' : '○'} ${tile.day.slice(5)} ${tile.time ?? ''} ${tile.title}`}
+                            </Text>
+                          </Pressable>
+                        );
+                      })
+                    : null}
                   <View style={styles.confirmRow}>
                     <Pressable onPress={() => setTurns((current) => current.map((item) => (item === turn ? { ...item, proposal: null } : item)))} style={styles.cancel}>
                       <Text style={styles.cancelText}>Cancel</Text>
