@@ -4,7 +4,7 @@ import { Stack, usePathname, useRouter, DarkTheme, DefaultTheme, ThemeProvider a
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -92,6 +92,8 @@ function RootNavigator() {
   const pathname = usePathname();
   const router = useRouter();
   const online = useOnline();
+  // Until we know whether this person still needs onboarding, a cover hides the tabs so Home never flashes.
+  const [checked, setChecked] = useState(false);
 
   // Back online: send what was queued while the phone had no connection.
   useEffect(() => {
@@ -107,12 +109,17 @@ function RootNavigator() {
     if (!ready || !token) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    setChecked(false);
+    // Offline or slow: do not keep the cover up for long.
+    const giveUp = setTimeout(() => setChecked(true), 4000);
     const start = (waits: number[]) => api<Preferences>('/preferences', { token })
       .then((prefs) => {
         if (!active) return;
         applyAppearance(prefs.appearance);
         // New people start with the personalised onboarding; it can be skipped at any point.
         if (!prefs.onboarding_done && !prefs.onboarding_complete) router.replace('/onboarding' as never);
+        // Let the onboarding screen mount before the cover lifts.
+        setTimeout(() => active && setChecked(true), 150);
         return registerForPush(token, prefs.notifications_enabled !== false).catch(() => undefined);
       })
       .catch(() => {
@@ -123,6 +130,7 @@ function RootNavigator() {
     return () => {
       active = false;
       clearTimeout(timer);
+      clearTimeout(giveUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, token]);
@@ -143,6 +151,7 @@ function RootNavigator() {
   }
 
   return (
+    <View style={{ flex: 1 }}>
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: theme.paper },
@@ -215,5 +224,7 @@ function RootNavigator() {
         <Stack.Screen name="planner/[id]" options={{ title: 'Plan with AI', headerBackTitle: 'Back' }} />
         <Stack.Screen name="document/share/[id]" options={{ title: 'Share document', headerBackTitle: 'Back' }} />
       </Stack>
+      {!checked ? <View pointerEvents="auto" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.paper }} /> : null}
+    </View>
   );
 }

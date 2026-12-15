@@ -241,9 +241,14 @@ export function FlightMap({
   return (
     <Animated.View style={[styles.frame, frame]}>
       <View style={styles.fill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Animated.View entering={FadeIn.duration(600)} style={[styles.world, world]}>
+        {/* The row is 3000pt wide, so it must never be flattened into one offscreen layer: a phone at 3x
+            would need a 9000px texture, which is over the GPU limit and draws nothing. Each 1000pt tile
+            fades in and carries its own opacity instead. */}
+        <Animated.View style={[styles.world, world]}>
           {[0, 1, 2].map((i) => (
-            <Image key={i} source={WORLD} style={styles.tile} contentFit="fill" tintColor={theme.onHero} />
+            <Animated.View key={i} entering={FadeIn.duration(600)} style={styles.tile}>
+              <Image source={WORLD} style={styles.tileImage} contentFit="fill" tintColor={theme.onHero} />
+            </Animated.View>
           ))}
         </Animated.View>
         {places.map((p, i) => (
@@ -387,8 +392,9 @@ function TripPills({ pills }: { pills: { icon: SFSymbol; text: string }[] }) {
 const styles = createStyles(() => ({
   frame: { backgroundColor: theme.heroDeep, overflow: 'hidden' },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  world: { position: 'absolute', left: 0, top: 0, width: BASE * 3, height: BASE * MAP_ASPECT, flexDirection: 'row', transformOrigin: 'top left', opacity: 0.32 },
+  world: { position: 'absolute', left: 0, top: 0, width: BASE * 3, height: BASE * MAP_ASPECT, flexDirection: 'row', transformOrigin: 'top left' },
   tile: { width: BASE, height: BASE * MAP_ASPECT },
+  tileImage: { width: BASE, height: BASE * MAP_ASPECT, opacity: 0.32 },
   light: { position: 'absolute', left: 0, top: 0, width: 8, height: 8, borderRadius: 4, backgroundColor: theme.clay },
   dot: { position: 'absolute', left: 0, top: 0, width: 3, height: 3, borderRadius: 1.5, backgroundColor: theme.onHero },
   plane: { position: 'absolute', left: 0, top: 0, width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
