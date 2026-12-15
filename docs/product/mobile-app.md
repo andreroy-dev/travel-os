@@ -341,6 +341,6 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 - `components/TravelWindowSheet.tsx`: "Your days on this trip" sheet (arrive/leave dates) opened from the "I join later / leave earlier" action in `BookingChecks`; `BookingChecks` now words each alert for the viewer ("You have no flight booked...") with Find flights/Find stays (sets the current trip, opens Discover on that tab via a `tab` param). The trip itinerary hides days outside the viewer's window.
 
-*Last reviewed: 2026-12-15 against commit f649f1c + uncommitted.*
+*Last reviewed: 2026-12-15 against commit b3f78e8.*
 
 **2026-12-08 changes:** the trip map (`/map`) now uses Discover's palette-styled map where Google Maps is available (Apple Maps in Expo Go) and opens on the trip's main city; the stay form's Location is a `CityField` typeahead (suggestions after two letters, from `/places/cities`); the passport prompt re-checks on focus so it disappears once a passport is saved; Discover's guest count follows the trip's `travellers`.
