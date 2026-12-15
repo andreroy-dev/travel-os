@@ -46,4 +46,4 @@ Known gaps:
 - **Largest single video:** free 100 MB, Trip Pass 1 GB, Memory Keeper 2 GB, Premium 5 GB. A Trip Pass on the trip lifts everyone on it. Through the old multipart route the server takes at most 250 MB per request (`VIDEO_SERVER_CEILING_BYTES`). The direct-to-R2 route (`/memories/photos/upload-url` and `/complete`) skips that ceiling, so the full 1, 2 and 5 GB plan sizes apply there. The mobile app still uses the multipart route; switching it to direct upload is a follow-up.
 - **Download window:** when a Trip Pass ends, members keep full access for 30 days. After that, the removal job deletes each person's newest files on that trip until they fit their own plan's storage. Memory Keeper and Premium people lose nothing they have room for. The trip storage screen shows `download_until`.
 
-*Last reviewed: 2026-12-15 against commit 0293f53 plus uncommitted R2 work.*
+*Last reviewed: 2026-12-15 against commit 4803f6f.*
