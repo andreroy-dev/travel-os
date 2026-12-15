@@ -166,6 +166,22 @@ def test_free_uses_the_main_vendor_until_an_open_route_is_set(db, monkeypatch):
     assert calls[0][2] == "gpt-4o-mini"
 
 
+def test_free_fallback_model_is_costed_at_its_own_price(db, monkeypatch):
+    calls = _fake_urls(monkeypatch, fail_models=("open-70b",))
+    _settings(monkeypatch, **{**_OPEN, "free_ai_fallback_model": "open-120b",
+                              "free_ai_fallback_price_input_per_m": 0.33, "free_ai_fallback_price_output_per_m": 0.71})
+    out = gateway.complete(db, _user(db).id, "companion", [])
+    assert [c[2] for c in calls] == ["open-70b", "open-120b"]
+    assert out.cost_micro_usd == 1015  # 2000*0.33 + 500*0.71, not the main model price
+
+
+def test_free_fallback_without_its_own_price_uses_the_main_price(db, monkeypatch):
+    _fake_urls(monkeypatch, fail_models=("open-70b",))
+    _settings(monkeypatch, **{**_OPEN, "free_ai_fallback_model": "open-120b",
+                              "free_ai_fallback_price_input_per_m": None, "free_ai_fallback_price_output_per_m": None})
+    assert gateway.complete(db, _user(db).id, "companion", []).cost_micro_usd == 350
+
+
 def test_free_defaults_keep_one_person_under_three_cents(monkeypatch):
     s = get_settings()
     assert s.ai_monthly_spend_cap_usd <= 0.015

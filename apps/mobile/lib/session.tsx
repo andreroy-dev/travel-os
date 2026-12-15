@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Platform } from 'react-native';
 
 import { api } from '@/lib/api';
+import { identify } from '@/lib/billing';
 import { supabase } from '@/lib/supabase';
 import type { User } from '@/lib/types';
 
@@ -52,6 +53,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(Platform.OS === 'web' && !initialToken);
   const [token, setToken] = useState<string | null>(initialToken);
   const [user, setUser] = useState<User | null>(null);
+
+  // Billing identity: RevenueCat's app user id is our user id, so the webhook can find the person.
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    void identify(userId);
+  }, [userId]);
 
   const refreshUser = useCallback(async () => {
     const current = token ?? (await readToken());

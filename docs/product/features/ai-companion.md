@@ -48,7 +48,7 @@ All paths are under `/api/v1`.
 Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/assistant.py`, `services/living_summary.py` (`assistant_context`) and `services/memories.py` (`memory_context`).
 
 ## Settings
-`OPENAI_API_KEY` (unset means rules only, unless the free route is set), `OPENAI_BASE_URL`, `OPENAI_MODEL` (default `gpt-4o-mini`), `AI_DAILY_REQUEST_LIMIT` (free, 8), `AI_MONTHLY_REQUEST_LIMIT` (free, 60), `AI_MONTHLY_SPEND_CAP_USD` (free, 0.015), `AI_KILL_SWITCH`, `AI_FALLBACK_MODEL`, `AI_PRICE_INPUT_PER_M`, `AI_PRICE_OUTPUT_PER_M`. Free route: `FREE_AI_API_KEY`, `FREE_AI_BASE_URL` (default Groq's endpoint), `FREE_AI_MODEL` (default `openai/gpt-oss-20b`), `FREE_AI_FALLBACK_MODEL` (none), `FREE_AI_PRICE_INPUT_PER_M` (default 0.17), `FREE_AI_PRICE_OUTPUT_PER_M` (default 0.36).
+`OPENAI_API_KEY` (unset means rules only, unless the free route is set), `OPENAI_BASE_URL`, `OPENAI_MODEL` (default `gpt-4o-mini`), `AI_DAILY_REQUEST_LIMIT` (free, 8), `AI_MONTHLY_REQUEST_LIMIT` (free, 60), `AI_MONTHLY_SPEND_CAP_USD` (free, 0.015), `AI_KILL_SWITCH`, `AI_FALLBACK_MODEL`, `AI_PRICE_INPUT_PER_M`, `AI_PRICE_OUTPUT_PER_M`. Free route: `FREE_AI_API_KEY`, `FREE_AI_BASE_URL` (default Groq's endpoint), `FREE_AI_MODEL` (default `openai/gpt-oss-20b`), `FREE_AI_FALLBACK_MODEL` (none), `FREE_AI_FALLBACK_PRICE_INPUT_PER_M` and `FREE_AI_FALLBACK_PRICE_OUTPUT_PER_M` (the fallback model's own price, used to cost its calls; unset means the main price), `FREE_AI_PRICE_INPUT_PER_M` (default 0.17), `FREE_AI_PRICE_OUTPUT_PER_M` (default 0.36).
 
 ## Tests
 - `apps/api/tests/test_tile_decisions.py::test_companion_drafts_then_pushes_itinerary`: asking for a draft returns a `draft_itinerary` proposal with tiles; pushing them puts decided, unbooked tiles on the itinerary.
@@ -67,4 +67,4 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-15 against commit 4310dc3.*
+*Last reviewed: 2026-12-15 against commit 902dc25 + uncommitted.*

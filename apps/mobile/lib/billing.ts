@@ -1,0 +1,126 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { Platform } from 'react-native';
+
+/**
+ * Purchases through RevenueCat. The server decides the plan from RevenueCat's webhook, so this
+ * file only starts purchases and reads prices; after a purchase the app reloads /plan.
+ *
+ * The SDK is native code, so it is not in Expo Go. It is loaded lazily and only when a public
+ * key is set and the app is a development or store build; everywhere else `billingReady()` is
+ * false and the paywall behaves as before ("Price shown at checkout", nothing is charged).
+ */
+
+// Package identifiers from the RevenueCat dashboard (Offerings).
+export const PACKAGES = {
+  keeper: { monthly: 'keeper_monthly', yearly: 'keeper_annual' },
+  premium: { monthly: 'premium_monthly', yearly: 'premium_annual' },
+} as const;
+export const TRIP_PASS_PACKAGES = { weekend: 'weekend', week: 'week', month: 'month' } as const;
+const TRIP_OFFERING = 'trip_pass';
+
+type Purchases = typeof import('react-native-purchases').default;
+type PurchasesPackage = import('react-native-purchases').PurchasesPackage;
+
+const key = Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;
+const apiKey = key || process.env.EXPO_PUBLIC_REVENUECAT_KEY;
+
+let sdk: Purchases | null | undefined;
+let configuredFor: string | null = null;
+
+function load(): Purchases | null {
+  if (sdk !== undefined) return sdk;
+  sdk = null;
+  if (Platform.OS === 'web' || !apiKey) return sdk;
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return sdk; // Expo Go
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    sdk = require('react-native-purchases').default as Purchases;
+  } catch {
+    sdk = null;
+  }
+  return sdk;
+}
+
+/** True when purchases can run in this build. */
+export const billingReady = () => load() !== null;
+
+/** Sign in to RevenueCat as our user, so the webhook's `app_user_id` is the Travel OS user id. */
+export async function identify(userId: string | null): Promise<void> {
+  const p = load();
+  if (!p || !apiKey) return;
+  try {
+    if (!userId) {
+      if (configuredFor) await p.logOut();
+      configuredFor = null;
+      return;
+    }
+    if (configuredFor === userId) return;
+    if (configuredFor === null) p.configure({ apiKey, appUserID: userId });
+    else await p.logIn(userId);
+    configuredFor = userId;
+  } catch {
+    // Billing is optional: a failure here must never block the app.
+  }
+}
+
+async function packages(offering: string | null): Promise<PurchasesPackage[]> {
+  const p = load();
+  if (!p || !configuredFor) return [];
+  const all = await p.getOfferings();
+  const o = offering ? all.all[offering] : all.current;
+  return o?.availablePackages ?? [];
+}
+
+export type StorePackage = { id: string; price: string };
+
+/** Localized prices straight from the store, keyed by RevenueCat package identifier. */
+export async function loadPrices(): Promise<Record<string, string>> {
+  try {
+    const [main, trip] = await Promise.all([packages(null), packages(TRIP_OFFERING)]);
+    return Object.fromEntries([...main, ...trip].map((x) => [x.identifier, x.product.priceString]));
+  } catch {
+    return {};
+  }
+}
+
+export type PurchaseResult = 'purchased' | 'cancelled' | 'unavailable' | 'error';
+
+async function buy(offering: string | null, packageId: string): Promise<PurchaseResult> {
+  const p = load();
+  if (!p || !configuredFor) return 'unavailable';
+  try {
+    const pkg = (await packages(offering)).find((x) => x.identifier === packageId);
+    if (!pkg) return 'unavailable';
+    await p.purchasePackage(pkg);
+    return 'purchased';
+  } catch (e) {
+    return (e as { userCancelled?: boolean }).userCancelled ? 'cancelled' : 'error';
+  }
+}
+
+export const buyPlan = (plan: keyof typeof PACKAGES, yearly: boolean) =>
+  buy(null, PACKAGES[plan][yearly ? 'yearly' : 'monthly']);
+
+/** A Trip Pass belongs to one trip: the webhook reads it from the `travel_space_id` attribute. */
+export async function buyTripPass(tier: keyof typeof TRIP_PASS_PACKAGES, tripId: string): Promise<PurchaseResult> {
+  const p = load();
+  if (!p || !configuredFor) return 'unavailable';
+  try {
+    await p.setAttributes({ travel_space_id: tripId });
+  } catch {
+    return 'error';
+  }
+  return buy(TRIP_OFFERING, TRIP_PASS_PACKAGES[tier]);
+}
+
+/** Apple requires a way to restore purchases. */
+export async function restorePurchases(): Promise<boolean> {
+  const p = load();
+  if (!p || !configuredFor) return false;
+  try {
+    await p.restorePurchases();
+    return true;
+  } catch {
+    return false;
+  }
+}

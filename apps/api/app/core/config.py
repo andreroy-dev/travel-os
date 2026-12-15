@@ -104,6 +104,9 @@ class Settings(BaseSettings):
     free_ai_fallback_model: str | None = None
     free_ai_price_input_per_m: float | None = 0.17
     free_ai_price_output_per_m: float | None = 0.36
+    # Price of the fallback model, if it differs from the main one. Unset: the main model's price is used.
+    free_ai_fallback_price_input_per_m: float | None = None
+    free_ai_fallback_price_output_per_m: float | None = None
 
     # Plans (PRD v4 A11). Free limits are the settings above; premium limits are these.
     # The webhook (and the cost view) are off until a secret is set; a payment provider such as

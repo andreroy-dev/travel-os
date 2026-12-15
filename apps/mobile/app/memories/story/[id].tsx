@@ -111,10 +111,10 @@ export default function StoryScreen() {
         <View style={styles.lock}>
           <Text style={styles.label}>Their own cut is part of the full film</Text>
           <Muted>{locked}</Muted>
-          <Button label="See plans" onPress={() => router.push('/premium' as never)} />
+          <Button label="See plans" onPress={() => router.push({ pathname: '/premium', params: { trip: id } } as never)} />
         </View>
       ) : film && token ? (
-        <FilmPlayer film={film} token={token} onUnlock={() => router.push('/premium' as never)} />
+        <FilmPlayer film={film} token={token} onUnlock={() => router.push({ pathname: '/premium', params: { trip: id } } as never)} />
       ) : (
         <Muted>Loading…</Muted>
       )}

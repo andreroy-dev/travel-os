@@ -57,6 +57,8 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `AI_MONTHLY_SPEND_CAP_USD` | Free-plan hard monthly spend cap per user, in US dollars, from logged token cost. Default 0.015. | Optional | Environment only |
 | `OPENAI_BASE_URL` | Base URL of the main model vendor. Default `https://api.openai.com/v1`. | Optional | Environment only |
 | `FREE_AI_API_KEY`, `FREE_AI_BASE_URL`, `FREE_AI_MODEL`, `FREE_AI_FALLBACK_MODEL` | Open-weights model route for free people (any OpenAI-compatible host such as Groq, Together, Fireworks, DeepInfra or OpenRouter). Needs the key and the model; free people never fall back to the paid vendor. Base URL defaults to Groq's endpoint and the model defaults to `openai/gpt-oss-20b` (no fallback by default). | Optional | Render dashboard (key) |
+| `FREE_AI_FALLBACK_PRICE_INPUT_PER_M`, `FREE_AI_FALLBACK_PRICE_OUTPUT_PER_M` | Price per million tokens of `FREE_AI_FALLBACK_MODEL` when it differs from the main model (for example a larger model). Both must be set; unset means the main model's price is used for the fallback too, which would under-count its cost. | Optional | Environment only |
+| `EXPO_PUBLIC_REVENUECAT_KEY` (or `_IOS_KEY` / `_ANDROID_KEY`) | RevenueCat public SDK key, read by the mobile app at build time. A `test_` key uses RevenueCat's Test Store. Not set: purchases stay off and the paywall shows list prices. Set in `apps/mobile/.env` locally and as an EAS environment variable for builds. | Optional | `apps/mobile/.env`, EAS |
 | `FREE_AI_PRICE_INPUT_PER_M`, `FREE_AI_PRICE_OUTPUT_PER_M` | Dollar price per million tokens for the free route's model. Default to 0.17 and 0.36 (Groq's price for `openai/gpt-oss-20b`); change them whenever `FREE_AI_MODEL` changes, or the spend cap counts the wrong cost. | Defaults set | Environment only |
 | `SENTRY_DSN` | Turns on error tracking in Sentry (no personal data sent, request bodies and headers dropped). Empty means errors are only logged. | Optional | Render dashboard |
 | `AI_KILL_SWITCH` | `true` stops every model call; the companion answers from saved records. Change in Render and redeploy. | Optional | Render dashboard |
@@ -402,4 +404,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-15 against commit fa92c2e + uncommitted.*
+*Last reviewed: 2026-12-15 against commit 902dc25 + uncommitted.*

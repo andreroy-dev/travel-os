@@ -49,6 +49,8 @@ class Route:
     models: tuple[str, ...]
     price_in: float | None
     price_out: float | None
+    # Per-model overrides: model -> (input, output) $/M. Lets a fallback model carry its own price.
+    model_prices: tuple[tuple[str, float, float], ...] = ()
 
 
 def enabled() -> bool:
@@ -66,7 +68,11 @@ def route_for(plan: str) -> Route | None:
     s = get_settings()
     if plan == "free" and s.free_ai_api_key and s.free_ai_model:
         models = tuple(m for m in (s.free_ai_model, s.free_ai_fallback_model) if m)
-        return Route(s.free_ai_base_url, s.free_ai_api_key, models, s.free_ai_price_input_per_m, s.free_ai_price_output_per_m)
+        fb_prices: tuple[tuple[str, float, float], ...] = ()
+        if (s.free_ai_fallback_model and s.free_ai_fallback_price_input_per_m is not None
+                and s.free_ai_fallback_price_output_per_m is not None):
+            fb_prices = ((s.free_ai_fallback_model, s.free_ai_fallback_price_input_per_m, s.free_ai_fallback_price_output_per_m),)
+        return Route(s.free_ai_base_url, s.free_ai_api_key, models, s.free_ai_price_input_per_m, s.free_ai_price_output_per_m, fb_prices)
     if not s.openai_api_key:
         return None
     models = tuple(m for m in (s.openai_model, s.ai_fallback_model) if m)
@@ -78,6 +84,9 @@ def cost_micro_usd(model: str, prompt_tokens: int, completion_tokens: int, route
     base = PRICES.get(model, DEFAULT_PRICE)
     over_in = route.price_in if route else s.ai_price_input_per_m
     over_out = route.price_out if route else s.ai_price_output_per_m
+    for name, p_in, p_out in (route.model_prices if route else ()):
+        if name == model:
+            over_in, over_out = p_in, p_out
     price_in = over_in if over_in is not None else base[0]
     price_out = over_out if over_out is not None else base[1]
     return round(prompt_tokens * price_in + completion_tokens * price_out)  # $/M tokens equals micro-$ per token

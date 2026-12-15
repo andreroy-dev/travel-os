@@ -1,10 +1,11 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 
 import { PressableScale } from '@/components/motion';
 import { Button, Muted, Screen, theme } from '@/components/ui';
+import { billingReady, buyPlan, buyTripPass, loadPrices, restorePurchases, PACKAGES } from '@/lib/billing';
 import { listPrices, loadPlan, storePrices, tripPassPrices, type PaidPlan, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 import { createStyles, useScheme } from '@/components/theme';
@@ -26,6 +27,7 @@ const perksByPlan: Record<PaidPlan, [SFSymbol, string, string][]> = {
 export default function PaywallScreen() {
   useScheme();
   const router = useRouter();
+  const { trip } = useLocalSearchParams<{ trip?: string }>();
   const { token } = useSession();
   const [yearly, setYearly] = useState(true);
   const [tier, setTier] = useState<PaidPlan>('keeper');
@@ -44,8 +46,67 @@ export default function PaywallScreen() {
     }, [token, router]),
   );
 
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const ready = billingReady();
+  useEffect(() => {
+    if (ready) void loadPrices().then(setPrices);
+  }, [ready, token]);
+
   const store = storePrices();
-  const price = (yearly ? store.yearly : store.monthly) ?? listPrices[tier][yearly ? 'yearly' : 'monthly'];
+  const price =
+    prices[PACKAGES[tier][yearly ? 'yearly' : 'monthly']] ??
+    (yearly ? store.yearly : store.monthly) ??
+    listPrices[tier][yearly ? 'yearly' : 'monthly'];
+
+  const refreshPlan = async () => {
+    if (!token) return;
+    // The webhook can take a moment to reach the server, so look a few times.
+    for (let i = 0; i < 5; i += 1) {
+      const p = await loadPlan(token).catch(() => null);
+      if (p) {
+        setInfo(p);
+        if (p.plan === tier || p.plan === 'premium') {
+          router.replace('/premium/welcome' as never);
+          return;
+        }
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    setNote('Purchase received. Your plan will show up in a moment; pull to refresh if it does not.');
+  };
+
+  const onContinue = async () => {
+    if (!ready) {
+      setNote(info?.billing_enabled ? 'Purchases are handled by the App Store or Google Play and apply here once confirmed.' : 'Paid plans are not open yet, so nothing was charged. Everything on the free plan keeps working.');
+      return;
+    }
+    setBusy(true);
+    const result = await buyPlan(tier, yearly);
+    if (result === 'purchased') await refreshPlan();
+    else if (result === 'cancelled') setNote(null);
+    else setNote(result === 'unavailable' ? 'This plan is not available to buy yet.' : 'The purchase did not go through and nothing was charged. Try again.');
+    setBusy(false);
+  };
+
+  const onTripPass = async (t: (typeof tripPassPrices)[number]['tier']) => {
+    if (!trip) return;
+    setBusy(true);
+    const result = await buyTripPass(t, trip);
+    if (result === 'purchased') {
+      setNote('Trip Pass bought. It applies to this trip in a moment.');
+      router.back();
+    } else if (result !== 'cancelled') setNote('The purchase did not go through and nothing was charged. Try again.');
+    setBusy(false);
+  };
+
+  const onRestore = async () => {
+    setBusy(true);
+    const ok = await restorePurchases();
+    if (ok) await refreshPlan();
+    else setNote('Nothing to restore.');
+    setBusy(false);
+  };
   const perks = perksByPlan[tier];
   return (
     <Screen>
@@ -87,12 +148,7 @@ export default function PaywallScreen() {
         )}
         <Muted>{price ? 'Charged by the App Store or Google Play in your local currency.' : 'The App Store or Google Play shows the price in your currency before you confirm.'}</Muted>
       </View>
-      <Button
-        label="Continue"
-        onPress={() =>
-          setNote(info?.billing_enabled ? 'Purchases are handled by the App Store or Google Play and apply here once confirmed.' : 'Paid plans are not open yet, so nothing was charged. Everything on the free plan keeps working.')
-        }
-      />
+      <Button label={busy ? 'Working…' : 'Continue'} onPress={() => void onContinue()} disabled={busy} />
       {note ? <Muted>{note}</Muted> : null}
       <View style={styles.card}>
         <Text style={styles.perkTitle}>Just one trip? Trip Pass</Text>
@@ -101,12 +157,14 @@ export default function PaywallScreen() {
           <View key={t.tier} style={styles.perk}>
             <Text style={[styles.perkTitle, { flex: 1 }]}>{t.label}</Text>
             <Muted>{t.storage}</Muted>
-            <Text style={styles.perkTitle}>{t.price}</Text>
+            <Text style={styles.perkTitle}>{prices[t.tier] ?? t.price}</Text>
+            {ready && trip ? <Button label="Buy" onPress={() => void onTripPass(t.tier)} disabled={busy} /> : null}
           </View>
         ))}
-        <Muted>Buy it from inside a trip.</Muted>
+        <Muted>{trip ? 'This pass will be added to the trip you came from.' : 'Buy it from inside a trip.'}</Muted>
       </View>
       <Muted>Cancel any time in your App Store or Google Play settings.</Muted>
+      {ready ? <Button label="Restore purchases" tone="quiet" onPress={() => void onRestore()} disabled={busy} /> : null}
       <Button label="Free or Premium" tone="quiet" onPress={() => router.push('/premium/compare' as never)} />
     </Screen>
   );

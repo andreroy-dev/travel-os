@@ -7,7 +7,7 @@
 - **Cost target for a free person: $0.03 a month at most, in the worst case.** That is a $0.015 monthly AI spend cap (`AI_MONTHLY_SPEND_CAP_USD`) plus 1 GB of originals at about $0.015 per GB-month on object storage. Free AI runs on a cheap open-weights model through a hosted provider (`FREE_AI_*` settings, see ai-companion.md), so the cap covers many answers; Premium uses the main vendor. The cost view (`GET /plan/costs`, owner only) now includes `ai.free_plan`: spend, active free people and cost per active free person against the 0.03 target. A free video size limit (planned 100 MB) is not enforced yet because video upload is not built.
 - Hitting a limit never hides saved data: AI says the limit is reached; photo sharing stops; creating a sixth trip on the free plan is refused (402) with "Archive one or upgrade". Existing trips are never removed or locked.
 - **Premium screens (wireframes I1-I6):** Plan and usage shows an AI allowance banner (free) or a Subscription card (Premium) with Redeem a code and Open App Store settings; "Raise my limits" opens the paywall (`/premium`: perks, monthly/yearly toggle with placeholder prices $59 a year, $7.99 a month, Continue); "Free or Premium" (`/premium/compare`) compares the real server limits; `/premium/welcome` shows when Premium is active; the Trips tab shows a "Free plan limit reached" card with See Premium and Archive a Space when active trips reach the cap.
-- Paid plans are **not open yet**: the screen says so until a payment provider is connected (`billing_enabled`).
+- Paid plans are **not open yet** for most builds: Continue says so until the app has a RevenueCat key and is a development or store build (Expo Go cannot buy). With a key, Continue starts the store purchase, then the app reloads the plan from the server (it looks a few times, since the webhook can lag) and opens the welcome screen.
 
 ## Plans after the memory-engine build
 - **Free**: 1 GB per person (a group trip's photos count to whoever uploaded them), AI on the open-model route, 5 active trips, a 20-second watermarked trip film teaser.
@@ -16,8 +16,9 @@
 - **Trip Pass** ($3.99 weekend, $7.99 week, $12.99 month): bought once for a trip, so everyone on it benefits: a pooled trip storage of 8, 18 or 30 GB, the full film and per-person cuts while it lasts (10, 21 or 45 days). `POST /plan/trip-pass` (same secret) grants it; it is one row per trip in `trip_passes`. A member whose own quota is full can keep uploading to the trip while the pass pool has room.
 - `services/plans.py`: `effective_plan(user)` (premium, keeper or free), `limits_for(name)`, `active_pass`, `grant_trip_pass`, `full_memories(session, space_id, user)`. Premium AI spend cap `PREMIUM_AI_MONTHLY_SPEND_CAP_USD` now defaults to $1.50.
 - **RevenueCat:** `POST /plan/revenuecat` (same bearer secret) maps RevenueCat events to plans. The app signs in to RevenueCat with the Travel OS user id as `app_user_id`. Product ids contain `keeper`, `premium`, or `trip` plus `weekend`, `week` or `month`. Purchase, renewal, uncancel, product change set the plan until `expiration_at_ms`; `EXPIRATION` ends it only if it is the plan the person is on (an old Keeper expiring never drops a running Premium). A Trip Pass purchase carries the trip in the `travel_space_id` subscriber attribute. Unknown users, products or missing trips are answered 200 with `ignored` so RevenueCat does not retry.
-- **Paywall** (`/premium`) now shows Memory Keeper and Premium with monthly and yearly list prices ($2.99 / $24.99, $5.99 / $39.99) and the Trip Pass tiers; the purchase button is still not connected (needs the RevenueCat SDK in a development build and store products).
+- **Paywall** (`/premium`) now shows Memory Keeper and Premium with monthly and yearly list prices ($2.99 / $24.99, $5.99 / $39.99) and the Trip Pass tiers; the purchase buttons start RevenueCat purchases when billing is ready (see below).
 - Prices above are product decisions; the store products and RevenueCat are not set up yet.
+- **Purchase flow (mobile, `lib/billing.ts`):** `react-native-purchases` is loaded lazily and only when a public key is set and the app is not Expo Go, so Expo Go and web keep working with list prices. `identify(userId)` runs from the session provider: it configures RevenueCat with the Travel OS user id as `appUserID` (and `logIn` or `logOut` when the account changes), so the webhook's `app_user_id` is always our user. Packages come from the RevenueCat offerings: `default` has `keeper_monthly`, `keeper_annual`, `premium_monthly`, `premium_annual`; `trip_pass` has `weekend`, `week`, `month`. The paywall shows the store's localized price when it has one. A Trip Pass first sets the `travel_space_id` subscriber attribute to the trip, so the paywall must be opened with the trip (`/premium?trip=<id>`, done from the trip story screen); the Buy buttons only show then. Restore purchases (an App Store requirement) is on the paywall. The server stays the source of truth: the app never sets a plan itself.
 
 ## How it works
 - `apps/api/app/services/plans.py` is the single answer to "what may this person do": `limits(session, user_id)` returns AI daily, monthly and spend caps, the photo quota and the trip cap. `is_premium` is true only when `users.plan = 'premium'` and `plan_until` is empty or in the future, so Premium lapses by itself.
@@ -26,8 +27,8 @@
 - **Cost view:** `GET /admin/costs`, same secret. Returns this month's model spend, calls and active AI users, cost per active user (the PRD KPI), per-task spend, stored photo bytes and an estimated storage cost, user and premium counts.
 
 Known gaps:
-- Continue on the paywall does not purchase: it says paid plans are not open. Switch to monthly and billing history are not built (need a provider). Price is a placeholder.
-- No in-app purchase flow, receipts or provider account: needs App Store / Google Play products and a billing provider chosen by the owner. Price and trial are undecided.
+- The purchase flow has only been type-checked: it needs a development build and RevenueCat products to try (Test Store works without an Apple account). Switch to monthly and billing history are not built.
+- No App Store / Google Play products yet (needs the Apple Developer Program and a Play Console account). Trial is undecided. The Trip Pass is only offered from a trip screen that passes the trip id; the Trips tab does not yet.
 - Free-trip retention, per-plan export limits and offline entitlements are not built.
 - The cost view is an API only; there is no screen for it.
 
@@ -39,4 +40,4 @@ Known gaps:
 - `apps/api/tests/test_memory_engine.py`: RevenueCat webhook (auth, anonymous ids, Keeper, Premium, expiry ordering, Trip Pass with and without a trip), Keeper and Premium quotas, Trip Pass grant and pooled storage, film teaser versus full.
 - `apps/api/tests/test_plans.py`: free defaults, trip cap on creation only, webhook off/401/grant/lapse, cost view guarded.
 
-*Last reviewed: 2026-12-15 against commit 5c0fb01 + uncommitted.*
+*Last reviewed: 2026-12-15 against commit 902dc25 + uncommitted.*
