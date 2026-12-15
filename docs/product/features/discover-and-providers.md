@@ -116,7 +116,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 - `apps/api/tests/test_booking_identity.py`, `test_stay_coverage.py`: known-provider parsing and gap results.
 
 ## History
-- (uncommitted) 2026-12-16 Open-nights button uses a bed icon.
+- e757d8b 2026-12-16 Open-nights button uses a bed icon.
 - `0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.`
 - `3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.`
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
@@ -143,7 +143,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 
 - **Trip cities in Discover (2026-12-08):** opening a trip selects its first city and fills the guest count from the trip. The cities come from the saved plan, so they show even before trip dates are set; "All cities" is a choice in the City dropdown.
 
-*Last reviewed: 2026-12-16 against commit 77b82d4 (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against commit e757d8b.*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

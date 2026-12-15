@@ -37,10 +37,10 @@ Every screen and component (styles moved to `createStyles`). New: `components/th
 No automated tests. Checked with `tsc` and `expo lint`, and on web in the dark colour scheme (sign-in screen).
 
 ## History
-- (uncommitted) 2026-12-16 Native headers follow dark mode; remaining hard-coded viewer colours moved to tokens.
+- e757d8b 2026-12-16 Native headers follow dark mode; remaining hard-coded viewer colours moved to tokens.
 - 2026-12-06: built from the dark mode wireframes (d5677a4).
 
 ## Related
 [Settings and calendar export](settings-and-calendar-export.md), [Mobile app](../mobile-app.md), [Architecture](../architecture.md).
 
-Last reviewed: 2026-12-16 against commit 77b82d4 (plus uncommitted changes).
+Last reviewed: 2026-12-16 against commit e757d8b.

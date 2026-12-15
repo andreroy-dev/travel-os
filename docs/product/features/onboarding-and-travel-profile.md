@@ -67,7 +67,7 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 `test_onboarding_profile.py`, `test_profile_preferences.py`, `test_timezones.py`, `test_onboarding_dream.py` in `apps/api/tests`.
 
 ## History
-- (uncommitted) 2026-12-16 Visual redesign of the first run: world map with a live route replaces the animated backdrop, draggable sliders, calmer error notes. Questions, saved answers and API calls unchanged.
+- e757d8b 2026-12-16 Visual redesign of the first run: world map with a live route replaces the animated backdrop, draggable sliders, calmer error notes. Questions, saved answers and API calls unchanged.
 - 339da1f 2026-12-15 Personalised animated onboarding with live dates and itinerary.
 - (uncommitted) 2026-12-07 Dream onboarding: welcome, 5 dream questions, building screen, guided tour, Home checklist and dream draft; passport made just-in-time.
 - d27a666 2026-12-06 UI/UX plan build: 6-step first run; the other questions moved to "Finish your profile"; notifications step removed.
@@ -84,4 +84,4 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 
 **2026-12-08:** fixed: a partial preferences save no longer resets `home_currency` to USD (the upper-casing was marking the field as sent). The just-in-time passport card now re-checks on focus and disappears once the passport is saved.
 
-*Last reviewed: 2026-12-16 against commit 77b82d4 (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against commit e757d8b.*

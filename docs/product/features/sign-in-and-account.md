@@ -52,7 +52,7 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 `test_account.py`, `test_production_safety.py`, `test_v1_connections.py` in `apps/api/tests`.
 
 ## History
-- (uncommitted) 2026-12-16 Apple and Google logos on the sign-in buttons in place of the Vyago mark.
+- e757d8b 2026-12-16 Apple and Google logos on the sign-in buttons in place of the Vyago mark.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
 - fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.
@@ -64,4 +64,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-16 against commit 77b82d4 (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against commit e757d8b.*

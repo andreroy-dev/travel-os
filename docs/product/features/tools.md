@@ -58,7 +58,7 @@ None specific. The converter uses the FX table (see [Currency and FX](currency-a
 - `apps/api/tests/test_e2e_sanity.py`: all-modules run.
 
 ## History
-- (uncommitted) 2026-12-16 Empty state, lists hidden when empty, symbols, checkbox labels for screen readers.
+- e757d8b 2026-12-16 Empty state, lists hidden when empty, symbols, checkbox labels for screen readers.
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
 - `d719058 2026-11-24 Fix bugs found in a full sanity pass and add an end-to-end test of every module.`
 - `8161cca 2026-11-28 Add trip members and roles, booking identity fields and onboarding profile.`
@@ -66,4 +66,4 @@ None specific. The converter uses the FX table (see [Currency and FX](currency-a
 ## Related
 [Currency and FX](currency-and-fx.md), [Living abroad](living-abroad.md), [Shared expense ledger](shared-expense-ledger.md), [Trip members and roles](trip-members-and-roles.md), [Time zones](time-zones.md), [Travel spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-16 against commit 77b82d4 (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against commit e757d8b.*

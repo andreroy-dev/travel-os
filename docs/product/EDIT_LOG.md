@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 77b82d4 (2026-12-15)
+**Logged through commit:** e757d8b (2026-12-16)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| uncommitted (after 77b82d4) | Mobile visual redesign, no API or data changes. Onboarding: animated world map with a live route (`FlightMap.tsx`, `lib/geo.ts`) replaces `Backdrop.tsx`, draggable sliders; error notes rise in instead of shaking. Empty states for notifications, companion and tools; Apple and Google logos on sign-in; tab label "Spaces"; trip name once on Home; bed icon for open nights; headers follow dark mode; rebuilt not-found screen; place card lab redirects to Home outside development; copy clean-up. Mobile design skills added in `.claude/skills/`. | mobile-app.md, features/onboarding-and-travel-profile.md, home-dashboard.md, ai-companion.md, notifications-and-push.md, tools.md, sign-in-and-account.md, dark-mode-and-appearance.md, discover-and-providers.md |
+| e757d8b | Mobile visual redesign, no API or data changes. Onboarding: animated world map with a live route (`FlightMap.tsx`, `lib/geo.ts`) replaces `Backdrop.tsx`, draggable sliders; error notes rise in instead of shaking. Empty states for notifications, companion and tools; Apple and Google logos on sign-in; tab label "Spaces"; trip name once on Home; bed icon for open nights; headers follow dark mode; rebuilt not-found screen; place card lab redirects to Home outside development; copy clean-up. Mobile design skills added in `.claude/skills/`. | mobile-app.md, features/onboarding-and-travel-profile.md, home-dashboard.md, ai-companion.md, notifications-and-push.md, tools.md, sign-in-and-account.md, dark-mode-and-appearance.md, discover-and-providers.md |
 
 ## 2026-12-15
 
