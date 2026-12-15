@@ -150,6 +150,7 @@ function RootNavigator() {
         <Stack.Screen name="add-stay" options={{ title: 'Where are you staying?', presentation: 'modal' }} />
         <Stack.Screen name="living/[id]" options={{ title: 'Living' }} />
         <Stack.Screen name="memories/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="memories/story/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
         <Stack.Screen name="ledger/[id]" options={{ title: 'Money', headerBackTitle: 'Back' }} />
         <Stack.Screen name="map" options={{ headerShown: false }} />

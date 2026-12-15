@@ -237,6 +237,7 @@ export default function MemoriesScreen() {
       </View>
 
       <Button label="Share photos" onPress={() => setShareOpen(true)} busy={progress !== null} />
+      {photos.length > 0 ? <Button label="Moments and film" tone="quiet" onPress={() => router.push(`/memories/story/${id}` as never)} /> : null}
       {progress ? (
         <View style={styles.progress}>
           <ActivityIndicator />

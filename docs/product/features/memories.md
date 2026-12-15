@@ -1,6 +1,10 @@
 # Memories
 > Trip photos from your own gallery, sorted by place and day, plus a short journal for each trip.
 
+## Trip story screen
+
+The Memories screen has a Moments and film button that opens `/memories/story/[id]`: a Moments tab, a Film tab that plays the storyboard as a slideshow (teaser with a mark on free, full on Trip Pass, Keeper or Premium) and a who-picker for one person's point of view. The video is not rendered yet; the preview plays the clips in order in the app.
+
 ## What it does (for users)
 - The Memories screen of a trip is a shared album. Each member shares photos from their own gallery; everyone on the trip can see and save them.
 - **Share photos** asks how: "Share everything from the trip dates" (from the day before the trip starts to the day after it ends) or "Choose photos" (a picker, so private photos stay on the phone). Nothing is uploaded until the person chooses.
@@ -84,4 +88,4 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 ## Related
 [Map](map.md), [AI companion](ai-companion.md), [Home dashboard](home-dashboard.md), [Travel spaces](travel-spaces.md), [Trip members and roles](trip-members-and-roles.md)
 
-*Last reviewed: 2026-12-15 against commit 4310dc3.*
+*Last reviewed: 2026-12-15 against commit f649f1c + uncommitted.*
