@@ -92,4 +92,4 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 
 **Videos and the download window.** Upload accepts MP4 and MOV as well as photos, sniffed from the bytes. Size caps and the 30-day download window after a Trip Pass ends are described in [premium-and-costs.md](premium-and-costs.md). Tests: `apps/api/tests/test_media_limits.py`.
 
-*Last reviewed: 2026-12-15 against commit 18147af plus uncommitted video thumbnail and player change*
+*Last reviewed: 2026-12-15 against commit 2085dcf*
