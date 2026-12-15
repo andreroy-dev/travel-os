@@ -155,7 +155,8 @@ Source: `routes/itinerary.py`. `ItineraryOut`: `id, booking_id, stay_id, journey
 |---|---|---|---|---|---|
 | GET | `/api/v1/itinerary` | Itinerary for one trip or all of yours. | Signed-in user; trip viewer if filtered | query `travel_space_id?`, `view = chronological` (chronological, calendar or map) | `ItineraryViewOut`: `view, items[]`, plus `days` (calendar) or `located` and `unlocated` (map) |
 | POST | `/api/v1/itinerary/plans` | Add a manual plan item. | Trip editor | `{travel_space_id, title, starts_on, location_label?}` | `ItineraryOut` (201) |
-| DELETE | `/api/v1/itinerary/plans/{item_id}` | Delete a plan item. | Trip editor (or creator if no trip) | none | 204 |
+| POST | `/api/v1/travel-spaces/{id}/itinerary/items` | Put a pick on the itinerary directly, with no decision. Body: `{title, tab?, listing?, day?, end_day?, time?, city?, location_label?, latitude?, longitude?}`; `listing` is the Discover tile (its `booking_url` is the provider link). | Contributor | see left | `ItineraryOut` (201) |
+| DELETE | `/api/v1/itinerary/plans/{item_id}` | Delete a plan item. Any trip member with contributor or higher may remove it (booked, stay and journey items still return 409). | Contributor | none | 204 |
 
 ## inbox
 
@@ -419,7 +420,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-16 against the onboarding flight details change.*
+*Last reviewed: 2026-12-16 against the itinerary-direct change.*
 
 ## Booking return loop
 

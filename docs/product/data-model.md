@@ -216,7 +216,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-16 against the itinerary-direct change. `itinerary_items` gained `listing` (JSON, the Discover tile) and `added_by_id` (user FK, SET NULL); migration `a8d2c6e4f1b3`.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 40 | `c9e1a7d35f60` member travel window | 2026-12-08 | Adds nullable `arrives_on` and `leaves_on` (dates) to trip_members: the days a member is on the trip when that is only part of it. Empty means the whole trip. |
 | 41 | `d1f4b8c27a93` trip pass and capture time | 2026-12-15 | Adds `captured_at` to memory_photos and the `trip_passes` table. |

@@ -3,7 +3,7 @@
 
 > **2026-12-08:** in the make-a-decision form, once a city is chosen only the days the group is in that city (per the itinerary's city nights) can be picked; other days are greyed. To change them, edit the nights on the trip's Cities.
 
-*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*
+*Last reviewed: 2026-12-16 against the itinerary-direct change.*
 
 ## What it does (for users)
 - **Four types (2026-12-08):** Stays, Flights, Activities, Restaurants. A decision has a type and a title, like "Where do we stay?".
@@ -95,7 +95,9 @@ All paths are prefixed with `/api/v1`.
 - [Bookings](bookings.md)
 - [Travel Spaces](travel-spaces.md)
 
-*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*
+*Last reviewed: 2026-12-16 against the itinerary-direct change.*
 
 | POST | `/slots/{id}/confirm-booking` | Attach a booking; `split`, `split_with` create the shared expense | Any non-viewer member |
 | PATCH | `/slots/{id}` | Edit title, day, end day, time | Owner or creator |
+
+> **2026-12-16, itinerary-direct change:** the itinerary no longer depends on decisions. Picks (AI or Discover "Push to itinerary") are plain itinerary items carrying their provider listing and open that page to book; any member can remove them; "Make a decision" is the separate path and notifies the group ("<name> has pushed a thing to be decided"). Only stays, flights and activities are bookable; restaurants are never. One-city trips need no city to decide.

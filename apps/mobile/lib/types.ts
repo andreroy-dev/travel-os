@@ -148,6 +148,8 @@ export type ItineraryItem = {
   location_label: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Set when a pick was put on the itinerary directly: the Discover tile, whose booking_url is the provider page. */
+  listing?: Record<string, unknown> | null;
 };
 
 export type ItineraryView = {

@@ -188,7 +188,8 @@ export default function FlightScreen() {
           <Text style={styles.footerPrice}>{unit != null ? money(unit, item.price_currency) : 'Price on provider'}</Text>
           <Text style={styles.meta}>per person</Text>
         </View>
-        <Button label="Suggest to a trip" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null)} />
+        <Button label="Push to itinerary" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null, 'itinerary')} />
+        <Button label="Decide" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null)} />
         {item.booking_url ? <Button label="View" icon="arrow.up.right.square" size="md" onPress={() => void openOutside(item.booking_url!)} /> : null}
       </View>
       {sheet}

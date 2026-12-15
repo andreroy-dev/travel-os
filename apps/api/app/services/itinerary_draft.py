@@ -2,20 +2,20 @@
 
 Drafting writes nothing. It looks up real listings (a stay for each city, then something to do and
 somewhere to eat each day) and returns them as a proposal the owner reads in the chat. When the owner
-says yes, `push` saves each tile as a decided decision from Vyago and puts it on its itinerary day.
-Nothing is booked: every item shows "Not booked yet" until a booking is confirmed.
+says yes, `push` puts each tile on its itinerary day as a plain planned item (no decision; anyone can send
+one to a decision later). Nothing is booked.
 """
 
 import re
 from dataclasses import asdict
-from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from datetime import date, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.models.entities import Slot, SlotOption, SlotStatus, TravelSpace, User, UserPreference
+from app.models.entities import ItineraryItem, TravelSpace, User, UserPreference
 from app.services import tiles
 from app.services.audit import record_audit
 from app.services.providers import ListingQuery, registry
@@ -134,7 +134,7 @@ def _rating(value) -> Decimal | None:
 
 
 def push(session: Session, user: User, space: TravelSpace, items: list[dict]) -> dict:
-    """Save each drafted tile as a decided decision from Vyago and put it on its day."""
+    """Put each drafted tile on its itinerary day as a plain planned item. No decision is made; anyone can send one to a decision later."""
     if not items:
         raise AppError(422, "There is nothing in this draft.")
     placed = skipped = 0
@@ -149,44 +149,19 @@ def push(session: Session, user: User, space: TravelSpace, items: list[dict]) ->
         if not title or (day and ((space.start_date and day < space.start_date) or (space.end_date and day > space.end_date))):
             skipped += 1
             continue
-        listing = tiles.clean_listing(raw.get("listing"), tab)
         # The same tile already on that day (asked twice): leave it.
-        dup = session.scalars(select(Slot).where(
-            Slot.travel_space_id == space.id, Slot.title == title, Slot.day == day, Slot.source == "assistant",
+        dup = session.scalars(select(ItineraryItem).where(
+            ItineraryItem.travel_space_id == space.id, ItineraryItem.title == title[:240],
+            ItineraryItem.starts_on == day, ItineraryItem.added_by_id == user.id,
         )).first()
         if dup is not None:
             skipped += 1
             continue
-        slot = Slot(travel_space_id=space.id, title=title, kind=tiles.slot_kind(tab, listing), day=day,
-                    listing=listing, source="assistant", created_by_id=user.id)
-        session.add(slot)
-        session.flush()
-        price = (listing or {}).get("price_amount")
-        try:
-            cost = Decimal(str(price)) if price not in (None, "") else None
-        except (TypeError, ValueError, InvalidOperation):
-            cost = None
-        url = (listing or {}).get("booking_url")
-        option = SlotOption(
-            slot_id=slot.id, title=title, estimated_cost=cost,
-            currency=((listing or {}).get("price_currency") or None),
-            provider=(listing or {}).get("provider"),
-            url=url if isinstance(url, str) and url.startswith(("http://", "https://")) else None,
-            rating=_rating((listing or {}).get("rating")),
-            suggested_by_id=user.id,
-            external_id=(listing or {}).get("external_id"),
-            price_observed_at=datetime.now(UTC) if cost is not None else None,
-        )
-        session.add(option)
-        session.flush()
-        slot.status = SlotStatus.decided
-        slot.decided_option_id = option.id
-        slot.decided_at = datetime.now(UTC)
         end = None
         if tab == "stay" and day:
             leave = leave_on.get(day)
-            end = {"end_date": (leave or day + timedelta(days=1)).isoformat()}
-        tiles.place_on_itinerary(session, space, slot, title, end)
+            end = leave or day + timedelta(days=1)
+        tiles.add_to_itinerary(session, space, user, title=title, tab=tab, listing=raw.get("listing"), day=day, end_day=end)
         placed += 1
     record_audit(session, user.id, "planner", space.id, "draft_pushed", travel_space_id=space.id,
                  summary=f"Vyago put {placed} drafted picks on the itinerary")

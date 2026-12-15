@@ -546,7 +546,15 @@ def add_option(slot_id: UUID, body: OptionIn, session: DbSession, user: CurrentU
 
 def _check_cities(session, space: TravelSpace, kind: SlotKind, city: str | None, to_city: str | None) -> tuple[str | None, str | None]:
     """A decision's city must be one of the trip's cities (flights may leave from or land anywhere)."""
-    known = {norm(c.name): c.name for c in sync_trip_cities(session, space)}
+    trip_cities = sync_trip_cities(session, space)
+    if len(trip_cities) < 2:
+        # One place (or none yet): a city is optional and whatever is typed is fine. The trip's cities can be changed any time.
+        known = {norm(c.name): c.name for c in trip_cities}
+        return (
+            known.get(norm(city or ""), (city or "").strip() or None),
+            known.get(norm(to_city or ""), (to_city or "").strip() or None),
+        )
+    known = {norm(c.name): c.name for c in trip_cities}
 
     def one(value: str | None, free: bool) -> str | None:
         name = (value or "").strip()

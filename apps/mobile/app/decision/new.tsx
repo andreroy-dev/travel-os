@@ -112,7 +112,8 @@ export default function NewDecisionScreen() {
   // Every city needs its nights (or dates) before anything can be decided.
   const cityNames = Array.from(new Set((cities ?? []).map((c) => c.name)));
   const undecided = (cities ?? []).filter((c) => c.source === 'manual' && !c.nights && !(c.arrive_on && c.leave_on));
-  const needsCity = kind !== 'transport';
+  // One place (or none yet) needs no city; with two or more, each decision says which city it is for.
+  const needsCity = kind !== 'transport' && cityNames.length >= 2;
 
   function pickCity(name: string) {
     setCity(name);
@@ -194,14 +195,12 @@ export default function NewDecisionScreen() {
     );
   }
 
-  if (cities !== null && (cityNames.length === 0 || undecided.length > 0)) {
+  if (cities !== null && cityNames.length >= 2 && undecided.length > 0) {
     return (
       <Screen>
         <Title>Make a decision</Title>
         <Muted>
-          {cityNames.length === 0
-            ? 'Add the cities you are visiting first, with the nights in each. Decisions come after the dates, the days and the cities are set.'
-            : `Set the nights for ${undecided.map((c) => c.name).join(', ')} first. Decisions come after the dates, the days and the cities are set.`}
+          {`Set the nights for ${undecided.map((c) => c.name).join(', ')} first. Decisions come after the dates, the days and the cities are set.`}
         </Muted>
         <Button label="Set cities" onPress={() => router.replace(`/spaces/${space}` as never)} />
       </Screen>
@@ -231,14 +230,14 @@ export default function NewDecisionScreen() {
             ))}
           </View>
         </>
-      ) : (
+      ) : kind === 'transport' ? (
         <>
           <Text style={styles.label}>From</Text>
           <TextInput value={city ?? ''} onChangeText={setCity} placeholder="Leaving from, e.g. London" placeholderTextColor={theme.muted} style={styles.input} />
           <Text style={styles.label}>To</Text>
           <TextInput value={toCity} onChangeText={setToCity} placeholder="Landing in, e.g. Lisbon" placeholderTextColor={theme.muted} style={styles.input} />
         </>
-      )}
+      ) : null}
       {kind === 'stay' ? (
         <>
           <DateRangeField

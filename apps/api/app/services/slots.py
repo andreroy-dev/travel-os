@@ -22,6 +22,7 @@ from app.models.entities import (
     TripMember,
     TripRole,
 )
+from app.services import tiles
 from app.services.notify import notify
 
 LABELS = {
@@ -139,6 +140,8 @@ def slot_reminders(session: Session, user_id: UUID, today: date) -> list[dict]:
             select(Slot).where(Slot.travel_space_id == space.id, Slot.status != SlotStatus.booked)
         ):
             if slot.status == SlotStatus.decided:
+                if slot.source == "assistant" or not tiles.needs_booking(slot.kind):
+                    continue  # the AI's own picks were never a group decision, and restaurants need no booking
                 option = session.get(SlotOption, slot.decided_option_id)
                 name = option.title if option else slot.title
                 notes.append({

@@ -12,15 +12,15 @@ import type { Slot, TravelSpace, TripCity } from '@/lib/types';
  * the same type, or starts a new one.
  */
 export function useSuggest({ token, defaultSpaceId, onDone }: { token: string | null; defaultSpaceId: string | null; onDone: (message: string) => void }) {
-  const [target, setTarget] = useState<{ listing: Listing; query: Record<string, unknown> | null } | null>(null);
+  const [target, setTarget] = useState<{ listing: Listing; query: Record<string, unknown> | null; mode: 'decide' | 'itinerary' } | null>(null);
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
   const [locked, setLocked] = useState(false);
   // Discover searches one trip: null follows the next trip with a destination, '' means "anywhere".
   const [currentTrip] = useCurrentTrip();
 
   const open = useCallback(
-    (listing: Listing, query: Record<string, unknown> | null) => {
-      setTarget({ listing, query });
+    (listing: Listing, query: Record<string, unknown> | null, mode: 'decide' | 'itinerary' = 'decide') => {
+      setTarget({ listing, query, mode });
       if (token) {
         api<TravelSpace[]>('/travel-spaces', { token })
           .then((all) => {
@@ -51,11 +51,21 @@ export function useSuggest({ token, defaultSpaceId, onDone }: { token: string | 
       spaces={spaces}
       defaultSpaceId={defaultSpaceId}
       locked={locked}
+      mode={target?.mode ?? 'decide'}
       loadDecisions={loadDecisions}
       loadCities={loadCities}
       onClose={() => setTarget(null)}
-      onSend={async ({ space, slotId, newTitle, city, note }) => {
+      onSend={async ({ space, slotId, newTitle, city, note, day }) => {
         if (!token || !target) return;
+        if (target.mode === 'itinerary') {
+          await api(`/travel-spaces/${space.id}/itinerary/items`, {
+            token,
+            body: { title: target.listing.name.slice(0, 200), tab: suggestTab(target.listing, target.query), listing: target.listing, day },
+          });
+          setTarget(null);
+          onDone(`Added to the itinerary in ${space.title}.`);
+          return;
+        }
         let id = slotId;
         if (!id && newTitle) {
           const made = await api<Slot>(`/travel-spaces/${space.id}/slots`, { token, body: { title: newTitle, kind, ...(kind !== 'transport' && city ? { city } : {}) } });

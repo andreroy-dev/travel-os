@@ -312,6 +312,7 @@ export function SuggestSheet({
   spaces,
   defaultSpaceId,
   locked = false,
+  mode = 'decide',
   loadDecisions,
   loadCities,
   onClose,
@@ -325,10 +326,12 @@ export function SuggestSheet({
   defaultSpaceId: string | null;
   /** True when Discover is searching one trip: no trip picker, the sheet just names it. */
   locked?: boolean;
+  /** 'itinerary' puts the pick straight on the plan (no vote); 'decide' sends it to the group to decide. */
+  mode?: 'decide' | 'itinerary';
   loadDecisions: (spaceId: string) => Promise<Slot[]>;
   loadCities: (spaceId: string) => Promise<TripCity[]>;
   onClose: () => void;
-  onSend: (choice: { space: TravelSpace; slotId: string | null; newTitle: string | null; city: string | null; note: string }) => Promise<void>;
+  onSend: (choice: { space: TravelSpace; slotId: string | null; newTitle: string | null; city: string | null; note: string; day: string | null }) => Promise<void>;
 }) {
   useScheme();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -340,6 +343,7 @@ export function SuggestSheet({
   const [cityNames, setCityNames] = useState<string[]>([]);
   const [city, setCity] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [day, setDay] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wasVisible, setWasVisible] = useState(visible);
@@ -351,6 +355,7 @@ export function SuggestSheet({
       setTitle('');
       setCity(null);
       setNote('');
+      setDay(null);
       setError(null);
       setDecisions(null);
     }
@@ -381,21 +386,41 @@ export function SuggestSheet({
   }, [visible, spaceId, loadCities]);
   const existing = decisions ?? [];
   const selected = pick ?? (existing[0]?.id ?? 'new');
+  const itinerary = mode === 'itinerary';
+  // One place (or none) needs no city; with two or more, a new decision says which one it is for.
+  const cityNeeded = cityNames.length >= 2;
+  const tripDays: string[] = [];
+  if (space?.start_date) {
+    const end = space.end_date ?? space.start_date;
+    for (let d = new Date(`${space.start_date}T00:00:00Z`), i = 0; d.toISOString().slice(0, 10) <= end && i < 30; d.setUTCDate(d.getUTCDate() + 1), i++) tripDays.push(d.toISOString().slice(0, 10));
+  }
   async function send() {
     if (!space) return;
+    if (itinerary) {
+      setBusy(true);
+      setError(null);
+      try {
+        await onSend({ space, slotId: null, newTitle: null, city: null, note: '', day: day ?? tripDays[0] ?? null });
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Could not add that to the itinerary.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (selected === 'new' && !title.trim()) {
       setError('Give the new decision a title, like "Where to stay in Ubud?"');
       return;
     }
-    const needsCity = selected === 'new' && kind !== 'transport';
+    const needsCity = selected === 'new' && kind !== 'transport' && cityNeeded;
     if (needsCity && !city) {
-      setError(cityNames.length ? `Pick the city this ${kindInfo.label.toLowerCase().replace(/s$/, '')} is in.` : 'Add the trip’s cities first (Cities on the trip page), then make the decision.');
+      setError(`Pick the city this ${kindInfo.label.toLowerCase().replace(/s$/, '')} is in.`);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await onSend({ space, slotId: selected === 'new' ? null : selected, newTitle: selected === 'new' ? title.trim() : null, city: needsCity ? city : null, note: note.trim() });
+      await onSend({ space, slotId: selected === 'new' ? null : selected, newTitle: selected === 'new' ? title.trim() : null, city: needsCity ? city : null, note: note.trim(), day: null });
     } catch (err) {
       setError(err instanceof ApiError ? (err.status === 403 ? 'You are a viewer on this trip, so you cannot suggest. Ask an organiser for contributor access.' : err.message) : 'Could not send that to the trip.');
     } finally {
@@ -405,10 +430,10 @@ export function SuggestSheet({
   return (
     <Sheet
       visible={visible}
-      title="Suggest to a trip"
+      title={itinerary ? 'Add to the itinerary' : 'Make a decision'}
       onClose={onClose}
       error={error}
-      footer={<Button label="Suggest to the group" onPress={send} busy={busy} disabled={!space} />}>
+      footer={<Button label={itinerary ? 'Add to the itinerary' : 'Send to the group to decide'} onPress={send} busy={busy} disabled={!space} />}>
       {listing ? (
         <View style={styles.summary}>
           {listing.images?.[0] ? (
@@ -439,7 +464,18 @@ export function SuggestSheet({
           </View>
         </>
       )}
-      {space ? (
+      {space && itinerary ? (
+        <>
+          <Text style={styles.group}>Which day</Text>
+          <View style={styles.wrap}>
+            {tripDays.map((d) => (
+              <Chip key={d} label={prettyDay(d)} selected={(day ?? tripDays[0]) === d} onPress={() => setDay(d)} />
+            ))}
+          </View>
+          <Muted>It goes on the plan as it is. Nobody has to vote; anyone can send it to a decision later.</Muted>
+        </>
+      ) : null}
+      {space && !itinerary ? (
         <>
           <Text style={styles.group}>Add to a decision</Text>
           {decisions === null ? <Muted>Loading decisions…</Muted> : null}
@@ -463,10 +499,9 @@ export function SuggestSheet({
               style={styles.titleInput}
             />
           ) : null}
-          {selected === 'new' && kind !== 'transport' ? (
+          {selected === 'new' && kind !== 'transport' && cityNeeded ? (
             <>
               <Text style={styles.group}>City</Text>
-              {cityNames.length === 0 ? <Muted>This trip has no cities yet. Add them on the trip page first.</Muted> : null}
               <View style={styles.wrap}>
                 {cityNames.map((n) => (
                   <Chip key={n} label={n} selected={city === n} onPress={() => setCity(n)} />
@@ -476,8 +511,8 @@ export function SuggestSheet({
           ) : null}
         </>
       ) : null}
-      <Text style={styles.group}>Message to the group</Text>
-      <TextInput
+      {itinerary ? null : <Text style={styles.group}>Message to the group</Text>}
+      {itinerary ? null : <TextInput
         value={note}
         onChangeText={setNote}
         placeholder="Why this one? e.g. “Sunset from here is the best”"
@@ -485,8 +520,8 @@ export function SuggestSheet({
         maxLength={500}
         multiline
         style={styles.note}
-      />
-      <Muted>Everyone on the trip is notified. The group votes and the owner confirms; nothing is booked.</Muted>
+      />}
+      {itinerary ? null : <Muted>Everyone on the trip is notified. The group votes and the owner confirms; nothing is booked.</Muted>}
     </Sheet>
   );
 }

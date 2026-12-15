@@ -125,9 +125,9 @@ def test_companion_drafts_then_pushes_itinerary(monkeypatch):
         pushed = c.post(f"{API}/travel-spaces/{space}/planner/push", json={"tiles": proposal["tiles"]}, headers=h)
         assert pushed.status_code == 200, pushed.text
         assert pushed.json()["placed"] == len(proposal["tiles"])
-        slots = c.get(f"{API}/travel-spaces/{space}/slots", headers=h).json()
-        assert all(s["source"] == "assistant" and s["status"] == "decided" and s["suggested_by"] == "Vyago" for s in slots)
-        items = [i for i in _items(c, h, space) if i.get("slot_id")]
+        # The AI's picks go straight on the itinerary: no decision is made.
+        assert c.get(f"{API}/travel-spaces/{space}/slots", headers=h).json() == []
+        items = [i for i in _items(c, h, space) if i.get("listing")]
         assert len(items) == len(proposal["tiles"])
         stay = next(i for i in items if i["kind"] == "accommodation")
         assert stay["starts_on"] == START.isoformat() and stay["ends_on"] == (START + timedelta(days=3)).isoformat()
@@ -182,3 +182,21 @@ def test_push_skips_days_outside_the_trip_and_untitled_tiles(monkeypatch):
         r = c.post(f"{API}/travel-spaces/{space}/planner/push", json={"tiles": [good, outside, untitled]}, headers=h).json()
         assert r == {"placed": 1, "skipped": 2}
         assert c.post(f"{API}/travel-spaces/{space}/planner/push", json={"tiles": []}, headers=h).status_code == 422
+
+
+def test_add_to_itinerary_directly_and_members_can_remove(monkeypatch):
+    with TestClient(create_app()) as c:
+        h = _login(c, "tile-add@t.test")
+        space = _trip(c, h)
+        guest = _login(c, "tile-addg@t.test")
+        _join(c, h, space, guest)
+        r = c.post(f"{API}/travel-spaces/{space}/itinerary/items", headers=guest, json={
+            "title": "Casa Rio", "tab": "food", "day": START.isoformat(),
+            "listing": {"provider": "Google Places", "external_id": "p1", "name": "Casa Rio", "booking_url": "https://example.com/p1"},
+        })
+        assert r.status_code == 201, r.text
+        item = r.json()
+        assert item["kind"] == "restaurant" and item["listing"]["booking_url"] == "https://example.com/p1"
+        assert c.get(f"{API}/travel-spaces/{space}/slots", headers=h).json() == []
+        assert c.delete(f"{API}/itinerary/plans/{item['id']}", headers=h).status_code in (200, 204)
+        assert all(i["id"] != item["id"] for i in _items(c, h, space))

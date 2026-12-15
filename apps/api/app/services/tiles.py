@@ -133,3 +133,43 @@ def mark_booked(session, slot: Slot, booking_id) -> None:
         session.delete(item)
     else:
         item.status = ItineraryStatus.confirmed
+
+
+# Only these need booking. A restaurant is just a plan: it never shows "Not booked" or goes in the Book section.
+BOOKABLE_SLOT_KINDS = {SlotKind.stay, SlotKind.transport, SlotKind.activity}
+
+
+def needs_booking(kind: SlotKind | ItineraryKind | str) -> bool:
+    value = getattr(kind, "value", kind)
+    return value in {"stay", "transport", "activity", "accommodation", "flight"}
+
+
+def add_to_itinerary(
+    session, space: TravelSpace, user, *, title: str, tab: str | None = None, listing: dict | None = None,
+    day: date | None = None, end_day: date | None = None, time: str | None = None, city: str | None = None,
+    location_label: str | None = None, latitude: float | None = None, longitude: float | None = None,
+) -> ItineraryItem:
+    """Put a pick on the itinerary as a plain planned item. No decision is made; a member can send it to one later."""
+    cleaned = clean_listing(listing, tab)
+    kind = slot_kind(tab, cleaned, SlotKind.activity)
+    probe = Slot(kind=kind, title=title)
+    item_kind = _item_kind(probe, cleaned)
+    item = ItineraryItem(
+        user_id=space.user_id, travel_space_id=space.id, kind=item_kind, status=ItineraryStatus.planned,
+        title=title.strip()[:240], starts_on=day, ends_on=end_day or day, listing=cleaned, added_by_id=user.id,
+    )
+    if day and time:
+        hour, minute = (int(x) for x in time.split(":"))
+        item.starts_at = datetime(day.year, day.month, day.day, hour, minute, tzinfo=UTC)
+        item.timezone = "UTC"
+    address = location_label or (cleaned or {}).get("address")
+    item.location_label = str(address)[:240] if address else None
+    lat = latitude if latitude is not None else (cleaned or {}).get("latitude")
+    lng = longitude if longitude is not None else (cleaned or {}).get("longitude")
+    item.latitude = float(lat) if isinstance(lat, (int, float)) else None
+    item.longitude = float(lng) if isinstance(lng, (int, float)) else None
+    place = city or (cleaned or {}).get("target")
+    item.city = str(place)[:120] if place else None
+    session.add(item)
+    session.flush()
+    return item

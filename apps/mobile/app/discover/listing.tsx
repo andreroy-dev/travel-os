@@ -249,7 +249,8 @@ export default function ListingScreen() {
           ) : null}
         </View>
         <View style={{ gap: 8 }}>
-          <Button label="Suggest to a trip" size="md" onPress={() => openSuggest(item, data?.query ?? null)} />
+          <Button label="Push to itinerary" size="md" onPress={() => openSuggest(item, data?.query ?? null, 'itinerary')} />
+          <Button label="Make a decision" size="md" variant="secondary" onPress={() => openSuggest(item, data?.query ?? null)} />
           {bookUrl ? (
             <PressableScale onPress={() => void openOutside(bookUrl)} accessibilityRole="link" style={styles.provider}>
               <Text style={styles.providerText}>{bookLabel}</Text>

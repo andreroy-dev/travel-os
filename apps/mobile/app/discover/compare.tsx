@@ -47,7 +47,7 @@ export default function CompareScreen() {
         {picked ? (
           <>
             <Text style={styles.section}>You opened</Text>
-            <Row item={picked} highlight onSuggest={() => openSuggest(picked, data?.query ?? null)} />
+            <Row item={picked} highlight onSuggest={() => openSuggest(picked, data?.query ?? null)} onPush={() => openSuggest(picked, data?.query ?? null, 'itinerary')} />
           </>
         ) : null}
 
@@ -60,7 +60,7 @@ export default function CompareScreen() {
         <Text style={styles.section}>Other live prices</Text>
         {others.length === 0 ? <Muted>{view === 'free' ? 'None of the others offer free cancellation.' : 'No other live prices for this search.'}</Muted> : null}
         {others.slice(0, 12).map((item) => (
-          <Row key={listingKey(item)} item={item} onSuggest={() => openSuggest(item, data?.query ?? null)} />
+          <Row key={listingKey(item)} item={item} onSuggest={() => openSuggest(item, data?.query ?? null)} onPush={() => openSuggest(item, data?.query ?? null, 'itinerary')} />
         ))}
 
         <Text style={styles.section}>Search on</Text>
@@ -82,7 +82,7 @@ export default function CompareScreen() {
   );
 }
 
-function Row({ item, highlight, onSuggest }: { item: Listing; highlight?: boolean; onSuggest: () => void }) {
+function Row({ item, highlight, onSuggest, onPush }: { item: Listing; highlight?: boolean; onSuggest: () => void; onPush: () => void }) {
   useScheme();
   const seen = seenOn(item.last_updated);
   return (
@@ -104,7 +104,8 @@ function Row({ item, highlight, onSuggest }: { item: Listing; highlight?: boolea
         {item.refundable === false ? <Tag label="Non-refundable" tone="coral" /> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button label="Suggest to a trip" size="sm" onPress={onSuggest} />
+        <Button label="Push to itinerary" size="sm" onPress={onPush} />
+        <Button label="Make a decision" variant="secondary" size="sm" onPress={onSuggest} />
         {item.booking_url ? <Button label="View on provider" variant="secondary" size="sm" onPress={() => void Linking.openURL(item.booking_url!)} /> : null}
       </View>
     </View>

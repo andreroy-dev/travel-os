@@ -77,7 +77,7 @@ export default function DiscoverScreen() {
   const [tab, setTab] = useState<TabKey>('stay');
   // A link from an alert ("Find flights") opens on that tab.
   useEffect(() => {
-    if (params.tab === 'flight' || params.tab === 'stay') setTab(params.tab as TabKey);
+    if (params.tab && ['flight', 'stay', 'food', 'activity'].includes(params.tab)) setTab(params.tab as TabKey);
   }, [params.tab]);
   const [query, setQuery] = useState('');
   const [from, setFrom] = useState('');

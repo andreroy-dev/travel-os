@@ -632,6 +632,8 @@ class ItineraryOut(BaseModel):
     city: str | None = None
     latitude: float | None
     longitude: float | None
+    # Set for a pick put on the itinerary directly: the tile (its booking_url opens the provider page).
+    listing: dict | None = None
 
 
 class FocusOut(BaseModel):
@@ -747,6 +749,22 @@ class PlanIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     starts_on: date
     location_label: str | None = Field(default=None, max_length=240)
+
+
+class ItineraryAddIn(BaseModel):
+    """Put something on the itinerary without a decision: a Discover tile, a place found by search, or a typed plan."""
+
+    title: str = Field(min_length=1, max_length=200)
+    # Discover tab or listing kind (stay, flight, activity, food, ...); decides the itinerary kind.
+    tab: str | None = Field(default=None, max_length=20)
+    listing: dict | None = None
+    day: date | None = None
+    end_day: date | None = None
+    time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    city: str | None = Field(default=None, max_length=120)
+    location_label: str | None = Field(default=None, max_length=240)
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 class ChatOut(BaseModel):

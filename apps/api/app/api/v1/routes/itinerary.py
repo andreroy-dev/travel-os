@@ -5,9 +5,12 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.ownership import owned
+from app.api.permissions import RANK, Role, require_space, role_in_space
 from app.core.errors import AppError
 from app.models.entities import ItineraryItem, ItineraryKind, ItineraryStatus, Slot, SlotStatus, TravelSpace, TripMember
-from app.schemas import ItineraryOut, ItineraryViewOut, PlanIn
+from app.schemas import ItineraryAddIn, ItineraryOut, ItineraryViewOut, PlanIn
+from app.services import tiles
+from app.services.audit import record_audit
 
 router = APIRouter()
 
@@ -80,10 +83,38 @@ def create_plan(payload: PlanIn, user: CurrentUser, session: DbSession) -> Itine
     return item
 
 
+@router.post("/travel-spaces/{space_id}/itinerary/items", response_model=ItineraryOut, status_code=201)
+def add_item(space_id: UUID, body: ItineraryAddIn, user: CurrentUser, session: DbSession) -> ItineraryItem:
+    """Put anything on the itinerary: a Discover tile, a place found by search, a typed plan. No decision is made."""
+    space = require_space(session, space_id, user.id, Role.contributor)
+    for value in (body.day, body.end_day):
+        if value and space.start_date and value < space.start_date:
+            raise AppError(422, "That date is before this trip.")
+        if value and space.end_date and value > space.end_date:
+            raise AppError(422, "That date is after this trip.")
+    item = tiles.add_to_itinerary(
+        session, space, user, title=body.title, tab=body.tab, listing=body.listing, day=body.day, end_day=body.end_day,
+        time=body.time, city=body.city, location_label=body.location_label, latitude=body.latitude, longitude=body.longitude,
+    )
+    record_audit(session, user.id, "itinerary", item.id, "created", travel_space_id=space.id,
+                 summary=f"Added {item.title} to the itinerary")
+    session.commit()
+    session.refresh(item)
+    return item
+
+
 @router.delete("/itinerary/plans/{item_id}", status_code=204)
 def delete_plan(item_id: UUID, user: CurrentUser, session: DbSession) -> None:
     """Remove a plan the traveller added. Items that come from bookings, stays or journeys are removed there."""
-    item = owned(session, ItineraryItem, item_id, user.id)
+    item = session.get(ItineraryItem, item_id)
+    if item is None:
+        raise AppError(404, "Not found.")
+    if item.user_id != user.id:
+        # Anyone who can edit the trip can take things off its itinerary.
+        space = session.get(TravelSpace, item.travel_space_id) if item.travel_space_id else None
+        role = role_in_space(session, space, user.id) if space is not None else None
+        if role is None or RANK[role] < RANK[Role.contributor]:
+            raise AppError(404, "Not found.")
     if item.booking_id or item.stay_id or item.journey_id:
         raise AppError(409, "This comes from a booking or stay. Change it there instead.")
     if item.slot_id is not None:

@@ -58,7 +58,8 @@ export default function DecisionsScreen() {
   }
 
   const canMake = role !== 'viewer';
-  const unbooked = (slots ?? []).filter((s) => s.status === 'decided');
+  // Only stays, flights and activities need booking; a restaurant never does.
+  const unbooked = (slots ?? []).filter((s) => s.status === 'decided' && s.kind !== 'restaurant');
 
   return (
     <Screen>
@@ -96,7 +97,7 @@ export default function DecisionsScreen() {
                     <Badge label={state.label} tone={state.tone} />
                     {slot.status === 'open' && slot.voters > 0 ? <Badge label={`${slot.voted} of ${slot.voters} voted`} tone="muted" /> : null}
                     {slot.status === 'open' && slot.voters > 0 && slot.voted >= slot.voters ? <Badge label="Owner to confirm" tone="clay" /> : null}
-                    {slot.status === 'decided' ? <Badge label="Not booked" tone="danger" /> : null}
+                    {slot.status === 'decided' && slot.kind !== 'restaurant' ? <Badge label="Not booked" tone="danger" /> : null}
                     {slot.status === 'booked' && ref ? <Badge label={`Ref ${ref}`} tone="muted" /> : null}
                   </View>
                 </PressableScale>

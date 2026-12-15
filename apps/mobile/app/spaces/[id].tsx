@@ -8,6 +8,7 @@ import { FadePanel, PressableScale, SkeletonList, Toast } from '@/components/mot
 import { Button, DangerButton, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { Sheet } from '@/components/Sheet';
 import { TileState, suggestedLine } from '@/components/TileDecision';
+import { putStash } from '@/lib/discover';
 import { TripAlertsSheet, tripAlertCount } from '@/components/TripAlerts';
 import { TripCitiesBar } from '@/components/TripCitiesBar';
 import { SpaceCalendar } from '@/components/SpaceCalendar';
@@ -93,6 +94,7 @@ export default function SpaceDetailScreen() {
   const [searchGap, setSearchGap] = useState<StayGap | null>(null);
   // The itinerary row whose details are open (plans and journeys; bookings open their own screen).
   const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [gmail, setGmail] = useState<string>('disconnected');
@@ -438,7 +440,13 @@ export default function SpaceDetailScreen() {
                   <PressableScale
                     key={item.id}
                     onPress={() => {
-                      if (item.slot_id) router.push(`/decision/${item.slot_id}` as never);
+                      const pick = item.listing as { name?: string; kind?: string; tab?: string } | null | undefined;
+                      if (pick?.name) {
+                        // A pick on the plan goes straight to its own page, where the provider link books it. Never a vote.
+                        const stash = putStash({ listing: pick as never, listings: [pick as never], query: null });
+                        const flight = pick.kind === 'flight' || pick.tab === 'flight';
+                        router.push({ pathname: flight ? '/discover/flight' : '/discover/listing', params: { id: stash } } as never);
+                      } else if (item.slot_id) router.push(`/decision/${item.slot_id}` as never);
                       else if (item.booking_id) router.push({ pathname: '/bookings/[id]', params: { id: item.booking_id } });
                       else setOpenItem(item);
                     }}
@@ -455,7 +463,14 @@ export default function SpaceDetailScreen() {
                         {item.location_label ? ` · ${item.location_label}` : ''}
                         {item.city && !(item.location_label ?? '').toLowerCase().includes(item.city.toLowerCase()) ? ` · ${item.city}` : ''}
                       </Muted>
-                      {item.slot_id ? (
+                      {item.listing && !item.booking_id ? (
+                        <View style={styles.tags}>
+                          {['restaurant', 'place', 'food'].includes(item.kind) ? null : <Text style={styles.tagHint}>Open to book ›</Text>}
+                          <PressableScale accessibilityRole="button" accessibilityLabel={`Remove ${item.title} from the itinerary`} onPress={() => void removePlan(item)}>
+                            <Text style={styles.tagHint}>Remove</Text>
+                          </PressableScale>
+                        </View>
+                      ) : item.slot_id ? (
                         <TileState slot={slotById.get(item.slot_id)} booked={!!item.booking_id || item.status === 'confirmed'} />
                       ) : (
                       <View style={styles.tags}>
@@ -478,7 +493,7 @@ export default function SpaceDetailScreen() {
                     accessibilityLabel={`${suggestedLine(slot)}: ${slot.title}. Open to decide.`}
                     style={styles.suggestion}>
                     <Text style={styles.suggestionText} numberOfLines={2}>
-                      {`${slot.suggested_by ?? 'Someone'} suggested we do this on this day: `}
+                      {`${slot.suggested_by ?? 'Someone'} has pushed a thing to be decided: `}
                       <Text style={styles.suggestionTitle}>{slot.title}</Text>
                     </Text>
                     <Text style={styles.chipAction}>Decide ›</Text>
@@ -509,10 +524,8 @@ export default function SpaceDetailScreen() {
           })}
           {visibleDays.length > 0 ? (
             <View style={styles.footer}>
-              <PressableScale
-                onPress={() => router.push({ pathname: '/new-booking', params: { space: id } } as never)}
-                style={styles.addItem}>
-                <Text style={styles.addItemLabel}>Add item</Text>
+              <PressableScale onPress={() => setAddOpen(true)} style={styles.addItem}>
+                <Text style={styles.addItemLabel}>Add to itinerary</Text>
               </PressableScale>
               <PressableScale onPress={() => router.push(`/map?space=${id}` as never)} style={styles.viewMap}>
                 <Text style={styles.viewMapLabel}>View on map</Text>
@@ -616,6 +629,37 @@ export default function SpaceDetailScreen() {
           onDismiss={(kind, key) => void dismissPrompt(kind, key)}
         />
       ) : null}
+      <Sheet visible={addOpen} title="Add to the itinerary" onClose={() => setAddOpen(false)}>
+        <View style={{ gap: 10 }}>
+          <Muted>Search, open a result and tap Push to itinerary. Nobody has to vote.</Muted>
+          {(
+            [
+              ['Restaurant (Google Places)', 'food'],
+              ['Stay', 'stay'],
+              ['Activity', 'activity'],
+              ['Flight', 'flight'],
+            ] as const
+          ).map(([label, key]) => (
+            <Button
+              key={key}
+              label={label}
+              tone="quiet"
+              onPress={() => {
+                setAddOpen(false);
+                router.push({ pathname: '/(tabs)/discover', params: { tab: key } } as never);
+              }}
+            />
+          ))}
+          <Button
+            label="Something I booked or know about"
+            tone="quiet"
+            onPress={() => {
+              setAddOpen(false);
+              router.push({ pathname: '/new-booking', params: { space: id } } as never);
+            }}
+          />
+        </View>
+      </Sheet>
       <Sheet visible={openItem != null} title={openItem?.title ?? ''} onClose={() => setOpenItem(null)}>
         {openItem ? (
           <View style={{ gap: 10 }}>

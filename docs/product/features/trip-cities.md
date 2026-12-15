@@ -92,4 +92,6 @@ n/a.
 
 - **Editing nights (2026-12-08):** nights can always be edited. A change that puts a confirmed booking in the wrong city is refused (delete the booking first); one that only disagrees with unbooked decisions asks for confirmation first. Decisions need every planned city to have its nights.
 
-*Last reviewed: 2026-12-08 against commit f889ce4 (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against the itinerary-direct change.*
+
+> **2026-12-16, itinerary-direct change:** the itinerary no longer depends on decisions. Picks (AI or Discover "Push to itinerary") are plain itinerary items carrying their provider listing and open that page to book; any member can remove them; "Make a decision" is the separate path and notifies the group ("<name> has pushed a thing to be decided"). Only stays, flights and activities are bookable; restaurants are never. One-city trips need no city to decide.
