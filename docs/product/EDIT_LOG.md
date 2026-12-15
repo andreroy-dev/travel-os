@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 65e0b77 (2026-12-16)
+**Logged through commit:** 592b51b (2026-12-16)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| (this change) | Itinerary is independent of decisions. AI picks and anything pushed from Discover go straight onto the itinerary with their provider listing; tapping opens the hotel/flight/activity page to book, never a decision. Anyone on the trip can remove items. New `POST /travel-spaces/{id}/itinerary/items`. Discover pages have Push to itinerary and Make a decision. Only stays, flights and activities count as bookable; restaurants and AI picks no longer create "Decided but not booked" reminders. One-city trips skip the cities gate. Decisions stay empty until someone proposes one ("<name> has pushed a thing to be decided"). | api-reference, data-model, mobile-app, features/decisions-and-voting, itinerary-and-stay-gaps, discover-and-providers, trip-cities, ai-planner, bookings |
+| 592b51b | Itinerary is independent of decisions. AI picks and anything pushed from Discover go straight onto the itinerary with their provider listing; tapping opens the hotel/flight/activity page to book, never a decision. Anyone on the trip can remove items. New `POST /travel-spaces/{id}/itinerary/items`. Discover pages have Push to itinerary and Make a decision. Only stays, flights and activities count as bookable; restaurants and AI picks no longer create "Decided but not booked" reminders. One-city trips skip the cities gate. Decisions stay empty until someone proposes one ("<name> has pushed a thing to be decided"). | api-reference, data-model, mobile-app, features/decisions-and-voting, itinerary-and-stay-gaps, discover-and-providers, trip-cities, ai-planner, bookings |
 | 65e0b77 | Onboarding order: best time to go (edit or keep) comes before the itinerary; a second build uses the chosen dates; results show every trip day and Create this trip is on the results screen. Preview accepts `start` | features/onboarding-and-travel-profile.md, api-reference.md |
 | 5216c7d | Fix "GO_BACK was not handled": all back buttons use a safe `goBack()` that falls back to Home. Itinerary covers every day (6 for a week). Results: recommended stay as a photo title card, house and knife-and-fork icons, animated boarding passes for going out and coming home; the preview now returns flight details | features/onboarding-and-travel-profile.md, api-reference.md, mobile-app.md |
 | 0d0e683 | Onboarding: finish lands on Home (fixes GO_BACK error); a week is 6 nights; recommended, editable trip dates; results split into stays, activity tiles and flight card; preview returns `stays` and `dates.nights` | features/onboarding-and-travel-profile.md, api-reference.md, mobile-app.md |

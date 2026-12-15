@@ -173,7 +173,7 @@
       "runtimeExecutable": "env",
       "runtimeArgs": [
         "EXPO_PUBLIC_API_URL=https://api.vyago.app",
-        "EXPO_PACKAGER_PROXY_URL=https://warranty-boxes-timber-life.trycloudflare.com",
+        "EXPO_PACKAGER_PROXY_URL=https://soma-voice-regions-naples.trycloudflare.com",
         "CI=1",
         "npx",
         "--prefix",
