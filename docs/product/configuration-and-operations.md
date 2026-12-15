@@ -25,7 +25,7 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `PHOTO_QUOTA_BYTES` | Shared-photo storage allowed per person. Default 1073741824 (1 GB, part of the $0.03 free-person cost target). | Optional | Environment only |
 | `PLAN_WEBHOOK_SECRET` | Shared secret a payment provider sends to `POST /plan/webhook`; also guards `GET /admin/costs`. Both return 404 when unset. | Optional | Environment only |
 | `FREE_MAX_SPACES` | Active trips on the free plan, checked on creation only. Default 5. | Optional | Environment only |
-| `PREMIUM_AI_DAILY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_SPEND_CAP_USD` | Premium AI caps. Defaults 150, 3000 and 6. Free caps are the `AI_*` settings. | Optional | Environment only |
+| `PREMIUM_AI_DAILY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_SPEND_CAP_USD` | Premium AI caps. Defaults 150, 3000 and 1.5. Free caps are the `AI_*` settings. | Optional | Environment only |
 | `PREMIUM_PHOTO_QUOTA_BYTES` | Premium shared-photo storage per person. Default 107374182400 (100 GB). | Optional | Environment only |
 | `KEEPER_PHOTO_QUOTA_BYTES` | Memory Keeper storage per person. Default 80530636800 (75 GB). | Optional | Environment only |
 | `TRIP_PASS_WEEKEND_BYTES`, `TRIP_PASS_WEEK_BYTES`, `TRIP_PASS_MONTH_BYTES` | Pooled trip storage by Trip Pass tier. Defaults 8, 18 and 30 GB. Matching `_DAYS` settings give how long each lasts (10, 21, 45). | Optional | Environment only |

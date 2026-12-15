@@ -100,3 +100,38 @@ def test_trip_pass_pool_lets_a_full_member_keep_uploading(monkeypatch):
         assert _up(client, h, space, "b.jpg", 2, "2027-05-01T11:00:00Z", size=4000).status_code == 413
         client.post(f"{API}/plan/trip-pass", json={"travel_space_id": space, "tier": "weekend"}, headers=OK)
         assert _up(client, h, space, "b.jpg", 2, "2027-05-01T11:00:00Z", size=4000).status_code == 201
+
+
+def _rc(kind, user_id, product, **extra):
+    import time
+
+    ev = {"type": kind, "app_user_id": user_id, "product_id": product, "store": "APP_STORE",
+          "expiration_at_ms": int((time.time() + 86400 * 30) * 1000)}
+    ev.update(extra)
+    return {"api_version": "1.0", "event": ev}
+
+
+def test_revenuecat_webhook_grants_plans_and_trip_pass(monkeypatch):
+    monkeypatch.setattr(get_settings(), "plan_webhook_secret", "s3cret")
+    with TestClient(create_app()) as client:
+        h = _login(client, "rc@travelos.test")
+        uid = _uid("rc@travelos.test")
+        url = f"{API}/plan/revenuecat"
+        assert client.post(url, json=_rc("TEST", uid, "x"), headers={"Authorization": "Bearer nope"}).status_code == 401
+        assert client.post(url, json=_rc("INITIAL_PURCHASE", "$RCAnonymousID:abc", "app.vyago.keeper.yearly"), headers=OK).json()["ignored"]
+        client.post(url, json=_rc("INITIAL_PURCHASE", uid, "app.vyago.keeper.yearly"), headers=OK)
+        assert client.get(f"{API}/plan", headers=h).json()["plan"] == "keeper"
+        client.post(url, json=_rc("INITIAL_PURCHASE", uid, "app.vyago.premium.monthly"), headers=OK)
+        assert client.get(f"{API}/plan", headers=h).json()["plan"] == "premium"
+        # An old Keeper expiring must not drop a running Premium plan.
+        client.post(url, json=_rc("EXPIRATION", uid, "app.vyago.keeper.yearly"), headers=OK)
+        assert client.get(f"{API}/plan", headers=h).json()["plan"] == "premium"
+        client.post(url, json=_rc("EXPIRATION", uid, "app.vyago.premium.monthly"), headers=OK)
+        assert client.get(f"{API}/plan", headers=h).json()["plan"] == "free"
+        space = client.post(f"{API}/travel-spaces", json={"title": "Pass"}, headers=h).json()["id"]
+        no_trip = client.post(url, json=_rc("NON_RENEWING_PURCHASE", uid, "app.vyago.trip.week"), headers=OK).json()
+        assert no_trip["ignored"]
+        ok = client.post(url, json=_rc("NON_RENEWING_PURCHASE", uid, "app.vyago.trip.week",
+                                       subscriber_attributes={"travel_space_id": {"value": space}}), headers=OK).json()
+        assert ok["handled"] == "trip_pass" and ok["tier"] == "week"
+        assert client.get(f"{API}/memories/trip-storage", params={"travel_space_id": space}, headers=h).json()["trip_pass"]["tier"] == "week"

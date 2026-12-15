@@ -272,6 +272,7 @@ Photos and journal notes on a trip. Source: `routes/memories.py`; schemas in `me
 | GET | `/api/v1/memories/moments` | The trip's photos grouped into moments; `travel_space_id`, optional `person_id`. | Trip member |
 | GET | `/api/v1/memories/film` | Trip film storyboard (teaser on free, full on Trip Pass, Keeper, Premium). | Trip member |
 | GET | `/api/v1/memories/trip-storage` | The trip's Trip Pass pool and the caller's use. | Trip member |
+| POST | `/api/v1/plan/revenuecat` | RevenueCat webhook: purchases, renewals and expiries set Keeper, Premium or a Trip Pass. Same secret. | `Authorization: Bearer` secret |
 | POST | `/api/v1/plan/trip-pass` | A payment provider reports a Trip Pass (`travel_space_id`, `tier` weekend, week or month, optional `until`). Same secret as the plan webhook. | `Authorization: Bearer` secret |
 | GET | `/api/v1/memories/storage` | The caller's shared-photo storage. | Signed-in user | none | `used_bytes, limit_bytes, remaining_bytes` |
 | POST | `/api/v1/memories/photos/upload` | Share a photo: stores the original byte for byte and an optional preview. 409 duplicate, 413 over quota or file cap, 415 not a photo. | Trip contributor and above | multipart `file`, `thumb?`, `travel_space_id`, `asset_key?`, `filename?`, `taken_on?`, `latitude?`, `longitude?`, `place_label?` | `PhotoOut` (201) |
@@ -414,7 +415,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-15 against commit 4310dc3.*
+*Last reviewed: 2026-12-15 against commit 5c0fb01 + uncommitted.*
 
 ## Booking return loop
 

@@ -6,10 +6,10 @@ until `PLAN_WEBHOOK_SECRET` is set, and then need `Authorization: Bearer <secret
 """
 
 import hmac
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 
@@ -108,6 +108,76 @@ def trip_pass_webhook(
     row = plans.grant_trip_pass(session, payload.travel_space_id, payload.tier, payload.bought_by_user_id, payload.until, payload.source)
     session.commit()
     return {"travel_space_id": str(row.travel_space_id), "tier": row.tier, "storage_bytes": row.storage_bytes, "expires_at": row.expires_at.isoformat()}
+
+
+def product_kind(product_id: str) -> tuple[str, str] | None:
+    """Map a store product id to ("plan", "keeper"|"premium") or ("pass", tier). Ids contain the word, e.g. app.vyago.keeper.yearly."""
+    p = (product_id or "").lower()
+    if "trip" in p or "pass" in p:
+        for tier in ("weekend", "week", "month"):
+            if tier in p:
+                return ("pass", tier)
+        return None
+    if "keeper" in p:
+        return ("plan", "keeper")
+    if "premium" in p:
+        return ("plan", "premium")
+    return None
+
+
+GRANT_EVENTS = {"INITIAL_PURCHASE", "RENEWAL", "UNCANCELLATION", "PRODUCT_CHANGE", "NON_RENEWING_PURCHASE"}
+
+
+@router.post("/plan/revenuecat")
+async def revenuecat_webhook(request: Request, session: DbSession, authorization: str | None = Header(default=None)) -> dict:
+    """RevenueCat sends every purchase, renewal and expiry here. The app signs people in to RevenueCat with their Travel OS
+    user id, so `app_user_id` is our user. Subscriptions set Keeper or Premium until the expiry date (so a missed expiry
+    event still lapses by itself); a Trip Pass purchase carries the trip in the `travel_space_id` subscriber attribute.
+    Same bearer secret as the other plan webhooks. Always answers 200 for events it deliberately skips, so RevenueCat does not retry."""
+    _require_secret(authorization)
+    body = await request.json()
+    event = (body or {}).get("event") or {}
+    kind = event.get("type", "")
+    if kind == "TEST":
+        return {"ok": True, "handled": "test"}
+    try:
+        user = session.get(User, UUID(str(event.get("app_user_id") or event.get("original_app_user_id") or "")))
+    except ValueError:
+        return {"ok": True, "ignored": "app_user_id is not a Travel OS user"}
+    if user is None:
+        return {"ok": True, "ignored": "no such user"}
+    product = product_kind(event.get("product_id") or "")
+    if product is None:
+        return {"ok": True, "ignored": "unknown product"}
+    until_ms = event.get("expiration_at_ms")
+    until = datetime.fromtimestamp(until_ms / 1000, UTC) if until_ms else None
+    source = (event.get("store") or "revenuecat").lower()
+    what, value = product
+    if what == "pass":
+        if kind not in GRANT_EVENTS:
+            return {"ok": True, "ignored": kind}
+        attr = (event.get("subscriber_attributes") or {}).get("travel_space_id") or {}
+        try:
+            space_id = UUID(str(attr.get("value")))
+        except ValueError:
+            return {"ok": True, "ignored": "no trip on the purchase"}
+        if session.get(TravelSpace, space_id) is None:
+            return {"ok": True, "ignored": "no such trip"}
+        plans.grant_trip_pass(session, space_id, value, user.id, None, source)
+        session.commit()
+        return {"ok": True, "handled": "trip_pass", "tier": value}
+    if kind in GRANT_EVENTS:
+        # Never move someone down while a higher plan of theirs is still running.
+        if not (user.plan == "premium" and value == "keeper" and plans.is_premium(user)):
+            plans.set_plan(user, value, until, source)
+        session.commit()
+        return {"ok": True, "handled": "plan", "plan": user.plan}
+    if kind == "EXPIRATION":
+        if user.plan == value:
+            plans.set_plan(user, "free", None, None)
+            session.commit()
+        return {"ok": True, "handled": "expired", "plan": user.plan}
+    return {"ok": True, "ignored": kind}
 
 
 @router.get("/admin/costs")

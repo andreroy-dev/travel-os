@@ -14,7 +14,9 @@
 - **Memory Keeper** (`plan = keeper`, $2.99 a month or $24.99 a year): 75 GB, the full trip film with no mark, "My trip" cuts per person, free-plan AI and trip limits. Granted by the same plan webhook.
 - **Premium** (`plan = premium`, $5.99 a month or $39.99 a year): everything in Memory Keeper, 100 GB, the planner and the stronger AI, unlimited trips.
 - **Trip Pass** ($3.99 weekend, $7.99 week, $12.99 month): bought once for a trip, so everyone on it benefits: a pooled trip storage of 8, 18 or 30 GB, the full film and per-person cuts while it lasts (10, 21 or 45 days). `POST /plan/trip-pass` (same secret) grants it; it is one row per trip in `trip_passes`. A member whose own quota is full can keep uploading to the trip while the pass pool has room.
-- `services/plans.py`: `effective_plan(user)` (premium, keeper or free), `limits_for(name)`, `active_pass`, `grant_trip_pass`, `full_memories(session, space_id, user)`. Premium AI spend cap is still `PREMIUM_AI_MONTHLY_SPEND_CAP_USD`; lower it (about 1.5) before launch.
+- `services/plans.py`: `effective_plan(user)` (premium, keeper or free), `limits_for(name)`, `active_pass`, `grant_trip_pass`, `full_memories(session, space_id, user)`. Premium AI spend cap `PREMIUM_AI_MONTHLY_SPEND_CAP_USD` now defaults to $1.50.
+- **RevenueCat:** `POST /plan/revenuecat` (same bearer secret) maps RevenueCat events to plans. The app signs in to RevenueCat with the Travel OS user id as `app_user_id`. Product ids contain `keeper`, `premium`, or `trip` plus `weekend`, `week` or `month`. Purchase, renewal, uncancel, product change set the plan until `expiration_at_ms`; `EXPIRATION` ends it only if it is the plan the person is on (an old Keeper expiring never drops a running Premium). A Trip Pass purchase carries the trip in the `travel_space_id` subscriber attribute. Unknown users, products or missing trips are answered 200 with `ignored` so RevenueCat does not retry.
+- **Paywall** (`/premium`) now shows Memory Keeper and Premium with monthly and yearly list prices ($2.99 / $24.99, $5.99 / $39.99) and the Trip Pass tiers; the purchase button is still not connected (needs the RevenueCat SDK in a development build and store products).
 - Prices above are product decisions; the store products and RevenueCat are not set up yet.
 
 ## How it works
@@ -34,7 +36,7 @@ Known gaps:
 - `apps/mobile/app/plan.tsx` (route `/plan`), linked from a "Plan" group on the Profile tab.
 
 ## Tests
-- `apps/api/tests/test_memory_engine.py`: Keeper and Premium quotas, Trip Pass grant and pooled storage, film teaser versus full.
+- `apps/api/tests/test_memory_engine.py`: RevenueCat webhook (auth, anonymous ids, Keeper, Premium, expiry ordering, Trip Pass with and without a trip), Keeper and Premium quotas, Trip Pass grant and pooled storage, film teaser versus full.
 - `apps/api/tests/test_plans.py`: free defaults, trip cap on creation only, webhook off/401/grant/lapse, cost view guarded.
 
-*Last reviewed: 2026-12-15 against commit 4310dc3.*
+*Last reviewed: 2026-12-15 against commit 5c0fb01 + uncommitted.*

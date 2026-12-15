@@ -110,7 +110,7 @@ class Settings(BaseSettings):
     free_max_spaces: int = 5
     premium_ai_daily_request_limit: int = 150
     premium_ai_monthly_request_limit: int = 3000
-    premium_ai_monthly_spend_cap_usd: float = 6.0
+    premium_ai_monthly_spend_cap_usd: float = 1.5
     premium_photo_quota_bytes: int = 100 * 1024**3
     # Memory Keeper: a storage-and-memories add-on (no extra AI). Same price as Premium's storage tier lacks the planner and AI.
     keeper_photo_quota_bytes: int = 75 * 1024**3

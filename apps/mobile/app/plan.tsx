@@ -48,14 +48,14 @@ export default function PlanScreen() {
   );
 
   if (!info) return <Screen>{error ? <ErrorNote message={error} /> : <Muted>Loading…</Muted>}</Screen>;
-  const premium = info.plan === 'premium';
+  const premium = info.plan !== 'free';
   const p = info.premium_limits;
   return (
     <Screen>
       <Title>{premium ? 'Subscription' : 'AI allowance'}</Title>
       {premium ? (
         <View style={{ backgroundColor: theme.heroStrong, borderRadius: 24, padding: 18, gap: 4 }}>
-          <Text style={{ color: theme.onHero, fontSize: 22, fontWeight: '800' }}>Premium</Text>
+          <Text style={{ color: theme.onHero, fontSize: 22, fontWeight: '800' }}>{info.plan === 'keeper' ? 'Memory Keeper' : 'Premium'}</Text>
           <Text style={{ color: theme.onHeroSoft }}>{info.plan_until ? `Active until ${info.plan_until.slice(0, 10)}` : 'Active'}</Text>
         </View>
       ) : (

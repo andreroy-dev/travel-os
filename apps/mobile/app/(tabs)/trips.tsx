@@ -132,7 +132,7 @@ export default function TripsScreen() {
   });
 
   const cap = plan?.limits.max_spaces ?? null;
-  const atLimit = plan?.plan === 'free' && cap != null && plan.use.active_spaces >= cap;
+  const atLimit = plan != null && plan.plan !== 'premium' && cap != null && plan.use.active_spaces >= cap;
 
   return (
     <Screen compactTitle="Travel Spaces" safeTop onRefresh={load} refreshing={refreshing}>

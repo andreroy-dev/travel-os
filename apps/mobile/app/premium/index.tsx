@@ -5,16 +5,22 @@ import { SymbolView, type SFSymbol } from 'expo-symbols';
 
 import { PressableScale } from '@/components/motion';
 import { Button, Muted, Screen, theme } from '@/components/ui';
-import { loadPlan, storePrices, type PlanInfo } from '@/lib/plan';
+import { listPrices, loadPlan, storePrices, tripPassPrices, type PaidPlan, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 import { createStyles, useScheme } from '@/components/theme';
 
-const perks: [SFSymbol, string, string][] = [
-  ['sparkle', 'More AI planning', 'Higher monthly allowance for itinerary builds'],
-  ['suitcase', 'More trips and members', 'Beyond the free limit'],
-  ['photo.on.rectangle', 'More shared photo storage', 'Originals, at full quality'],
-  ['bell', 'Price alerts', 'On saved stays and flights (coming)'],
-];
+const perksByPlan: Record<PaidPlan, [SFSymbol, string, string][]> = {
+  keeper: [
+    ['photo.on.rectangle', '75 GB of originals', 'Every trip photo at full quality, kept after the trip'],
+    ['film', 'Full trip film, no mark', 'Plus a "my trip" cut for each person'],
+    ['map', 'Yearly recap and world map', 'Your travel year in one place'],
+  ],
+  premium: [
+    ['sparkle', 'Everything in Memory Keeper', '100 GB instead of 75 GB'],
+    ['wand.and.stars', 'The planner and stronger AI', 'Itinerary builds and the trip companion'],
+    ['suitcase', 'Unlimited trips', 'No limit on active trips'],
+  ],
+};
 
 /** Paywall: what Premium adds and a yearly or monthly choice. No purchase can start until a billing provider is connected. */
 export default function PaywallScreen() {
@@ -22,6 +28,7 @@ export default function PaywallScreen() {
   const router = useRouter();
   const { token } = useSession();
   const [yearly, setYearly] = useState(true);
+  const [tier, setTier] = useState<PaidPlan>('keeper');
   const [info, setInfo] = useState<PlanInfo | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -38,11 +45,19 @@ export default function PaywallScreen() {
   );
 
   const store = storePrices();
-  const price = yearly ? store.yearly : store.monthly;
+  const price = (yearly ? store.yearly : store.monthly) ?? listPrices[tier][yearly ? 'yearly' : 'monthly'];
+  const perks = perksByPlan[tier];
   return (
     <Screen>
       <Text style={styles.title}>Plan more, together</Text>
       <Muted>The free plan stays useful. Premium lifts the limits.</Muted>
+      <View style={styles.toggle}>
+        {(['keeper', 'premium'] as const).map((value) => (
+          <PressableScale key={value} onPress={() => setTier(value)} style={[styles.seg, tier === value && styles.segOn]}>
+            <Text style={tier === value ? styles.segTextOn : styles.segText}>{value === 'keeper' ? 'Memory Keeper' : 'Premium'}</Text>
+          </PressableScale>
+        ))}
+      </View>
       <View style={styles.card}>
         {perks.map(([icon, title, body]) => (
           <View key={title} style={styles.perk}>
@@ -79,6 +94,18 @@ export default function PaywallScreen() {
         }
       />
       {note ? <Muted>{note}</Muted> : null}
+      <View style={styles.card}>
+        <Text style={styles.perkTitle}>Just one trip? Trip Pass</Text>
+        <Muted>One person buys it, everyone on the trip gets the pooled storage, the full film and the planner while it lasts.</Muted>
+        {tripPassPrices.map((t) => (
+          <View key={t.tier} style={styles.perk}>
+            <Text style={[styles.perkTitle, { flex: 1 }]}>{t.label}</Text>
+            <Muted>{t.storage}</Muted>
+            <Text style={styles.perkTitle}>{t.price}</Text>
+          </View>
+        ))}
+        <Muted>Buy it from inside a trip.</Muted>
+      </View>
       <Muted>Cancel any time in your App Store or Google Play settings.</Muted>
       <Button label="Free or Premium" tone="quiet" onPress={() => router.push('/premium/compare' as never)} />
     </Screen>
