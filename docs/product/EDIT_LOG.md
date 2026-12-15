@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** e7e58d5 (2026-12-16)
+**Logged through commit:** 785c403 (2026-12-16)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| pending | Onboarding fixes found on a real phone. The dotted world map did not draw: its 3000pt-wide row had one opacity, which iOS flattens into a texture over the GPU limit at 3x, so opacity and the fade-in now sit on each 1000pt tile. Right after sign-in the Home tabs flashed before the redirect to onboarding: the root layout now covers the screen until the preferences check returns (or 4 seconds pass), so people go straight to onboarding. | mobile-app.md, features/onboarding-and-travel-profile.md |
+| 785c403 | Onboarding fixes found on a real phone. The dotted world map did not draw: its 3000pt-wide row had one opacity, which iOS flattens into a texture over the GPU limit at 3x, so opacity and the fade-in now sit on each 1000pt tile. Right after sign-in the Home tabs flashed before the redirect to onboarding: the root layout now covers the screen until the preferences check returns (or 4 seconds pass), so people go straight to onboarding. | mobile-app.md, features/onboarding-and-travel-profile.md |
 | e7e58d5 | Sign in with Apple works without an email. The API answered 401 to accounts whose Apple sign-in shares no address, so onboarding never started. `users.email` is now nullable (migration `f7c3a9e5d218`) and such accounts are found by their Supabase id. App: a failed first preferences request is retried so onboarding isn't skipped, a 409 at sign-in returns to the sign-in screen with the reason, saved copies on Discover are kept per sign-in, 401 and 403 never fall back to saved data, and signing out clears the picked trip. | architecture.md, data-model.md, api-reference.md, mobile-app.md, features/sign-in-and-account.md, features/onboarding-and-travel-profile.md |
 | 94bcbaa | Two API lint fixes that were failing CI. No behaviour change. | none |
 | e757d8b | Mobile visual redesign, no API or data changes. Onboarding: animated world map with a live route (`FlightMap.tsx`, `lib/geo.ts`) replaces `Backdrop.tsx`, draggable sliders; error notes rise in instead of shaking. Empty states for notifications, companion and tools; Apple and Google logos on sign-in; tab label "Spaces"; trip name once on Home; bed icon for open nights; headers follow dark mode; rebuilt not-found screen; place card lab redirects to Home outside development; copy clean-up. Mobile design skills added in `.claude/skills/`. | mobile-app.md, features/onboarding-and-travel-profile.md, home-dashboard.md, ai-companion.md, notifications-and-push.md, tools.md, sign-in-and-account.md, dark-mode-and-appearance.md, discover-and-providers.md |
