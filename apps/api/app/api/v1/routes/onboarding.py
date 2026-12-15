@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter
@@ -15,7 +16,7 @@ router = APIRouter()
 
 
 @router.get("/onboarding/preview")
-def onboarding_preview_route(user: CurrentUser, session: DbSession, destination: str = "", country: str | None = None) -> dict:
+def onboarding_preview_route(user: CurrentUser, session: DbSession, destination: str = "", country: str | None = None, start: date | None = None) -> dict:
     """Best months, flights from home and a three-day sample itinerary for the dream destination. Writes nothing."""
     place = " ".join(destination.split())
     if not place:
@@ -23,7 +24,7 @@ def onboarding_preview_route(user: CurrentUser, session: DbSession, destination:
     if country is not None and len(country) != 2:
         raise AppError(422, "The country must be a two-letter code.")
     registry.timeout = get_settings().provider_timeout_seconds
-    return onboarding_preview.build(session, user, place[:120], country.upper() if country else None)
+    return onboarding_preview.build(session, user, place[:120], country.upper() if country else None, start)
 
 
 class OnboardingEventIn(BaseModel):

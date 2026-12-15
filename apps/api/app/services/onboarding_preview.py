@@ -185,7 +185,23 @@ def _itinerary(destination: str, country: str | None, start: date, days: int, in
     return out
 
 
-def build(session: Session, user: User, destination: str, country: str | None) -> dict:
+def _flights_on(origin: str | None, destination: str, country: str | None, currency: str | None, start: date, convert) -> list[dict]:
+    """The cheapest flights for the dates the traveller chose (up to 4)."""
+    if not origin:
+        return []
+    try:
+        dest = aviasales.iata(destination, country)
+        if not dest or dest == origin:
+            return []
+        query = ListingQuery(category="flight", origin=origin, destination=dest, country=country, start_date=start,
+                             preferences={"currency": currency})
+        items = [i for i in registry.search(query, "price", convert=convert) if i.price_amount is not None]
+    except Exception:
+        return []
+    return [_flight_row(i) for i in sorted(items, key=lambda i: i.price_amount)[:4]]
+
+
+def build(session: Session, user: User, destination: str, country: str | None, chosen: date | None = None) -> dict:
     prefs = session.get(UserPreference, user.id)
     currency = (prefs.home_currency if prefs else None) or "USD"
     today = date.today()
@@ -193,6 +209,10 @@ def build(session: Session, user: User, destination: str, country: str | None) -
     best, flights = _flights(_origin(prefs), destination, country, currency, today, convert)
     from_fares = bool(best and best[0]["depart"])
     start = date.fromisoformat(best[0]["depart"]) if from_fares else _estimate_start(prefs, today)
+    if chosen and chosen >= today:
+        # The traveller picked the dates: plan, stays and flights are rebuilt for exactly those.
+        start = chosen
+        flights = _flights_on(_origin(prefs), destination, country, currency, chosen, convert) or flights
     nights = trip_nights(prefs)
     days = trip_days(prefs)
     guests = max(1, min(int((prefs.group_size if prefs else None) or 1), 20))
@@ -213,7 +233,7 @@ def build(session: Session, user: User, destination: str, country: str | None) -
         "flights": flights,
         # Where the dates came from: "fares" is the cheapest cached fare, "estimate" is worked out from today.
         "dates": {"start": start.isoformat(), "end": (start + timedelta(days=nights)).isoformat(), "nights": nights,
-                  "source": "fares" if from_fares else "estimate"},
+                  "source": "chosen" if chosen and chosen >= today else ("fares" if from_fares else "estimate")},
         "stays": stays,
         "itinerary": {"start": start.isoformat(), "days": days, "tiles": tiles_out},
         # False means a provider was down or has no key: the app shows a labelled example for that part.

@@ -29,8 +29,8 @@ import { registerForPush } from '@/lib/push';
 import { useSession } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
 
-type StepId = 'dream' | 'home' | 'party' | 'style' | 'taste' | 'building' | 'payoff' | 'dates' | 'notify';
-const STEPS: StepId[] = ['dream', 'home', 'party', 'style', 'taste', 'building', 'payoff', 'dates', 'notify'];
+type StepId = 'dream' | 'home' | 'party' | 'style' | 'taste' | 'building' | 'dates' | 'planning' | 'payoff' | 'notify';
+const STEPS: StepId[] = ['dream', 'home', 'party', 'style', 'taste', 'building', 'dates', 'planning', 'payoff', 'notify'];
 
 const DREAMS: { name: string; country: string; sub: string; tint: 'teal' | 'coral' | 'sun' | 'sky' | 'plum' | 'rose' | 'sage' | 'stone'; icon: SFSymbol; line: string }[] = [
   { name: 'Tokyo', country: 'JP', sub: 'Neon and ramen', tint: 'rose', icon: 'building.2', line: 'Tokyo: great taste. Food and city lovers never run out of things to do.' },
@@ -179,7 +179,8 @@ export default function Onboarding() {
     setStepIx(to);
     save({ onboarding_step: to });
     // Every visit to the building screen builds fresh from the latest answers.
-    if (STEPS[to] === 'building') setTimeout(() => void build(), 0);
+    if (STEPS[to] === 'building') setTimeout(() => void build(false), 0);
+    if (STEPS[to] === 'planning') setTimeout(() => void build(true), 0);
   }
 
   function next(skipped = false) {
@@ -227,7 +228,7 @@ export default function Onboarding() {
 
   // ----- building -----
   const building = useRef(0);
-  const build = useCallback(async () => {
+  const build = useCallback(async (plan: boolean) => {
     if (!token || !dream) return;
     const run = ++building.current;
     setBuildError(null);
@@ -237,23 +238,24 @@ export default function Onboarding() {
     const started = Date.now();
     try {
       const qs = `destination=${encodeURIComponent(dream.name)}${dream.country ? `&country=${dream.country}` : ''}`;
-      const out = await api<DreamPreview>(`/onboarding/preview?${qs}`, { token });
+      const chosen = plan && range.start ? `&start=${isoDate(range.start)}` : '';
+      const out = await api<DreamPreview>(`/onboarding/preview?${qs}${chosen}`, { token });
       const wait = Math.max(0, 3000 - (Date.now() - started));
       await new Promise((r) => setTimeout(r, wait));
       if (building.current !== run) return;
       setDreamPreview(out);
       setPreview(out);
       setTicks(4);
-      setRange({ start: fromIso(out.dates.start), end: fromIso(out.dates.end) });
+      if (!plan) setRange({ start: fromIso(out.dates.start), end: fromIso(out.dates.end) });
       success();
-      setTimeout(() => building.current === run && go(STEPS.indexOf('payoff')), 650);
+      setTimeout(() => building.current === run && go(STEPS.indexOf(plan ? 'payoff' : 'dates')), 650);
     } catch (err) {
       if (building.current === run) setBuildError(err instanceof ApiError ? err.message : 'I could not build it just now.');
     } finally {
       timers.forEach(clearTimeout);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, dream]);
+  }, [token, dream, range.start]);
 
   // ----- make it real -----
   async function createTrip() {
@@ -298,7 +300,7 @@ export default function Onboarding() {
         });
         await Share.share({ message: inviteMessage(invite.token, invite.invitee_name) });
       }
-      track('dates', 'finished');
+      track('payoff', 'finished');
       go(STEPS.indexOf('notify'));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create the trip.');
@@ -365,6 +367,7 @@ export default function Onboarding() {
     style: true,
     taste: true,
     building: false,
+    planning: false,
     payoff: true,
     dates: !!range.start && !!range.end,
     notify: true,
@@ -398,8 +401,8 @@ export default function Onboarding() {
     return at ? { name: city || COUNTRIES.find((c) => c.code === country)?.name || country, at } : null;
   }, [stepIx, city, country]);
   // The plane moves along the route as the questions are answered, and lands with the finished trip.
-  const flight = { dream: 0, home: 0.1, party: 0.2, style: 0.3, taste: 0.4, building: 0.45 + 0.15 * Math.min(ticks, 3), payoff: 1, dates: 1, notify: 1 }[step];
-  const share = { dream: 0.32, home: 0.29, party: 0.29, style: 0.29, taste: 0.29, building: 0.48, payoff: 0.3, dates: 0.29, notify: 0.34 }[step];
+  const flight = { dream: 0, home: 0.1, party: 0.2, style: 0.3, taste: 0.4, building: 0.45 + 0.15 * Math.min(ticks, 3), planning: 0.7 + 0.1 * Math.min(ticks, 3), payoff: 1, dates: 1, notify: 1 }[step];
+  const share = { dream: 0.32, home: 0.29, party: 0.29, style: 0.29, taste: 0.29, building: 0.48, planning: 0.48, payoff: 0.3, dates: 0.29, notify: 0.34 }[step];
 
   return (
     <View style={styles.root}>
@@ -412,7 +415,7 @@ export default function Onboarding() {
         home={home}
         destination={destination}
         flight={flight}
-        flightMs={step === 'building' && ticks >= 3 ? 6000 : 900}
+        flightMs={(step === 'building' || step === 'planning') && ticks >= 3 ? 6000 : 900}
         pills={booted && showCard ? tripLines : NO_PILLS}
         compact={typing}
       />
@@ -566,7 +569,7 @@ export default function Onboarding() {
                 </>
               ) : null}
 
-              {step === 'building' ? (
+              {step === 'building' || step === 'planning' ? (
                 <Building
                   name={label}
                   home={airport || city || 'home'}
@@ -574,16 +577,16 @@ export default function Onboarding() {
                   days={LENGTH_LABEL[lengthIx]}
                   ticks={ticks}
                   error={buildError}
-                  onRetry={() => void build()}
+                  onRetry={() => void build(step === 'planning')}
                   onSkip={() => go(STEPS.indexOf('notify'))}
                 />
               ) : null}
 
-              {step === 'payoff' && preview ? <Payoff preview={preview} name={label} onEdit={() => go(0)} /> : null}
+              {step === 'payoff' && preview ? <><Payoff preview={preview} name={label} onEdit={() => go(0)} />{error ? <ErrorNote message={error} /> : null}</> : null}
 
               {step === 'dates' ? (
                 <>
-                  <Ask title="Make it real" hint={`When do you want to go${named ? ` to ${label}` : ''}? I picked the dates that fit your plan.`} />
+                  <Ask title="Best time to go" hint={`I picked the best time${named ? ` for ${label}` : ''}. Keep it, or change it, and I will build your itinerary and flights for those dates.`} />
                   <Rise index={1} style={styles.fields}>
                     {recommended.length ? (
                       <View style={styles.recommend}>
@@ -633,12 +636,12 @@ export default function Onboarding() {
           )}
         </ScrollView>
 
-        {booted && step !== 'building' ? (
+        {booted && step !== 'building' && step !== 'planning' ? (
           <View style={[styles.bar, { paddingBottom: typing ? space.md : Math.max(insets.bottom, space.md) }]}>
             {step === 'payoff' ? (
-              <Button label="Create this trip" icon="sparkles" onPress={() => next()} />
+              <Button label="Create this trip" icon="sparkles" onPress={() => void createTrip()} busy={busy} busyLabel="Creating…" />
             ) : step === 'dates' ? (
-              <Button label="Create my trip" onPress={() => void createTrip()} busy={busy} busyLabel="Creating…" disabled={!canContinue.dates} />
+              <Button label="Looks good, build my itinerary" icon="sparkles" onPress={() => next()} disabled={!canContinue.dates} />
             ) : step === 'notify' ? (
               <>
                 <Button label="Turn on reminders" onPress={() => void finish(true)} busy={busy} />
@@ -708,15 +711,19 @@ function Building({ name, home, interests, days, ticks, error, onRetry, onSkip }
 
 function Payoff({ preview, name, onEdit }: { preview: DreamPreview; name: string; onEdit: () => void }) {
   useScheme();
+  // One entry for every day of the trip, even a day nothing was found for.
   const byDay = useMemo(() => {
-    const map = new Map<string, typeof preview.itinerary.tiles>();
-    for (const t of preview.itinerary.tiles) map.set(t.day, [...(map.get(t.day) ?? []), t]);
-    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+    const out: [string, typeof preview.itinerary.tiles][] = [];
+    for (let n = 0; n < Math.max(preview.itinerary.days, 1); n += 1) {
+      const day = addDays(preview.itinerary.start, n);
+      out.push([day, preview.itinerary.tiles.filter((t) => t.day === day && t.tab !== 'stay')]);
+    }
+    return out;
   }, [preview]);
   const best = preview.best_days.slice(0, 3);
   const flight = preview.flights[0];
   const stays = preview.stays ?? [];
-  const basis = preview.dates.source === 'estimate' ? 'suggested dates' : 'the cheapest dates we found';
+  const basis = preview.dates.source === 'chosen' ? 'your dates' : preview.dates.source === 'estimate' ? 'suggested dates' : 'the cheapest dates we found';
   const nights = preview.dates.nights;
   return (
     <View>
@@ -748,9 +755,10 @@ function Payoff({ preview, name, onEdit }: { preview: DreamPreview; name: string
           </View>
           <View style={styles.dayBody}>
             <Text style={styles.dayHead}>Day {n + 1} · {prettyDay(day)}</Text>
+            {n === 0 && stays[0] ? <PlanLine icon="house.fill" title={`Check in: ${stays[0].name}`} /> : null}
+            {tiles.length ? null : <PlanLine icon="sparkles" title="Free day" note="Leave it open, or add something inside the trip" />}
             {tiles.map((t) => {
               const key = `${t.tab}-${t.title}`;
-              if (t.tab === 'stay') return <PlanLine key={key} icon="house.fill" title={t.title} note="Check in" />;
               if (t.tab === 'food') return <PlanLine key={key} icon="fork.knife" title={t.title} />;
               return <ActivityTile key={key} title={t.title} listing={t.listing} />;
             })}

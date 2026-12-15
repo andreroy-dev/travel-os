@@ -433,3 +433,6 @@ Source: `routes/return_loop.py`. See [Booking return loop](features/booking-retu
 | POST | `/api/v1/slots/{slot_id}/confirm-booking` | Link the booking, mark the decision Booked, add the expense. | Editor or owner | `{booking_id, option_id?}` | `SlotOut` |
 
 **Decision cities (2026-12-08):** slot create, patch and out carry `city` and `to_city`. For stay, activity and restaurant `city` must match a trip city (422 otherwise); for a flight both are free text. A stay overlapping a confirmed accommodation booking returns 409. Errors may carry a `code` next to `detail`.
+
+
+- `GET /onboarding/preview` also accepts `start` (YYYY-MM-DD): the plan, stays and flights are built for that date and `dates.source` is `chosen`.
