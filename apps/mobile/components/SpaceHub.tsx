@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -173,7 +174,7 @@ export function SpaceHub({
     <View style={{ gap: 16 }}>
       <View style={styles.hero}>
         <View style={styles.heroTop}>
-          <PressableScale onPress={() => router.back()} style={styles.glass}>
+          <PressableScale onPress={() => goBack()} style={styles.glass}>
             <Text style={styles.glassLabel}>‹</Text>
           </PressableScale>
           <View style={{ flexDirection: 'row', gap: 10 }}>

@@ -61,8 +61,8 @@ def trip_nights(prefs: UserPreference | None) -> int:
 
 
 def trip_days(prefs: UserPreference | None) -> int:
-    """Days of the sample itinerary: the nights plus the day of departure, capped."""
-    return min(trip_nights(prefs) + 1, MAX_SAMPLE_DAYS)
+    """Days of the sample itinerary: one per night (a week is 6 days), at least 3, capped."""
+    return max(3, min(trip_nights(prefs), MAX_SAMPLE_DAYS))
 
 
 def _origin(prefs: UserPreference | None) -> str | None:
@@ -74,6 +74,18 @@ def _origin(prefs: UserPreference | None) -> str | None:
         return aviasales.iata(prefs.home_city, prefs.home_country)
     except Exception:
         return None
+
+
+FLIGHT_DETAILS = ("airline", "airline_name", "airline_logo", "flight_number", "origin", "destination", "origin_city",
+                  "destination_city", "depart_at", "arrive_at", "duration_out", "return_stops", "return_depart_at",
+                  "return_arrive_at", "duration_back")
+
+
+def _flight_row(item) -> dict:
+    """A flight row that keeps the details a ticket needs (airline, times, the way back)."""
+    row = _row(item)
+    row["details"] = {k: v for k, v in (item.details or {}).items() if k in FLIGHT_DETAILS}
+    return row
 
 
 def _flights(origin: str | None, destination: str, country: str | None, currency: str | None, today: date, convert):
@@ -109,7 +121,7 @@ def _flights(origin: str | None, destination: str, country: str | None, currency
          "price": str(cheapest.price_amount), "currency": cheapest.price_currency}
         for cheapest, start, _ in ranked[:3]
     ]
-    flights = [_row(i) for i in sorted(ranked[0][2], key=lambda i: i.price_amount)[:4]] if ranked else []
+    flights = [_flight_row(i) for i in sorted(ranked[0][2], key=lambda i: i.price_amount)[:4]] if ranked else []
     return best, flights
 
 

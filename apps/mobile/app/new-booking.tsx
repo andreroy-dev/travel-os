@@ -1,4 +1,5 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { goBack } from '@/lib/nav';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { CityField } from '@/components/CityField';
@@ -34,8 +35,7 @@ function withDate(date: Date | null, original: string | null): string | null {
 
 export default function NewBookingScreen() {
   const { token } = useSession();
-  const router = useRouter();
-  const params = useLocalSearchParams<{ space?: string; id?: string }>();
+    const params = useLocalSearchParams<{ space?: string; id?: string }>();
   const editing = Boolean(params.id);
   const [original, setOriginal] = useState<Booking | null>(null);
   const [status, setStatus] = useState<(typeof statuses)[number]>('confirmed');
@@ -186,7 +186,7 @@ export default function NewBookingScreen() {
             ...people(),
           },
         });
-        router.back();
+        goBack();
         return;
       }
       await api('/bookings', {
@@ -206,7 +206,7 @@ export default function NewBookingScreen() {
           ...people(),
         },
       });
-      router.back();
+      goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save the booking.');
     } finally {

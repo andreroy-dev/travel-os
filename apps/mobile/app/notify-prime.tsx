@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { goBack } from '@/lib/nav';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -26,19 +26,18 @@ const REASONS = [
  */
 export default function NotifyPrimeScreen() {
   useScheme();
-  const router = useRouter();
-  const { token } = useSession();
+    const { token } = useSession();
   const [busy, setBusy] = useState(false);
   const reduced = useReducedMotion();
 
   async function turnOn() {
-    if (!token) return router.back();
+    if (!token) return goBack();
     setBusy(true);
     const granted = await registerForPush(token, true, true);
     await api('/preferences', { token, method: 'PUT', body: { notifications_enabled: granted } }).catch(() => undefined);
     if (granted) success();
     setBusy(false);
-    router.back();
+    goBack();
   }
 
   return (
@@ -67,7 +66,7 @@ export default function NotifyPrimeScreen() {
         ))}
       </View>
       <Button label="Turn on notifications" onPress={turnOn} busy={busy} />
-      <Button label="Not now" tone="quiet" onPress={() => router.back()} />
+      <Button label="Not now" tone="quiet" onPress={() => goBack()} />
     </Screen>
   );
 }

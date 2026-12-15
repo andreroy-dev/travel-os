@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -23,6 +23,7 @@ import Animated, {
 import { curve, duration, PressableScale, spring, useReducedMotion } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { elevation, radius, space, theme, tints, type, type Tint } from '@/components/tokens';
+import { prettyDay } from '@/lib/dates';
 import { money, type Listing } from '@/lib/discover';
 import { light, select } from '@/lib/haptics';
 
@@ -310,23 +311,65 @@ export function Note({ children }: { children: ReactNode }) {
   return <Text style={styles.note}>{children}</Text>;
 }
 
-/** A small stay option: a thumbnail, the name and the price a night. Deliberately compact, it is a suggestion. */
+/** The stay we recommend, as a title card with its photo. Other options sit under it as small cards. */
+export function StayHero({ stay, nights }: { stay: Listing; nights: number }) {
+  useScheme();
+  const photo = stay.images?.[0];
+  const perNight = nightly(stay, nights);
+  return (
+    <View style={styles.hero}>
+      {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={240} /> : <View style={[StyleSheet.absoluteFill, styles.heroBlank]} />}
+      <View style={styles.heroShade} />
+      <View style={styles.heroBadge}>
+        <SymbolView name="house.fill" size={13} tintColor={theme.onAccent} />
+        <Text style={styles.heroBadgeText}>Recommended for {nights} nights</Text>
+      </View>
+      <View style={styles.heroText}>
+        <Text style={styles.heroName} numberOfLines={2}>{stay.name}</Text>
+        <Text style={styles.heroSub}>
+          {perNight != null ? `${money(perNight, stay.price_currency)} a night  ·  ${money(perNight * nights, stay.price_currency)} in all` : 'Price on request'}
+          {stay.rating ? `  ·  ${stay.rating.toFixed(1)} rating` : ''}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function nightly(stay: Listing, nights: number): number | null {
+  const price = stay.price_amount ? Number(stay.price_amount) : null;
+  if (price == null) return null;
+  return stay.price_basis === 'total' ? price / Math.max(1, nights) : price;
+}
+
+/** A smaller stay option. */
 export function StayCard({ stay, nights }: { stay: Listing; nights: number }) {
   useScheme();
   const photo = stay.images?.[0];
-  const price = stay.price_amount ? Number(stay.price_amount) : null;
-  // Stay prices are a night rate or the whole stay depending on the provider.
-  const perNight = price == null ? null : stay.price_basis === 'total' ? price / Math.max(1, nights) : price;
+  const perNight = nightly(stay, nights);
   return (
     <View style={styles.stay}>
       {photo ? <Image source={{ uri: photo }} style={styles.stayPhoto} contentFit="cover" /> : (
-        <View style={[styles.stayPhoto, styles.stayBlank]}><SymbolView name="bed.double.fill" size={20} tintColor={theme.moss} /></View>
+        <View style={[styles.stayPhoto, styles.stayBlank]}><SymbolView name="house.fill" size={20} tintColor={theme.moss} /></View>
       )}
       <View style={styles.stayText}>
         <Text style={styles.tileName} numberOfLines={1}>{stay.name}</Text>
         <Text style={styles.tileSub} numberOfLines={1}>
           {perNight != null ? `${money(perNight, stay.price_currency)} a night` : 'Price on request'}{stay.rating ? `  ·  ${stay.rating.toFixed(1)} rating` : ''}
         </Text>
+      </View>
+    </View>
+  );
+}
+
+/** A plain itinerary line with an icon: a restaurant gets the knife and fork, the stay gets the house. */
+export function PlanLine({ icon, title, note }: { icon: SFSymbol; title: string; note?: string }) {
+  useScheme();
+  return (
+    <View style={styles.planLine}>
+      <View style={styles.planIcon}><SymbolView name={icon} size={14} tintColor={theme.moss} /></View>
+      <View style={styles.stayText}>
+        <Text style={styles.planTitle} numberOfLines={1}>{title}</Text>
+        {note ? <Text style={styles.tileSub} numberOfLines={1}>{note}</Text> : null}
       </View>
     </View>
   );
@@ -351,18 +394,93 @@ export function ActivityTile({ title, listing }: { title: string; listing: Recor
   );
 }
 
-/** A flight: route, times and price, in a card that looks different from a stay or an activity. */
-export function FlightTile({ flight }: { flight: Listing }) {
-  useScheme();
-  const when = flight.start_at ? new Date(flight.start_at) : null;
+function clock(iso?: unknown): string {
+  return typeof iso === 'string' && iso.length >= 16 ? iso.slice(11, 16) : '--:--';
+}
+function dayOf(iso?: unknown): string {
+  return typeof iso === 'string' && iso.length >= 10 ? prettyDay(iso.slice(0, 10)) : '';
+}
+function hours(minutes?: unknown): string {
+  const m = typeof minutes === 'number' ? minutes : 0;
+  return m > 0 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : '';
+}
+function stopsLabel(stops: unknown): string {
+  return stops === 0 ? 'Direct' : typeof stops === 'number' ? `${stops} stop${stops === 1 ? '' : 's'}` : '';
+}
+
+/** The plane that keeps flying along the dotted line between two airports. */
+function Route({ label }: { label: string }) {
+  const reduced = useReducedMotion();
+  const [width, setWidth] = useState(0);
+  const progress = useSharedValue(reduced ? 0.5 : 0);
+  useEffect(() => {
+    if (reduced) return;
+    progress.value = withRepeat(withTiming(1, { duration: 3200, easing: Easing.inOut(Easing.quad) }), -1, false);
+    return () => cancelAnimation(progress);
+  }, [reduced, progress]);
+  const plane = useAnimatedStyle(() => ({ transform: [{ translateX: progress.value * Math.max(0, width - 20) }] }));
   return (
-    <View style={styles.flight}>
-      <SymbolView name="airplane" size={18} tintColor={theme.onAccent} />
-      <View style={styles.stayText}>
-        <Text style={styles.flightName} numberOfLines={1}>{flight.name}</Text>
-        {when ? <Text style={styles.flightSub}>{when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}{flight.stops === 0 ? '  ·  Direct' : ''}</Text> : null}
+    <View style={styles.route}>
+      <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View style={styles.trackLine} />
+        <Animated.View style={[styles.plane, plane]}><SymbolView name="airplane" size={18} tintColor={theme.clay} /></Animated.View>
       </View>
-      <Text style={styles.flightPrice}>{flight.price_amount ? money(Number(flight.price_amount), flight.price_currency) : 'See price'}</Text>
+      <Text style={styles.routeLabel}>{label}</Text>
+    </View>
+  );
+}
+
+/** One leg of a trip as a boarding pass. Pass `back` for the flight home. */
+export function FlightTicket({ flight, back = false, showPrice = false }: { flight: Listing; back?: boolean; showPrice?: boolean }) {
+  useScheme();
+  const d = (flight.details ?? {}) as Record<string, unknown>;
+  const from = String((back ? d.destination : d.origin) ?? '');
+  const to = String((back ? d.origin : d.destination) ?? '');
+  const fromCity = String((back ? d.destination_city : d.origin_city) ?? from);
+  const toCity = String((back ? d.origin_city : d.destination_city) ?? to);
+  const leave = back ? d.return_depart_at : (d.depart_at ?? flight.start_at);
+  const land = back ? d.return_arrive_at : d.arrive_at;
+  const length = hours(back ? d.duration_back : d.duration_out);
+  const stops = stopsLabel(back ? d.return_stops : flight.stops);
+  const airline = String(d.airline_name ?? d.airline ?? 'Flight');
+  const number = d.airline && d.flight_number ? `${d.airline} ${d.flight_number}` : null;
+  return (
+    <View style={styles.ticket}>
+      <View style={styles.ticketHead}>
+        <SymbolView name={back ? 'airplane.arrival' : 'airplane.departure'} size={15} tintColor={theme.onAccent} />
+        <Text style={styles.ticketHeadText}>{back ? 'Coming home' : 'Going out'}</Text>
+        <Text style={styles.ticketHeadDate}>{dayOf(leave)}</Text>
+      </View>
+      <View style={styles.ticketBody}>
+        <View style={styles.end}>
+          <Text style={styles.code}>{from || '---'}</Text>
+          <Text style={styles.city} numberOfLines={1}>{fromCity}</Text>
+          <Text style={styles.time}>{clock(leave)}</Text>
+        </View>
+        <Route label={[length, stops].filter(Boolean).join('  ·  ')} />
+        <View style={[styles.end, styles.endRight]}>
+          <Text style={styles.code}>{to || '---'}</Text>
+          <Text style={[styles.city, styles.endRight]} numberOfLines={1}>{toCity}</Text>
+          <Text style={styles.time}>{clock(land)}</Text>
+        </View>
+      </View>
+      <View style={styles.perf}>
+        <View style={[styles.notch, styles.notchLeft]} />
+        <View style={styles.perfLine} />
+        <View style={[styles.notch, styles.notchRight]} />
+      </View>
+      <View style={styles.ticketFoot}>
+        <View style={styles.stayText}>
+          <Text style={styles.ticketMeta} numberOfLines={1}>{airline}</Text>
+          {number ? <Text style={styles.tileSub}>{number}</Text> : null}
+        </View>
+        {showPrice && flight.price_amount ? (
+          <View style={styles.priceBox}>
+            <Text style={styles.priceCap}>Return from</Text>
+            <Text style={styles.ticketPrice}>{money(Number(flight.price_amount), flight.price_currency)}</Text>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -390,10 +508,42 @@ const styles = createStyles(() => ({
   stayText: { flex: 1, gap: 2 },
   activity: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.card, backgroundColor: theme.elevated, borderWidth: 1, borderColor: theme.line, ...elevation.card },
   activityPhoto: { width: 64, height: 64, borderRadius: radius.row },
-  flight: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginBottom: space.sm, borderRadius: radius.card, backgroundColor: theme.moss },
-  flightName: { ...type.headline, color: theme.onAccent, fontWeight: '700' },
-  flightSub: { ...type.footnote, color: theme.onAccent, opacity: 0.8 },
-  flightPrice: { ...type.headline, color: theme.onAccent, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  hero: { height: 200, borderRadius: radius.card, overflow: 'hidden', marginBottom: space.sm, justifyContent: 'flex-end', backgroundColor: theme.heroStrong },
+  heroBlank: { backgroundColor: theme.heroStrong },
+  heroShade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.38)' },
+  heroBadge: { position: 'absolute', top: space.md, left: space.md, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: theme.moss },
+  heroBadgeText: { ...type.caption, color: theme.onAccent, fontWeight: '700' },
+  heroText: { padding: space.lg, gap: 2 },
+  heroName: { ...type.title2, color: '#FFFFFF', fontWeight: '800' },
+  heroSub: { ...type.footnote, color: 'rgba(255,255,255,0.88)' },
+  planLine: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  planIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.mossSoft },
+  planTitle: { ...type.subhead, color: theme.ink },
+  ticket: { marginBottom: space.md, borderRadius: radius.card, backgroundColor: theme.elevated, borderWidth: 1, borderColor: theme.line, ...elevation.card },
+  ticketHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, borderTopLeftRadius: radius.card - 1, borderTopRightRadius: radius.card - 1, backgroundColor: theme.moss },
+  ticketHeadText: { ...type.footnote, flex: 1, color: theme.onAccent, fontWeight: '700' },
+  ticketHeadDate: { ...type.footnote, color: theme.onAccent, fontWeight: '700' },
+  ticketBody: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.lg },
+  end: { width: 72 },
+  endRight: { alignItems: 'flex-end', textAlign: 'right' },
+  code: { ...type.title1, color: theme.ink, fontWeight: '800' },
+  city: { ...type.caption, color: theme.muted },
+  time: { ...type.headline, color: theme.ink, marginTop: space.xs, fontVariant: ['tabular-nums'] },
+  route: { flex: 1, alignItems: 'center', gap: 4 },
+  track: { alignSelf: 'stretch', height: 22, justifyContent: 'center' },
+  trackLine: { height: 0, borderTopWidth: 2, borderStyle: 'dotted', borderColor: theme.outline },
+  plane: { position: 'absolute', left: 0, top: 2 },
+  routeLabel: { ...type.caption, color: theme.muted, textAlign: 'center' },
+  perf: { height: 20, justifyContent: 'center' },
+  perfLine: { marginHorizontal: space.lg, height: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: theme.line },
+  notch: { position: 'absolute', top: 0, width: 20, height: 20, borderRadius: 10, backgroundColor: theme.paper, borderWidth: 1, borderColor: theme.line },
+  notchLeft: { left: -11 },
+  notchRight: { right: -11 },
+  ticketFoot: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingTop: space.sm },
+  ticketMeta: { ...type.headline, color: theme.ink, fontWeight: '700' },
+  priceBox: { alignItems: 'flex-end' },
+  priceCap: { ...type.caption, color: theme.muted },
+  ticketPrice: { ...type.title3, color: theme.moss, fontWeight: '800', fontVariant: ['tabular-nums'] },
   slider: { paddingBottom: space.lg, marginBottom: space.lg, borderBottomWidth: 1, borderBottomColor: theme.line },
   sliderHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: space.xs },
   sliderLabel: { ...type.subhead, color: theme.muted, fontWeight: '600' },

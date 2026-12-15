@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import { SymbolView } from 'expo-symbols';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -81,7 +82,7 @@ export default function ListingScreen() {
   if (!item) {
     return (
       <View style={[styles.screen, { padding: 20, paddingTop: insets.top + 60, backgroundColor: theme.paper }]}>
-        <Empty icon="magnifyingglass" title="This result has expired" body="Search again from Discover." action="Back" onAction={() => router.back()} />
+        <Empty icon="magnifyingglass" title="This result has expired" body="Search again from Discover." action="Back" onAction={() => goBack()} />
       </View>
     );
   }
@@ -127,7 +128,7 @@ export default function ListingScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 140 }}>
         <PhotoCarousel images={images} height={320} radius={0} saved={!!savedId} onSave={item.booking_url ? () => void toggleSave() : undefined}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => goBack()}
             style={[styles.back, { top: insets.top + 8 }]}
             accessibilityRole="button"
             accessibilityLabel="Back"

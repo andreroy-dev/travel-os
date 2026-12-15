@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -57,7 +58,7 @@ export default function AddStayScreen() {
           end_date: end,
         },
       });
-      router.back();
+      goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not add this stay.');
     } finally {

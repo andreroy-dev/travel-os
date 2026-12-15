@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import * as Sharing from 'expo-sharing';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -65,7 +66,7 @@ export default function DocumentScreen() {
     if (!ok) return;
     await api(`/wallet/documents/${doc.id}`, { method: 'DELETE', token });
     await forgetLocalCopy(doc);
-    router.back();
+    goBack();
   }
 
   async function reveal() {
@@ -85,7 +86,7 @@ export default function DocumentScreen() {
     <View style={[styles.page, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.top}>
-        <PressableScale onPress={() => router.back()} style={styles.pill}>
+        <PressableScale onPress={() => goBack()} style={styles.pill}>
           <Text style={styles.pillText}>Done</Text>
         </PressableScale>
         <View style={{ flexDirection: 'row', gap: 8 }}>

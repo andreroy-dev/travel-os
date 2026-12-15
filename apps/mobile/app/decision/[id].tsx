@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -98,7 +99,7 @@ export default function DecisionScreen() {
   }
   async function remove() {
     if (!(await confirmAction('Remove decision', `Remove "${slot!.title}" for everyone?`, 'Remove'))) return;
-    if (await run('rm', `/slots/${slot!.id}`, {}, 'Could not remove it.', 'DELETE')) router.back();
+    if (await run('rm', `/slots/${slot!.id}`, {}, 'Could not remove it.', 'DELETE')) goBack();
   }
 
   const tied = slot.status === 'open' && slot.tie;

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { goBack } from '@/lib/nav';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -10,8 +10,7 @@ import { createStyles, useScheme } from '@/components/theme';
 /** Free against Premium, with the real limits from the server. */
 export default function CompareScreen() {
   useScheme();
-  const router = useRouter();
-  const { token } = useSession();
+    const { token } = useSession();
   const [info, setInfo] = useState<PlanInfo | null>(null);
   useEffect(() => {
     if (token) loadPlan(token).then(setInfo).catch(() => undefined);
@@ -45,7 +44,7 @@ export default function CompareScreen() {
           </View>
         ))}
       </View>
-      <Button label="See Premium" onPress={() => router.back()} />
+      <Button label="See Premium" onPress={() => goBack()} />
     </Screen>
   );
 }

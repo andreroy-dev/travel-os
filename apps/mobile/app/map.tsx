@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import * as Location from 'expo-location';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -152,7 +153,7 @@ export default function MapScreen() {
         <TripMap ref={map} points={visible} selected={selected} centre={centre} onSelect={(id) => setSelected(id)} />
         <View style={[styles.overlay, { paddingTop: insets.top + 8 }]}>
           <View style={styles.topRow}>
-            <PressableScale onPress={() => router.back()} style={styles.round}>
+            <PressableScale onPress={() => goBack()} style={styles.round}>
               <Text style={styles.roundLabel}>‹</Text>
             </PressableScale>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>

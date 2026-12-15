@@ -1,4 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { goBack } from '@/lib/nav';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -25,8 +26,7 @@ export default function AddJourneyScreen() {
   useScheme();
   const params = useLocalSearchParams<{ spaceId: string; date?: string; from?: string; to?: string }>();
   const { token } = useSession();
-  const router = useRouter();
-  const [origin, setOrigin] = useState(params.from ?? '');
+    const [origin, setOrigin] = useState(params.from ?? '');
   const [destination, setDestination] = useState(params.to ?? '');
   const [mode, setMode] = useState<(typeof modes)[number]['key']>('train');
   const [day, setDay] = useState(params.date ?? new Date().toISOString().slice(0, 10));
@@ -56,7 +56,7 @@ export default function AddJourneyScreen() {
           notes: notes.trim() || null,
         },
       });
-      router.back();
+      goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not add this journey.');
     } finally {

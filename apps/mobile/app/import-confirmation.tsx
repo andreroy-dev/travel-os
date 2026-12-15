@@ -1,6 +1,7 @@
+import { goBack } from '@/lib/nav';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { Button, ErrorNote, Field, Muted, Screen } from '@/components/ui';
@@ -10,8 +11,7 @@ import type { IngestResult } from '@/lib/types';
 
 export default function ImportConfirmationScreen() {
   const { token } = useSession();
-  const router = useRouter();
-  const { space } = useLocalSearchParams<{ space?: string }>();
+    const { space } = useLocalSearchParams<{ space?: string }>();
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [result, setResult] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export default function ImportConfirmationScreen() {
         space,
       );
       setResult(`${ingested.status}: ${ingested.detail}`);
-      if (ingested.booking_id) router.back();
+      if (ingested.booking_id) goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not import that file.');
     } finally {
@@ -78,7 +78,7 @@ export default function ImportConfirmationScreen() {
         },
       });
       setResult(`${ingested.classification}: ${ingested.detail}`);
-      if (ingested.booking_id) router.back();
+      if (ingested.booking_id) goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not read that confirmation.');
     } finally {

@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
@@ -83,7 +84,7 @@ function EditSpace({ id }: { id: string }) {
           ...(editing ? {} : { is_group: group }),
         },
       });
-      router.back();
+      goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save the trip.');
     } finally {
@@ -366,7 +367,7 @@ function Wizard() {
         success();
       }
       // From a suggestion, land on the new trip; otherwise go back to where the person started.
-      const leave = () => (fromBookings ? router.replace(`/spaces/${space.id}`) : router.back());
+      const leave = () => (fromBookings ? router.replace(`/spaces/${space.id}`) : goBack());
       if (inviteName !== null) {
         const invite = await api<{ token: string; invitee_name: string | null }>(`/travel-spaces/${space.id}/invites`, {
           token,

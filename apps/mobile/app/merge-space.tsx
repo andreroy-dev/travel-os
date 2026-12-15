@@ -1,4 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { goBack } from '@/lib/nav';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -14,8 +15,7 @@ export default function MergeSpaceScreen() {
   useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
-  const router = useRouter();
-  const [target, setTarget] = useState<TravelSpace | null>(null);
+    const [target, setTarget] = useState<TravelSpace | null>(null);
   const [others, setOthers] = useState<TravelSpace[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,7 +43,7 @@ export default function MergeSpaceScreen() {
     if (!ok) return;
     try {
       await api(`/travel-spaces/${target.id}/merge`, { method: 'POST', token, body: { from_space_id: source.id } });
-      router.back();
+      goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not merge these spaces.');
     }

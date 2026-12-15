@@ -108,7 +108,7 @@ def test_preview_follows_pace_interests_and_diet(monkeypatch):
     per_day = lambda data, day: [t for t in data["itinerary"]["tiles"] if t["day"] == day and t["tab"] != "stay"]  # noqa: E731
     first = relaxed["itinerary"]["start"]
     assert len(per_day(relaxed, first)) == 2 and relaxed["itinerary"]["days"] == 3
-    assert len(per_day(packed, packed["itinerary"]["start"])) == 4 and packed["itinerary"]["days"] == 7
+    assert len(per_day(packed, packed["itinerary"]["start"])) == 4 and packed["itinerary"]["days"] == 6
     # "About a week" is six nights.
     assert (date.fromisoformat(packed["dates"]["end"]) - date.fromisoformat(packed["dates"]["start"])).days == 6 == packed["dates"]["nights"]
     queries = [q for _, q in seen]

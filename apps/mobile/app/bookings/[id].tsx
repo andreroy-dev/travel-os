@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
@@ -68,8 +69,7 @@ export default function BookingDetailScreen() {
     if (!ok) return;
     try {
       await api(`/bookings/${booking.id}`, { method: 'DELETE', token });
-      if (router.canGoBack()) router.back();
-      else router.replace('/trips');
+      goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not delete this booking.');
     }

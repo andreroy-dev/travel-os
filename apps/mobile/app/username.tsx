@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { goBack } from '@/lib/nav';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -18,8 +18,7 @@ const VISIBILITY = [
 export default function UsernameScreen() {
   useScheme();
   const { token, user, refreshUser } = useSession();
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
   if (!token || !user) return <Screen><Muted>Loading…</Muted></Screen>;
   const current = user.username_visibility ?? 'everyone';
@@ -38,7 +37,7 @@ export default function UsernameScreen() {
     <Screen>
       <Title>Your username</Title>
       <Card>
-        <AccountEditor token={token} user={user} onSaved={async () => { await refreshUser(); router.back(); }} onCancel={() => router.back()} />
+        <AccountEditor token={token} user={user} onSaved={async () => { await refreshUser(); goBack(); }} onCancel={() => goBack()} />
       </Card>
       <Card>
         <Text style={styles.label}>Rules</Text>

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { type SFSymbol } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, Share, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -12,7 +12,7 @@ import { DateRangeField } from '@/components/DateRangeField';
 import { Dropdown } from '@/components/Dropdown';
 import { SkeletonList, useReducedMotion } from '@/components/motion';
 import { FlightMap, MAP_OVERLAP } from '@/components/onboarding/FlightMap';
-import { ActivityTile, AlertPreview, Ask, BuildStep, Counter, FlightTile, Note, OptionCard, PlaceTile, Rise, StayCard, StopSlider } from '@/components/onboarding/parts';
+import { ActivityTile, AlertPreview, Ask, BuildStep, Counter, FlightTicket, Note, OptionCard, PlaceTile, PlanLine, Rise, StayCard, StayHero, StopSlider } from '@/components/onboarding/parts';
 import { createStyles, useScheme } from '@/components/theme';
 import { radius } from '@/components/tokens';
 import { Button, Chip, ErrorNote, space, theme, type } from '@/components/ui';
@@ -710,13 +710,12 @@ function Payoff({ preview, name, onEdit }: { preview: DreamPreview; name: string
   useScheme();
   const byDay = useMemo(() => {
     const map = new Map<string, typeof preview.itinerary.tiles>();
-    // The stay is shown as its own section, so the day list is only things to do and places to eat.
-    for (const t of preview.itinerary.tiles) if (t.tab !== 'stay') map.set(t.day, [...(map.get(t.day) ?? []), t]);
-    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(0, 4);
+    for (const t of preview.itinerary.tiles) map.set(t.day, [...(map.get(t.day) ?? []), t]);
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [preview]);
   const best = preview.best_days.slice(0, 3);
-  const flights = preview.flights.slice(0, 2);
-  const stays = (preview.stays ?? []).slice(0, 3);
+  const flight = preview.flights[0];
+  const stays = preview.stays ?? [];
   const basis = preview.dates.source === 'estimate' ? 'suggested dates' : 'the cheapest dates we found';
   const nights = preview.dates.nights;
   return (
@@ -727,12 +726,18 @@ function Payoff({ preview, name, onEdit }: { preview: DreamPreview; name: string
       />
 
       <Rise index={1}>
-        <Text style={[styles.section, styles.sectionFirst]} accessibilityRole="header">Recommended stays for you</Text>
-        {stays.length ? stays.map((st) => <StayCard key={st.external_id} stay={st} nights={nights} />) : <Note>We could not load stays just now. You can pick one inside the trip.</Note>}
+        <Text style={[styles.section, styles.sectionFirst]} accessibilityRole="header">Where you will stay</Text>
+        {stays.length ? (
+          <>
+            <StayHero stay={stays[0]} nights={nights} />
+            {stays.length > 1 ? <Text style={styles.subhead}>Other options for your budget</Text> : null}
+            {stays.slice(1).map((st) => <StayCard key={st.external_id} stay={st} nights={nights} />)}
+          </>
+        ) : <Note>We could not load stays just now. You can pick one inside the trip.</Note>}
       </Rise>
 
       <Rise index={2}>
-        <Text style={styles.section} accessibilityRole="header">Your itinerary</Text>
+        <Text style={styles.section} accessibilityRole="header">Your {byDay.length} days</Text>
         {preview.live.itinerary ? null : <Note>We could not load places just now. You can plan your days inside the trip.</Note>}
       </Rise>
       {preview.live.itinerary ? byDay.map(([day, tiles], n) => (
@@ -743,22 +748,27 @@ function Payoff({ preview, name, onEdit }: { preview: DreamPreview; name: string
           </View>
           <View style={styles.dayBody}>
             <Text style={styles.dayHead}>Day {n + 1} · {prettyDay(day)}</Text>
-            {tiles.map((t) => t.tab === 'food' ? (
-              <View key={`${t.tab}-${t.title}`} style={styles.tileRow}>
-                <SymbolView name="fork.knife" size={15} tintColor={theme.muted} />
-                <Text style={styles.tileText} numberOfLines={1}>{t.title}</Text>
-              </View>
-            ) : <ActivityTile key={`${t.tab}-${t.title}`} title={t.title} listing={t.listing} />)}
+            {tiles.map((t) => {
+              const key = `${t.tab}-${t.title}`;
+              if (t.tab === 'stay') return <PlanLine key={key} icon="house.fill" title={t.title} note="Check in" />;
+              if (t.tab === 'food') return <PlanLine key={key} icon="fork.knife" title={t.title} />;
+              return <ActivityTile key={key} title={t.title} listing={t.listing} />;
+            })}
           </View>
         </Rise>
       )) : null}
 
-      <Rise index={8}>
+      <Rise index={9}>
         <Text style={styles.section} accessibilityRole="header">{preview.origin ? `Flights from ${preview.origin}` : 'Flights'}</Text>
-        {flights.length ? flights.map((f) => <FlightTile key={f.external_id} flight={f} />) : <Note>No live flight prices right now. You can search flights any time in Discover.</Note>}
+        {flight ? (
+          <>
+            <FlightTicket flight={flight} showPrice />
+            <FlightTicket flight={flight} back />
+          </>
+        ) : <Note>No live flight prices right now. You can search flights any time in Discover.</Note>}
       </Rise>
 
-      <Rise index={9}>
+      <Rise index={10}>
         <Text style={styles.section} accessibilityRole="header">Best months to go</Text>
         {best.length ? best.map((b) => (
           <View key={b.month} style={styles.line}>
@@ -793,12 +803,11 @@ const styles = createStyles(() => ({
   thread: { flex: 1, width: 2, marginTop: 4, borderRadius: 1, backgroundColor: theme.line },
   dayBody: { flex: 1, gap: space.sm, paddingBottom: space.xl },
   dayHead: { ...type.footnote, color: theme.muted, fontWeight: '600' },
-  tileRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  tileText: { ...type.body, color: theme.ink, flex: 1 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: theme.line },
   lineTitle: { ...type.body, color: theme.ink, flex: 1 },
   price: { ...type.body, color: theme.ink, fontWeight: '700', fontVariant: ['tabular-nums'] },
   edit: { marginTop: space.xl },
+  subhead: { ...type.footnote, color: theme.muted, marginBottom: space.sm },
   recommend: { gap: space.sm, padding: space.lg, borderRadius: radius.card, backgroundColor: theme.mossSoft },
   recommendHead: { ...type.footnote, color: theme.moss, fontWeight: '700' },
   recommendNote: { ...type.footnote, color: theme.muted },

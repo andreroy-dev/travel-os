@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
@@ -151,7 +152,7 @@ export default function NewDecisionScreen() {
       };
       if (editId) {
         await api<Slot>(`/slots/${editId}`, { method: 'PATCH', token, body: fields });
-        router.back();
+        goBack();
         return;
       }
       const slot = await api<Slot>(`/travel-spaces/${space}/slots`, { method: 'POST', token, body: { ...fields, kind } });

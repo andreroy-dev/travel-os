@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import * as Location from 'expo-location';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -184,7 +185,7 @@ export default function DiscoverMapScreen() {
       )}
 
       <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <Pressable onPress={() => router.back()} style={styles.round} accessibilityRole="button" accessibilityLabel="Back to the list" hitSlop={8}>
+        <Pressable onPress={() => goBack()} style={styles.round} accessibilityRole="button" accessibilityLabel="Back to the list" hitSlop={8}>
           <SymbolView name="chevron.left" size={17} tintColor={theme.ink} />
         </Pressable>
         {data?.context ? (

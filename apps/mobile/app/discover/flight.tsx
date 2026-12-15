@@ -1,5 +1,6 @@
+import { goBack } from '@/lib/nav';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,8 +30,7 @@ type Leg = {
 export default function FlightScreen() {
   useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
+    const insets = useSafeAreaInsets();
   const { token } = useSession();
   const data = getStash(id);
   const item = data?.listing ?? null;
@@ -41,7 +41,7 @@ export default function FlightScreen() {
   if (!item) {
     return (
       <View style={[styles.screen, { padding: 20, paddingTop: insets.top + 60, backgroundColor: theme.paper }]}>
-        <Empty icon="airplane" title="This flight has expired" body="Search again from Discover." action="Back" onAction={() => router.back()} />
+        <Empty icon="airplane" title="This flight has expired" body="Search again from Discover." action="Back" onAction={() => goBack()} />
       </View>
     );
   }
@@ -84,7 +84,7 @@ export default function FlightScreen() {
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-        <PressableScale onPress={() => router.back()} style={styles.round} accessibilityLabel="Back" hitSlop={8}>
+        <PressableScale onPress={() => goBack()} style={styles.round} accessibilityLabel="Back" hitSlop={8}>
           <SymbolView name="chevron.left" size={17} tintColor={theme.ink} />
         </PressableScale>
         <Text style={styles.headerTitle} numberOfLines={1}>

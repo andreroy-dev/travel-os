@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -95,7 +96,7 @@ export default function PaywallScreen() {
     const result = await buyTripPass(t, trip);
     if (result === 'purchased') {
       setNote('Trip Pass bought. It applies to this trip in a moment.');
-      router.back();
+      goBack();
     } else if (result !== 'cancelled') setNote('The purchase did not go through and nothing was charged. Try again.');
     setBusy(false);
   };

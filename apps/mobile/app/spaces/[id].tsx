@@ -1,3 +1,4 @@
+import { goBack } from '@/lib/nav';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { createStyles, useScheme } from '@/components/theme';
 import { useCallback, useEffect, useState } from 'react';
@@ -252,8 +253,7 @@ export default function SpaceDetailScreen() {
     if (!ok) return;
     try {
       await api(`/travel-spaces/${id}/archive`, { method: 'POST', token, body: {} });
-      if (router.canGoBack()) router.back();
-      else router.replace('/trips');
+      goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not archive this space.');
     }
