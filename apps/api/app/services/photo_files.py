@@ -14,7 +14,8 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.services import document_files
 
-EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/heic": ".heic", "image/webp": ".webp"}
+EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/heic": ".heic", "image/webp": ".webp",
+              "video/mp4": ".mp4", "video/quicktime": ".mov"}
 
 
 def sniff(raw: bytes) -> str:
@@ -27,17 +28,28 @@ def sniff(raw: bytes) -> str:
         return "image/heic"
     if raw.startswith(b"RIFF") and raw[8:12] == b"WEBP":
         return "image/webp"
-    raise AppError(415, "Share photos as JPG, PNG, HEIC or WebP.")
+    if raw[4:8] == b"ftyp":
+        return "video/quicktime" if raw[8:12] == b"qt  " else "video/mp4"
+    raise AppError(415, "Share photos as JPG, PNG, HEIC or WebP, or videos as MP4 or MOV.")
 
 
 def digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def check_size(raw: bytes) -> None:
+def is_video(content_type: str) -> bool:
+    return content_type.startswith("video/")
+
+
+def check_size(raw: bytes, video_limit: int | None = None) -> None:
+    """Photos are capped at `photo_max_bytes`. A video is judged against `video_limit` (the person's allowance)."""
     if not raw:
-        raise AppError(422, "That photo is empty.")
-    if len(raw) > get_settings().photo_max_bytes:
+        raise AppError(422, "That file is empty.")
+    if sniff(raw).startswith("video/"):
+        if video_limit is not None and len(raw) > video_limit:
+            mb = video_limit // (1024 * 1024)
+            raise AppError(413, f"Videos can be up to {mb} MB on your plan.")
+    elif len(raw) > get_settings().photo_max_bytes:
         raise AppError(413, "Photos can be up to 40 MB.")
 
 

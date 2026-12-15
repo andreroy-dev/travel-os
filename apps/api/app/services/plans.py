@@ -28,6 +28,7 @@ class Limits:
     ai_monthly_requests: int
     ai_monthly_spend_usd: float
     photo_quota_bytes: int
+    max_video_bytes: int
     max_spaces: int | None  # None means unlimited
 
 
@@ -65,11 +66,12 @@ def limits_for(plan: bool | str) -> Limits:
     s = get_settings()
     if name == "premium":
         return Limits("premium", s.premium_ai_daily_request_limit, s.premium_ai_monthly_request_limit,
-                      s.premium_ai_monthly_spend_cap_usd, s.premium_photo_quota_bytes, None)
+                      s.premium_ai_monthly_spend_cap_usd, s.premium_photo_quota_bytes, s.video_max_premium_bytes, None)
     # Memory Keeper is storage and memories only: free AI and trip limits, a bigger photo quota.
     quota = s.keeper_photo_quota_bytes if name == "keeper" else s.photo_quota_bytes
+    video = s.video_max_keeper_bytes if name == "keeper" else s.video_max_free_bytes
     return Limits(name, s.ai_daily_request_limit, s.ai_monthly_request_limit,
-                  s.ai_monthly_spend_cap_usd, quota, s.free_max_spaces)
+                  s.ai_monthly_spend_cap_usd, quota, video, s.free_max_spaces)
 
 
 def limits(session: Session, user_id: uuid.UUID) -> Limits:
@@ -192,3 +194,52 @@ def full_memories(session: Session, space_id: uuid.UUID, user: User) -> bool:
     """True when the full trip film and per-person cuts are unlocked for this person: an active Trip Pass
     on the trip (everyone benefits), or the person is on Memory Keeper or Premium."""
     return active_pass(session, space_id) is not None or effective_plan(user) != "free"
+
+
+def max_video_bytes(session: Session, user: User, space_id: uuid.UUID) -> int:
+    """The largest single video this person may add to this trip: their plan's size, or the Trip Pass size
+    when the trip has an active pass, whichever is bigger, never above what the server can take today."""
+    s = get_settings()
+    size = limits_for(effective_plan(user)).max_video_bytes
+    if active_pass(session, space_id) is not None:
+        size = max(size, s.video_max_pass_bytes)
+    return min(size, s.video_server_ceiling_bytes)
+
+
+# ---- After a Trip Pass ends: a download window, then anything over the person's plan goes ----
+
+def grace_ends(session: Session, space_id: uuid.UUID) -> datetime | None:
+    """When the download window closes for a trip whose Trip Pass has ended. None while a pass is active
+    or when the trip never had one."""
+    row = session.scalar(select(TripPass).where(TripPass.travel_space_id == space_id))
+    if row is None or active_pass(session, space_id) is not None:
+        return None
+    from datetime import timedelta
+
+    until = row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=UTC)
+    return until + timedelta(days=get_settings().trip_media_grace_days)
+
+
+def trip_media_to_remove(session: Session, space_id: uuid.UUID, now: datetime | None = None) -> list[MemoryPhoto]:
+    """Files to remove once the download window has closed: for each person, the newest files on this trip
+    until what they keep is within their own plan's storage. Empty while the window is open."""
+    now = now or datetime.now(UTC)
+    closes = grace_ends(session, space_id)
+    if closes is None or closes > now:
+        return []
+    out: list[MemoryPhoto] = []
+    people = session.scalars(select(MemoryPhoto.user_id).where(MemoryPhoto.travel_space_id == space_id).distinct()).all()
+    for person in people:
+        quota = limits(session, person).photo_quota_bytes
+        used = photo_bytes(session, person)
+        if used <= quota:
+            continue
+        mine = session.scalars(select(MemoryPhoto).where(
+            MemoryPhoto.travel_space_id == space_id, MemoryPhoto.user_id == person, MemoryPhoto.file_key.is_not(None)
+        ).order_by(MemoryPhoto.created_at.desc())).all()
+        for photo in mine:
+            if used <= quota:
+                break
+            out.append(photo)
+            used -= photo.file_size
+    return out

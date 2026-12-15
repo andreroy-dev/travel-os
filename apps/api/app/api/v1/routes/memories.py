@@ -123,7 +123,7 @@ async def upload_photo(
     if longitude is not None and not -180 <= longitude <= 180:
         raise AppError(422, "That longitude is not usable.")
     raw = await file.read()
-    photo_files.check_size(raw)
+    photo_files.check_size(raw, plans.max_video_bytes(session, user, space.id))
     content_type = photo_files.sniff(raw)
     limit = plans.limits(session, user.id).photo_quota_bytes
     if used_bytes(session, user.id) + len(raw) > limit:
@@ -213,6 +213,8 @@ def trip_storage(user: CurrentUser, session: DbSession, travel_space_id: UUID) -
         },
         "your_limit_bytes": plans.limits(session, user.id).photo_quota_bytes,
         "your_used_bytes": used_bytes(session, user.id),
+        "max_video_bytes": plans.max_video_bytes(session, user, space.id),
+        "download_until": closes.isoformat() if (closes := plans.grace_ends(session, space.id)) else None,
     }
 
 

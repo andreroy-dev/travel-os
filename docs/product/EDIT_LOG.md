@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 473159d (2026-12-15)
+**Logged through commit:** fe58403 (2026-12-15)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,6 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| (uncommitted) | Per-plan video size caps (100 MB free, 1 GB Trip Pass, 2 GB Keeper, 5 GB Premium, 250 MB server ceiling for now); MP4/MOV accepted on upload; 30-day download window after a Trip Pass ends and a removal job (`app.jobs.expire_trip_media`); free trips confirmed at 5. | `premium-and-costs.md`, `memories.md`, `api-reference.md`, `configuration-and-operations.md`, `EDIT_LOG.md` |
 | 473159d | RevenueCat purchase flow in the app: `lib/billing.ts` (lazy, off in Expo Go), sign-in as the Travel OS user, Continue buys, Restore purchases, Trip Pass Buy from a trip, store prices; the trip story screen passes the trip to the paywall. Free route's fallback model can carry its own price (`FREE_AI_FALLBACK_PRICE_*`). | `premium-and-costs.md`, `mobile-app.md`, `configuration-and-operations.md`, `ai-companion.md`, `EDIT_LOG.md` |
 | b3f78e8 | Free AI route now defaults to Groq `openai/gpt-oss-20b` with its published prices (0.17 in, 0.36 out per million tokens); no default fallback model. | `configuration-and-operations.md`, `ai-companion.md`, `EDIT_LOG.md` |
 | b3f78e8 | Trip story screen: Moments tab (photos grouped into moments, with contributors) and Film tab (live slideshow preview of the storyboard, watermark on the teaser, unlock prompt, per-person point of view; a 402 for a person's cut on free shows the upgrade card). Entry button on the Memories screen. | features/memories.md, mobile-app.md, EDIT_LOG.md |

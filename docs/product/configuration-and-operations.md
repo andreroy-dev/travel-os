@@ -30,6 +30,9 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `KEEPER_PHOTO_QUOTA_BYTES` | Memory Keeper storage per person. Default 80530636800 (75 GB). | Optional | Environment only |
 | `TRIP_PASS_WEEKEND_BYTES`, `TRIP_PASS_WEEK_BYTES`, `TRIP_PASS_MONTH_BYTES` | Pooled trip storage by Trip Pass tier. Defaults 8, 18 and 30 GB. Matching `_DAYS` settings give how long each lasts (10, 21, 45). | Optional | Environment only |
 | `FILM_TEASER_CLIPS` | Clips in the free trip film teaser. Default 8. | Optional | Environment only |
+| `VIDEO_MAX_FREE_BYTES`, `VIDEO_MAX_PASS_BYTES`, `VIDEO_MAX_KEEPER_BYTES`, `VIDEO_MAX_PREMIUM_BYTES` | Largest single video by plan. Defaults 100 MB, 1 GB, 2 GB, 5 GB. A trip with an active Trip Pass lifts everyone on it to the pass size. | Optional | Environment only |
+| `VIDEO_SERVER_CEILING_BYTES` | What the server takes in one request until videos upload straight to storage. Default 250 MB; it caps every plan. | Optional | Environment only |
+| `TRIP_MEDIA_GRACE_DAYS` | Days members can download a trip's media after its Trip Pass ends, before the removal job runs. Default 30. | Optional | Environment only |
 | `PHOTO_MAX_BYTES` | Largest single shared photo. Default 41943040 (40 MB). | Optional | Environment only |
 | `UPLOAD_DIR` | Where uploads go on disk when Supabase Storage is not configured (local development). | Optional | Environment only |
 | `DEV_LOGIN_ENABLED` | Allows email-only dev login. Default true, but it only works when `ENVIRONMENT=development`. | Optional | `.env` locally |
@@ -404,4 +407,6 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-15 against commit 473159d.*
+**Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
+
+*Last reviewed: 2026-12-15 against commit fe58403 + uncommitted.*

@@ -40,4 +40,10 @@ Known gaps:
 - `apps/api/tests/test_memory_engine.py`: RevenueCat webhook (auth, anonymous ids, Keeper, Premium, expiry ordering, Trip Pass with and without a trip), Keeper and Premium quotas, Trip Pass grant and pooled storage, film teaser versus full.
 - `apps/api/tests/test_plans.py`: free defaults, trip cap on creation only, webhook off/401/grant/lapse, cost view guarded.
 
-*Last reviewed: 2026-12-15 against commit 473159d.*
+## Video size limits, free trips and the download window
+
+- **Free trips:** 5 active trips (`FREE_MAX_SPACES`); archive one or upgrade for more.
+- **Largest single video:** free 100 MB, Trip Pass 1 GB, Memory Keeper 2 GB, Premium 5 GB. A Trip Pass on the trip lifts everyone on it. Today the server takes at most 250 MB per request, so larger plan sizes take effect once videos upload straight to storage (the R2 move).
+- **Download window:** when a Trip Pass ends, members keep full access for 30 days. After that, the removal job deletes each person's newest files on that trip until they fit their own plan's storage. Memory Keeper and Premium people lose nothing they have room for. The trip storage screen shows `download_until`.
+
+*Last reviewed: 2026-12-15 against commit fe58403 + uncommitted.*

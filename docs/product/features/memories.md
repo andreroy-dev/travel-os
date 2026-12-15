@@ -88,4 +88,6 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 ## Related
 [Map](map.md), [AI companion](ai-companion.md), [Home dashboard](home-dashboard.md), [Travel spaces](travel-spaces.md), [Trip members and roles](trip-members-and-roles.md)
 
-*Last reviewed: 2026-12-15 against commit b3f78e8.*
+**Videos and the download window.** Upload accepts MP4 and MOV as well as photos, sniffed from the bytes. Size caps and the 30-day download window after a Trip Pass ends are described in [premium-and-costs.md](premium-and-costs.md). Tests: `apps/api/tests/test_media_limits.py`.
+
+*Last reviewed: 2026-12-15 against commit fe58403 + uncommitted.*

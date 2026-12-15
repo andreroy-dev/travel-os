@@ -136,6 +136,17 @@ class Settings(BaseSettings):
     # Shared trip photos: bytes each person may keep stored (originals plus previews), and the largest single photo.
     photo_quota_bytes: int = 1024**3
     photo_max_bytes: int = 40 * 1024 * 1024
+    # Largest single video by plan. A Trip Pass on the trip raises a free person to the pass size.
+    video_max_free_bytes: int = 100 * 1024**2
+    video_max_pass_bytes: int = 1024**3
+    video_max_keeper_bytes: int = 2 * 1024**3
+    video_max_premium_bytes: int = 5 * 1024**3
+    # What this server can take in one request today (the whole file is held in memory). Raise it only
+    # when videos upload straight to storage; until then it caps every plan.
+    video_server_ceiling_bytes: int = 250 * 1024**2
+    # After a Trip Pass ends, members have this many days to download the trip's media before
+    # anything over their own plan's storage is removed.
+    trip_media_grace_days: int = 30
     gmail_sync_limit: int = 100
     # Nightly sync trigger: a scheduled GitHub Actions workflow in this repository
     # ("owner/name") calls POST /api/v1/jobs/daily-sync with its GitHub OIDC token.
