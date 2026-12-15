@@ -276,6 +276,9 @@ Photos and journal notes on a trip. Source: `routes/memories.py`; schemas in `me
 | POST | `/api/v1/plan/trip-pass` | A payment provider reports a Trip Pass (`travel_space_id`, `tier` weekend, week or month, optional `until`). Same secret as the plan webhook. | `Authorization: Bearer` secret |
 | GET | `/api/v1/memories/storage` | The caller's shared-photo storage. | Signed-in user | none | `used_bytes, limit_bytes, remaining_bytes` |
 | POST | `/api/v1/memories/photos/upload` | Share a photo: stores the original byte for byte and an optional preview. 409 duplicate, also accepts MP4 and MOV videos, capped by plan (413 with the limit in the message). 413 over quota or file cap, 415 not a photo or video. | Trip contributor and above | multipart `file`, `thumb?`, `travel_space_id`, `asset_key?`, `filename?`, `taken_on?`, `latitude?`, `longitude?`, `place_label?` | `PhotoOut` (201) |
+| POST | `/api/v1/memories/photos/upload-url` | Presigned PUT links so the phone uploads straight to R2. Checks the plan's file limit (no 250 MB server ceiling on this path). 501 when R2 is not configured. | Trip contributor and above | JSON `travel_space_id`, `asset_key`, `size`, `content_type`, `with_thumb?` | `key`, `upload_url`, `thumb_key`, `thumb_upload_url` |
+| POST | `/api/v1/memories/photos/complete` | Records a directly uploaded file after checking it exists, its type, size, quota and duplicates. 409 duplicate, 413 over limit or quota, 415 not media, 422 missing object or foreign key. | Trip contributor and above | JSON `travel_space_id`, `asset_key`, `key`, `thumb_key?`, `filename?`, `taken_on?`, `latitude?`, `longitude?`, `place_label?` | `PhotoOut` (201) |
+| GET | `/api/v1/memories/photos/{id}/url` | Short-lived presigned download link for a photo or video (`download=true` sets attachment). 501 without R2. | Trip member | none | `url` |
 | GET | `/api/v1/memories/photos/{photo_id}/file` | The preview or the identical original. | Trip member | query `size=thumb\|original`, `download=true` | image bytes (`Cache-Control: private`) |
 | POST | `/api/v1/memories/notes` | Add a journal note. | Trip editor | `JournalIn`: `travel_space_id, on_date, body (1-4000)` | `JournalOut` (201): `id, on_date, body` |
 | DELETE | `/api/v1/memories/notes/{note_id}` | Delete a journal note. | Trip editor (or creator if no trip) | none | 204 |
@@ -415,7 +418,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-15 against commit 0293f53.*
+*Last reviewed: 2026-12-15 against commit 0293f53 plus uncommitted R2 work.*
 
 ## Booking return loop
 

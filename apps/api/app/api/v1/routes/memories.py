@@ -1,7 +1,10 @@
+import hashlib
+import uuid
 from datetime import date, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, File, Form, Response, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -15,7 +18,7 @@ from app.models import User
 from app.models.entities import ItineraryItem, TravelSpace, TripMember
 from app.models.memories import JournalNote, MemoryPhoto
 from app.services import moments as moment_service
-from app.services import photo_files, plans
+from app.services import object_store, photo_files, plans
 from app.services.audit import record_audit
 
 router = APIRouter()
@@ -161,6 +164,132 @@ async def upload_photo(
     data = PhotoOut.model_validate(row, from_attributes=True)
     data.has_file, data.uploaded_by, data.mine = True, user.display_name, True
     return data
+
+
+class UploadUrlIn(BaseModel):
+    travel_space_id: UUID
+    asset_key: str = Field(min_length=1, max_length=240)
+    filename: str = Field("photo.jpg", max_length=240)
+    size: int = Field(gt=0)
+    content_type: str = Field("application/octet-stream", max_length=60)
+    with_thumb: bool = True
+
+
+class UploadCompleteIn(BaseModel):
+    travel_space_id: UUID
+    asset_key: str = Field(min_length=1, max_length=240)
+    filename: str = Field("photo.jpg", max_length=240)
+    key: str = Field(max_length=200)
+    thumb_key: str | None = Field(None, max_length=200)
+    taken_on: date | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    place_label: str | None = Field(None, max_length=200)
+    captured_at: datetime | None = None
+
+
+def _check_room(session, user, space, size: int) -> None:
+    """Personal quota first; an active Trip Pass pool takes the overflow."""
+    limit = plans.limits(session, user.id).photo_quota_bytes
+    if used_bytes(session, user.id) + size > limit:
+        trip_pass = plans.active_pass(session, space.id)
+        if trip_pass is None or plans.space_photo_bytes(session, space.id) + size > trip_pass.storage_bytes:
+            raise AppError(413, "You have used all of your photo storage. Remove some shared photos or upgrade to add more.")
+
+
+@router.post("/memories/photos/upload-url")
+def photo_upload_url(body: UploadUrlIn, user: CurrentUser, session: DbSession) -> dict:
+    """A short-lived link to send a big file (a video) straight to storage, bypassing the API.
+    Follow with POST /memories/photos/complete. 501 when direct storage is not set up: use /upload instead."""
+    space = require_space(session, body.travel_space_id, user.id, Role.contributor)
+    if not object_store.enabled():
+        raise AppError(501, "Direct upload is not available. Use the regular upload.")
+    limit = plans.max_video_bytes(session, user, space.id, direct=True)
+    if body.size > limit:
+        raise AppError(413, f"Videos can be up to {limit // (1024 * 1024)} MB on your plan.")
+    _check_room(session, user, space, body.size)
+    kind = body.content_type if body.content_type in ("video/mp4", "video/quicktime") else "application/octet-stream"
+    ext = ".mov" if kind == "video/quicktime" else ".mp4"
+    prefix = f"photos/{space.id.hex}/{user.id.hex}/"
+    key = f"{prefix}{uuid.uuid4().hex}{ext}"
+    out = {"key": key, "upload_url": object_store.upload_url(key, kind), "content_type": kind}
+    if body.with_thumb:
+        out["thumb_key"] = f"{prefix}t-{uuid.uuid4().hex}.jpg"
+        out["thumb_upload_url"] = object_store.upload_url(out["thumb_key"], "image/jpeg")
+    return out
+
+
+@router.post("/memories/photos/complete", response_model=PhotoOut, status_code=201)
+def photo_upload_complete(body: UploadCompleteIn, user: CurrentUser, session: DbSession) -> PhotoOut:
+    """Record a file that was uploaded straight to storage, after checking what actually arrived."""
+    space = require_space(session, body.travel_space_id, user.id, Role.contributor)
+    if not object_store.enabled():
+        raise AppError(501, "Direct upload is not available. Use the regular upload.")
+    prefix = f"photos/{space.id.hex}/{user.id.hex}/"
+    if not body.key.startswith(prefix) or (body.thumb_key and not body.thumb_key.startswith(prefix)):
+        raise AppError(422, "That upload does not belong to this trip.")
+    info = object_store.head(body.key)
+    if info is None:
+        raise AppError(422, "The file did not finish uploading. Try again.")
+    try:
+        content_type = photo_files.sniff(object_store.first_bytes(body.key, 64))
+        if info["size"] > plans.max_video_bytes(session, user, space.id, direct=True) if photo_files.is_video(content_type) else info["size"] > get_settings().photo_max_bytes:
+            raise AppError(413, "That file is larger than your plan allows.")
+        _check_room(session, user, space, info["size"])
+        # Large files are not read back to hash them: the storage ETag plus size identifies the same upload.
+        sha = hashlib.sha256(f"r2:{info['etag']}:{info['size']}".encode()).hexdigest()
+        if session.scalar(select(MemoryPhoto.id).where(MemoryPhoto.travel_space_id == space.id, MemoryPhoto.sha256 == sha)):
+            raise AppError(409, "That photo is already shared on this trip.")
+        row = session.scalar(select(MemoryPhoto).where(MemoryPhoto.user_id == user.id, MemoryPhoto.asset_key == body.asset_key.strip()))
+        if row is not None and row.file_key:
+            raise AppError(409, "That photo is already shared.")
+        if row is not None and row.travel_space_id != space.id:
+            raise AppError(409, "That photo was added to a different trip.")
+    except AppError:
+        # A retried "complete" for a file that is already recorded must not remove it.
+        if session.scalar(select(MemoryPhoto.id).where(MemoryPhoto.file_key == body.key)) is None:
+            photo_files.delete(body.key, body.thumb_key)
+        raise
+    thumb_key = body.thumb_key if body.thumb_key and object_store.head(body.thumb_key) else None
+    if row is None:
+        row = MemoryPhoto(user_id=user.id, travel_space_id=space.id, asset_key=body.asset_key.strip(), filename=body.filename.strip() or "video.mp4")
+        session.add(row)
+    row.taken_on = row.taken_on or body.taken_on or (body.captured_at.date() if body.captured_at else None)
+    row.captured_at = row.captured_at or body.captured_at
+    row.latitude = row.latitude if row.latitude is not None else body.latitude
+    row.longitude = row.longitude if row.longitude is not None else body.longitude
+    row.place_label = row.place_label or (body.place_label.strip() if body.place_label else None)
+    row.file_key, row.thumb_key, row.content_type, row.file_size, row.sha256 = body.key, thumb_key, content_type, info["size"], sha
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        photo_files.delete(body.key, thumb_key)
+        raise AppError(409, "That photo is already shared.") from None
+    session.refresh(row)
+    data = PhotoOut.model_validate(row, from_attributes=True)
+    data.has_file, data.uploaded_by, data.mine = True, user.display_name, True
+    return data
+
+
+@router.get("/memories/photos/{photo_id}/url")
+def photo_file_url(photo_id: UUID, user: CurrentUser, session: DbSession, size: str = "original", download: bool = False) -> dict:
+    """A short-lived signed link to fetch the file straight from storage (no egress cost, any size).
+    404 when the file is not in direct storage yet; use /file instead."""
+    photo = owned(session, MemoryPhoto, photo_id, user.id, Role.viewer)
+    key = photo.thumb_key if size == "thumb" and photo.thumb_key else photo.file_key
+    if not key:
+        raise AppError(404, "This photo was not shared as a file.")
+    if not object_store.enabled() or object_store.head(key) is None:
+        raise AppError(404, "Use the regular download for this file.")
+    is_thumb = key == photo.thumb_key
+    url = object_store.download_url(
+        key,
+        None if is_thumb else photo.filename,
+        "image/jpeg" if is_thumb else photo.content_type,
+        attachment=download and not is_thumb,
+    )
+    return {"url": url, "expires_in": get_settings().r2_download_url_seconds}
 
 
 def _trip_moments(session, space: TravelSpace, person_id: UUID | None) -> list[dict]:

@@ -22,7 +22,7 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `SUPABASE_JWT_SECRET` | Legacy shared secret for verifying Supabase HS256 tokens. Not needed for projects on signing keys. | Optional | Environment only (not in `render.yaml`) |
 | `SUPABASE_SERVICE_KEY` | Service key the API uses to write to Supabase Storage. Production refuses to start without it. | Required in production | Render dashboard; `.env` locally |
 | `STORAGE_BUCKET` | Storage bucket name for uploaded documents. Default `documents`. The bucket must exist and be private. | Optional | `render.yaml` (`documents`) |
-| `PHOTO_QUOTA_BYTES` | Shared-photo storage allowed per person. Default 1073741824 (1 GB, part of the $0.03 free-person cost target). | Optional | Environment only |
+| `PHOTO_QUOTA_BYTES` | Shared-photo storage allowed per person. Default 1073741824 (1 GB, part of the $0.0335 free-person cost target). | Optional | Environment only |
 | `PLAN_WEBHOOK_SECRET` | Shared secret a payment provider sends to `POST /plan/webhook`; also guards `GET /admin/costs`. Both return 404 when unset. | Optional | Environment only |
 | `FREE_MAX_SPACES` | Active trips on the free plan, checked on creation only. Default 5. | Optional | Environment only |
 | `PREMIUM_AI_DAILY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_SPEND_CAP_USD` | Premium AI caps. Defaults 150, 3000 and 1.5. Free caps are the `AI_*` settings. | Optional | Environment only |
@@ -31,9 +31,13 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `TRIP_PASS_WEEKEND_BYTES`, `TRIP_PASS_WEEK_BYTES`, `TRIP_PASS_MONTH_BYTES` | Pooled trip storage by Trip Pass tier. Defaults 8, 18 and 30 GB. Matching `_DAYS` settings give how long each lasts (10, 21, 45). | Optional | Environment only |
 | `FILM_TEASER_CLIPS` | Clips in the free trip film teaser. Default 8. | Optional | Environment only |
 | `VIDEO_MAX_FREE_BYTES`, `VIDEO_MAX_PASS_BYTES`, `VIDEO_MAX_KEEPER_BYTES`, `VIDEO_MAX_PREMIUM_BYTES` | Largest single video by plan. Defaults 100 MB, 1 GB, 2 GB, 5 GB. A trip with an active Trip Pass lifts everyone on it to the pass size. | Optional | Environment only |
-| `VIDEO_SERVER_CEILING_BYTES` | What the server takes in one request until videos upload straight to storage. Default 250 MB; it caps every plan. | Optional | Environment only |
+| `VIDEO_SERVER_CEILING_BYTES` | What the server takes in one multipart request. Default 250 MB; it caps every plan on that route. Direct R2 uploads are not capped by it. | Optional | Environment only |
 | `TRIP_MEDIA_GRACE_DAYS` | Days members can download a trip's media after its Trip Pass ends, before the removal job runs. Default 30. | Optional | Environment only |
 | `PHOTO_MAX_BYTES` | Largest single shared photo. Default 41943040 (40 MB). | Optional | Environment only |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Cloudflare R2 credentials (API token with Object Read & Write on the one bucket). With all three set, files go to R2 and direct upload is on. Production accepts these instead of the Supabase storage pair. | Optional (preferred) | Render dashboard; `.env` locally |
+| `R2_BUCKET` | R2 bucket name. Default `vyago-media` (private, no public access). | Optional | Render dashboard |
+| `R2_ENDPOINT` | Override for the S3 endpoint (tests or a custom domain). Default `https://<account>.r2.cloudflarestorage.com`. | Optional | Environment only |
+| `R2_UPLOAD_URL_SECONDS`, `R2_DOWNLOAD_URL_SECONDS` | Life of presigned upload (default 3600) and download (default 900) links. | Optional | Environment only |
 | `UPLOAD_DIR` | Where uploads go on disk when Supabase Storage is not configured (local development). | Optional | Environment only |
 | `DEV_LOGIN_ENABLED` | Allows email-only dev login. Default true, but it only works when `ENVIRONMENT=development`. | Optional | `.env` locally |
 | `GOOGLE_CLIENT_ID` | Google OAuth client for the Gmail connection. | Required for Gmail | Render dashboard; `.env` locally |
@@ -75,7 +79,9 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `PUSH_ENABLED` | Turns Expo push notifications on or off. Default true. | Optional | Environment only |
 | `TRAVEL_OS_AUTO_CREATE` | On SQLite, tables are created at startup. Set to `0` to turn that off and rely on migrations. | Optional | Environment only |
 
-Production safety: `ensure_production_safe()` makes the API refuse to start in production if the database is SQLite, `JWT_SECRET` is the default, neither `SUPABASE_URL` nor `SUPABASE_JWT_SECRET` is set, or either of `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` is missing.
+Production safety: `ensure_production_safe()` makes the API refuse to start in production if the database is SQLite, `JWT_SECRET` is the default, neither `SUPABASE_URL` nor `SUPABASE_JWT_SECRET` is set, or neither the three `R2_*` credentials nor both `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are set.
+
+**Runbook: move storage to R2.** (1) In Cloudflare, enable R2, create the private bucket `vyago-media`, and create an API token with Object Read & Write scoped to it. (2) Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` on Render, then deploy. New files go to R2 and old ones still read from Supabase. (3) From `apps/api` with both Supabase and R2 settings present, run `python -m app.jobs.migrate_storage_to_r2` for a dry run, then `--apply` to copy; it skips keys already in R2 and never deletes from Supabase. (4) Check some old files open, then retire the Supabase bucket yourself. R2 pricing: $0.015 per GB-month, rising to $0.0185 for new accounts from 2027-01-01.
 
 ### `apps/api/.env.example`
 
@@ -409,4 +415,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-15 against commit 0293f53.*
+*Last reviewed: 2026-12-15 against commit 0293f53 plus uncommitted R2 work.*

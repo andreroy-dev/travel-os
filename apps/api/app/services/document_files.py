@@ -3,7 +3,9 @@
 Files are encrypted per user (services/doc_crypto.py) before they are stored, and only served through an authenticated endpoint to their owner or a person the owner granted. Two backends:
 - local disk under UPLOAD_DIR/documents/<user id>/ (development, tests);
 - a private Supabase Storage bucket, used when SUPABASE_URL and SUPABASE_SERVICE_KEY are set
-  (hosted servers lose local disk on every deploy, so production must use this).
+  (hosted servers lose local disk on every deploy, so production must use this);
+- a private Cloudflare R2 bucket (services/object_store.py), used when the R2_* settings are set. It takes
+  precedence for new files; a file not yet copied from Supabase is still read from there.
 """
 
 import logging
@@ -15,7 +17,7 @@ import httpx
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.services import doc_crypto
+from app.services import doc_crypto, object_store
 
 log = logging.getLogger(__name__)
 
@@ -49,9 +51,17 @@ def _kind(raw: bytes, declared: str | None, name: str) -> str:
     raise AppError(415, "Upload a PDF or a photo (JPG, PNG, HEIC).")
 
 
-def _remote() -> bool:
+def _r2() -> bool:
+    return object_store.enabled()
+
+
+def _supabase() -> bool:
     cfg = get_settings()
     return bool(cfg.supabase_url and cfg.supabase_service_key)
+
+
+def _remote() -> bool:
+    return _r2() or _supabase()
 
 
 def _object_url(key: str) -> str:
@@ -79,7 +89,15 @@ def _ensure_bucket() -> None:
         log.warning("storage bucket create failed: %s", exc)
 
 
-def _put(key: str, raw: bytes) -> None:
+def _put(key: str, raw: bytes, content_type: str = "application/octet-stream") -> None:
+    if _r2():
+        try:
+            object_store.put(key, raw, content_type)
+        except Exception as exc:  # boto raises many types; the caller only needs "storage failed"
+            log.error("r2 upload failed: %s", exc)
+            raise AppError(502, "File storage is unavailable (upload). Try again shortly.") from exc
+        return
+
     def send() -> httpx.Response:
         return httpx.post(
             _object_url(key), content=raw, headers={**_headers(), "Content-Type": "application/octet-stream"}, timeout=30
@@ -125,6 +143,16 @@ def read(key: str) -> bytes:
 
 
 def _read_raw(key: str) -> bytes:
+    if _r2():
+        try:
+            data = object_store.get(key)
+        except Exception as exc:
+            log.error("r2 download failed: %s", exc)
+            raise AppError(502, "File storage is unavailable (download). Try again shortly.") from exc
+        if data is not None:
+            return data
+        if not _supabase():
+            raise AppError(404, "That file is no longer available.")
     if _remote():
         response = httpx.get(_object_url(key), headers=_headers(), timeout=30)
         if response.status_code == 404:
@@ -140,11 +168,17 @@ def _read_raw(key: str) -> bytes:
 def delete(key: str | None) -> None:
     if not key:
         return
-    if _remote():
+    if _r2():
+        try:
+            object_store.delete(key)
+        except Exception as exc:
+            log.warning("r2 delete failed: %s", exc)
+    if _supabase():
         try:
             httpx.delete(_object_url(key), headers=_headers(), timeout=30)
         except httpx.HTTPError:
             pass
+    if _remote():
         return
     path = (_root() / key).resolve()
     if _root() in path.parents:
@@ -153,7 +187,12 @@ def delete(key: str | None) -> None:
 
 def delete_all(user_id: uuid.UUID) -> None:
     """Remove every file a user uploaded (account deletion)."""
-    if _remote():
+    if _r2():
+        try:
+            object_store.delete_prefix(f"{user_id.hex}/")
+        except Exception as exc:
+            log.warning("r2 delete_all failed: %s", exc)
+    if _supabase():
         cfg = get_settings()
         base = cfg.supabase_url.rstrip("/")
         try:

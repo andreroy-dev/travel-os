@@ -133,6 +133,16 @@ class Settings(BaseSettings):
     # Private Supabase Storage bucket for wallet files. Set both to store files off-server.
     supabase_service_key: str | None = None
     storage_bucket: str = "documents"
+    # Cloudflare R2 (S3 API). When all four are set it replaces Supabase Storage for new files; files still
+    # in Supabase stay readable until app.jobs.migrate_storage_to_r2 has copied them.
+    r2_account_id: str | None = None
+    r2_access_key_id: str | None = None
+    r2_secret_access_key: str | None = None
+    r2_bucket: str = "vyago-media"
+    r2_endpoint: str | None = None  # override for tests or a custom domain; default is the account endpoint
+    # How long a direct upload or download link works.
+    r2_upload_url_seconds: int = 3600
+    r2_download_url_seconds: int = 900
     # Shared trip photos: bytes each person may keep stored (originals plus previews), and the largest single photo.
     photo_quota_bytes: int = 1024**3
     photo_max_bytes: int = 40 * 1024 * 1024
@@ -168,8 +178,9 @@ class Settings(BaseSettings):
             raise RuntimeError("Set JWT_SECRET before running in production.")
         if self.environment == "production" and not (self.supabase_url or self.supabase_jwt_secret):
             raise RuntimeError("Set SUPABASE_URL (or SUPABASE_JWT_SECRET) before running in production.")
-        if self.environment == "production" and not (self.supabase_url and self.supabase_service_key):
-            raise RuntimeError("Set SUPABASE_URL and SUPABASE_SERVICE_KEY so uploads survive deploys.")
+        r2 = bool(self.r2_account_id and self.r2_access_key_id and self.r2_secret_access_key)
+        if self.environment == "production" and not (r2 or (self.supabase_url and self.supabase_service_key)):
+            raise RuntimeError("Set the R2_* settings (or SUPABASE_URL and SUPABASE_SERVICE_KEY) so uploads survive deploys.")
 
 
 @lru_cache

@@ -196,14 +196,15 @@ def full_memories(session: Session, space_id: uuid.UUID, user: User) -> bool:
     return active_pass(session, space_id) is not None or effective_plan(user) != "free"
 
 
-def max_video_bytes(session: Session, user: User, space_id: uuid.UUID) -> int:
+def max_video_bytes(session: Session, user: User, space_id: uuid.UUID, direct: bool = False) -> int:
     """The largest single video this person may add to this trip: their plan's size, or the Trip Pass size
     when the trip has an active pass, whichever is bigger, never above what the server can take today."""
     s = get_settings()
     size = limits_for(effective_plan(user)).max_video_bytes
     if active_pass(session, space_id) is not None:
         size = max(size, s.video_max_pass_bytes)
-    return min(size, s.video_server_ceiling_bytes)
+    # A direct upload goes phone to storage, so the server's in-memory ceiling does not apply.
+    return size if direct else min(size, s.video_server_ceiling_bytes)
 
 
 # ---- After a Trip Pass ends: a download window, then anything over the person's plan goes ----

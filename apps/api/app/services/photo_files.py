@@ -9,6 +9,7 @@ the bucket is private and files are only served through the authenticated API.
 
 import hashlib
 import uuid
+from pathlib import Path
 
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -69,11 +70,18 @@ def save_thumb(space_id: uuid.UUID, raw: bytes) -> str:
 
 def _store(key: str, raw: bytes) -> None:
     if document_files._remote():
-        document_files._put(key, raw)
+        document_files._put(key, raw, _type_of_key(key))
     else:
         path = document_files._root() / key
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
+
+
+_TYPES = {ext: kind for kind, ext in EXTENSIONS.items()}
+
+
+def _type_of_key(key: str) -> str:
+    return _TYPES.get(Path(key).suffix.lower(), "application/octet-stream")
 
 
 def read(key: str) -> bytes:

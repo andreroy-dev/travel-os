@@ -64,7 +64,8 @@ The inbound email provider is not named in the code I read. The API has a forwar
 | API | FastAPI app, one router tree under `/api/v1`. Business logic lives in `app/services`, background work in `app/jobs`. | `apps/api/app` |
 | Database | SQLAlchemy 2 models, Alembic migrations. Postgres via psycopg in production (Supabase), SQLite locally. | `apps/api/app/models`, `apps/api/migrations` |
 | Supabase Auth | Issues the tokens the app signs in with. The API verifies them. | Supabase project |
-| Supabase Storage | Holds uploaded documents (bucket name `documents` by default). The API writes with a service key. Locally, files go to an upload folder instead. | Supabase project, `UPLOAD_DIR` |
+| Cloudflare R2 | Holds wallet files, photos and videos (private bucket `vyago-media`). The API reads and writes with S3 credentials (`app/services/object_store.py`) and hands the phone presigned links for direct upload and download. Preferred backend when the `R2_*` settings are set. | Cloudflare account, `R2_*` |
+| Supabase Storage | Older file store (bucket `documents`). Still read as a fallback for files not yet copied to R2; copy with `python -m app.jobs.migrate_storage_to_r2`. Locally, files go to an upload folder instead. | Supabase project, `UPLOAD_DIR` |
 | Gmail | Read access to booking emails, through Google OAuth. Tokens are stored encrypted. | `app/services/gmail.py` |
 | Push | Expo push notifications to registered devices. | `app/services/push.py`, `push_tokens` table |
 | OpenAI | Powers the assistant and email extraction (default model `gpt-4o-mini`, capped at 30 requests per user per day). | `app/services/assistant.py`, `extraction.py` |
@@ -130,7 +131,7 @@ Trip changes are written to `audit_logs` (actor, trip, entity, action, summary, 
 ## Error handling
 
 - Every deliberate failure is an `AppError(status, message)` (`app/core/errors.py`), returned as `{"detail": message}`.
-- Production safety is enforced at startup by `ensure_production_safe()` in `app/core/config.py`. In production the app raises `RuntimeError` and refuses to start if: the database is SQLite, `JWT_SECRET` is still the default, neither `SUPABASE_URL` nor `SUPABASE_JWT_SECRET` is set, or either of `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` is missing. This is tested in `tests/test_production_safety.py`.
+- Production safety is enforced at startup by `ensure_production_safe()` in `app/core/config.py`. In production the app raises `RuntimeError` and refuses to start if: the database is SQLite, `JWT_SECRET` is still the default, neither `SUPABASE_URL` nor `SUPABASE_JWT_SECRET` is set, or neither the three `R2_*` credentials nor both `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are set. This is tested in `tests/test_production_safety.py`.
 
 ## Folder layout
 
@@ -215,4 +216,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-07 against commit ecdfa87 (plus the inbound Email Worker).*
+*Last reviewed: 2026-12-15 against commit 0293f53 plus uncommitted R2 work.*
