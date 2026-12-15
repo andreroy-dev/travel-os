@@ -4,7 +4,9 @@ Every model call goes through `complete`. It applies, in order: the global kill 
 the daily and monthly request caps and the monthly spend cap (all per user), then calls
 the vendor (with an optional fallback model), logs the call to `ai_usages` with tokens
 and cost, and returns the text. Callers keep a rules-based answer for when the gateway
-is off. Only OpenAI is wired today; adding a vendor means adding a branch in `_call`.
+is off. The model is chosen by plan (`route_for`): free people use the open-model route when it
+is configured (and only that route), everyone else uses the main vendor. Any vendor with an
+OpenAI-style /chat/completions API works by setting its base URL, key, models and prices.
 """
 
 import uuid
@@ -39,16 +41,45 @@ class Completion:
     cost_micro_usd: int
 
 
+@dataclass(frozen=True)
+class Route:
+    """Which vendor, key, models and prices serve one plan."""
+    base_url: str
+    api_key: str
+    models: tuple[str, ...]
+    price_in: float | None
+    price_out: float | None
+
+
 def enabled() -> bool:
     s = get_settings()
-    return bool(s.openai_api_key) and not s.ai_kill_switch
+    return bool(s.openai_api_key or (s.free_ai_api_key and s.free_ai_model)) and not s.ai_kill_switch
 
 
-def cost_micro_usd(model: str, prompt_tokens: int, completion_tokens: int) -> int:
+def route_for(plan: str) -> Route | None:
+    """The route for a plan, or None when that plan has no model configured.
+
+    Free people use the open-model route when it is set up, and only that one: they are never
+    moved onto the paid vendor when it fails. Everyone else (and free people while no open route
+    is set up) uses the main vendor.
+    """
+    s = get_settings()
+    if plan == "free" and s.free_ai_api_key and s.free_ai_model:
+        models = tuple(m for m in (s.free_ai_model, s.free_ai_fallback_model) if m)
+        return Route(s.free_ai_base_url, s.free_ai_api_key, models, s.free_ai_price_input_per_m, s.free_ai_price_output_per_m)
+    if not s.openai_api_key:
+        return None
+    models = tuple(m for m in (s.openai_model, s.ai_fallback_model) if m)
+    return Route(s.openai_base_url, s.openai_api_key, models, s.ai_price_input_per_m, s.ai_price_output_per_m)
+
+
+def cost_micro_usd(model: str, prompt_tokens: int, completion_tokens: int, route: Route | None = None) -> int:
     s = get_settings()
     base = PRICES.get(model, DEFAULT_PRICE)
-    price_in = s.ai_price_input_per_m if s.ai_price_input_per_m is not None else base[0]
-    price_out = s.ai_price_output_per_m if s.ai_price_output_per_m is not None else base[1]
+    over_in = route.price_in if route else s.ai_price_input_per_m
+    over_out = route.price_out if route else s.ai_price_output_per_m
+    price_in = over_in if over_in is not None else base[0]
+    price_out = over_out if over_out is not None else base[1]
     return round(prompt_tokens * price_in + completion_tokens * price_out)  # $/M tokens equals micro-$ per token
 
 
@@ -92,11 +123,10 @@ def check_quota(session: Session, user_id: uuid.UUID) -> None:
         raise AppError(429, "Monthly AI budget reached. Saved travel data is still available in the app.")
 
 
-def _call(model: str, messages: list[dict], temperature: float, timeout: int) -> tuple[str, dict]:
-    s = get_settings()
+def _call(route: Route, model: str, messages: list[dict], temperature: float, timeout: int) -> tuple[str, dict]:
     response = httpx.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers={"Authorization": f"Bearer {s.openai_api_key}"},
+        f"{route.base_url.rstrip('/')}/chat/completions",
+        headers={"Authorization": f"Bearer {route.api_key}"},
         json={"model": model, "temperature": temperature, "messages": messages},
         timeout=timeout,
     )
@@ -116,16 +146,18 @@ def complete(
     if not enabled():
         return None
     check_quota(session, user_id)
-    s = get_settings()
-    for model in [m for m in (s.openai_model, s.ai_fallback_model) if m]:
+    route = route_for(plans.limits(session, user_id).plan)
+    if route is None:
+        return None
+    for model in route.models:
         try:
-            text, usage = _call(model, messages, temperature, timeout)
+            text, usage = _call(route, model, messages, temperature, timeout)
         except (httpx.HTTPError, KeyError, IndexError, ValueError):
             session.add(AiUsage(user_id=user_id, model=model, task=task, status="error"))
             session.flush()
             continue
         p, c = int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0))
-        cost = cost_micro_usd(model, p, c)
+        cost = cost_micro_usd(model, p, c, route)
         session.add(AiUsage(user_id=user_id, model=model, task=task, prompt_tokens=p, completion_tokens=c, cost_micro_usd=cost))
         session.flush()
         return Completion(text, model, p, c, cost)

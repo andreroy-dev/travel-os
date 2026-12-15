@@ -43,7 +43,7 @@ from app.models.living import (
     VisaLog,
     VisaSpan,
 )
-from app.models.memories import JournalNote, MemoryPhoto
+from app.models.memories import JournalNote, MemoryPhoto, TripPass
 from app.models.usage import ProviderUsage
 from app.models.wallet import DocumentGrant, EmergencyContact, TravelDocument
 
@@ -70,6 +70,7 @@ __all__ = [
     "LocalService",
     "Location",
     "MemoryPhoto",
+    "TripPass",
     "MonthlyBudget",
     "IdempotencyKey",
     "NeighbourhoodNote",

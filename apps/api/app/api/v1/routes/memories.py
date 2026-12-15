@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, File, Form, Response, UploadFile
@@ -6,13 +6,15 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession
+from app.core.config import get_settings
 from app.api.ownership import owned
 from app.api.permissions import Role, require_space, role_in_space
 from app.core.errors import AppError
 from app.memory_schemas import JournalIn, JournalOut, PhotoIn, PhotoOut
 from app.models import User
-from app.models.entities import TravelSpace
+from app.models.entities import ItineraryItem, TravelSpace, TripMember
 from app.models.memories import JournalNote, MemoryPhoto
+from app.services import moments as moment_service
 from app.services import photo_files, plans
 from app.services.audit import record_audit
 
@@ -69,7 +71,8 @@ def create_photo(payload: PhotoIn, user: CurrentUser, session: DbSession) -> Mem
         travel_space_id=payload.travel_space_id,
         asset_key=payload.asset_key.strip(),
         filename=payload.filename.strip(),
-        taken_on=payload.taken_on,
+        taken_on=payload.taken_on or (payload.captured_at.date() if payload.captured_at else None),
+        captured_at=payload.captured_at,
         latitude=payload.latitude,
         longitude=payload.longitude,
         place_label=payload.place_label.strip() if payload.place_label else None,
@@ -111,6 +114,7 @@ async def upload_photo(
     latitude: float | None = Form(None),
     longitude: float | None = Form(None),
     place_label: str | None = Form(None, max_length=200),
+    captured_at: datetime | None = Form(None),
 ) -> PhotoOut:
     """Share one photo with the trip. The original is stored exactly as sent."""
     space = require_space(session, travel_space_id, user.id, Role.contributor)
@@ -123,7 +127,10 @@ async def upload_photo(
     content_type = photo_files.sniff(raw)
     limit = plans.limits(session, user.id).photo_quota_bytes
     if used_bytes(session, user.id) + len(raw) > limit:
-        raise AppError(413, "You have used all of your photo storage. Remove some shared photos or upgrade to add more.")
+        # Over the personal quota: an active Trip Pass gives the trip its own pool that anyone on it can use.
+        trip_pass = plans.active_pass(session, space.id)
+        if trip_pass is None or plans.space_photo_bytes(session, space.id) + len(raw) > trip_pass.storage_bytes:
+            raise AppError(413, "You have used all of your photo storage. Remove some shared photos or upgrade to add more.")
     sha = photo_files.digest(raw)
     if session.scalar(select(MemoryPhoto.id).where(MemoryPhoto.travel_space_id == space.id, MemoryPhoto.sha256 == sha)):
         raise AppError(409, "That photo is already shared on this trip.")
@@ -138,7 +145,8 @@ async def upload_photo(
     if row is None:
         row = MemoryPhoto(user_id=user.id, travel_space_id=space.id, asset_key=asset_key.strip(), filename=filename.strip() or "photo.jpg")
         session.add(row)
-    row.taken_on = row.taken_on or taken_on
+    row.taken_on = row.taken_on or taken_on or (captured_at.date() if captured_at else None)
+    row.captured_at = row.captured_at or captured_at
     row.latitude = row.latitude if row.latitude is not None else latitude
     row.longitude = row.longitude if row.longitude is not None else longitude
     row.place_label = row.place_label or (place_label.strip() if place_label else None)
@@ -153,6 +161,59 @@ async def upload_photo(
     data = PhotoOut.model_validate(row, from_attributes=True)
     data.has_file, data.uploaded_by, data.mine = True, user.display_name, True
     return data
+
+
+def _trip_moments(session, space: TravelSpace, person_id: UUID | None) -> list[dict]:
+    query = select(MemoryPhoto).where(MemoryPhoto.travel_space_id == space.id)
+    if person_id is not None:
+        query = query.where(MemoryPhoto.user_id == person_id)
+    photos = list(session.scalars(query).all())
+    names = dict(session.execute(select(User.id, User.display_name).where(User.id.in_({p.user_id for p in photos}))).all()) if photos else {}
+    items = list(session.scalars(select(ItineraryItem).where(ItineraryItem.travel_space_id == space.id)).all())
+    return moment_service.build_moments(photos, names, items, getattr(space, "start_date", None))
+
+
+@router.get("/memories/moments")
+def trip_moments(user: CurrentUser, session: DbSession, travel_space_id: UUID, person_id: UUID | None = None) -> dict:
+    """The trip as moments (a dinner, a sunrise hike), in order. `person_id` shows one person's point of view."""
+    space = require_space(session, travel_space_id, user.id, Role.viewer)
+    return {"moments": _trip_moments(session, space, person_id), "person_id": str(person_id) if person_id else None}
+
+
+@router.get("/memories/film")
+def trip_film(user: CurrentUser, session: DbSession, travel_space_id: UUID, person_id: UUID | None = None) -> dict:
+    """The trip film storyboard. Free gets a short teaser with a watermark; a Trip Pass on the trip, Memory
+    Keeper or Premium gets the full film and each person's own cut."""
+    space = require_space(session, travel_space_id, user.id, Role.viewer)
+    full = plans.full_memories(session, space.id, user)
+    if person_id is not None and not full:
+        raise AppError(402, "A person's own cut of the trip film needs a Trip Pass, Memory Keeper or Premium.")
+    if person_id is not None and not session.scalar(select(TripMember.id).where(TripMember.travel_space_id == space.id, TripMember.user_id == person_id)) and person_id != space.user_id:
+        raise AppError(404, "That person is not on this trip.")
+    person = session.scalar(select(User.display_name).where(User.id == person_id)) if person_id else None
+    film = moment_service.build_film(_trip_moments(session, space, person_id), space.title, full, get_settings().film_teaser_clips, person)
+    film["unlocked"] = full
+    if not full:
+        film["upgrade"] = "Get a Trip Pass for this trip, or Memory Keeper, for the full film and everyone's own cut."
+    film["rendered"] = False
+    return film
+
+
+@router.get("/memories/trip-storage")
+def trip_storage(user: CurrentUser, session: DbSession, travel_space_id: UUID) -> dict:
+    """The trip's own storage pool: present while a Trip Pass is active, shared by everyone on the trip."""
+    space = require_space(session, travel_space_id, user.id, Role.viewer)
+    trip_pass = plans.active_pass(session, space.id)
+    used = plans.space_photo_bytes(session, space.id)
+    return {
+        "trip_used_bytes": used,
+        "trip_pass": None if trip_pass is None else {
+            "tier": trip_pass.tier, "storage_bytes": trip_pass.storage_bytes,
+            "expires_at": trip_pass.expires_at.isoformat(), "remaining_bytes": max(trip_pass.storage_bytes - used, 0),
+        },
+        "your_limit_bytes": plans.limits(session, user.id).photo_quota_bytes,
+        "your_used_bytes": used_bytes(session, user.id),
+    }
 
 
 @router.get("/memories/photos/{photo_id}/file")

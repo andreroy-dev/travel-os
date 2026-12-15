@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,6 +9,7 @@ class PhotoIn(BaseModel):
     asset_key: str = Field(min_length=1, max_length=240)
     filename: str = Field(min_length=1, max_length=240)
     taken_on: date | None = None
+    captured_at: datetime | None = None
     latitude: float | None = None
     longitude: float | None = None
     place_label: str | None = Field(default=None, max_length=200)
@@ -28,6 +29,7 @@ class PhotoOut(BaseModel):
     asset_key: str
     filename: str
     taken_on: date | None
+    captured_at: datetime | None = None
     latitude: float | None
     longitude: float | None
     place_label: str | None

@@ -112,3 +112,61 @@ def test_usage_endpoint_and_companion_falls_back(monkeypatch):
         assert r.status_code == 200 and r.json()["enabled"] is False
         chat = client.post("/api/v1/ai/chat", json={"message": "What is my next flight?"}, headers=h)
         assert chat.status_code == 200 and chat.json()["used_model"] is False
+
+
+def _fake_urls(monkeypatch, fail_models=()):
+    calls = []
+
+    def post(url, headers, json, timeout):
+        calls.append((url, headers["Authorization"], json["model"]))
+        if json["model"] in fail_models:
+            raise httpx.ConnectError("down")
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "choices": [{"message": {"content": "ok"}}],
+            "usage": {"prompt_tokens": 2000, "completion_tokens": 500}})
+
+    monkeypatch.setattr(gateway.httpx, "post", post)
+    return calls
+
+
+_OPEN = dict(free_ai_api_key="open-key", free_ai_base_url="https://open.example/v1", free_ai_model="open-70b",
+             free_ai_fallback_model=None, free_ai_price_input_per_m=0.10, free_ai_price_output_per_m=0.30,
+             openai_base_url="https://api.openai.com/v1", openai_model="gpt-4o-mini", ai_fallback_model=None)
+
+
+def test_free_users_use_the_open_model_route_and_its_prices(db, monkeypatch):
+    calls = _fake_urls(monkeypatch)
+    _settings(monkeypatch, **_OPEN)
+    out = gateway.complete(db, _user(db).id, "companion", [])
+    assert calls == [("https://open.example/v1/chat/completions", "Bearer open-key", "open-70b")]
+    assert out.cost_micro_usd == 350  # 2000*0.10 + 500*0.30, not the high default for unknown models
+
+
+def test_premium_users_stay_on_the_main_vendor(db, monkeypatch):
+    calls = _fake_urls(monkeypatch)
+    _settings(monkeypatch, **_OPEN)
+    u = _user(db)
+    u.plan = "premium"
+    db.flush()
+    gateway.complete(db, u.id, "companion", [])
+    assert calls == [("https://api.openai.com/v1/chat/completions", "Bearer k", "gpt-4o-mini")]
+
+
+def test_free_never_falls_back_to_the_paid_vendor(db, monkeypatch):
+    calls = _fake_urls(monkeypatch, fail_models=("open-70b",))
+    _settings(monkeypatch, **_OPEN)
+    assert gateway.complete(db, _user(db).id, "companion", []) is None
+    assert [c[2] for c in calls] == ["open-70b"]  # no gpt-4o-mini call
+
+
+def test_free_uses_the_main_vendor_until_an_open_route_is_set(db, monkeypatch):
+    calls = _fake_urls(monkeypatch)
+    _settings(monkeypatch, **{**_OPEN, "free_ai_api_key": None})
+    gateway.complete(db, _user(db).id, "companion", [])
+    assert calls[0][2] == "gpt-4o-mini"
+
+
+def test_free_defaults_keep_one_person_under_three_cents(monkeypatch):
+    s = get_settings()
+    assert s.ai_monthly_spend_cap_usd <= 0.015
+    assert s.ai_monthly_spend_cap_usd + s.photo_quota_bytes / 1024**3 * 0.015 <= 0.03 + 1e-9

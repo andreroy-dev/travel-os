@@ -128,7 +128,8 @@ erDiagram
 
 | Table | Purpose | Key columns |
 |---|---|---|
-| `memory_photos` | Photos tied to a trip. | `asset_key` (unique per user), `filename`, `taken_on`, coordinates, `place_label`, `caption`, `album`, and for shared files `file_key`, `thumb_key`, `content_type`, `file_size`, `sha256` (indexed). |
+| `trip_passes` | A Trip Pass bought for one trip. | `travel_space_id` (unique), `bought_by_id`, `tier`, `storage_bytes`, `expires_at`, `source`. |
+| `memory_photos` | Photos tied to a trip. | `asset_key` (unique per user), `filename`, `taken_on`, coordinates, `place_label`, `captured_at`, `caption`, `album`, and for shared files `file_key`, `thumb_key`, `content_type`, `file_size`, `sha256` (indexed). |
 | `journal_notes` | A dated journal entry. | `on_date`, `body`. |
 
 ## Wallet and tools (`models/wallet.py`, `models/tools.py`)
@@ -209,9 +210,11 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-08 against commit 7559059 (plus uncommitted changes).*
+*Last reviewed: 2026-12-15 against commit fa92c2e + uncommitted.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 40 | `c9e1a7d35f60` member travel window | 2026-12-08 | Adds nullable `arrives_on` and `leaves_on` (dates) to trip_members: the days a member is on the trip when that is only part of it. Empty means the whole trip. |
+| 41 | `d1f4b8c27a93` trip pass and capture time | 2026-12-15 | Adds `captured_at` to memory_photos and the `trip_passes` table. |
+| 40 | `c9e1a7d35f60` member travel window | 2026-12-08 | Adds `arrives_on` and `leaves_on` to trip_members. |
 | 39 | `b8d4f0a26c53` decision city | 2026-12-08 | Adds `city` and `to_city` (120) to slots. |
 | 38 | `a7c3e9d15b42` decision time and end day | 2026-12-08 | Adds `end_day` (date) and `time` (5) to slots. |
 | 37 | `d4a8c1e6f902` tile decisions | 2026-12-07 | Adds `note` (text), `listing` (JSON) and `source` (20) to slots, and `slot_id` (FK to slots, SET NULL, indexed) to itinerary_items. |

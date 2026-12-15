@@ -22,11 +22,14 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `SUPABASE_JWT_SECRET` | Legacy shared secret for verifying Supabase HS256 tokens. Not needed for projects on signing keys. | Optional | Environment only (not in `render.yaml`) |
 | `SUPABASE_SERVICE_KEY` | Service key the API uses to write to Supabase Storage. Production refuses to start without it. | Required in production | Render dashboard; `.env` locally |
 | `STORAGE_BUCKET` | Storage bucket name for uploaded documents. Default `documents`. The bucket must exist and be private. | Optional | `render.yaml` (`documents`) |
-| `PHOTO_QUOTA_BYTES` | Shared-photo storage allowed per person. Default 2147483648 (2 GB). | Optional | Environment only |
+| `PHOTO_QUOTA_BYTES` | Shared-photo storage allowed per person. Default 1073741824 (1 GB, part of the $0.03 free-person cost target). | Optional | Environment only |
 | `PLAN_WEBHOOK_SECRET` | Shared secret a payment provider sends to `POST /plan/webhook`; also guards `GET /admin/costs`. Both return 404 when unset. | Optional | Environment only |
 | `FREE_MAX_SPACES` | Active trips on the free plan, checked on creation only. Default 5. | Optional | Environment only |
 | `PREMIUM_AI_DAILY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_REQUEST_LIMIT`, `PREMIUM_AI_MONTHLY_SPEND_CAP_USD` | Premium AI caps. Defaults 150, 3000 and 6. Free caps are the `AI_*` settings. | Optional | Environment only |
-| `PREMIUM_PHOTO_QUOTA_BYTES` | Premium shared-photo storage per person. Default 53687091200 (50 GB). | Optional | Environment only |
+| `PREMIUM_PHOTO_QUOTA_BYTES` | Premium shared-photo storage per person. Default 107374182400 (100 GB). | Optional | Environment only |
+| `KEEPER_PHOTO_QUOTA_BYTES` | Memory Keeper storage per person. Default 80530636800 (75 GB). | Optional | Environment only |
+| `TRIP_PASS_WEEKEND_BYTES`, `TRIP_PASS_WEEK_BYTES`, `TRIP_PASS_MONTH_BYTES` | Pooled trip storage by Trip Pass tier. Defaults 8, 18 and 30 GB. Matching `_DAYS` settings give how long each lasts (10, 21, 45). | Optional | Environment only |
+| `FILM_TEASER_CLIPS` | Clips in the free trip film teaser. Default 8. | Optional | Environment only |
 | `PHOTO_MAX_BYTES` | Largest single shared photo. Default 41943040 (40 MB). | Optional | Environment only |
 | `UPLOAD_DIR` | Where uploads go on disk when Supabase Storage is not configured (local development). | Optional | Environment only |
 | `DEV_LOGIN_ENABLED` | Allows email-only dev login. Default true, but it only works when `ENVIRONMENT=development`. | Optional | `.env` locally |
@@ -49,9 +52,12 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `PRICE_WATCH_MINUTES` | Minimum minutes between price checks of one decision option. Default 60. | Optional | Environment only |
 | `PRICE_WATCH_MIN_CHANGE_PCT` | Smallest price move, in percent, that updates an option and alerts the trip. Default 1.0. | Optional | Environment only |
 | `OPENAI_MODEL` | Model name. Default `gpt-4o-mini`. | Optional | Environment only |
-| `AI_DAILY_REQUEST_LIMIT` | Model calls allowed per user per day. Default 30. | Optional | Environment only |
-| `AI_MONTHLY_REQUEST_LIMIT` | Model calls per user per calendar month (UTC). Default 600. | Optional | Environment only |
-| `AI_MONTHLY_SPEND_CAP_USD` | Hard monthly spend cap per user, in US dollars, from logged token cost. Default 5. | Optional | Environment only |
+| `AI_DAILY_REQUEST_LIMIT` | Free-plan model calls allowed per user per day. Default 8. | Optional | Environment only |
+| `AI_MONTHLY_REQUEST_LIMIT` | Free-plan model calls per user per calendar month (UTC). Default 60. | Optional | Environment only |
+| `AI_MONTHLY_SPEND_CAP_USD` | Free-plan hard monthly spend cap per user, in US dollars, from logged token cost. Default 0.015. | Optional | Environment only |
+| `OPENAI_BASE_URL` | Base URL of the main model vendor. Default `https://api.openai.com/v1`. | Optional | Environment only |
+| `FREE_AI_API_KEY`, `FREE_AI_BASE_URL`, `FREE_AI_MODEL`, `FREE_AI_FALLBACK_MODEL` | Open-weights model route for free people (any OpenAI-compatible host such as Groq, Together, Fireworks, DeepInfra or OpenRouter). Needs the key and the model; free people never fall back to the paid vendor. Base URL defaults to a Groq-style endpoint. | Optional | Render dashboard (key) |
+| `FREE_AI_PRICE_INPUT_PER_M`, `FREE_AI_PRICE_OUTPUT_PER_M` | Dollar price per million tokens for the free route's model. Set them, or the spend cap counts the model at the high default. | Required with the free route | Environment only |
 | `SENTRY_DSN` | Turns on error tracking in Sentry (no personal data sent, request bodies and headers dropped). Empty means errors are only logged. | Optional | Render dashboard |
 | `AI_KILL_SWITCH` | `true` stops every model call; the companion answers from saved records. Change in Render and redeploy. | Optional | Render dashboard |
 | `AI_FALLBACK_MODEL` | Model tried when the main one errors. | Optional | Environment only |
@@ -396,4 +402,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 - [Data model](data-model.md)
 - [Hosting setup](../HOSTING_SETUP.md), [Launch plan](../LAUNCH_PLAN.md), [Test sheet](../TEST_SHEET.md)
 
-*Last reviewed: 2026-12-07 against commit b17e68c, plus the inbound Email Worker.*
+*Last reviewed: 2026-12-15 against commit fa92c2e + uncommitted.*

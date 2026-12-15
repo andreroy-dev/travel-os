@@ -3,7 +3,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -21,6 +21,8 @@ class MemoryPhoto(Base):
     asset_key: Mapped[str] = mapped_column(String(240))
     filename: Mapped[str] = mapped_column(String(240))
     taken_on: Mapped[date | None] = mapped_column(Date)
+    # The exact moment the photo was taken (when the phone knows it); moments and films order by this.
+    captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     latitude: Mapped[float | None]
     longitude: Mapped[float | None]
     place_label: Mapped[str | None] = mapped_column(String(200))
@@ -45,4 +47,21 @@ class JournalNote(Base):
     )
     on_date: Mapped[date] = mapped_column(Date)
     body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TripPass(Base):
+    """A Trip Pass bought by one person for one trip; everyone on the trip benefits."""
+
+    __tablename__ = "trip_passes"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    travel_space_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("travel_spaces.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    bought_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    tier: Mapped[str] = mapped_column(String(16))  # weekend, week or month
+    storage_bytes: Mapped[int] = mapped_column(BigInteger)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

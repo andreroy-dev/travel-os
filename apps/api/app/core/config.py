@@ -76,17 +76,32 @@ class Settings(BaseSettings):
 
     openai_api_key: str | None = None
     openai_model: str = "gpt-4o-mini"
-    ai_daily_request_limit: int = 30
+    # Free-plan limits are sized so one free person costs at most about $0.03 a month in the worst
+    # case: $0.015 of model spend plus 1 GB of stored originals (1 GB at $0.015 per GB-month).
+    ai_daily_request_limit: int = 8
     # Model gateway (PRD v4 A8): per-user monthly request cap, per-user monthly spend cap
     # in US dollars, a global kill switch, an optional fallback model, and price overrides
     # (US dollars per million tokens) for models missing from the built-in table.
-    ai_monthly_request_limit: int = 600
-    ai_monthly_spend_cap_usd: float = 5.0
+    ai_monthly_request_limit: int = 60
+    ai_monthly_spend_cap_usd: float = 0.015
     ai_kill_switch: bool = False
     sentry_dsn: str | None = None
     ai_fallback_model: str | None = None
     ai_price_input_per_m: float | None = None
     ai_price_output_per_m: float | None = None
+    # Base URL of the main model vendor (OpenAI, or any service with the same /chat/completions API).
+    openai_base_url: str = "https://api.openai.com/v1"
+    # Free-plan model route: an open-weights model on a hosted provider (Groq, Together, Fireworks,
+    # DeepInfra, OpenRouter...). When free_ai_api_key is set, free users are served only by this
+    # route and never fall back to the paid vendor: if it is down they get the rules-based answer.
+    # Set the prices (US dollars per million tokens) so the spend cap counts correctly; an
+    # unpriced model is costed at the high default and the cap would stop it after a few calls.
+    free_ai_api_key: str | None = None
+    free_ai_base_url: str = "https://api.groq.com/openai/v1"
+    free_ai_model: str | None = None
+    free_ai_fallback_model: str | None = None
+    free_ai_price_input_per_m: float | None = None
+    free_ai_price_output_per_m: float | None = None
 
     # Plans (PRD v4 A11). Free limits are the settings above; premium limits are these.
     # The webhook (and the cost view) are off until a secret is set; a payment provider such as
@@ -96,14 +111,25 @@ class Settings(BaseSettings):
     premium_ai_daily_request_limit: int = 150
     premium_ai_monthly_request_limit: int = 3000
     premium_ai_monthly_spend_cap_usd: float = 6.0
-    premium_photo_quota_bytes: int = 50 * 1024**3
+    premium_photo_quota_bytes: int = 100 * 1024**3
+    # Memory Keeper: a storage-and-memories add-on (no extra AI). Same price as Premium's storage tier lacks the planner and AI.
+    keeper_photo_quota_bytes: int = 75 * 1024**3
+    # Trip Pass: one person buys it and the whole trip benefits. Dedicated trip storage and length by tier.
+    trip_pass_weekend_bytes: int = 8 * 1024**3
+    trip_pass_week_bytes: int = 18 * 1024**3
+    trip_pass_month_bytes: int = 30 * 1024**3
+    trip_pass_weekend_days: int = 10
+    trip_pass_week_days: int = 21
+    trip_pass_month_days: int = 45
+    # The free trip film is a short teaser; paid plans get the full film.
+    film_teaser_clips: int = 8
 
     upload_dir: str = "./var/uploads"
     # Private Supabase Storage bucket for wallet files. Set both to store files off-server.
     supabase_service_key: str | None = None
     storage_bucket: str = "documents"
     # Shared trip photos: bytes each person may keep stored (originals plus previews), and the largest single photo.
-    photo_quota_bytes: int = 2 * 1024**3
+    photo_quota_bytes: int = 1024**3
     photo_max_bytes: int = 40 * 1024 * 1024
     gmail_sync_limit: int = 100
     # Nightly sync trigger: a scheduled GitHub Actions workflow in this repository

@@ -3,10 +3,19 @@
 
 ## What it does (for users)
 - **Profile > Plan and usage** shows your plan, today's and this month's AI use, shared photo storage and active trips, each against its limit, and what Premium adds.
-- **Free:** 30 AI requests a day, 600 a month, 2 GB of shared photos, up to 5 active (not archived) trips. **Premium:** 150 a day, 3,000 a month, 50 GB, no trip limit.
+- **Free:** 8 AI requests a day, 60 a month, 1 GB of shared photos, up to 5 active (not archived) trips. **Premium:** 150 a day, 3,000 a month, 50 GB, no trip limit.
+- **Cost target for a free person: $0.03 a month at most, in the worst case.** That is a $0.015 monthly AI spend cap (`AI_MONTHLY_SPEND_CAP_USD`) plus 1 GB of originals at about $0.015 per GB-month on object storage. Free AI runs on a cheap open-weights model through a hosted provider (`FREE_AI_*` settings, see ai-companion.md), so the cap covers many answers; Premium uses the main vendor. The cost view (`GET /plan/costs`, owner only) now includes `ai.free_plan`: spend, active free people and cost per active free person against the 0.03 target. A free video size limit (planned 100 MB) is not enforced yet because video upload is not built.
 - Hitting a limit never hides saved data: AI says the limit is reached; photo sharing stops; creating a sixth trip on the free plan is refused (402) with "Archive one or upgrade". Existing trips are never removed or locked.
 - **Premium screens (wireframes I1-I6):** Plan and usage shows an AI allowance banner (free) or a Subscription card (Premium) with Redeem a code and Open App Store settings; "Raise my limits" opens the paywall (`/premium`: perks, monthly/yearly toggle with placeholder prices $59 a year, $7.99 a month, Continue); "Free or Premium" (`/premium/compare`) compares the real server limits; `/premium/welcome` shows when Premium is active; the Trips tab shows a "Free plan limit reached" card with See Premium and Archive a Space when active trips reach the cap.
 - Paid plans are **not open yet**: the screen says so until a payment provider is connected (`billing_enabled`).
+
+## Plans after the memory-engine build
+- **Free**: 1 GB per person (a group trip's photos count to whoever uploaded them), AI on the open-model route, 5 active trips, a 20-second watermarked trip film teaser.
+- **Memory Keeper** (`plan = keeper`, $2.99 a month or $24.99 a year): 75 GB, the full trip film with no mark, "My trip" cuts per person, free-plan AI and trip limits. Granted by the same plan webhook.
+- **Premium** (`plan = premium`, $5.99 a month or $39.99 a year): everything in Memory Keeper, 100 GB, the planner and the stronger AI, unlimited trips.
+- **Trip Pass** ($3.99 weekend, $7.99 week, $12.99 month): bought once for a trip, so everyone on it benefits: a pooled trip storage of 8, 18 or 30 GB, the full film and per-person cuts while it lasts (10, 21 or 45 days). `POST /plan/trip-pass` (same secret) grants it; it is one row per trip in `trip_passes`. A member whose own quota is full can keep uploading to the trip while the pass pool has room.
+- `services/plans.py`: `effective_plan(user)` (premium, keeper or free), `limits_for(name)`, `active_pass`, `grant_trip_pass`, `full_memories(session, space_id, user)`. Premium AI spend cap is still `PREMIUM_AI_MONTHLY_SPEND_CAP_USD`; lower it (about 1.5) before launch.
+- Prices above are product decisions; the store products and RevenueCat are not set up yet.
 
 ## How it works
 - `apps/api/app/services/plans.py` is the single answer to "what may this person do": `limits(session, user_id)` returns AI daily, monthly and spend caps, the photo quota and the trip cap. `is_premium` is true only when `users.plan = 'premium'` and `plan_until` is empty or in the future, so Premium lapses by itself.
@@ -25,6 +34,7 @@ Known gaps:
 - `apps/mobile/app/plan.tsx` (route `/plan`), linked from a "Plan" group on the Profile tab.
 
 ## Tests
+- `apps/api/tests/test_memory_engine.py`: Keeper and Premium quotas, Trip Pass grant and pooled storage, film teaser versus full.
 - `apps/api/tests/test_plans.py`: free defaults, trip cap on creation only, webhook off/401/grant/lapse, cost view guarded.
 
-*Last reviewed: 2026-12-04 against commit 7541f48 + uncommitted.*
+*Last reviewed: 2026-12-15 against commit fa92c2e + uncommitted.*

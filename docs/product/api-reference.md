@@ -269,6 +269,10 @@ Photos and journal notes on a trip. Source: `routes/memories.py`; schemas in `me
 | GET | `/api/v1/memories` | Photos and notes for a trip. | Trip viewer | query `travel_space_id` | JSON object with photos and notes |
 | POST | `/api/v1/memories/photos` | Add a photo record. | Trip editor | `PhotoIn`: `travel_space_id, asset_key, filename, taken_on?, latitude?, longitude?, place_label?, caption?, album?` | `PhotoOut` (201): `id, asset_key, filename, taken_on, latitude, longitude, place_label, caption, album, has_file, content_type, file_size, uploaded_by, mine` |
 | DELETE | `/api/v1/memories/photos/{photo_id}` | Delete a photo and its stored files. | Sharer or trip owner (403 otherwise) | none | 204 |
+| GET | `/api/v1/memories/moments` | The trip's photos grouped into moments; `travel_space_id`, optional `person_id`. | Trip member |
+| GET | `/api/v1/memories/film` | Trip film storyboard (teaser on free, full on Trip Pass, Keeper, Premium). | Trip member |
+| GET | `/api/v1/memories/trip-storage` | The trip's Trip Pass pool and the caller's use. | Trip member |
+| POST | `/api/v1/plan/trip-pass` | A payment provider reports a Trip Pass (`travel_space_id`, `tier` weekend, week or month, optional `until`). Same secret as the plan webhook. | `Authorization: Bearer` secret |
 | GET | `/api/v1/memories/storage` | The caller's shared-photo storage. | Signed-in user | none | `used_bytes, limit_bytes, remaining_bytes` |
 | POST | `/api/v1/memories/photos/upload` | Share a photo: stores the original byte for byte and an optional preview. 409 duplicate, 413 over quota or file cap, 415 not a photo. | Trip contributor and above | multipart `file`, `thumb?`, `travel_space_id`, `asset_key?`, `filename?`, `taken_on?`, `latitude?`, `longitude?`, `place_label?` | `PhotoOut` (201) |
 | GET | `/api/v1/memories/photos/{photo_id}/file` | The preview or the identical original. | Trip member | query `size=thumb\|original`, `download=true` | image bytes (`Cache-Control: private`) |
@@ -410,7 +414,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-08 against commit 7559059 (plus uncommitted changes).*
+*Last reviewed: 2026-12-15 against commit fa92c2e + uncommitted.*
 
 ## Booking return loop
 

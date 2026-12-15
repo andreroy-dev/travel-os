@@ -7,7 +7,7 @@
 - The **original file** is uploaded and stored byte for byte. A person saving it to their phone gets an identical file (same quality, same bytes). A small preview is used only for the grid.
 - Photos can be viewed **by place** or **by day**, opened full size (with who shared it and the file size), saved to the phone ("Save to my phone" for one, **Select** then "Save N to phone" or "Save all to phone" for many) and shown on the trip map.
 - A photo can be removed by the person who shared it or the trip owner. Removing deletes it for everyone; the person's own gallery copy is untouched.
-- Each person has a storage allowance for what they share (default 2 GB on the free plan, 50 GB on Premium); the screen shows used and total. Over it, sharing stops with a message.
+- Each person has a storage allowance for what they share (default 1 GB on the free plan, 50 GB on Premium); the screen shows used and total. Over it, sharing stops with a message.
 - Members can **leave** a trip (button on the trip page and on People) and choose whether to take the photos they shared with them.
 - You can write a dated journal note ("Today's note"). Nothing is analysed; the AI companion can use captions and notes, not the pictures.
 - See [Storage and costs](../../STORAGE_AND_COSTS.md) for how files are stored and what they cost.
@@ -44,6 +44,9 @@ All paths are under `/api/v1`.
 | Method | Path | Purpose | Who may call |
 |---|---|---|---|
 | GET | `/memories?travel_space_id` | Photos, notes, located photos and map note | Trip member |
+| GET | `/memories/moments?travel_space_id&person_id` | The trip as moments (runs of photos close in time and place), named from the itinerary when one fits, with who shared each. `person_id` is one person's point of view | Trip member |
+| GET | `/memories/film?travel_space_id&person_id` | Trip film storyboard: ordered clips. Free gets a watermarked 20-second teaser; Trip Pass, Keeper or Premium gets the full film; `person_id` (a person's own cut) is 402 on free. `rendered` is false until a video renderer is connected | Trip member |
+| GET | `/memories/trip-storage?travel_space_id` | The trip pool while a Trip Pass is active, plus the caller's own use | Trip member |
 | GET | `/memories/storage` | `used_bytes`, `limit_bytes`, `remaining_bytes` for the caller | Signed-in user |
 | POST | `/memories/photos/upload` | Share a photo (multipart original and optional preview) | Contributor and above |
 | GET | `/memories/photos/{id}/file?size=thumb\|original&download=true` | The preview or the identical original | Trip member |
@@ -53,18 +56,25 @@ All paths are under `/api/v1`.
 | DELETE | `/memories/notes/{id}` | Delete a note | Trip editor |
 | POST | `/travel-spaces/{id}/leave?remove_my_photos=` | Leave, optionally removing own shared photos | Member except owner |
 
+## Moments and trip film
+`services/moments.py` groups photos by capture time (a gap over 2 hours, a new day, or a move over 1.5 km starts a new moment), labels each from the closest itinerary item that day (a restaurant, activity, destination or stay) or the most common place name, and picks the largest original as its cover. The film is a storyboard: a cover for 3.5 s and one or two more shots for 2.5 s each (60 clips at most). Upload and the metadata route accept `captured_at`, which also fills `taken_on`. The video itself is not rendered yet, and best-shot choosing on the phone, the trip-end nudge, the yearly recap and the world map are not built.
+
 ## Data
 `apps/api/app/models/memories.py`:
 - `memory_photos`: user_id, travel_space_id, asset_key (unique with user_id), filename, taken_on, latitude, longitude, place_label, caption, album; since migration `b3d7f1a9c5e2`: `file_key`, `thumb_key`, `content_type`, `file_size`, `sha256` (indexed).
+- `captured_at` (migration `d1f4b8c27a93`) is the exact capture time.
+- `trip_passes`: one row per trip (travel_space_id unique, bought_by_id, tier, storage_bytes, expires_at, source).
 - `journal_notes`: user_id, travel_space_id, on_date, body.
 Both cascade when the user or trip is deleted (files are deleted by code). Schemas are in `apps/api/app/memory_schemas.py`.
 
 ## Settings
-`PHOTO_QUOTA_BYTES` (per person, default 2 GB), `PHOTO_MAX_BYTES` (per file, default 40 MB), and the shared storage settings `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `STORAGE_BUCKET`. On the phone: photo-library permission (read to share, write-only to save) and optional location permission on Android for place names.
+`KEEPER_PHOTO_QUOTA_BYTES` (75 GB), `PREMIUM_PHOTO_QUOTA_BYTES` (now 100 GB), `TRIP_PASS_{WEEKEND,WEEK,MONTH}_BYTES` and `_DAYS`, `FILM_TEASER_CLIPS` (8). `PHOTO_QUOTA_BYTES` (per person, default 1 GB), `PHOTO_MAX_BYTES` (per file, default 40 MB), and the shared storage settings `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `STORAGE_BUCKET`. On the phone: photo-library permission (read to share, write-only to save) and optional location permission on Android for place names.
 
 ## Tests
 - `apps/api/tests/test_shared_photos.py`: members share, view and download byte-identical originals and previews; a stranger is blocked; a viewer cannot upload; duplicates 409; delete permissions; quota and file-type limits with usage numbers; leaving with and without removing own photos.
 - `apps/api/tests/test_memories.py`: a photo is saved as metadata only, the same asset is refused with 409, `located` and `map_note` are returned, and the AI recap uses the caption and journal note without inventing landmarks.
+
+- `apps/api/tests/test_memory_engine.py`: moments split by time, film teaser and full, Trip Pass pool.
 
 ## History
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
@@ -74,4 +84,4 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 ## Related
 [Map](map.md), [AI companion](ai-companion.md), [Home dashboard](home-dashboard.md), [Travel spaces](travel-spaces.md), [Trip members and roles](trip-members-and-roles.md)
 
-*Last reviewed: 2026-12-05 against commit d4fa775.*
+*Last reviewed: 2026-12-15 against commit fa92c2e + uncommitted.*
