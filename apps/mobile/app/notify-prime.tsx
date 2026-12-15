@@ -50,7 +50,7 @@ export default function NotifyPrimeScreen() {
       </View>
       <Animated.View entering={reduced ? FadeIn : FadeInDown.delay(300).springify()} style={styles.preview} accessibilityLabel="Example notification">
         <View style={styles.previewIcon}>
-          <SymbolView name="airplane" tintColor="#fff" size={16} />
+          <SymbolView name="airplane" tintColor={theme.onAccent} size={16} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.previewTitle}>Vyago · now</Text>

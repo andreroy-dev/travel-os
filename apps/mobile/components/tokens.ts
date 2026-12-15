@@ -71,6 +71,10 @@ const light = {
   segmentTrack: '#e6ece8',
   /** Destructive text on the full-screen dark viewers (photo and document), which stay dark in both schemes. */
   viewerDanger: '#ff9b85',
+  /** Full-screen photo and document viewers stay dark in both schemes. */
+  viewer: '#0D1512',
+  viewerText: '#FFFDF8',
+  viewerMeta: '#B7C4BE',
   scrim: 'rgba(20, 33, 28, 0.35)',
   shadow: '#14211c',
   /** Wireframe K1 names for the same colours. */
@@ -129,6 +133,10 @@ const dark: Palette = {
   trackOff: '#2A3430',
   segmentTrack: '#1E2623',
   viewerDanger: '#FFB59E',
+  /** Full-screen photo and document viewers stay dark in both schemes. */
+  viewer: '#0D1512',
+  viewerText: '#FFFDF8',
+  viewerMeta: '#B7C4BE',
   scrim: 'rgba(0, 0, 0, 0.55)',
   shadow: '#000000',
   teal: '#7FD1C0',

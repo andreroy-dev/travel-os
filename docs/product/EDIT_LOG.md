@@ -4,17 +4,24 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 2085dcf (2026-12-15)
+**Logged through commit:** 77b82d4 (2026-12-15)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
 Entries before 2026-12-02 were reconstructed from git history. Their "Docs updated" column reads *initial docs set* because the whole documentation set was first written on 2026-12-02.
 
+## 2026-12-16
+
+| Commit | What changed | Docs updated |
+|---|---|---|
+| uncommitted (after 77b82d4) | Mobile visual redesign, no API or data changes. Onboarding: animated world map with a live route (`FlightMap.tsx`, `lib/geo.ts`) replaces `Backdrop.tsx`, draggable sliders; error notes rise in instead of shaking. Empty states for notifications, companion and tools; Apple and Google logos on sign-in; tab label "Spaces"; trip name once on Home; bed icon for open nights; headers follow dark mode; rebuilt not-found screen; place card lab redirects to Home outside development; copy clean-up. Mobile design skills added in `.claude/skills/`. | mobile-app.md, features/onboarding-and-travel-profile.md, home-dashboard.md, ai-companion.md, notifications-and-push.md, tools.md, sign-in-and-account.md, dark-mode-and-appearance.md, discover-and-providers.md |
+
 ## 2026-12-15
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| uncommitted (after bff1dea) | Personalised animated onboarding: new step machine and animated backdrop, preview now returns suggested dates and a pace, interest, food and budget matched itinerary, create-trip pushes it to the planner, `POST /onboarding/events` and `onboarding_events` table, Vyago logo on Home and sign-in buttons, layout redirect for new users. Tests added in `test_onboarding_dream.py`. | features/onboarding-and-travel-profile.md, api-reference.md, data-model.md, mobile-app.md |
+| 77b82d4 | Gmail forwarding confirmation: the code is also found in the subject line, and the notification includes the confirmation link. Local launch configs updated. Test added in `test_forwarding.py`. | features/email-forwarding.md (already described it) |
+| 339da1f | Personalised animated onboarding: new step machine and animated backdrop, preview now returns suggested dates and a pace, interest, food and budget matched itinerary, create-trip pushes it to the planner, `POST /onboarding/events` and `onboarding_events` table, Vyago logo on Home and sign-in buttons, layout redirect for new users. Tests added in `test_onboarding_dream.py`. | features/onboarding-and-travel-profile.md, api-reference.md, data-model.md, mobile-app.md |
 | 2085dcf | Mobile: videos get a preview frame at upload, show in the trip grid and picker with a play badge, and play in the viewer (`components/VideoPlayer.tsx`, `expo-video`); Save to my phone uses presigned links. | features/memories.md, mobile-app.md |
 | 2085dcf | Tests: three more itinerary draft and push cases (multi-city, failing provider, no dates or listings, out-of-range days). No behaviour change. | features/ai-companion.md |
 | 6d5578e | Mobile: `lib/photoShare.ts` uploads videos directly to R2 (falls back to multipart on 501); video listing flag off by default. | features/memories.md, features/premium-and-costs.md, mobile-app.md |

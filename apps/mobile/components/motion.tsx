@@ -214,22 +214,21 @@ export function SharedTitle({
   );
 }
 
-export function ShakeNote({ message }: { message: string }) {
+/** An error line that rises into place. It does not shake. */
+export function RiseNote({ message }: { message: string }) {
   useScheme();
   const reduced = useReducedMotion();
-  const x = useSharedValue(0);
-  const opacity = useSharedValue(reduced ? 1 : 0);
+  const shown = useSharedValue(0);
   useEffect(() => {
-    opacity.value = withTiming(1, { duration: duration.quick });
-    if (reduced) return;
-    x.value = withSequence(withTiming(-7, { duration: 45 }), withSpring(0, { damping: 8, stiffness: 280 }));
-  }, [message, opacity, reduced, x]);
+    shown.value = 0;
+    shown.value = withTiming(1, { duration: reduced ? duration.reduced : duration.base, easing: curve.decelerate });
+  }, [message, reduced, shown]);
   const animated = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateX: x.value }],
+    opacity: shown.value,
+    transform: [{ translateY: reduced ? 0 : (1 - shown.value) * 6 }],
   }));
   return (
-    <Animated.Text style={[{ color: theme.danger, fontSize: 15, lineHeight: 20 }, animated]}>{message}</Animated.Text>
+    <Animated.Text accessibilityRole="alert" style={[{ color: theme.danger, fontSize: 15, lineHeight: 20 }, animated]}>{message}</Animated.Text>
   );
 }
 

@@ -24,7 +24,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Appear, PressableScale, ShakeNote, SkeletonList, useReducedMotion } from '@/components/motion';
+import { Appear, PressableScale, RiseNote, SkeletonList, useReducedMotion } from '@/components/motion';
 import { elevation, radius, space, theme, tints, type, type Tint } from '@/components/tokens';
 
 import { select, success, tap } from '@/lib/haptics';
@@ -493,7 +493,7 @@ export function timeAgo(iso: string | null | undefined, now: number = Date.now()
 export function ErrorNote({ message }: { message: string | null }) {
   useScheme();
   if (!message) return null;
-  return <ShakeNote message={message} />;
+  return <RiseNote message={message} />;
 }
 
 /**

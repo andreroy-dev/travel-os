@@ -9,6 +9,7 @@
 - **Web build:** always follows the browser; the override does nothing there.
 - Light mode looks exactly as it did before dark mode.
 - The photo viewer and document viewer stay dark in both modes.
+- Screen headers and their Back buttons follow the chosen mode.
 
 ## How it works
 - `components/tokens.ts` has matching `light` and `dark` palettes and tint sets. `setScheme()` rewrites the live `theme`, `tints` and `elevation` objects.
@@ -21,7 +22,7 @@
 Known gaps: only some screens had wireframes, the rest were mapped to the same colour roles; not yet checked on a phone; `app.json` changes need an Expo Go restart or a new build, and system bar colours may not follow in Expo Go; the dark and tinted iOS app icons are not made.
 
 ## Screens and components
-Every screen and component (styles moved to `createStyles`). New: `components/theme.tsx`, `app/appearance.tsx`, `lib/appearance.ts`.
+Every screen and component (styles moved to `createStyles`). New: `components/theme.tsx`, `app/appearance.tsx`, `lib/appearance.ts`. The root layout (`app/_layout.tsx`) passes a matching navigation theme. The viewers use the `viewer`, `viewerText` and `viewerMeta` tokens.
 
 ## API
 `PUT /preferences` with `appearance` (`auto`, `light` or `dark`), already present.
@@ -36,9 +37,10 @@ Every screen and component (styles moved to `createStyles`). New: `components/th
 No automated tests. Checked with `tsc` and `expo lint`, and on web in the dark colour scheme (sign-in screen).
 
 ## History
+- (uncommitted) 2026-12-16 Native headers follow dark mode; remaining hard-coded viewer colours moved to tokens.
 - 2026-12-06: built from the dark mode wireframes (d5677a4).
 
 ## Related
 [Settings and calendar export](settings-and-calendar-export.md), [Mobile app](../mobile-app.md), [Architecture](../architecture.md).
 
-Last reviewed: 2026-12-06 against commit 451fdbd
+Last reviewed: 2026-12-16 against commit 77b82d4 (plus uncommitted changes).

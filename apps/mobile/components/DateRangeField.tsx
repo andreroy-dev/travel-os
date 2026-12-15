@@ -112,8 +112,8 @@ export function DateRangeField({
 
   const valueText = start
     ? end
-      ? `${pretty(start)} – ${pretty(end)}`
-      : `${pretty(start)} – end not set`
+      ? `${pretty(start)} to ${pretty(end)}`
+      : `${pretty(start)}, end not set`
     : null;
 
   return (

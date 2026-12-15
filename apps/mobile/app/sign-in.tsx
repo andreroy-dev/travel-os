@@ -13,7 +13,7 @@ import { createStyles, useScheme } from '@/components/theme';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const MARK = require('@/assets/images/brand/mark.png');
+const GOOGLE = require('@/assets/images/google-g.png');
 
 const LOGO = {
   light: require('@/assets/images/brand/lockup-light.png'),
@@ -144,9 +144,9 @@ export default function SignInScreen() {
         {supabase ? (
           <>
             {appleReady ? (
-              <Button label="Continue with Apple" variant="secondary" logo={MARK} onPress={apple} busy={busy === 'apple'} />
+              <Button label="Continue with Apple" variant="secondary" icon="apple.logo" onPress={apple} busy={busy === 'apple'} />
             ) : null}
-            <Button label="Continue with Google" variant="secondary" logo={MARK} onPress={google} busy={busy === 'google'} />
+            <Button label="Continue with Google" variant="secondary" logo={GOOGLE} onPress={google} busy={busy === 'google'} />
             <Text style={styles.or}>or use your email</Text>
             <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />
             {codeSent ? (
@@ -171,7 +171,7 @@ export default function SignInScreen() {
 
         {devAllowed && showDev ? (
           <>
-            <Field label="Name" value={name} onChangeText={setName} placeholder="Andre" />
+            <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" />
             {supabase ? null : <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />}
             <Button label="Continue" onPress={devSignIn} busy={busy === 'dev'} />
             <Text style={styles.note}>Development sign-in: email only, for testing. Not available in store builds.</Text>

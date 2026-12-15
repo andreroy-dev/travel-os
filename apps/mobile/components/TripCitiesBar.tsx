@@ -124,7 +124,7 @@ export function TripCitiesBar({
               {booked.map((c) => (
                 <Muted key={c.id}>
                   {c.name}
-                  {c.arrive_on ? ` · ${prettyDay(c.arrive_on)}${c.leave_on && c.leave_on !== c.arrive_on ? ` – ${prettyDay(c.leave_on)}` : ''}` : ''}
+                  {c.arrive_on ? ` · ${prettyDay(c.arrive_on)}${c.leave_on && c.leave_on !== c.arrive_on ? ` to ${prettyDay(c.leave_on)}` : ''}` : ''}
                 </Muted>
               ))}
             </View>

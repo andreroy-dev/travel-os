@@ -40,7 +40,7 @@ export default function FlightScreen() {
 
   if (!item) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top + 60, padding: 20 }]}>
+      <View style={[styles.screen, { padding: 20, paddingTop: insets.top + 60, backgroundColor: theme.paper }]}>
         <Empty icon="airplane" title="This flight has expired" body="Search again from Discover." action="Back" onAction={() => router.back()} />
       </View>
     );
@@ -224,7 +224,7 @@ function LegCard({ leg }: { leg: Leg }) {
 }
 
 function Stop({ time, zone, end, shift, estimated }: { time: string | null; zone: string | null; end: Leg['from']; shift?: string; estimated?: boolean }) {
-  const hhmm = time ? clock(time, zone) || localParts(time, zone).time : '—';
+  const hhmm = time ? clock(time, zone) || localParts(time, zone).time : '--:--';
   const mine = time ? yourTime(time, zone) : '';
   const tz = time ? zoneName(time, zone) : '';
   return (

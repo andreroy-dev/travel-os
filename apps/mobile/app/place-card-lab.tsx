@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -17,11 +18,17 @@ const SAMPLES = ['Restaurants in Ubud', 'Gyms in Canggu', 'Coworking in Lisbon',
 
 type PhotoState = { loading: boolean; photos: FreePhoto[]; notes: string[] };
 
+/** The route exists in every build, so a store build sends anyone who reaches it home. */
+export default function PlaceCardLab() {
+  if (!__DEV__) return <Redirect href="/(tabs)" />;
+  return <Lab />;
+}
+
 /**
  * Prototype: Apple Maps search plus free place imagery (Apple Look Around, Wikimedia Commons,
  * the business's own website image) and Apple's place card. No key, no billing.
  */
-export default function PlaceCardLab() {
+function Lab() {
   useScheme();
   const available = applePlaceCardAvailable();
   const [query, setQuery] = useState(SAMPLES[0]);

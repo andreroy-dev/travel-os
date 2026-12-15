@@ -25,10 +25,10 @@ function TabIcon({ name, focused }: { name: SFSymbol; focused: boolean }) {
       scale.value = 1;
       return;
     }
-    // Selecting a tab gives its icon a small pop; leaving it settles back.
+    // Selecting a tab lifts its icon slightly; leaving it settles back.
     scale.value = focused
-      ? withSequence(withTiming(1.16, { duration: 110 }), withSpring(1, { damping: 10, stiffness: 260 }))
-      : withSpring(0.92, { damping: 14, stiffness: 260 });
+      ? withSequence(withTiming(1.07, { duration: 110 }), withSpring(1, { damping: 24, stiffness: 260 }))
+      : withSpring(0.92, { damping: 24, stiffness: 260 });
   }, [focused, reduced, scale]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
@@ -85,7 +85,13 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="trips"
-        options={{ title: 'Travel Spaces', tabBarIcon: icon('briefcase.fill') }}
+        // The full name does not fit under a tab icon; screen readers still get it.
+        options={{
+          title: 'Travel Spaces',
+          tabBarLabel: 'Spaces',
+          tabBarAccessibilityLabel: 'Travel Spaces',
+          tabBarIcon: icon('briefcase.fill'),
+        }}
         // Long-press the tab: the same "Create a New Trip" screen as the + menu.
         listeners={{
           tabLongPress: () => {

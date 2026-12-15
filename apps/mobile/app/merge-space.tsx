@@ -59,7 +59,7 @@ export default function MergeSpaceScreen() {
         <Pressable key={space.id} onPress={() => merge(space)} style={styles.card}>
           <Text style={styles.badge}>{space.status}</Text>
           <Text style={styles.title}>{space.title}</Text>
-          <Muted>{[space.start_date, space.end_date].filter(Boolean).join(' – ') || 'No dates'}</Muted>
+          <Muted>{[space.start_date, space.end_date].filter(Boolean).join(' to ') || 'No dates'}</Muted>
         </Pressable>
       ))}
       {others.length === 0 ? <Muted>No other spaces to merge.</Muted> : null}

@@ -13,7 +13,7 @@
 - **Trip sync, slow searches, saved stays and map area (2026-12-07, 742f704).**
   - *One trip everywhere:* the trip picked on Discover is the trip Home shows, and the other way round (`lib/currentTrip.ts`, kept on the phone). Changing trips resets the city to All and drops dates picked for the old trip, except when "Find stays" in **Nights to book** opens another trip's nights.
   - *Slow searches:* when a search (or a hotel's rooms) takes more than a second, the results area shows an animated loading screen (bobbing icon, step messages such as "Checking live rates", placeholder cards) instead of the dimmed old results. Answers within a second keep the old behaviour. Reduced motion stops the animation.
-  - *Bell:* the Discover bell counts and lists only the selected trip's nights to book ("Nights to book · {trip}") and changes with the trip.
+  - *Open nights:* the bed button on Discover (a bell before 2026-12-16) counts and lists only the selected trip's nights to book ("Nights to book · {trip}") and changes with the trip.
   - *Saved stays:* bookmarks now sit in their own **Saved for {place}** list (since 5b463a1 behind a bookmark button at the top; the strip and **Save a link** were removed). Each save records its trip and city, and the strip shows only what was saved for the selected trip and city (Goa's saved stays never show while Nuremberg is picked). The old "Saved by you" section at the bottom is gone.
   - *More results:* live stays ask for up to 60 hotels (was 20), flights up to 30 fares (was a handful), activities 30 (was 12).
   - *Search this area:* on the stays map, moving or zooming the map shows **Search this area**. It searches live stays inside the visible map (its centre and the distance to the nearer edge) with the same dates, guests, rooms and currency, and replaces the pins, with nothing picked. With nothing found it says so. The map opens with no stay picked from the list's "View on map", and on the stay from a stay's own "View on map"; the stay card's close button (or a tap on the map) unpicks it and goes back to the earlier view.
@@ -116,6 +116,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 - `apps/api/tests/test_booking_identity.py`, `test_stay_coverage.py`: known-provider parsing and gap results.
 
 ## History
+- (uncommitted) 2026-12-16 Open-nights button uses a bed icon.
 - `0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.`
 - `3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.`
 - `fca77a7 2026-11-24 Build out Travel OS toward launch: adaptive home, trip hub, native map, wallet uploads and gallery photos.`
@@ -142,7 +143,7 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 
 - **Trip cities in Discover (2026-12-08):** opening a trip selects its first city and fills the guest count from the trip. The cities come from the saved plan, so they show even before trip dates are set; "All cities" is a choice in the City dropdown.
 
-*Last reviewed: 2026-12-08 against commit f889ce4 (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against commit 77b82d4 (plus uncommitted changes).*
 
 ## History (A7)
 - 2026-12-04 Viator live adapter (`services/viator.py`): POST `/search/freetext` with the `exp-api-key` header, 12 products, normalised to listings, cached 30 minutes, 8 second timeout, disabled without a key. Test: `test_viator_live_normalizes_and_is_off_without_key`.

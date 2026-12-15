@@ -1,10 +1,10 @@
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { Stack, usePathname, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter, DarkTheme, DefaultTheme, ThemeProvider as NavigationTheme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -60,6 +60,10 @@ export default function RootLayout() {
 /** The app's backdrop, status bar and root view colour, kept in step with light and dark mode. */
 function Shell() {
   const scheme = useScheme();
+  const navigation = useMemo(() => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, primary: theme.moss, background: theme.paper, card: theme.paper, text: theme.ink, border: theme.line } };
+  }, [scheme]);
 
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(theme.paper).catch(() => undefined);
@@ -74,7 +78,10 @@ function Shell() {
         backgroundColor: theme.paper,
       }}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <RootNavigator />
+      {/* Native header buttons and transitions take light or dark from the navigator's own theme. */}
+      <NavigationTheme value={navigation}>
+        <RootNavigator />
+      </NavigationTheme>
     </View>
   );
 }

@@ -80,7 +80,7 @@ export default function ListingScreen() {
 
   if (!item) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top + 60, padding: 20 }]}>
+      <View style={[styles.screen, { padding: 20, paddingTop: insets.top + 60, backgroundColor: theme.paper }]}>
         <Empty icon="magnifyingglass" title="This result has expired" body="Search again from Discover." action="Back" onAction={() => router.back()} />
       </View>
     );

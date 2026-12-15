@@ -29,7 +29,7 @@ Known gaps:
 - There is no usage screen in the app yet (`GET /ai/usage` exists). The spend cap is per user, not per account across users, and uses built-in prices that may drift from the vendor's. Models are chosen by plan, not yet by task (no separate stronger model for the planner draft). Any vendor with an OpenAI-style `/chat/completions` API works by setting its base URL, key, models and prices; set the free route's prices or the spend cap will cost the model at the high default.
 
 ## Screens and components
-- `apps/mobile/app/(tabs)/companion.tsx`: chat screen with trip chips, three suggestion chips, the confirm card and the message box. Hidden when AI is off (`lib/aiEnabled.ts`).
+- `apps/mobile/app/(tabs)/companion.tsx`: chat screen with trip chips (44 pt, selected state), an opening "Ask me anything about your trip" state, three suggestion chips, the confirm card and the message box. Hidden when AI is off (`lib/aiEnabled.ts`).
 
 ## API
 - `POST /api/v1/travel-spaces/{id}/planner/push` (owner): `{tiles}` (1-60, from the draft proposal) → `{placed, skipped}`. Each tile becomes a decided slot with `source = assistant` and an itinerary item on its day. See [Decisions and voting](decisions-and-voting.md).
@@ -59,6 +59,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 - `apps/api/tests/test_gateway.py`: kill switch and missing key, token and cost logging, daily, monthly and spend caps, fallback model, errors not counted, usage endpoint; plan routing (free on the open route with its own prices, Premium on the main vendor, free never falling back to the paid vendor, free on the main vendor until an open route is set) and the free defaults staying under $0.03.
 
 ## History
+- (uncommitted) 2026-12-16 Opening state, larger trip chips and clearer copy. No behaviour change.
 - 4d3d46f 2026-12-05 Open to every trip member, not only the owner.
 - 2026-12-04 Model gateway (PRD v4 A8): all model calls go through `services/gateway.py` with usage logging, monthly and spend caps, kill switch and fallback (migration a9c3e5b7d1f2).
 - `0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.`
@@ -68,4 +69,4 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-15 against commit 2085dcf.*
+*Last reviewed: 2026-12-16 against commit 77b82d4 (plus uncommitted changes).*

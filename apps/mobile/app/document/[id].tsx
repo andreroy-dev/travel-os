@@ -128,7 +128,7 @@ export default function DocumentScreen() {
         {!error && doc && !doc.has_file ? (
           <Text style={styles.meta}>No file attached.</Text>
         ) : null}
-        {!error && doc?.has_file && !file ? <ActivityIndicator color="#fff" /> : null}
+        {!error && doc?.has_file && !file ? <ActivityIndicator color={theme.viewerText} /> : null}
         {file && !isPdf ? <Image source={{ uri: file }} style={styles.fill} resizeMode="contain" /> : null}
         {file && isPdf && Platform.OS === 'ios' ? (
           <WebView source={{ uri: file }} originWhitelist={['file://*']} allowFileAccess style={styles.pdf} />
@@ -144,14 +144,14 @@ export default function DocumentScreen() {
 }
 
 const styles = createStyles(() => ({
-  page: { flex: 1, backgroundColor: '#0d1512', gap: 12 },
+  page: { flex: 1, backgroundColor: theme.viewer, gap: 12 },
   top: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 },
   pill: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  pillText: { color: theme.onAccent, fontWeight: '700' },
+  pillText: { color: theme.viewerText, fontWeight: '700' },
   head: { paddingHorizontal: 20, gap: 2 },
   kind: { color: theme.clay, fontWeight: '700', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
-  title: { color: theme.onAccent, fontSize: 24, fontWeight: '800' },
-  meta: { color: '#b7c4be' },
+  title: { color: theme.viewerText, fontSize: 24, fontWeight: '800' },
+  meta: { color: theme.viewerMeta },
   hides: { color: theme.viewerDanger, fontWeight: '700', fontSize: 13 },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   fill: { width: '100%', height: '100%' },

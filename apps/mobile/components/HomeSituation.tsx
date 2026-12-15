@@ -12,7 +12,7 @@ import { createStyles, useScheme } from '@/components/theme';
  * at home, planning, on a short holiday, living somewhere, paused, or just back.
  * Every figure comes from records they saved; nothing here is estimated.
  */
-export function HomeSituation({ dashboard }: { dashboard: Dashboard }) {
+export function HomeSituation({ dashboard, hideHeadline = false }: { dashboard: Dashboard; hideHeadline?: boolean }) {
   useScheme();
   const router = useRouter();
   const s: Situation = dashboard.situation ?? {};
@@ -177,7 +177,7 @@ export function HomeSituation({ dashboard }: { dashboard: Dashboard }) {
   if (cards.length === 0) return null;
   return (
     <View style={{ gap: 10 }}>
-      <Muted>{dashboard.headline}</Muted>
+      {hideHeadline ? null : <Muted>{dashboard.headline}</Muted>}
       {cards}
     </View>
   );

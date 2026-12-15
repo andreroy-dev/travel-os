@@ -307,7 +307,7 @@ export default function DiscoverScreen() {
     const dates = firstDates?.start
       ? flight && party.tripType === 'one_way'
         ? prettyDay(firstDates.start)
-        : `${prettyDay(firstDates.start)}${firstDates.end ? ` – ${prettyDay(firstDates.end)}` : ''}`
+        : `${prettyDay(firstDates.start)}${firstDates.end ? ` to ${prettyDay(firstDates.end)}` : ''}`
       : 'Add dates';
     if (flight) return `${dates} · ${party.guests} traveller${party.guests === 1 ? '' : 's'} · ${CABINS.find((c) => c.value === party.cabin)?.label}`;
     if (tab === 'stay') return `${dates} · ${party.guests} guest${party.guests === 1 ? '' : 's'} · ${party.rooms} room${party.rooms === 1 ? '' : 's'}`;
@@ -440,7 +440,7 @@ export default function DiscoverScreen() {
               style={styles.round}
               accessibilityRole="button"
               accessibilityLabel={`${openNights} ${openNights === 1 ? 'night' : 'nights'} still need a stay. Show them.`}>
-              <SymbolView name="bell" tintColor={theme.ink} size={18} />
+              <SymbolView name="bed.double" tintColor={theme.ink} size={18} />
               <View style={styles.dot}>
                 <Text style={styles.dotText}>{openNights > 99 ? '99+' : openNights}</Text>
               </View>
@@ -803,7 +803,7 @@ const styles = createStyles(() => ({
   scope: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 16, rowGap: 4 },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
-  dotText: { fontSize: 11, fontWeight: '800', color: '#1B1B1B' },
+  dotText: { fontSize: 11, fontWeight: '800', color: theme.onClay },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, paddingHorizontal: 14 },
   searchInput: { flex: 1, height: 46, color: theme.ink, fontSize: 16 },
   tabs: { gap: 8, paddingVertical: 2 },

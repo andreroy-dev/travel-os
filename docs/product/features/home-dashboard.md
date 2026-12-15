@@ -42,7 +42,7 @@ Known gaps:
 
 ## Screens and components
 - `apps/mobile/app/(tabs)/index.tsx`: the Home tab. Greeting, heading (with more than one trip, the heading is the trip switcher: `components/Dropdown.tsx`, `title` style; trips from `GET /travel-spaces`; each choice cached as `home:<token>:<trip id>`), bell to notifications, review and pending-booking cards, the situation block, shortcuts, today's plan, ticket tiles, and the reminder strip (calls `/reminders` and schedules local notifications). It also starts a background gallery photo sync for the current trip.
-- `apps/mobile/components/HomeSituation.tsx`: the per-mode cards listed above.
+- `apps/mobile/components/HomeSituation.tsx`: the per-mode cards listed above. With `hideHeadline` (used when the page heading is already the trip) it shows only the status, so the trip name appears once.
 - `apps/mobile/components/PendingBookings.tsx` and `BookingReviews.tsx`: cards shown above the situation block (see [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md)).
 - `apps/mobile/lib/currentBooking.ts`: picks the booking each ticket tile shows.
 
@@ -62,6 +62,7 @@ None specific. The time zone logic uses the user's saved preference (see [Time z
 - `apps/api/tests/test_dashboard_situation.py`: long-stay facts (day number, tonight, night coverage, packing, bookings); at-home lists upcoming trips; gap search links carry dates; trip summary counts booking prices and drops cancelled; today follows `X-Timezone` and ignores bad zone names; Home names the place from hotels, then from the latest flight; Home switches to a chosen trip and ignores someone else's (`test_home_switches_to_a_chosen_trip`).
 
 ## History
+- (uncommitted) 2026-12-16 The trip name shows once on Home.
 - 742f704 2026-12-07 Home and Discover share the chosen trip.
 - 18ad100 2026-12-07 The trip switcher moved into the heading (trip name with a down arrow); the boxed Showing dropdown is gone.
 - 34e06d9 2026-12-07 Showing dropdown to switch Home between trips; `/dashboard?travel_space_id=`.
@@ -85,4 +86,4 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 
 **Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Since 2026-12-06 that banner shows only when AI features are on (`useAiEnabled()`). Behaviour and data are unchanged.
 
-*Last reviewed: 2026-12-07 against commit 45d39e9 (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against commit 77b82d4 (plus uncommitted changes).*

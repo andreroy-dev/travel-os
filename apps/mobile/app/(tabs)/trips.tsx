@@ -139,7 +139,7 @@ export default function TripsScreen() {
       <View style={styles.top}>
         <View>
           <Text style={styles.title}>Travel Spaces</Text>
-          <Muted>Trips, stays and journeys — any length</Muted>
+          <Muted>Trips, stays and journeys of any length</Muted>
         </View>
         <PressableScale style={styles.add} onPress={() => toggleMenu(!menuOpen)} accessibilityLabel="Add a trip">
           <Animated.View style={spinStyle}>

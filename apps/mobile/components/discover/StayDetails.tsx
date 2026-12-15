@@ -227,7 +227,7 @@ export function StayDetails({
                   <View style={styles.bar}>
                     <View style={[styles.barFill, { width: `${Math.min(100, ((c.rating ?? 0) / 10) * 100)}%` }]} />
                   </View>
-                  <Text style={styles.scoreValue}>{c.rating != null ? c.rating.toFixed(1) : '–'}</Text>
+                  <Text style={styles.scoreValue}>{c.rating != null ? c.rating.toFixed(1) : '-'}</Text>
                 </View>
               ))}
             </View>
@@ -263,7 +263,7 @@ export function StayDetails({
                 </View>
               </View>
               {r.pros ? <Text style={styles.body}>+ {r.pros}</Text> : null}
-              {r.cons ? <Text style={styles.body}>– {r.cons}</Text> : null}
+              {r.cons ? <Text style={styles.body}>- {r.cons}</Text> : null}
             </View>
           ))}
           {detail.reviews.items.length > 3 ? (
@@ -333,5 +333,5 @@ const styles = createStyles(() => ({
   reviewHead: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   reviewTitle: { color: theme.ink, fontSize: 15, fontWeight: '700' },
   scoreBadge: { minWidth: 32, height: 32, borderRadius: 8, backgroundColor: theme.moss, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  scoreBadgeText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  scoreBadgeText: { color: theme.onAccent, fontWeight: '800', fontSize: 14 },
 }));

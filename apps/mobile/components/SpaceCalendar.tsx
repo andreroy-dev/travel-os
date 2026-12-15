@@ -93,7 +93,7 @@ export function SpaceCalendar({
             </Text>
             {cities.length ? (
               <Text style={styles.cities}>
-                {cities.map((stop) => `${stop.name} ${dayLabel(stop.arrive_on)}–${dayLabel(stop.leave_on)}`).join(' · ')}
+                {cities.map((stop) => `${stop.name} ${dayLabel(stop.arrive_on)} to ${dayLabel(stop.leave_on)}`).join(' · ')}
               </Text>
             ) : null}
             <View style={styles.week}>

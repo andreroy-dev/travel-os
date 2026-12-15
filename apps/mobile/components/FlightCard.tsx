@@ -40,7 +40,7 @@ export function FlightCard({ booking, segments }: { booking: Booking; segments: 
         <View style={styles.heroRow}>
           <View>
             <Text style={styles.heroLabel}>Booking ref</Text>
-            <Text style={styles.heroValue}>{pnr ?? '—'}</Text>
+            <Text style={styles.heroValue}>{pnr ?? 'Not added'}</Text>
           </View>
           <View>
             <Text style={styles.heroLabel}>Status</Text>
@@ -69,7 +69,7 @@ export function FlightCard({ booking, segments }: { booking: Booking; segments: 
               {segment.departure_at ? <Muted>{`${weekday(segment.departure_at)} ${prettyDate(segment.departure_at)}`}</Muted> : null}
               <View style={styles.legRow}>
                 <View style={styles.end}>
-                  <Text style={styles.time}>{clock(segment.departure_at) || segment.departure_time || '—'}</Text>
+                  <Text style={styles.time}>{clock(segment.departure_at) || segment.departure_time || '--:--'}</Text>
                   <Text style={styles.code}>{segment.origin_code ?? ''}</Text>
                   <Muted>{segment.origin ?? ''}</Muted>
                   {segment.departure_terminal ? <Muted>Terminal {segment.departure_terminal}</Muted> : null}
@@ -80,7 +80,7 @@ export function FlightCard({ booking, segments }: { booking: Booking; segments: 
                 </View>
                 <View style={[styles.end, { alignItems: 'flex-end' }]}>
                   <Text style={styles.time}>
-                    {clock(segment.arrival_at) || segment.arrival_time || '—'}
+                    {clock(segment.arrival_at) || segment.arrival_time || '--:--'}
                     {nextDay ? <Text style={styles.plusDay}> +1</Text> : null}
                   </Text>
                   <Text style={styles.code}>{segment.destination_code ?? ''}</Text>

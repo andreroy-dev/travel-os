@@ -1,9 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
-import { theme } from '@/components/ui';
+import { Empty, theme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { NotificationItem } from '@/lib/types';
@@ -29,7 +30,7 @@ const FILTERS = [
   { key: 'money', label: 'Money' },
 ] as const;
 
-const ICON: Record<string, string> = { votes: '🗳', bookings: '🎫', money: '💶', other: '🔔' };
+const ICON: Record<string, SFSymbol> = { votes: 'checkmark.seal.fill', bookings: 'ticket.fill', money: 'creditcard.fill', other: 'bell.fill' };
 
 function isToday(iso: string) {
   return new Date(iso).toDateString() === new Date().toDateString();
@@ -80,7 +81,7 @@ export default function NotificationsScreen() {
       <PressableScale key={item.id} onPress={() => void open(item)}>
         <View style={[styles.row, !item.read_at && styles.unread]}>
           <View style={styles.tile}>
-            <Text>{ICON[item.group ?? 'other']}</Text>
+            <SymbolView name={ICON[item.group ?? 'other'] ?? ICON.other} tintColor={theme.moss} size={18} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.title}>{item.title}</Text>
@@ -116,10 +117,10 @@ export default function NotificationsScreen() {
           </Pressable>
         ))}
       </View>
-      {items.length === 0 ? <Text style={styles.empty}>Nothing here. Votes, bookings and reminders show up in this list.</Text> : null}
-      {today.length > 0 ? <Text style={styles.section}>TODAY</Text> : null}
+      {items.length === 0 && !loading ? <Empty icon="bell.fill" title="Nothing new" body="Votes, bookings and reminders show up here." /> : null}
+      {today.length > 0 ? <Text style={styles.section}>Today</Text> : null}
       {today.map(renderRow)}
-      {earlier.length > 0 ? <Text style={styles.section}>EARLIER</Text> : null}
+      {earlier.length > 0 ? <Text style={styles.section}>Earlier</Text> : null}
       {earlier.map(renderRow)}
     </ScrollView>
   );
@@ -134,8 +135,7 @@ const styles = createStyles(() => ({
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line },
   chipOn: { backgroundColor: theme.mossDeep, borderColor: theme.mossDeep },
   chipText: { color: theme.ink, fontWeight: '600' },
-  section: { color: theme.muted, fontWeight: '700', letterSpacing: 0.6, marginTop: 6 },
-  empty: { color: theme.muted, textAlign: 'center', marginTop: 40 },
+  section: { color: theme.ink, fontSize: 18, fontWeight: '800', marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.card, borderRadius: 14, padding: 14 },
   unread: { borderLeftWidth: 4, borderLeftColor: theme.clay },
   tile: { width: 36, height: 36, borderRadius: 10, backgroundColor: theme.mossSoft, alignItems: 'center', justifyContent: 'center' },

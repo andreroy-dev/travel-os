@@ -1,10 +1,11 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { CurrencyPicker } from '@/components/Pickers';
 import { Sheet } from '@/components/Sheet';
-import { Button, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { useSession } from '@/lib/session';
@@ -139,17 +140,20 @@ export default function ToolsScreen() {
 
       {view === 'packing' ? (
         <>
-          <Text style={styles.section}>Packing</Text>
+          {items.length === 0 ? (
+            <Empty icon="suitcase.fill" title="Nothing on the list yet" body="Add what to pack and the documents to bring, then tick them off as you go." />
+          ) : null}
+          {items.some((item) => item.kind === 'packing') ? <Text style={styles.section}>To pack</Text> : null}
           {items.filter((item) => item.kind === 'packing').map((item) => (
-            <Pressable key={item.id} onPress={() => toggle(item)} style={styles.lineRow}>
-              <Text style={styles.box}>{item.packed ? '✓' : ''}</Text>
+            <Pressable key={item.id} onPress={() => toggle(item)} style={styles.lineRow} accessibilityRole="checkbox" accessibilityState={{ checked: item.packed }}>
+              <SymbolView name={item.packed ? 'checkmark.circle.fill' : 'circle'} tintColor={item.packed ? theme.moss : theme.muted} size={22} />
               <Text style={[styles.line, item.packed && styles.done]}>{item.label}</Text>
             </Pressable>
           ))}
-          <Text style={styles.section}>Documents to bring</Text>
+          {items.some((item) => item.kind === 'document') ? <Text style={styles.section}>Documents to bring</Text> : null}
           {items.filter((item) => item.kind === 'document').map((item) => (
-            <Pressable key={item.id} onPress={() => toggle(item)} style={styles.lineRow}>
-              <Text style={styles.box}>{item.packed ? '✓' : ''}</Text>
+            <Pressable key={item.id} onPress={() => toggle(item)} style={styles.lineRow} accessibilityRole="checkbox" accessibilityState={{ checked: item.packed }}>
+              <SymbolView name={item.packed ? 'checkmark.circle.fill' : 'circle'} tintColor={item.packed ? theme.moss : theme.muted} size={22} />
               <Text style={[styles.line, item.packed && styles.done]}>{item.label}</Text>
             </Pressable>
           ))}
@@ -197,7 +201,7 @@ export default function ToolsScreen() {
 }
 
 const styles = createStyles(() => ({
-  heading: { fontSize: 32, fontWeight: '700', color: theme.ink },
+  heading: { fontSize: 32, fontWeight: '800', color: theme.ink, letterSpacing: -0.4 },
   section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 8 },
   card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 6, borderWidth: 1, borderColor: theme.line },
   amount: { color: theme.ink, fontSize: 24, fontWeight: '700' },
@@ -206,8 +210,7 @@ const styles = createStyles(() => ({
   chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
   chipText: { color: theme.ink, fontWeight: '600' },
   chipOnText: { color: theme.onAccent, fontWeight: '600' },
-  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: theme.line },
-  line: { color: theme.ink, fontWeight: '600', flex: 1 },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, backgroundColor: theme.card, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: theme.line },
+  line: { color: theme.ink, fontSize: 16, fontWeight: '600', flex: 1 },
   done: { color: theme.muted, textDecorationLine: 'line-through' },
-  box: { width: 22, color: theme.moss, fontWeight: '700' },
 }));

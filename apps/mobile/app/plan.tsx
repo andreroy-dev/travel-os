@@ -94,7 +94,7 @@ export default function PlanScreen() {
         />
       </Card>
       <Card>
-        <Muted>Caps are enforced on the server, never only in the app. Planning by hand never uses your allowance: Discover, decisions and the ledger are unlimited.</Muted>
+        <Muted>Planning by hand never uses your allowance. Discover, decisions and the ledger are unlimited.</Muted>
       </Card>
       {premium ? (
         <Card>

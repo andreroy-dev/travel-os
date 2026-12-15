@@ -82,7 +82,7 @@ function dayLabel(start: string | null, end: string | null) {
 }
 
 function clock(item: ItineraryItem) {
-  return clockOf(item.starts_at, item.timezone) || '—';
+  return clockOf(item.starts_at, item.timezone) || 'Any time';
 }
 
 function ticketTitle(booking: Booking) {
@@ -220,7 +220,8 @@ export default function HomeScreen() {
       {loaded && space && trips.length <= 1 ? (
         <View style={styles.pill}>
           <Text style={styles.pillText}>
-            {space.status} · {space.title}
+            {/* The heading already names the trip unless it is counting days. */}
+            {heading === space.title ? space.status : `${space.status} · ${space.title}`}
           </Text>
         </View>
       ) : loaded && !space ? (
@@ -233,7 +234,13 @@ export default function HomeScreen() {
       {loaded ? <BookingReviews token={token} onChanged={load} /> : null}
       {loaded ? <PendingBookings token={token} onChanged={load} /> : null}
 
-      {loaded && dashboard ? <HomeSituation dashboard={dashboard} /> : null}
+      {loaded && dashboard ? (
+        <HomeSituation
+          dashboard={dashboard}
+          // With one trip, the heading and status pill above already say "Planning" and the trip's name.
+          hideHeadline={!!space && trips.length <= 1 && dashboard.headline.endsWith(space.title)}
+        />
+      ) : null}
 
       {loaded ? (
         <View style={styles.shortcuts}>

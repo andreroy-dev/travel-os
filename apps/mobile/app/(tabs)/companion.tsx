@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
-import { Button, Card, Empty, ErrorNote, Muted, Screen, theme } from '@/components/ui';
+import { Button, Empty, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { useAiEnabled } from '@/lib/aiEnabled';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -162,29 +162,28 @@ export default function CompanionScreen() {
         <Text style={styles.heading}>Travel Companion</Text>
         <Muted>
           {space
-            ? `Context: ${space.title}. A change is saved only when you confirm it.`
+            ? `Talking about ${space.title}. Nothing is saved until you confirm it.`
             : 'Answers come from your trips, bookings, and notes.'}
         </Muted>
         {spaces.length > 1 ? (
           <View style={styles.chips}>
             {spaces.map((item) => (
-              <Pressable key={item.id} onPress={() => { setSpaceId(item.id); setConversationId(null); }} style={styles.chip}>
-                <Text>{item.title}</Text>
+              <Pressable key={item.id} onPress={() => { setSpaceId(item.id); setConversationId(null); }} style={[styles.chip, item.id === spaceId && styles.chipOn]}
+                accessibilityRole="button" accessibilityState={{ selected: item.id === spaceId }}>
+                <Text style={[styles.chipText, item.id === spaceId && styles.chipTextOn]}>{item.title}</Text>
               </Pressable>
             ))}
           </View>
         ) : null}
         <View style={styles.chips}>
           {["What's planned tomorrow?", 'Which nights are open?', 'Draft a whole itinerary for me'].map((prompt) => (
-            <Pressable key={prompt} onPress={() => setDraft(prompt)} style={styles.chip}>
-              <Text>{prompt}</Text>
+            <Pressable key={prompt} onPress={() => setDraft(prompt)} style={styles.chip} accessibilityRole="button">
+              <Text style={styles.chipText}>{prompt}</Text>
             </Pressable>
           ))}
         </View>
         {turns.length === 0 ? (
-          <Card>
-            <Muted>Ask about a saved trip, or say “Add a museum on 2027-03-04”.</Muted>
-          </Card>
+          <Empty icon="sparkles" title="Ask me anything about your trip" body="Pick a question above, or say “Add a museum tomorrow”." />
         ) : (
           turns.map((turn, index) => (
             <View key={`${turn.role}-${index}`} style={turn.role === 'user' ? styles.user : styles.assistant}>
@@ -218,7 +217,7 @@ export default function CompanionScreen() {
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder="Ask about what is saved"
+          placeholder="Ask about your trip"
           placeholderTextColor={theme.placeholderWarm}
           style={styles.input}
         />
@@ -247,9 +246,12 @@ const styles = createStyles(() => ({
   },
   copy: { color: theme.ink, fontSize: 16, lineHeight: 22 },
   userCopy: { color: theme.onAccent },
-  heading: { fontSize: 28, fontWeight: '700', color: theme.ink },
+  heading: { fontSize: 32, fontWeight: '800', color: theme.ink, letterSpacing: -0.4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: theme.line },
+  chip: { minHeight: 44, justifyContent: 'center', backgroundColor: theme.card, borderRadius: 999, paddingHorizontal: 16, borderWidth: 1, borderColor: theme.line },
+  chipOn: { backgroundColor: theme.moss, borderColor: theme.moss },
+  chipText: { color: theme.ink, fontSize: 15, fontWeight: '600' },
+  chipTextOn: { color: theme.onAccent },
   input: {
     backgroundColor: theme.card,
     borderColor: theme.line,
@@ -266,5 +268,5 @@ const styles = createStyles(() => ({
   cancel: { flex: 1, backgroundColor: theme.card, borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
   cancelText: { color: theme.ink, fontWeight: '700' },
   confirmButton: { flex: 1, backgroundColor: theme.clay, borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
-  confirmText: { color: theme.ink, fontWeight: '700' },
+  confirmText: { color: theme.onClay, fontWeight: '700' },
 }));

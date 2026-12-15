@@ -167,7 +167,7 @@ const styles = createStyles(() => ({
   button: { width: 38, height: 38, borderRadius: 19, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center' },
   buttonHero: { backgroundColor: theme.heroGlass, borderWidth: 0 },
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontSize: 11, fontWeight: '800', color: '#1B1B1B' },
+  badgeText: { fontSize: 11, fontWeight: '800', color: theme.onClay },
   section: { gap: 8 },
   heading: { color: theme.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
   row: { backgroundColor: theme.coralSoft, borderRadius: 16, padding: 12, gap: 6 },

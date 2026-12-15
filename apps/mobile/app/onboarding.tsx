@@ -1,28 +1,30 @@
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Share, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInRight, FadeOutLeft } from 'react-native-reanimated';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, Share, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CityField } from '@/components/CityField';
+import { isoDate } from '@/components/DateField';
 import { DateRangeField } from '@/components/DateRangeField';
 import { Dropdown } from '@/components/Dropdown';
-import { Backdrop, ProgressTrail } from '@/components/onboarding/Backdrop';
-import { Ask, Counter, Example, OptionCard, PhotoTile, Reaction, StopSlider, TripCard } from '@/components/onboarding/parts';
-import { useReducedMotion } from '@/components/motion';
+import { SkeletonList, useReducedMotion } from '@/components/motion';
+import { FlightMap, MAP_OVERLAP } from '@/components/onboarding/FlightMap';
+import { AlertPreview, Ask, BuildStep, Counter, Note, OptionCard, PlaceTile, Rise, StopSlider } from '@/components/onboarding/parts';
 import { createStyles, useScheme } from '@/components/theme';
-import { Button, Chip, ErrorNote, radius, space, theme, type } from '@/components/ui';
+import { Button, Chip, ErrorNote, space, theme, type } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
-import { money } from '@/lib/discover';
-import { isoDate } from '@/components/DateField';
 import { prettyDay } from '@/lib/dates';
+import { money } from '@/lib/discover';
+import { locate, type MapPoint } from '@/lib/geo';
 import { success } from '@/lib/haptics';
 import { inviteMessage } from '@/lib/invite';
 import { setDreamPreview, type DreamPreview } from '@/lib/onboarding';
-import { registerForPush } from '@/lib/push';
 import { airportLabel, airportsInCountry, airportsOf, citiesOf, COUNTRY_CURRENCY, findCity } from '@/lib/places';
+import { registerForPush } from '@/lib/push';
 import { useSession } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
 
@@ -32,7 +34,7 @@ const STEPS: StepId[] = ['dream', 'home', 'party', 'style', 'taste', 'building',
 const DREAMS: { name: string; country: string; sub: string; tint: 'teal' | 'coral' | 'sun' | 'sky' | 'plum' | 'rose' | 'sage' | 'stone'; icon: SFSymbol; line: string }[] = [
   { name: 'Tokyo', country: 'JP', sub: 'Neon and ramen', tint: 'rose', icon: 'building.2', line: 'Tokyo: great taste. Food and city lovers never run out of things to do.' },
   { name: 'Paris', country: 'FR', sub: 'Cafes and art', tint: 'plum', icon: 'sparkles', line: 'Paris, always a good idea.' },
-  { name: 'Denpasar', country: 'ID', sub: 'Bali beaches', tint: 'teal', icon: 'sun.max', line: 'Bali: slow mornings and warm water. Noted.' },
+  { name: 'Denpasar', country: 'ID', sub: 'Beach and temples', tint: 'teal', icon: 'sun.max', line: 'Bali: slow mornings and warm water. Noted.' },
   { name: 'Lisbon', country: 'PT', sub: 'Hills and tiles', tint: 'sun', icon: 'tram', line: 'Lisbon is one of the best-value trips in Europe.' },
   { name: 'New York', country: 'US', sub: 'Never sleeps', tint: 'sky', icon: 'building', line: 'New York: there is a lot to fit in. I will keep it sensible.' },
   { name: 'Cape Town', country: 'ZA', sub: 'Mountain and sea', tint: 'sage', icon: 'mountain.2', line: 'Cape Town has the best views on this list.' },
@@ -326,11 +328,10 @@ export default function Onboarding() {
     await api('/preferences', { token, method: 'PUT', body: { onboarding_done: true } }).catch(() => undefined);
     router.replace('/(tabs)');
   }
-
   // ----- the trip so far -----
   const tripLines = useMemo(() => {
     const out: { icon: SFSymbol; text: string }[] = [];
-    if (dream) out.push({ icon: 'mappin.and.ellipse', text: dream.name });
+    if (dream) out.push({ icon: 'mappin.and.ellipse', text: dream.name === 'Denpasar' ? 'Bali' : dream.name || 'Your trip' });
     if (stepIx > 1 && country) out.push({ icon: 'airplane.departure', text: `From ${airport || city || COUNTRIES.find((c) => c.code === country)?.name || country}` });
     if (stepIx > 2 && party) out.push({ icon: 'person.2.fill', text: party === 'solo' ? 'Solo' : party === 'couple' ? 'Two of you' : `${groupSize} of you` });
     if (stepIx > 3) out.push({ icon: 'gauge.with.dots.needle.50percent', text: `${PACE_LABEL[paceIx]} · ${BUDGET_LABEL[budgetIx]}` });
@@ -351,178 +352,327 @@ export default function Onboarding() {
     notify: true,
   };
   const progress = stepIx === 0 ? null : 0.16 + (stepIx / (STEPS.length - 1)) * 0.84;
-  const enter = reduced ? FadeIn : FadeInRight.springify().damping(18);
-  const leave = reduced ? undefined : FadeOutLeft.duration(160);
-
-  if (!booted) return <View style={styles.root} />;
-
-  const label = dream?.name ?? 'your trip';
+  // ----- the map and the panel -----
+  const label = dream?.name === 'Denpasar' ? 'Bali' : dream?.name || 'your trip';
+  const named = label !== 'your trip';
+  const { height: screen } = useWindowDimensions();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [step]);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setTyping(true));
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setTyping(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const destination = useMemo(() => {
+    const at = dream?.name ? locate(dream.name, dream.country) : null;
+    return at && dream ? { name: dream.name === 'Denpasar' ? 'Bali' : dream.name, at } : null;
+  }, [dream]);
+  const home = useMemo(() => {
+    if (stepIx < 1 || !country) return null;
+    const at = locate(city, country);
+    return at ? { name: city || COUNTRIES.find((c) => c.code === country)?.name || country, at } : null;
+  }, [stepIx, city, country]);
+  // The plane moves along the route as the questions are answered, and lands with the finished trip.
+  const flight = { dream: 0, home: 0.1, party: 0.2, style: 0.3, taste: 0.4, building: 0.45 + 0.15 * Math.min(ticks, 3), payoff: 1, dates: 1, notify: 1 }[step];
+  const share = { dream: 0.32, home: 0.29, party: 0.29, style: 0.29, taste: 0.29, building: 0.48, payoff: 0.3, dates: 0.29, notify: 0.34 }[step];
 
   return (
     <View style={styles.root}>
-      <Backdrop pass={stepIx} lane={stepIx % 3} />
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: space.xl }}>
-        <ProgressTrail progress={progress} />
-      </View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Animated.View key={step} entering={enter} exiting={leave}>
-            {step === 'dream' ? (
-              <>
-                <Ask title="Where would you go if nothing was in the way?" hint="Pick a place, or search for yours. I will build a trip around it." />
-                <CityField label="Search any city" value={dream && !DREAMS.some((d) => d.name === dream.name) ? dream.name : ''} token={token}
-                  placeholder="Type a city" onChange={(name) => pickDream(name, findCity(name)?.country ?? null, null)} />
-                <View style={styles.grid}>
-                  {DREAMS.map((d) => (
-                    <PhotoTile key={d.name} name={d.name === 'Denpasar' ? 'Bali' : d.name} sub={d.sub} color={d.tint} icon={d.icon} selected={dream?.name === d.name}
-                      onPress={() => pickDream(d.name, d.country, d.line)} />
+      <StatusBar style="light" />
+      <FlightMap
+        height={Math.round(screen * share)}
+        topInset={insets.top}
+        progress={booted ? progress : null}
+        places={LIGHTS}
+        home={home}
+        destination={destination}
+        flight={flight}
+        flightMs={step === 'building' && ticks >= 3 ? 6000 : 900}
+        pills={booted && showCard ? tripLines : NO_PILLS}
+        compact={typing}
+      />
+      <KeyboardAvoidingView style={styles.panel} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView ref={scroller} style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {!booted ? (
+            <SkeletonList count={4} />
+          ) : (
+            <Animated.View
+              key={step}
+              // Waits for the last step to clear, so two headings never sit on top of each other.
+              entering={reduced ? undefined : FadeIn.duration(160).delay(110)}
+              exiting={reduced ? undefined : FadeOut.duration(110)}
+            >
+              {step === 'dream' ? (
+                <>
+                  <Ask title="Where would you go if nothing was in the way?" hint="Pick a place, or search for yours. I will build a trip around it." reply={reaction} />
+                  <Rise index={1} style={styles.over}>
+                    <CityField
+                      label="Search any city"
+                      value={dream && !DREAMS.some((d) => d.name === dream.name) ? dream.name : ''}
+                      token={token}
+                      placeholder="Type a city"
+                      onChange={(name) => pickDream(name, findCity(name)?.country ?? null, null)}
+                    />
+                  </Rise>
+                  <View style={styles.grid}>
+                    {DREAMS.map((d, i) => (
+                      <Rise key={d.name} index={i + 2} style={styles.half}>
+                        <PlaceTile
+                          name={d.name === 'Denpasar' ? 'Bali' : d.name}
+                          sub={d.sub}
+                          color={d.tint}
+                          icon={d.icon}
+                          selected={dream?.name === d.name}
+                          onPress={() => pickDream(d.name, d.country, d.line)}
+                        />
+                      </Rise>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+
+              {step === 'home' ? (
+                <>
+                  <Ask
+                    title="Where are you flying from?"
+                    hint="So prices and flights are real for you, in your own currency."
+                    reply={COUNTRY_CURRENCY[country] ? `Prices will show in ${COUNTRY_CURRENCY[country]}.` : null}
+                  />
+                  <Rise index={1} style={styles.fields}>
+                    <Dropdown
+                      label="Country"
+                      value={country}
+                      options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))}
+                      onChange={(c) => {
+                        setCountry(c);
+                        setCity('');
+                        setAirport('');
+                      }}
+                    />
+                    <CityField
+                      label="City"
+                      value={city}
+                      token={token}
+                      placeholder={citiesOf(country)[0]?.city ?? 'Your city'}
+                      onChange={(c) => {
+                        setCity(c);
+                        const a = airportsOf(country, c);
+                        if (a[0]) setAirport(a[0]);
+                      }}
+                    />
+                    {airports.length ? (
+                      <Dropdown
+                        label="Nearest airport"
+                        value={airport}
+                        placeholder="Choose an airport"
+                        options={airports.map((a) => ({ value: a, label: airportLabel(a) }))}
+                        onChange={setAirport}
+                      />
+                    ) : null}
+                  </Rise>
+                </>
+              ) : null}
+
+              {step === 'party' ? (
+                <>
+                  <Ask title="Who is coming?" hint="This changes the stays, the pace and what I suggest." reply={reaction} />
+                  {PARTY.map((p, i) => (
+                    <Rise key={p.id} index={i + 1}>
+                      <OptionCard
+                        icon={p.icon}
+                        tint={p.tint}
+                        title={p.title}
+                        sub={p.sub}
+                        selected={party === p.id}
+                        onPress={() => {
+                          setParty(p.id);
+                          setReaction(p.line);
+                          const size = p.id === 'solo' ? 1 : p.id === 'couple' ? 2 : Math.max(groupSize, 3);
+                          setGroupSize(size);
+                          saveParty(p.id, size);
+                        }}
+                      />
+                    </Rise>
                   ))}
-                </View>
-                <Reaction text={reaction} />
-              </>
-            ) : null}
+                  {party === 'family' || party === 'friends' ? (
+                    <Rise>
+                      <Counter
+                        label="How many people"
+                        value={groupSize}
+                        min={3}
+                        max={20}
+                        onChange={(n) => {
+                          setGroupSize(n);
+                          saveParty(party, n);
+                        }}
+                      />
+                    </Rise>
+                  ) : null}
+                </>
+              ) : null}
 
-            {step === 'home' ? (
-              <>
-                <Ask title="Where are you flying from?" hint="So prices and flights are real for you, in your own currency." />
-                <Dropdown label="Country" value={country} options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))}
-                  onChange={(c) => { setCountry(c); setCity(''); setAirport(''); }} />
-                <View style={{ height: space.md }} />
-                <CityField label="City" value={city} token={token} placeholder={citiesOf(country)[0]?.city ?? 'Your city'}
-                  onChange={(c) => { setCity(c); const a = airportsOf(country, c); if (a[0]) setAirport(a[0]); }} />
-                <View style={{ height: space.md }} />
-                {airports.length ? (
-                  <Dropdown label="Nearest airport" value={airport} placeholder="Choose an airport" options={airports.map((a) => ({ value: a, label: airportLabel(a) }))} onChange={setAirport} />
-                ) : null}
-                {COUNTRY_CURRENCY[country] ? <Reaction text={`Prices will show in ${COUNTRY_CURRENCY[country]}.`} /> : null}
-              </>
-            ) : null}
+              {step === 'style' ? (
+                <>
+                  <Ask title="How do you like to travel?" hint="Slide to what feels right. You can change it any time." />
+                  <Rise index={1}>
+                    <StopSlider label="Pace" stops={PACE_LABEL} value={paceIx} onChange={(i) => { setPaceIx(i); saveStyle(i, budgetIx, lengthIx); }} />
+                  </Rise>
+                  <Rise index={2}>
+                    <StopSlider label="Budget" stops={BUDGET_LABEL} value={budgetIx} onChange={(i) => { setBudgetIx(i); saveStyle(paceIx, i, lengthIx); }} />
+                  </Rise>
+                  <Rise index={3}>
+                    <StopSlider label="How long" stops={LENGTH_LABEL} value={lengthIx} onChange={(i) => { setLengthIx(i); saveStyle(paceIx, budgetIx, i); }} />
+                  </Rise>
+                </>
+              ) : null}
 
-            {step === 'party' ? (
-              <>
-                <Ask title="Who is coming?" hint="This changes the stays, the pace and what I suggest." />
-                {PARTY.map((p) => (
-                  <OptionCard key={p.id} icon={p.icon} tint={p.tint} title={p.title} sub={p.sub} selected={party === p.id}
-                    onPress={() => { setParty(p.id); setReaction(p.line); const size = p.id === 'solo' ? 1 : p.id === 'couple' ? 2 : Math.max(groupSize, 3); setGroupSize(size); saveParty(p.id, size); }} />
-                ))}
-                {party === 'family' || party === 'friends' ? (
-                  <Animated.View entering={FadeInDown}>
-                    <Counter label="How many people" value={groupSize} min={3} max={20} onChange={(n) => { setGroupSize(n); saveParty(party, n); }} />
-                  </Animated.View>
-                ) : null}
-                <Reaction text={reaction} />
-              </>
-            ) : null}
+              {step === 'taste' ? (
+                <>
+                  <Ask title="What makes a trip good for you?" hint="Pick up to five. I use them to choose the things in your itinerary." />
+                  <Rise index={1} style={styles.chips}>
+                    {INTERESTS.map((i) => <Chip key={i} label={i} selected={interests.includes(i)} onPress={() => toggleInterest(i)} />)}
+                  </Rise>
+                  <Rise index={2}>
+                    <Text style={styles.section} accessibilityRole="header">Anything you eat differently?</Text>
+                    <View style={styles.chips}>
+                      {DIETS.map(([l, v]) => <Chip key={v} label={l} selected={diets.includes(v)} onPress={() => toggleDiet(v)} />)}
+                    </View>
+                  </Rise>
+                </>
+              ) : null}
 
-            {step === 'style' ? (
-              <>
-                <Ask title="How do you like to travel?" hint="Slide to what feels right. You can change it any time." />
-                <StopSlider label="Pace" stops={PACE_LABEL} value={paceIx} onChange={(i) => { setPaceIx(i); saveStyle(i, budgetIx, lengthIx); }} />
-                <StopSlider label="Budget" stops={BUDGET_LABEL} value={budgetIx} onChange={(i) => { setBudgetIx(i); saveStyle(paceIx, i, lengthIx); }} />
-                <StopSlider label="How long" stops={LENGTH_LABEL} value={lengthIx} onChange={(i) => { setLengthIx(i); saveStyle(paceIx, budgetIx, i); }} />
-              </>
-            ) : null}
+              {step === 'building' ? (
+                <Building
+                  name={label}
+                  home={airport || city || 'home'}
+                  interests={interests}
+                  days={LENGTH_LABEL[lengthIx]}
+                  ticks={ticks}
+                  error={buildError}
+                  onRetry={() => void build()}
+                  onSkip={() => go(STEPS.indexOf('notify'))}
+                />
+              ) : null}
 
-            {step === 'taste' ? (
-              <>
-                <Ask title="What makes a trip good for you?" hint="Pick up to five. I use them to choose the things in your itinerary." />
-                <View style={styles.chips}>
-                  {INTERESTS.map((i) => <Chip key={i} label={i} selected={interests.includes(i)} onPress={() => toggleInterest(i)} />)}
-                </View>
-                <Text style={styles.sub}>Anything you eat differently?</Text>
-                <View style={styles.chips}>
-                  {DIETS.map(([l, v]) => <Chip key={v} label={l} selected={diets.includes(v)} onPress={() => toggleDiet(v)} />)}
-                </View>
-              </>
-            ) : null}
+              {step === 'payoff' && preview ? <Payoff preview={preview} name={label} onEdit={() => go(0)} /> : null}
 
-            {step === 'building' ? (
-              <Building name={label} home={airport || city || 'home'} interests={interests} days={LENGTH_LABEL[lengthIx]} ticks={ticks} error={buildError} onRetry={() => void build()} onSkip={() => go(STEPS.indexOf('notify'))} />
-            ) : null}
+              {step === 'dates' ? (
+                <>
+                  <Ask title="Make it real" hint={`When do you want to go${named ? ` to ${label}` : ''}? I picked the dates that fit your plan.`} />
+                  <Rise index={1} style={styles.fields}>
+                    <DateRangeField
+                      label="Dates"
+                      start={range.start}
+                      end={range.end}
+                      placeholder="Choose dates"
+                      clearable={false}
+                      minimumDate={new Date()}
+                      onChange={(s, e) => setRange({ start: s, end: e })}
+                    />
+                    <OptionCard
+                      icon="person.badge.plus"
+                      tint="sky"
+                      title="Invite someone to plan with me"
+                      sub="Share a link after the trip is created"
+                      selected={inviteOn}
+                      onPress={() => setInviteOn((v) => !v)}
+                    />
+                    {error ? <ErrorNote message={error} /> : null}
+                  </Rise>
+                </>
+              ) : null}
 
-            {step === 'payoff' && preview ? <Payoff preview={preview} name={label} onEdit={() => go(0)} /> : null}
-
-            {step === 'dates' ? (
-              <>
-                <Ask title="Make it real" hint={`When do you want to go to ${label}? I picked the dates that fit your plan.`} />
-                <DateRangeField label="Dates" start={range.start} end={range.end} placeholder="Choose dates" clearable={false} minimumDate={new Date()}
-                  onChange={(s, e) => setRange({ start: s, end: e })} />
-                <View style={{ height: space.md }} />
-                <OptionCard icon="person.badge.plus" tint="sky" title="Invite someone to plan with me" sub="Share a link after the trip is created" selected={inviteOn} onPress={() => setInviteOn((v) => !v)} />
-                {error ? <ErrorNote message={error} /> : null}
-              </>
-            ) : null}
-
-            {step === 'notify' ? (
-              <>
-                <Ask title="Want a nudge when it matters?" hint="Flight changes, price drops on your trip and a reminder before you go. Nothing else." />
-                <TripCard lines={[{ icon: 'bell.badge', text: 'Only things about your trips' }]} />
-              </>
-            ) : null}
-          </Animated.View>
+              {step === 'notify' ? (
+                <>
+                  <Ask title="Want a nudge when it matters?" hint="Flight changes, price drops on your trip and a reminder before you go. Nothing else." />
+                  <AlertPreview place={label} />
+                </>
+              ) : null}
+            </Animated.View>
+          )}
         </ScrollView>
+
+        {booted && step !== 'building' ? (
+          <View style={[styles.bar, { paddingBottom: typing ? space.md : Math.max(insets.bottom, space.md) }]}>
+            {step === 'payoff' ? (
+              <Button label="Create this trip" icon="sparkles" onPress={() => next()} />
+            ) : step === 'dates' ? (
+              <Button label="Create my trip" onPress={() => void createTrip()} busy={busy} busyLabel="Creating…" disabled={!canContinue.dates} />
+            ) : step === 'notify' ? (
+              <>
+                <Button label="Turn on reminders" onPress={() => void finish(true)} busy={busy} />
+                <Button label="Not now" variant="quiet" size="md" width="full" onPress={() => void finish(false)} />
+              </>
+            ) : (
+              <Button
+                label={step === 'taste' ? 'Build my trip' : 'Continue'}
+                onPress={() => {
+                  if (step === 'home') saveHome();
+                  next();
+                }}
+                disabled={!canContinue[step]}
+                disabledReason={step === 'dream' ? 'Pick a place to continue.' : undefined}
+              />
+            )}
+            {step === 'dream' ? <Button label="Skip for now" variant="quiet" size="md" width="full" onPress={() => void skipAll()} /> : null}
+            {stepIx > 0 && step !== 'home' && step !== 'taste' && step !== 'payoff' && step !== 'dates' && step !== 'notify' ? (
+              <Button label="Skip" variant="quiet" size="md" width="full" onPress={() => next(true)} />
+            ) : null}
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
-
-      {showCard && tripLines.length ? (
-        <View style={styles.cardWrap} pointerEvents="none">
-          <TripCard lines={tripLines} />
-        </View>
-      ) : null}
-
-      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        {step === 'building' ? null : step === 'payoff' ? (
-          <Button label="Create this trip" onPress={() => next()} icon="sparkles" />
-        ) : step === 'dates' ? (
-          <Button label="Create my trip" onPress={() => void createTrip()} busy={busy} busyLabel="Creating…" disabled={!canContinue.dates} />
-        ) : step === 'notify' ? (
-          <>
-            <Button label="Turn on reminders" onPress={() => void finish(true)} busy={busy} />
-            <Button label="Not now" variant="quiet" size="md" onPress={() => void finish(false)} />
-          </>
-        ) : (
-          <>
-            <Button label={step === 'taste' ? 'Build my trip' : 'Continue'} onPress={() => { if (step === 'home') saveHome(); next(); }} disabled={!canContinue[step]}
-              disabledReason={step === 'dream' ? 'Pick a place to continue.' : undefined} />
-            {step === 'dream' ? <Button label="Skip for now" variant="quiet" size="md" onPress={() => void skipAll()} /> : null}
-            {stepIx > 0 && step !== 'dream' && step !== 'home' && step !== 'taste' ? <Button label="Skip" variant="quiet" size="md" onPress={() => next(true)} /> : null}
-          </>
-        )}
-      </View>
     </View>
   );
 }
 
-function Building({ name, home, interests, days, ticks, error, onRetry, onSkip }: { name: string; home: string; interests: string[]; days: string; ticks: number; error: string | null; onRetry: () => void; onSkip: () => void }) {
+const LIGHTS = DREAMS.map((d) => locate(d.name, d.country)).filter((p): p is MapPoint => !!p);
+const NO_PILLS: { icon: SFSymbol; text: string }[] = [];
+
+function Building({ name, home, interests, days, ticks, error, onRetry, onSkip }: {
+  name: string;
+  home: string;
+  interests: string[];
+  days: string;
+  ticks: number;
+  error: string | null;
+  onRetry: () => void;
+  onSkip: () => void;
+}) {
   useScheme();
+  const named = name !== 'your trip';
   const rows = [
     `Checking flights from ${home}`,
     'Finding the best months to go',
     `Choosing places for ${interests.length ? interests.slice(0, 3).join(', ').toLowerCase() : 'your day'}`,
-    `Laying out ${days.toLowerCase()} in ${name}`,
+    `Laying out ${days.toLowerCase()}${named ? ` in ${name}` : ''}`,
   ];
   return (
-    <View style={{ paddingTop: space.xl }}>
-      <Ask title={`Building your ${name} trip`} hint="Real fares and real places, matched to what you told me." />
-      {rows.map((text, i) => {
-        const done = ticks > i;
-        const active = ticks === i && !error;
-        return (
-          <Animated.View key={text} entering={FadeInDown.delay(i * 120)} style={styles.buildRow}>
-            <SymbolView name={done ? 'checkmark.circle.fill' : active ? 'circle.dotted' : 'circle'} size={22} tintColor={done ? theme.moss : active ? theme.clay : theme.outline} />
-            <Text style={[styles.buildText, !done && !active && { color: theme.faint }]}>{text}</Text>
-          </Animated.View>
-        );
-      })}
+    <View>
+      <Ask title={named ? `Building your ${name} trip` : 'Building your trip'} hint="Real fares and real places, matched to what you told me." />
+      {rows.map((text, i) => (
+        <Rise key={text} index={i + 1}>
+          <BuildStep text={text} state={ticks > i ? 'done' : ticks === i && !error ? 'active' : 'waiting'} />
+        </Rise>
+      ))}
       {error ? (
-        <View style={{ marginTop: space.lg, gap: space.sm }}>
+        <View style={styles.retry}>
           <ErrorNote message={error} />
           <Button label="Try again" onPress={onRetry} />
-          <Button label="Skip this" variant="quiet" size="md" onPress={onSkip} />
+          <Button label="Skip this" variant="quiet" size="md" width="full" onPress={onSkip} />
         </View>
       ) : null}
     </View>
   );
 }
+
+const TILE_ICON: Record<string, SFSymbol> = { food: 'fork.knife', stay: 'bed.double.fill' };
 
 function Payoff({ preview, name, onEdit }: { preview: DreamPreview; name: string; onEdit: () => void }) {
   useScheme();
@@ -533,40 +683,58 @@ function Payoff({ preview, name, onEdit }: { preview: DreamPreview; name: string
   }, [preview]);
   const best = preview.best_days.slice(0, 3);
   const flights = preview.flights.slice(0, 2);
+  const basis = preview.dates.source === 'estimate' ? 'suggested dates' : 'the cheapest dates we found';
   return (
     <View>
-      <Ask title={`Your ${name} trip is ready`} hint={`${prettyDay(preview.dates.start)} to ${prettyDay(preview.dates.end)}${preview.dates.source === 'estimate' ? ' (estimated: no fares cached yet)' : ' (cheapest fares)'}`} />
+      <Ask
+        title={name === 'your trip' ? 'Your trip is ready' : `Your ${name} trip is ready`}
+        hint={`${prettyDay(preview.dates.start)} to ${prettyDay(preview.dates.end)}, ${basis}`}
+      />
 
-      <Text style={styles.section}>Best months to go</Text>
-      {best.length ? (
-        <View style={styles.chips}>
-          {best.map((b) => <Chip key={b.month} label={`${b.label}${b.price ? ` · ${money(Number(b.price), b.currency)}` : ''}`} />)}
-        </View>
-      ) : <Example>Example: no fares cached yet</Example>}
-
-      <Text style={styles.section}>Flights from {preview.origin}</Text>
-      {flights.length ? flights.map((f) => (
-        <View key={f.external_id} style={styles.line}>
-          <Text style={styles.lineTitle} numberOfLines={1}>{f.name}</Text>
-          <Text style={styles.lineSub}>{f.price_amount ? money(Number(f.price_amount), f.price_currency) : 'See price'}</Text>
-        </View>
-      )) : <Example>Example: live flights unavailable right now</Example>}
-
-      <Text style={styles.section}>Your itinerary</Text>
+      <Rise index={1}>
+        <Text style={[styles.section, styles.sectionFirst]} accessibilityRole="header">Your itinerary</Text>
+        {preview.live.itinerary ? null : <Note>We could not load places just now. You can plan your days inside the trip.</Note>}
+      </Rise>
       {preview.live.itinerary ? byDay.map(([day, tiles], n) => (
-        <Animated.View key={day} entering={FadeInDown.delay(n * 120)} style={styles.dayCard}>
-          <Text style={styles.dayHead}>Day {n + 1} · {prettyDay(day)}</Text>
-          {tiles.map((t) => (
-            <View key={`${t.tab}-${t.title}`} style={styles.tileRow}>
-              <SymbolView name={t.tab === 'food' ? 'fork.knife' : t.tab === 'stay' ? 'bed.double.fill' : 'figure.walk'} size={14} tintColor={theme.muted} />
-              <Text style={styles.tileText} numberOfLines={1}>{t.title}</Text>
-            </View>
-          ))}
-        </Animated.View>
-      )) : <Example>Example: places unavailable right now, you can plan them inside the trip</Example>}
+        <Rise key={day} index={n + 2} style={styles.day}>
+          <View style={styles.rail}>
+            <View style={styles.dot} />
+            {n < byDay.length - 1 ? <View style={styles.thread} /> : null}
+          </View>
+          <View style={styles.dayBody}>
+            <Text style={styles.dayHead}>Day {n + 1} · {prettyDay(day)}</Text>
+            {tiles.map((t) => (
+              <View key={`${t.tab}-${t.title}`} style={styles.tileRow}>
+                <SymbolView name={TILE_ICON[t.tab] ?? 'figure.walk'} size={15} tintColor={theme.muted} />
+                <Text style={styles.tileText} numberOfLines={1}>{t.title}</Text>
+              </View>
+            ))}
+          </View>
+        </Rise>
+      )) : null}
 
-      <View style={{ marginTop: space.lg }}>
-        <Button label="Edit my answers" variant="quiet" size="md" onPress={onEdit} />
+      <Rise index={6}>
+        <Text style={styles.section} accessibilityRole="header">{preview.origin ? `Flights from ${preview.origin}` : 'Flights'}</Text>
+        {flights.length ? flights.map((f) => (
+          <View key={f.external_id} style={styles.line}>
+            <Text style={styles.lineTitle} numberOfLines={1}>{f.name}</Text>
+            <Text style={styles.price}>{f.price_amount ? money(Number(f.price_amount), f.price_currency) : 'See price'}</Text>
+          </View>
+        )) : <Note>No live flight prices right now. You can search flights any time in Discover.</Note>}
+      </Rise>
+
+      <Rise index={7}>
+        <Text style={styles.section} accessibilityRole="header">Best months to go</Text>
+        {best.length ? best.map((b) => (
+          <View key={b.month} style={styles.line}>
+            <Text style={styles.lineTitle}>{b.label}</Text>
+            {b.price ? <Text style={styles.price}>{money(Number(b.price), b.currency)}</Text> : null}
+          </View>
+        )) : <Note>Prices for this route are not available yet.</Note>}
+      </Rise>
+
+      <View style={styles.edit}>
+        <Button label="Edit my answers" variant="quiet" size="md" width="full" onPress={onEdit} />
       </View>
     </View>
   );
@@ -574,20 +742,28 @@ function Payoff({ preview, name, onEdit }: { preview: DreamPreview; name: string
 
 const styles = createStyles(() => ({
   root: { flex: 1, backgroundColor: theme.paper },
-  body: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: 220 },
+  panel: { flex: 1, marginTop: -MAP_OVERLAP, borderTopLeftRadius: MAP_OVERLAP, borderTopRightRadius: MAP_OVERLAP, backgroundColor: theme.paper, overflow: 'hidden' },
+  scroll: { flex: 1 },
+  body: { paddingHorizontal: space.xl, paddingVertical: space.xxl },
+  over: { zIndex: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.md, marginTop: space.lg },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
-  sub: { ...type.headline, color: theme.ink, fontWeight: '700', marginTop: space.lg, marginBottom: space.md },
-  section: { ...type.headline, color: theme.ink, fontWeight: '800', marginTop: space.lg, marginBottom: space.sm },
-  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.surface, borderRadius: radius.card, padding: space.md, marginBottom: space.sm, borderWidth: 1, borderColor: theme.line },
-  lineTitle: { ...type.subhead, color: theme.ink, fontWeight: '600', flex: 1, marginRight: space.md },
-  lineSub: { ...type.subhead, color: theme.moss, fontWeight: '800' },
-  dayCard: { backgroundColor: theme.surface, borderRadius: radius.card, padding: space.md, marginBottom: space.sm, borderWidth: 1, borderColor: theme.line, gap: 6 },
-  dayHead: { ...type.footnote, color: theme.muted, fontWeight: '800' },
-  tileRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tileText: { ...type.subhead, color: theme.ink, flex: 1 },
-  buildRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10 },
-  buildText: { ...type.headline, color: theme.ink, fontWeight: '600', flex: 1 },
-  cardWrap: { position: 'absolute', left: space.xl, right: space.xl, bottom: 150 },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.xl, paddingTop: space.md, gap: space.xs, backgroundColor: theme.paper },
+  half: { width: '48.5%' },
+  fields: { gap: space.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  section: { ...type.headline, color: theme.ink, fontWeight: '700', marginTop: space.xxl, marginBottom: space.md },
+  sectionFirst: { marginTop: 0 },
+  day: { flexDirection: 'row', gap: space.md },
+  rail: { width: 12, alignItems: 'center' },
+  dot: { width: 12, height: 12, borderRadius: 6, marginTop: 3, borderWidth: 3, borderColor: theme.clay, backgroundColor: theme.paper },
+  thread: { flex: 1, width: 2, marginTop: 4, borderRadius: 1, backgroundColor: theme.line },
+  dayBody: { flex: 1, gap: space.sm, paddingBottom: space.xl },
+  dayHead: { ...type.footnote, color: theme.muted, fontWeight: '600' },
+  tileRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  tileText: { ...type.body, color: theme.ink, flex: 1 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: theme.line },
+  lineTitle: { ...type.body, color: theme.ink, flex: 1 },
+  price: { ...type.body, color: theme.ink, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  edit: { marginTop: space.xl },
+  retry: { gap: space.sm, marginTop: space.lg },
+  bar: { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.xs, borderTopWidth: 1, borderTopColor: theme.line, backgroundColor: theme.paper },
 }));

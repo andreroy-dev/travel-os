@@ -214,11 +214,11 @@ export function SpaceHub({
             <Text style={styles.statLabel}>Timeline</Text>
           </View>
           <View style={styles.stat}>
-            <Text style={styles.statValue}>{nights ? `${nights.covered}/${nights.total}` : '—'}</Text>
+            <Text style={styles.statValue}>{nights ? `${nights.covered}/${nights.total}` : '-'}</Text>
             <Text style={styles.statLabel}>Nights sorted</Text>
           </View>
           <View style={styles.stat}>
-            <Text style={styles.statValue}>{s.bookings ? s.bookings.confirmed : '—'}</Text>
+            <Text style={styles.statValue}>{s.bookings ? s.bookings.confirmed : '-'}</Text>
             <Text style={styles.statLabel}>Bookings</Text>
           </View>
         </View>

@@ -21,7 +21,7 @@ function names(people: (GapPerson | string)[]) {
 
 function nightsText(start: string, end: string, nights: number) {
   if (nights <= 1) return `the night of ${prettyDay(start)}`;
-  return `${nights} nights, ${prettyDay(start)} – ${prettyDay(addDays(end, -1))}`;
+  return `${nights} nights, ${prettyDay(start)} to ${prettyDay(addDays(end, -1))}`;
 }
 
 function oneOrAnother(cities: string[]) {

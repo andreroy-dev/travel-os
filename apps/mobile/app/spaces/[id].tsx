@@ -56,7 +56,7 @@ function prettyDate(value: string, zone?: string | null) {
 function bookingRange(booking: Booking) {
   const start = booking.starts_at ? prettyDate(booking.starts_at, booking.timezone) : '';
   const end = booking.ends_at ? prettyDate(booking.ends_at, booking.end_timezone ?? booking.timezone) : '';
-  if (start && end && start !== end) return `${start} – ${end}`;
+  if (start && end && start !== end) return `${start} to ${end}`;
   return start || end;
 }
 
@@ -444,7 +444,7 @@ export default function SpaceDetailScreen() {
                     }}
                     accessibilityLabel={`${item.title}, open details`}
                     style={styles.slot}>
-                    <Text style={styles.slotTime}>{clockLabel(item.starts_at, item.timezone) || '—'}</Text>
+                    <Text style={styles.slotTime}>{clockLabel(item.starts_at, item.timezone) || 'Any time'}</Text>
                     <View style={styles.rail}>
                       <View style={styles.dot} />
                     </View>

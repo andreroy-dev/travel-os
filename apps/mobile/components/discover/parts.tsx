@@ -282,7 +282,7 @@ export function FlightResult({ item, onOpen, onDetails }: { item: Listing; onOpe
           <Text style={styles.where}>{line}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.flightPrice}>{unit != null ? money(unit, item.price_currency) : '—'}</Text>
+          <Text style={styles.flightPrice}>{unit != null ? money(unit, item.price_currency) : '-'}</Text>
           <Text style={styles.priceMuted}>per person</Text>
         </View>
       </View>

@@ -13,7 +13,7 @@ import type { TripConflict } from '@/lib/types';
 function nightsLabel(conflict: TripConflict) {
   const last = addDays(conflict.end, -1);
   const n = `${conflict.nights} night${conflict.nights === 1 ? '' : 's'}`;
-  return conflict.nights === 1 ? `${n}, ${prettyDay(conflict.start)}` : `${n}, ${prettyDay(conflict.start)} – ${prettyDay(last)}`;
+  return conflict.nights === 1 ? `${n}, ${prettyDay(conflict.start)}` : `${n}, ${prettyDay(conflict.start)} to ${prettyDay(last)}`;
 }
 
 /**
