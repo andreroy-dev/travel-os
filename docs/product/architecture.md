@@ -216,4 +216,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-16 against commit 94bcbaa (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against commit e7e58d5.*
