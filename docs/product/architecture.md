@@ -97,7 +97,7 @@ For a Supabase token the API finds the user in this order:
 
 1. By `supabase_user_id`.
 2. If none, by verified email, so a person who first used dev login is linked to their real account instead of getting a second one. The `supabase_user_id` is then stored on that user.
-3. If still none, a new user is created. If two first sign-ins race, the unique constraint raises `IntegrityError` and the loser re-reads the winner's row.
+3. If still none, a new user is created. The email may be missing (Apple can sign someone in without sharing one): the user is then stored with no email, named "Traveller" unless the token carries a name, and found by `supabase_user_id` from then on. If the email already belongs to a user linked to another sign-in, the API answers 409. If two first sign-ins race, the unique constraint raises `IntegrityError` and the loser re-reads the winner's row.
 
 **Dev login** (`POST` in `app/api/v1/routes/account.py`) works only when `ENVIRONMENT` is `development` and `DEV_LOGIN_ENABLED` is true. The account route also reports to the app whether dev login is available.
 
@@ -216,4 +216,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-15 against commit 4803f6f.*
+*Last reviewed: 2026-12-16 against commit 94bcbaa (plus uncommitted changes).*

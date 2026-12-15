@@ -58,7 +58,7 @@ erDiagram
 
 | Table | Purpose | Key columns and notes |
 |---|---|---|
-| `users` | One row per person. | `email` (unique), `display_name`, `username` (unique, nullable, added in `f3b8d2a6c9e1`), `home_base`, `supabase_user_id` (unique, links to Supabase Auth), `forward_token` (unique, makes up the person's private forwarding address). |
+| `users` | One row per person. | `email` (unique, nullable since `f7c3a9e5d218`; empty when Apple shares no address), `display_name`, `username` (unique, nullable, added in `f3b8d2a6c9e1`), `home_base`, `supabase_user_id` (unique, links to Supabase Auth), `forward_token` (unique, makes up the person's private forwarding address). |
 | `user_preferences` | Travel profile, one row per user (primary key is `user_id`). | `home_currency` (default USD), `locale` (default en), `timezone` (default UTC), `timezone_auto` (follow the phone until the traveller picks one), `budget_level`, `travel_style`, JSON lists `interests`, `food_preferences`, `accommodation_preferences`, `accessibility_notes`, `notifications_enabled`, `ai_enabled`, `quiet_start`, `quiet_end`, `distance_unit`, `appearance`, and the onboarding fields `home_country`, `residency_country`, `passport_nationality`, `trip_type`, `pace`, `climate`, `available_time`, `provider_priority`, and the planning inputs `home_city`, `nearest_airport`, `travelling_party`, `group_size`, `trip_length`, `date_flexibility`, `nightly_spend`, `stay_priority`, `flight_stops`, `flight_times`, `preferred_airlines`, `flight_sort`, `preferred_providers`, `onboarding_step`, and the dream fields `dream_destination`, `dream_country`, `onboarding_done`, `checklist_dismissed` (all nullable). |
 | `integrations` | A connected outside account, today only Gmail. | `provider` (enum: gmail), `status` (pending, connected, error, disconnected), `scopes` (JSON), `token_ciphertext` (Fernet-encrypted; never the raw token), `external_account` (the Gmail address), `last_synced_at`. Unique on user, provider and account, so one person can connect several Gmail accounts. |
 | `forward_senders` | Addresses allowed to forward mail to a user's private address. | `email`, `status` (default pending), `held` (JSON of mail waiting for the sender to be verified), `held_at`, `verified_at`. Unique per user and email. |
@@ -200,7 +200,11 @@ Alembic revisions in `apps/api/migrations/versions`, in the order they apply (ea
 
 | 25 | `a9c3e5b7d1f2` model gateway | 2026-12-04 | Adds task, status and cost_micro_usd to ai_usages. |
 
-The current head is `a9c3e5b7d1f2`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
+Later revisions, up to `e2a7c5d91b34` (onboarding events), are described with their tables above.
+
+| Latest | `f7c3a9e5d218` users email optional | 2026-12-16 | Makes `users.email` nullable. Downgrading fails while accounts without an email exist. |
+
+The current head is `f7c3a9e5d218`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
 
 Two points about how the schema is created:
 
@@ -212,7 +216,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-15 against commit bff1dea (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against commit 94bcbaa (plus uncommitted changes).*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 40 | `c9e1a7d35f60` member travel window | 2026-12-08 | Adds nullable `arrives_on` and `leaves_on` (dates) to trip_members: the days a member is on the trip when that is only part of it. Empty means the whole trip. |
 | 41 | `d1f4b8c27a93` trip pass and capture time | 2026-12-15 | Adds `captured_at` to memory_photos and the `trip_passes` table. |

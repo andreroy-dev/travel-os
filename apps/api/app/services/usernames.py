@@ -47,9 +47,9 @@ def taken(session: Session, name: str, by: uuid.UUID | None = None) -> bool:
     return session.scalar(query) is not None
 
 
-def suggest(session: Session, display_name: str, email: str) -> str | None:
+def suggest(session: Session, display_name: str, email: str | None) -> str | None:
     """A free username based on the person's name, for the picker to offer."""
-    base = re.sub(r"[^a-z0-9]+", ".", (display_name or email.split("@")[0]).lower()).strip(".")
+    base = re.sub(r"[^a-z0-9]+", ".", (display_name or (email or "").split("@")[0]).lower()).strip(".")
     base = re.sub(r"\.{2,}", ".", base)
     if not base or not base[0].isalpha():
         base = f"traveller.{base}".strip(".")

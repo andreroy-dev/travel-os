@@ -22,7 +22,7 @@ const LOGO = {
 
 export default function SignInScreen() {
   const scheme = useScheme();
-  const { signIn } = useSession();
+  const { signIn, refused } = useSession();
   const [devAllowed, setDevAllowed] = useState(supabase === null);
   const [showDev, setShowDev] = useState(supabase === null);
   const [appleReady, setAppleReady] = useState(false);
@@ -178,7 +178,7 @@ export default function SignInScreen() {
           </>
         ) : null}
 
-        <ErrorNote message={error} />
+        <ErrorNote message={error ?? (busy ? null : refused)} />
       </View>
       </Appear>
       </ScrollView>

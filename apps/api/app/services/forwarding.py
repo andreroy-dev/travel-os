@@ -375,7 +375,7 @@ def authenticated_sender(parsed: ParsedMail) -> str | None:
 
 def own_addresses(session: Session, user: User) -> dict[str, str]:
     """Addresses trusted without asking: normalized address -> where it comes from."""
-    own = {normalize_address(user.email): "sign-in"}
+    own = {normalize_address(user.email): "sign-in"} if user.email else {}
     for account in session.scalars(
         select(Integration.external_account).where(
             Integration.user_id == user.id,

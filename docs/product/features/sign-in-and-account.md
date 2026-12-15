@@ -4,6 +4,8 @@
 
 ## What it does (for users)
 - Sign in with a one-time code sent to your email, with Apple, or with Google.
+- Signing in with Apple works even when Apple shares no email address. You get your own account and the normal onboarding; Profile leaves the email line out.
+- If a sign-in can't be used because its email belongs to another account, you return to the sign-in screen with the reason.
 - Your name, username and email live on one account screen in Profile.
 - You can download everything the app holds about you, or delete your account and all its data.
 - Notifications can be switched on or off from Profile.
@@ -52,6 +54,7 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 `test_account.py`, `test_production_safety.py`, `test_v1_connections.py` in `apps/api/tests`.
 
 ## History
+- 2026-12-16 Accept Apple sign-ins that share no email; show the reason when a sign-in is refused.
 - e757d8b 2026-12-16 Apple and Google logos on the sign-in buttons in place of the Vyago mark.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
 - 3daa776 2026-11-23 Prepare Travel OS for a hosted launch with real sign-in and trip coverage.
@@ -64,4 +67,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-16 against commit e757d8b.*
+*Last reviewed: 2026-12-16 against commit 94bcbaa (plus uncommitted changes).*

@@ -32,7 +32,7 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    email: str
+    email: str | None
     display_name: str
     username: str | None = None
     username_visibility: str = "everyone"

@@ -74,7 +74,7 @@ Sign-in, profile, preferences, push tokens, health. Source: `routes/account.py`.
 | POST | `/api/v1/auth/dev-login` | Get a dev token for an email; creates the user if new. Only works when the environment is `development` and dev login is on, otherwise 404. | Public | `{email, display_name}` | `{access_token, token_type: "bearer"}` |
 | GET | `/api/v1/auth/config` | Tell the app which sign-in methods the server accepts. | Public | none | `{dev_login: bool, supabase: bool}` |
 | GET | `/api/v1/health` | Liveness and database check. | Public | none | `{status: "ok", service: "travel-os"}` |
-| GET | `/api/v1/users/me` | Read the signed-in user. | Signed-in user | none | `UserOut`: `id, email, display_name, username, home_base` |
+| GET | `/api/v1/users/me` | Read the signed-in user. | Signed-in user | none | `UserOut`: `id, email` (null when the sign-in shared none)`, display_name, username, home_base` |
 | PATCH | `/api/v1/users/me` | Update name, username or home base. | Signed-in user | `UserUpdate`: `display_name?, username? (max 30), home_base?` | `UserOut` |
 | GET | `/api/v1/users/username-check` | Check whether a username is usable. | Signed-in user | query `name` | `UsernameCheck` (availability result) |
 | GET | `/api/v1/users/me/access-log` | Your audit trail; `kind` = documents, roles or accounts (else 422), `limit`. | Signed-in user | query | `AccessLogEntry[]` |
@@ -419,7 +419,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-15 against commit bff1dea (plus uncommitted changes).*
+*Last reviewed: 2026-12-16 against commit 94bcbaa (plus uncommitted changes).*
 
 ## Booking return loop
 

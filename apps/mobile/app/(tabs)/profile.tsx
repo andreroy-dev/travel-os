@@ -126,7 +126,7 @@ export default function ProfileScreen() {
             {name}
           </Text>
           {user?.username ? <Text style={styles.handle}>@{user.username}</Text> : null}
-          <Muted>{user?.email}</Muted>
+          {user?.email ? <Muted>{user.email}</Muted> : null}
         </View>
       </View>
       <Pressable onPress={() => router.push('/username' as never)} accessibilityRole="button" style={styles.changeName}>

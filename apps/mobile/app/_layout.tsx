@@ -105,14 +105,25 @@ function RootNavigator() {
   // Register this phone for push once signed in, if reminders are on.
   useEffect(() => {
     if (!ready || !token) return;
-    api<Preferences>('/preferences', { token })
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const start = (waits: number[]) => api<Preferences>('/preferences', { token })
       .then((prefs) => {
+        if (!active) return;
         applyAppearance(prefs.appearance);
         // New people start with the personalised onboarding; it can be skipped at any point.
         if (!prefs.onboarding_done && !prefs.onboarding_complete) router.replace('/onboarding' as never);
-        return registerForPush(token, prefs.notifications_enabled !== false);
+        return registerForPush(token, prefs.notifications_enabled !== false).catch(() => undefined);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        // A failed first request must not cost a new person their onboarding: try again.
+        if (active && waits.length) timer = setTimeout(() => void start(waits.slice(1)), waits[0]);
+      });
+    void start([2000, 5000, 15000]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, token]);
 

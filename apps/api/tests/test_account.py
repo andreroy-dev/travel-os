@@ -80,6 +80,44 @@ def test_first_supabase_sign_in_links_existing_account_by_email(monkeypatch):
         assert client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {wrong_aud}"}).status_code == 401
 
 
+def test_sign_in_without_an_email_gets_an_account_and_onboarding(monkeypatch):
+    """Apple can sign someone in without sharing an email address."""
+    import time
+
+    import jwt
+
+    from app.core.config import get_settings
+
+    secret = "s" * 40
+    monkeypatch.setattr(get_settings(), "supabase_jwt_secret", secret)
+
+    def headers(sub: str) -> dict:
+        claims = {"sub": sub, "aud": "authenticated", "email": "", "exp": int(time.time()) + 600}
+        return {"Authorization": f"Bearer {jwt.encode(claims, secret, algorithm='HS256')}"}
+
+    with _client() as client:
+        h = headers("apple-no-email-1")
+        me = client.get("/api/v1/users/me", headers=h)
+        assert me.status_code == 200
+        assert me.json()["email"] is None and me.json()["display_name"] == "Traveller"
+        prefs = client.get("/api/v1/preferences", headers=h).json()
+        assert prefs["onboarding_done"] is False and prefs["onboarding_complete"] is False
+
+        # Signing in again finds the same account; a second person without an email gets their own.
+        assert client.get("/api/v1/users/me", headers=h).json()["id"] == me.json()["id"]
+        other = client.get("/api/v1/users/me", headers=headers("apple-no-email-2")).json()
+        assert other["id"] != me.json()["id"]
+
+        # Screens that show or use the address still work, and no empty address is trusted.
+        space = client.post("/api/v1/travel-spaces", json={"title": "T"}, headers=h).json()
+        members = client.get(f"/api/v1/travel-spaces/{space['id']}/members", headers=h)
+        assert members.status_code == 200 and members.json()[0]["email"] is None
+        assert client.get("/api/v1/users/username-check", headers=h).json()["available"] is True
+        forwarding = client.get("/api/v1/users/me/forwarding", headers=h)
+        assert forwarding.status_code == 200 and forwarding.json()["senders"] == []
+        assert client.get("/api/v1/users/me/export", headers=h).status_code == 200
+
+
 def test_two_first_requests_at_once_share_one_new_user(monkeypatch):
     """After sign-in the app fires several requests together; both may try to create the user."""
     from app.api.deps import get_current_user

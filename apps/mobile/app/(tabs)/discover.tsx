@@ -106,8 +106,8 @@ export default function DiscoverScreen() {
     if (!token) return;
     try {
       const [all, listings] = await Promise.all([
-        loadCached('discover:spaces', () => api<TravelSpace[]>('/travel-spaces', { token })),
-        loadCached('discover:saved', () => api<SavedListing[]>('/saved-listings', { token })),
+        loadCached(`discover:spaces:${token}`, () => api<TravelSpace[]>('/travel-spaces', { token })),
+        loadCached(`discover:saved:${token}`, () => api<SavedListing[]>('/saved-listings', { token })),
       ]);
       setSpaces(all.filter((space) => space.status !== 'archived'));
       setSaved(listings);

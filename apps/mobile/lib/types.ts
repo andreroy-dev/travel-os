@@ -1,6 +1,7 @@
 export type User = {
   id: string;
-  email: string;
+  /** Empty when the person signed in with Apple without sharing an address. */
+  email: string | null;
   display_name: string;
   username?: string | null;
   username_visibility?: 'everyone' | 'invited' | 'nobody';

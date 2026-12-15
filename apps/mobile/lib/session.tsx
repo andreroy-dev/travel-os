@@ -2,8 +2,9 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { identify } from '@/lib/billing';
+import { setCurrentTrip } from '@/lib/currentTrip';
 import { supabase } from '@/lib/supabase';
 import type { User } from '@/lib/types';
 
@@ -17,6 +18,8 @@ type SessionValue = {
   signIn: (email: string, displayName: string) => Promise<void>;
   /** True when the app was built with Supabase keys (real sign-in). */
   realAuth: boolean;
+  /** Why the server turned the last sign-in away, for the sign-in screen. */
+  refused: string | null;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 };
@@ -53,6 +56,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(Platform.OS === 'web' && !initialToken);
   const [token, setToken] = useState<string | null>(initialToken);
   const [user, setUser] = useState<User | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
 
   // Billing identity: RevenueCat's app user id is our user id, so the webhook can find the person.
   const userId = user?.id ?? null;
@@ -104,8 +108,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setToken(accessToken);
       try {
         setUser(await api<User>('/users/me', { token: accessToken }));
-      } catch {
-        // Keep the session; the next screen load will show the error.
+        setRefused(null);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          // This sign-in can never work (the email belongs to another account), so go back and say so.
+          setRefused(err.message);
+          await supabase?.auth.signOut().catch(() => undefined);
+        }
+        // Anything else may pass: keep the session; the next screen load will show the error.
       }
       if (active) setReady(true);
     };
@@ -114,6 +124,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (event === 'SIGNED_OUT') {
         setToken(null);
         setUser(null);
+        setCurrentTrip(null);
         return;
       }
       void apply(session?.access_token ?? null);
@@ -138,11 +149,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     await writeToken(null);
     setToken(null);
     setUser(null);
+    setCurrentTrip(null);
   }, []);
 
   const value = useMemo(
-    () => ({ ready, token, user, signIn, signOut, refreshUser, realAuth: supabase !== null }),
-    [ready, token, user, signIn, signOut, refreshUser],
+    () => ({ ready, token, user, signIn, signOut, refreshUser, realAuth: supabase !== null, refused }),
+    [ready, token, user, signIn, signOut, refreshUser, refused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

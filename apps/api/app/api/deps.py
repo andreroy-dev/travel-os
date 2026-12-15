@@ -43,13 +43,14 @@ def get_current_user(
                 session.commit()
                 user = existing
         if user is None:
-            if not identity.email:
-                raise AppError(401, "This account has no email address.")
-            if session.scalar(select(User).where(User.email == identity.email.lower())) is not None:
+            # Apple can sign someone in without sharing an email. They are known by their
+            # Supabase id alone, and get an account (and onboarding) like anyone else.
+            email = identity.email.lower() if identity.email else None
+            if email and session.scalar(select(User).where(User.email == email)) is not None:
                 raise AppError(409, "This email is already linked to another sign-in method.")
             user = User(
-                email=identity.email.lower(),
-                display_name=identity.display_name or identity.email.split("@")[0],
+                email=email,
+                display_name=identity.display_name or (email.split("@")[0] if email else "Traveller"),
                 supabase_user_id=identity.supabase_user_id,
             )
             try:

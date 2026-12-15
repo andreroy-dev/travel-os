@@ -32,7 +32,7 @@ class MemberOut(BaseModel):
     user_id: UUID
     display_name: str
     username: str | None = None
-    email: str
+    email: str | None
     role: Role
     is_you: bool
     arrives_on: date | None = None

@@ -191,9 +191,9 @@ The file names above follow the route names; the `File` column gives the expecte
 | Module | What it does |
 |---|---|
 | `api.ts` | The only HTTP client. `apiBase()` picks the API address: the `EXPO_PUBLIC_API_URL` setting first; otherwise the Expo Go host (`Constants.expoConfig.hostUri`) on port 8002; otherwise `http://127.0.0.1:8002`. `api<T>(path, {method, token, body})` sends a Bearer token, an `Accept` header and an `X-Timezone` header from the device. Defaults to GET without a body and POST with one; 204 returns nothing; a network failure becomes `ApiError(0, "Travel OS is unreachable...")`. FastAPI validation errors are turned into readable sentences. `normalizeAmounts` accepts "24,50" and "1 000" for the `amount` and `price_amount` keys. Also exports `apiUrl`, `ApiError`, `uploadDocument` (multipart to `/documents`), `optionalDate`, `optionalDateTime`. |
-| `session.tsx` | `SessionProvider` and `useSession`: `ready`, `token`, `user`, `signIn` (developer login), `realAuth`, `signOut`, `refreshUser`. The developer token is kept in SecureStore (localStorage on web) under the key `travelos.token`. With Supabase configured, it reads the session, listens for auth changes, and calls `GET /users/me`; a sign-out event clears state. A stored token that fails `/users/me` is dropped. |
+| `session.tsx` | `SessionProvider` and `useSession`: `ready`, `token`, `user`, `signIn` (developer login), `realAuth`, `signOut`, `refreshUser`. The developer token is kept in SecureStore (localStorage on web) under the key `travelos.token`. With Supabase configured, it reads the session, listens for auth changes, and calls `GET /users/me`; a sign-out event clears state, including the picked trip. A 409 from `/users/me` signs the person out and sets `refused`, the reason shown on the sign-in screen. A stored token that fails `/users/me` is dropped. |
 | `supabase.ts` | Builds the Supabase client from `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. The client is `null` when either is missing. Uses AsyncStorage on native, auto token refresh, persisted session and the PKCE flow. Token refresh starts and stops with the app's foreground state. |
-| `cache.ts` | `loadCached(key, load)`: tries the network first, saves the result to AsyncStorage, and on failure returns the saved copy (otherwise rethrows). |
+| `cache.ts` | `loadCached(key, load)`: tries the network first, saves the result to AsyncStorage, and on failure returns the saved copy (otherwise rethrows). A 401 or 403 is always rethrown, so a refused account never sees saved data. |
 | `push.ts` | Sets the notification handler (banner and list, no sound or badge). `registerForPush(token, enabled, ask = false)` asks for permission only when `ask` is true (the priming screen); at launch it registers only if permission was already granted. Uses the EAS project setting, gets the Expo push token and posts it to `POST /push-tokens`; returns whether push is allowed. `pushNotAskedYet()` is true while the system prompt is still unused. Never throws; does nothing on web. |
 | `notify.ts` | `scheduleReminderNotes`: schedules a local notification at 09:00 on each reminder date, de-duplicated through the AsyncStorage key `scheduled-reminders`; past dates are skipped. |
 | `geo.ts` | Onboarding map maths: `MAP_ASPECT`, `project()` and `locate(name, country)`. The projection must match `scripts/make-world-dots.py`, which draws `assets/images/world-dots.png` (needs Pillow). |
@@ -266,7 +266,7 @@ Fonts: bold system sans for titles (`serif` export kept but unused) and SpaceMon
 
 ## 10. Offline and caching behaviour
 
-- Network-first with a fallback: `loadCached` keys are `home:<token>`, `trips:<token>`, `space:<id>:<token>`, `expenses:<space>:<scope>:<token>`, `wallet:<token>`, `tools-trips:<token>` and `tools:<space>:<token>`. Screens not listed here call the API directly and show an error when offline.
+- Network-first with a fallback: `loadCached` keys are `home:<token>`, `trips:<token>`, `space:<id>:<token>`, `expenses:<space>:<scope>:<token>`, `wallet:<token>`, `tools-trips:<token>`, `tools:<space>:<token>`, `discover:spaces:<token>` and `discover:saved:<token>`. Every key holds the token, so one account never reads another's copy. Screens not listed here call the API directly and show an error when offline.
 - Wallet documents are downloaded once to the phone and opened from that copy (`localCopy`), so the viewer works offline.
 - Local reminder notifications are scheduled on the device, so they fire without a connection.
 - Photo sync (`photoSync.ts`):
@@ -346,6 +346,6 @@ Restyle (2026-12-04, uncommitted): Profile has a teal avatar header, a "Your tra
 
 - `components/TravelWindowSheet.tsx`: "Your days on this trip" sheet (arrive/leave dates) opened from the "I join later / leave earlier" action in `BookingChecks`; `BookingChecks` now words each alert for the viewer ("You have no flight booked...") with Find flights/Find stays (sets the current trip, opens Discover on that tab via a `tab` param). The trip itinerary hides days outside the viewer's window.
 
-*Last reviewed: 2026-12-16 against commit e757d8b.*
+*Last reviewed: 2026-12-16 against commit 94bcbaa (plus uncommitted changes).*
 
 **2026-12-08 changes:** the trip map (`/map`) now uses Discover's palette-styled map where Google Maps is available (Apple Maps in Expo Go) and opens on the trip's main city; the stay form's Location is a `CityField` typeahead (suggestions after two letters, from `/places/cities`); the passport prompt re-checks on focus so it disappears once a passport is saved; Discover's guest count follows the trip's `travellers`.
