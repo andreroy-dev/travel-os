@@ -1,3 +1,4 @@
+import { Image, type ImageSource } from 'expo-image';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
@@ -199,6 +200,7 @@ export function Button({
   size = 'lg',
   width,
   icon,
+  logo,
   accessibilityLabel,
   disabledReason,
 }: {
@@ -216,6 +218,8 @@ export function Button({
   /** Defaults to full width for lg and to fit-content for md and sm. */
   width?: 'full' | 'auto';
   icon?: SFSymbol;
+  /** A brand image shown in place of the icon, for example the Vyago mark on sign-in buttons. */
+  logo?: ImageSource;
   accessibilityLabel?: string;
 }) {
   useScheme();
@@ -246,6 +250,8 @@ export function Button({
       <View style={styles.buttonRow}>
         {busy ? (
           <ActivityIndicator size="small" color={look.fg} />
+        ) : logo ? (
+          <Image source={logo} style={{ width: 22, height: 22 }} contentFit="contain" />
         ) : icon ? (
           <SymbolView name={icon} tintColor={look.fg} size={size === 'sm' ? 14 : 17} />
         ) : null}

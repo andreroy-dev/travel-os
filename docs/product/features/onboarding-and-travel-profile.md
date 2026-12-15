@@ -5,6 +5,7 @@
 > **Removed 2026-12-08.** The welcome carousel, the dream first run, Building your trip, the guided tour, the passport prompt and the Home getting-started checklist are gone from the app (routes `onboarding` and `tour` deleted). After sign-in a person goes straight to Home. The profile screen no longer has a 'Your travel profile' card. The API endpoints (`/onboarding/preview`, preference fields) are kept for when the questions return, planned as part of the 'Language, time zone and details' page (`/details`). Home airport is set on that page. The description below is historical.
 
 ## What it does (for users)
+- **Personalised onboarding (2026-12-15, current first run):** after sign-in a single animated flow (`app/onboarding.tsx`) asks: dream destination (search or 8 tiles), home base (country, city, airport; currency follows), who is coming (solo, couple, family, friends and group size), pace, budget and trip length (labelled sliders), interests (up to 5) and food needs. Then "Building your trip" runs `GET /onboarding/preview` with honest ticking steps and the payoff shows the best months, flights from home and a day-by-day itinerary matched to pace, interests, food and budget. Dates come from the preview (`dates.source` is `fares` or `estimate`), nothing is hard-coded. "Create this trip" opens a dates step (pre-selected), optional invite link, creates the trip and pushes the itinerary into its planner (days shift with the chosen dates), then asks for notifications and opens the trip. Sections with no live data are tagged "Example". Every animated screen has the shared backdrop with a plane pass; the progress bar is hidden on the first question, starts part-filled on the second and keeps advancing. Answers save at once (`PUT /preferences`, `onboarding_step`) and the flow resumes; "Skip for now" ends it. Funnel events go to `POST /onboarding/events`. The root layout sends anyone with `onboarding_done` false and an incomplete profile here. Older text below describes earlier versions.
 - **Welcome (before sign-in, first launch only):** 3 short animated screens: a looping preview of the product, the group-decision idea, and "Let's start with a dream". Seen once, stored on the phone (`welcomeSeen`).
 - **Dream first run (5 questions, after sign-in):** dream destination ("If you had a chance to travel to anywhere in the world, where would it be?", searchable list), home country, city and airport (the currency follows the home country), who is coming (with group size), interests (up to 5) and style (Lean, Comfortable, Treat myself). Each answer saves at once and shows a short reaction line. Passport and residence are no longer asked up front; they are asked when needed (Home checklist, `/onboarding?part=passport`).
 - **Building your trip:** a loading screen with real progress steps while `GET /onboarding/preview` runs.
@@ -50,7 +51,8 @@
 |---|---|---|---|
 | GET | /preferences | Read own travel profile | Signed-in user |
 | PUT | /preferences | Update the fields sent | Signed-in user |
-| GET | /onboarding/preview | Best days, flights and itinerary draft for a dream destination | Signed-in user |
+| GET | /onboarding/preview | Best days, flights, suggested dates and a personalised itinerary draft for a dream destination | Signed-in user |
+| POST | /onboarding/events | Funnel event `{step, action: reached/skipped/finished}` (204) | Signed-in user |
 
 Under `/api/v1`, in `apps/api/app/api/v1/routes/account.py`. The request model is `PreferenceIn` in `apps/api/app/schemas.py`.
 
@@ -76,4 +78,4 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 
 **2026-12-08:** fixed: a partial preferences save no longer resets `home_currency` to USD (the upper-casing was marking the field as sent). The just-in-time passport card now re-checks on focus and disappears once the passport is saved.
 
-*Last reviewed: : 2026-12-08 against commit 4433f1c (plus uncommitted changes)*
+*Last reviewed: 2026-12-15 against commit bff1dea (plus uncommitted changes)*

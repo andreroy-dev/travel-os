@@ -73,3 +73,70 @@ def test_partial_saves_keep_the_chosen_currency():
         assert client.put("/api/v1/preferences", json={"home_currency": "inr"}, headers=h).json()["home_currency"] == "INR"
         client.put("/api/v1/preferences", json={"dream_destination": "Kyoto"}, headers=h)
         assert client.get("/api/v1/preferences", headers=h).json()["home_currency"] == "INR"
+
+
+def _fake_listings(monkeypatch, seen):
+    from app.services.providers import NormalizedListing
+
+    def fake_search(query, sort="best", convert=None):
+        if query.category == "flight":
+            return []
+        seen.append((query.category, query.query))
+        return [NormalizedListing(provider="google_places", external_id=f"{query.query}-{n}", name=f"{query.query} #{n}",
+                                  category=query.category) for n in range(6)]
+
+    monkeypatch.setattr(onboarding_preview.registry, "search", fake_search)
+    monkeypatch.setattr("app.services.itinerary_draft.registry.search", fake_search)
+    monkeypatch.setattr(onboarding_preview.aviasales, "iata", lambda place, country=None: None)
+
+
+def _preview(client, h, prefs):
+    client.put("/api/v1/preferences", json={"home_country": "IN", **prefs}, headers=h)
+    return client.get("/api/v1/onboarding/preview?destination=Lisbon&country=PT", headers=h).json()
+
+
+def test_preview_follows_pace_interests_and_diet(monkeypatch):
+    seen: list = []
+    _fake_listings(monkeypatch, seen)
+    with TestClient(create_app()) as client:
+        relaxed = _preview(client, _login(client, "pace1@travelos.test"), {"pace": "relaxed", "trip_length": "weekend"})
+        packed = _preview(client, _login(client, "pace2@travelos.test"),
+                          {"pace": "packed", "trip_length": "week", "interests": ["Museums", "Hiking"],
+                           "food_preferences": ["vegan"], "budget_level": "luxury"})
+    per_day = lambda data, day: [t for t in data["itinerary"]["tiles"] if t["day"] == day and t["tab"] != "stay"]  # noqa: E731
+    first = relaxed["itinerary"]["start"]
+    assert len(per_day(relaxed, first)) == 2 and relaxed["itinerary"]["days"] == 3
+    assert len(per_day(packed, packed["itinerary"]["start"])) == 4 and packed["itinerary"]["days"] == 4
+    queries = [q for _, q in seen]
+    assert "museums in Lisbon" in queries and "hiking in Lisbon" in queries
+    assert "luxury vegan restaurants in Lisbon" in queries
+
+
+def test_preview_dates_are_worked_out_from_today_when_there_are_no_fares(monkeypatch):
+    from datetime import date
+
+    _fake_listings(monkeypatch, [])
+    with TestClient(create_app()) as client:
+        data = _preview(client, _login(client, "dates@travelos.test"), {"trip_length": "weekend"})
+    start = date.fromisoformat(data["dates"]["start"])
+    assert data["dates"]["source"] == "estimate"
+    assert start.weekday() == 4 and (start - date.today()).days >= 21
+    assert data["dates"]["end"] == data["itinerary"]["tiles"][0]["day"] or (date.fromisoformat(data["dates"]["end"]) - start).days == 3
+
+
+def test_onboarding_events_are_recorded_and_validated():
+    from sqlalchemy import func, select
+
+    from sqlalchemy.orm import Session
+
+    from app.core.database import get_engine
+    from app.models.entities import OnboardingEvent
+
+    with TestClient(create_app()) as client:
+        h = _login(client, "events@travelos.test")
+        assert client.post("/api/v1/onboarding/events", json={"step": "interests", "action": "reached"}, headers=h).status_code == 204
+        assert client.post("/api/v1/onboarding/events", json={"step": "interests", "action": "skipped"}, headers=h).status_code == 204
+        assert client.post("/api/v1/onboarding/events", json={"step": "Bad Step", "action": "reached"}, headers=h).status_code == 422
+        assert client.post("/api/v1/onboarding/events", json={"step": "x", "action": "exploded"}, headers=h).status_code == 422
+    with Session(get_engine()) as session:
+        assert session.scalar(select(func.count()).select_from(OnboardingEvent)) >= 2

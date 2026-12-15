@@ -14,6 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| uncommitted (after bff1dea) | Personalised animated onboarding: new step machine and animated backdrop, preview now returns suggested dates and a pace, interest, food and budget matched itinerary, create-trip pushes it to the planner, `POST /onboarding/events` and `onboarding_events` table, Vyago logo on Home and sign-in buttons, layout redirect for new users. Tests added in `test_onboarding_dream.py`. | features/onboarding-and-travel-profile.md, api-reference.md, data-model.md, mobile-app.md |
 | 2085dcf | Mobile: videos get a preview frame at upload, show in the trip grid and picker with a play badge, and play in the viewer (`components/VideoPlayer.tsx`, `expo-video`); Save to my phone uses presigned links. | features/memories.md, mobile-app.md |
 | 2085dcf | Tests: three more itinerary draft and push cases (multi-city, failing provider, no dates or listings, out-of-range days). No behaviour change. | features/ai-companion.md |
 | 6d5578e | Mobile: `lib/photoShare.ts` uploads videos directly to R2 (falls back to multipart on 501); video listing flag off by default. | features/memories.md, features/premium-and-costs.md, mobile-app.md |

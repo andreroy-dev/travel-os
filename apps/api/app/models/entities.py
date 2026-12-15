@@ -955,3 +955,15 @@ class ForwardSender(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now()
     )
+
+
+class OnboardingEvent(Base):
+    """One step of the first-run flow reached, skipped or finished: shows where people drop off."""
+
+    __tablename__ = "onboarding_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    step: Mapped[str] = mapped_column(String(32))
+    action: Mapped[str] = mapped_column(String(16))  # reached, skipped or finished
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

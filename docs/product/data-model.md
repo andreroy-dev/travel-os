@@ -68,6 +68,8 @@ erDiagram
 | `ai_usages` | One row per model call through the gateway: feeds the daily and monthly caps and the spend cap. | `model`, `task`, `status` (ok or error; only ok counts), `prompt_tokens`, `completion_tokens`, `cost_micro_usd`. |
 | `audit_logs` | Trail of changes on trips. | `actor_id` (set null on user delete), `travel_space_id` (no foreign key, so history outlives a trip), `entity_type`, `entity_id`, `action`, `summary`, `changes` (JSON). Indexed on actor, trip and time. |
 
+| `onboarding_events` | One row per onboarding funnel event. | `user_id`, `step`, `action` (`reached`, `skipped`, `finished`), `created_at`. Migration `e2a7c5d91b34`. |
+
 ## Core: trips and sharing
 
 | Table | Purpose | Key columns and notes |
@@ -210,7 +212,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-15 against commit 4310dc3.*
+*Last reviewed: 2026-12-15 against commit bff1dea (plus uncommitted changes).*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 40 | `c9e1a7d35f60` member travel window | 2026-12-08 | Adds nullable `arrives_on` and `leaves_on` (dates) to trip_members: the days a member is on the trip when that is only part of it. Empty means the whole trip. |
 | 41 | `d1f4b8c27a93` trip pass and capture time | 2026-12-15 | Adds `captured_at` to memory_photos and the `trip_passes` table. |

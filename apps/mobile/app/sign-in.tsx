@@ -13,6 +13,8 @@ import { createStyles, useScheme } from '@/components/theme';
 
 WebBrowser.maybeCompleteAuthSession();
 
+const MARK = require('@/assets/images/brand/mark.png');
+
 const LOGO = {
   light: require('@/assets/images/brand/lockup-light.png'),
   dark: require('@/assets/images/brand/lockup-dark.png'),
@@ -142,15 +144,9 @@ export default function SignInScreen() {
         {supabase ? (
           <>
             {appleReady ? (
-              <AppleAuthentication.AppleAuthenticationButton
-                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                cornerRadius={14}
-                style={styles.apple}
-                onPress={apple}
-              />
+              <Button label="Continue with Apple" variant="secondary" logo={MARK} onPress={apple} busy={busy === 'apple'} />
             ) : null}
-            <Button label="Continue with Google" tone="quiet" onPress={google} busy={busy === 'google'} />
+            <Button label="Continue with Google" variant="secondary" logo={MARK} onPress={google} busy={busy === 'google'} />
             <Text style={styles.or}>or use your email</Text>
             <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />
             {codeSent ? (
@@ -203,7 +199,6 @@ const styles = createStyles(() => ({
   column: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 14 },
   mark: { width: 180, aspectRatio: 900 / 247, marginBottom: 4 },
   lead: { color: theme.muted, fontSize: 17, lineHeight: 24, marginBottom: 8 },
-  apple: { width: '100%', height: 50 },
   or: { color: theme.muted, textAlign: 'center', marginVertical: 4 },
   link: { color: theme.moss, fontWeight: '700', textAlign: 'center', paddingVertical: 6 },
   note: { color: theme.muted, fontSize: 13, lineHeight: 18 },

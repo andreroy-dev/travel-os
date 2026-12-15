@@ -31,6 +31,7 @@ from app.models.entities import (
     TripMember,
     TripRole,
     User,
+    OnboardingEvent,
     UserPreference,
 )
 from app.models.living import (
@@ -89,6 +90,7 @@ __all__ = [
     "TripRole",
     "TravelSpace",
     "User",
+    "OnboardingEvent",
     "UserPreference",
     "VisaLog",
     "VisaSpan",

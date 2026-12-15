@@ -35,6 +35,8 @@ export type DreamPreview = {
   currency: string;
   best_days: { month: string; label: string; depart: string | null; price: string; currency: string }[];
   flights: Listing[];
+  /** The trip window worked out from the cheapest fare, or from today and the answers when there are no fares. */
+  dates: { start: string; end: string; source: 'fares' | 'estimate' };
   itinerary: { start: string; days: number; tiles: PreviewTile[] };
   live: { flights: boolean; itinerary: boolean };
 };

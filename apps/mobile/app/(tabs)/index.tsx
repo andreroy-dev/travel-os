@@ -1,6 +1,8 @@
+import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
+
 import { SymbolView } from 'expo-symbols';
 
 import { Dropdown } from '@/components/Dropdown';
@@ -93,8 +95,13 @@ function ticketTitle(booking: Booking) {
   return booking.location_label ?? booking.provider;
 }
 
+const LOCKUP = {
+  light: require('@/assets/images/brand/lockup-light.png'),
+  dark: require('@/assets/images/brand/lockup-dark.png'),
+};
+
 export default function HomeScreen() {
-  useScheme();
+  const scheme = useScheme();
   const { token } = useSession();
   const aiOn = useAiEnabled();
   const router = useRouter();
@@ -175,6 +182,13 @@ export default function HomeScreen() {
     <Screen safeTop onRefresh={load} refreshing={refreshing}>
       <View style={styles.top}>
         <View style={{ flex: 1 }}>
+          <Image
+            source={scheme === 'dark' ? LOCKUP.dark : LOCKUP.light}
+            style={styles.logo}
+            contentFit="contain"
+            contentPosition="left center"
+            accessibilityLabel="Vyago"
+          />
           <Text style={styles.kicker}>{greeting()}</Text>
           {loaded && trips.length > 1 ? (
             // The heading is the trip switcher: tap the name to show another trip in its place.
@@ -316,6 +330,7 @@ export default function HomeScreen() {
 
 const styles = createStyles(() => ({
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  logo: { width: 112, aspectRatio: 900 / 247, marginBottom: 6 },
   kicker: { color: theme.muted, fontSize: 15 },
   heading: { fontSize: 32, fontWeight: '800', color: theme.ink, marginTop: 2, letterSpacing: -0.4 },
   bell: {

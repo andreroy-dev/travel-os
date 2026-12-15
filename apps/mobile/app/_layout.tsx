@@ -101,9 +101,12 @@ function RootNavigator() {
     api<Preferences>('/preferences', { token })
       .then((prefs) => {
         applyAppearance(prefs.appearance);
+        // New people start with the personalised onboarding; it can be skipped at any point.
+        if (!prefs.onboarding_done && !prefs.onboarding_complete) router.replace('/onboarding' as never);
         return registerForPush(token, prefs.notifications_enabled !== false);
       })
       .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, token]);
 
   // Tapping a push opens the trip's Decisions for decision and price pushes, otherwise the inbox.
@@ -136,6 +139,7 @@ function RootNavigator() {
           fullScreenGestureEnabled: Platform.OS === 'ios',
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
         <Stack.Screen name="notify-prime" options={{ title: '', presentation: 'modal', animation: 'slide_from_bottom' }} />

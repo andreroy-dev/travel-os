@@ -19,11 +19,41 @@ from app.services.providers import ListingQuery, registry
 MONTHS = 6
 DAYS = 3
 BUDGET_WORDS = {"shoestring": "cheap", "mid": "", "comfort": "", "luxury": "luxury"}
+# Things to do per day, by pace. Each day also gets one meal.
+ACTIVITIES_PER_DAY = {"relaxed": 1, "balanced": 2, "packed": 3}
+# Length of the sample itinerary, by how long the traveller said they want to go for.
+DAYS_BY_LENGTH = {"weekend": 3, "week": 4, "two_three_weeks": 5, "month_plus": 5}
+# Words that turn a food preference into a search the providers understand.
+FOOD_WORDS = {"vegetarian": "vegetarian", "vegan": "vegan", "halal": "halal", "kosher": "kosher",
+              "gluten_free": "gluten free", "gluten-free": "gluten free", "pescatarian": "seafood"}
 
 
 def _first_of_next(today: date, ahead: int) -> date:
     index = today.year * 12 + today.month - 1 + ahead
     return date(index // 12, index % 12 + 1, 1)
+
+
+def _next_weekday(today: date, weekday: int, at_least_days: int) -> date:
+    day = today + timedelta(days=at_least_days)
+    return day + timedelta(days=(weekday - day.weekday()) % 7)
+
+
+def _estimate_start(prefs: UserPreference | None, today: date) -> date:
+    """Trip start when no fares are available: worked out from today and the answers, never a fixed date.
+
+    A weekend trip leaves on the first Friday at least three weeks away; a flexible-month traveller gets the
+    first of the month after next; anyone else gets a date about two and a half weeks out, on a Friday.
+    """
+    length = prefs.trip_length if prefs else None
+    flex = prefs.date_flexibility if prefs else None
+    if flex == "flexible_month":
+        first = _first_of_next(today, 2)
+        return first + timedelta(days=(4 - first.weekday()) % 7)
+    return _next_weekday(today, 4, 21 if length == "weekend" else 18)
+
+
+def trip_days(prefs: UserPreference | None) -> int:
+    return DAYS_BY_LENGTH.get((prefs.trip_length if prefs else None) or "", DAYS)
 
 
 def _origin(prefs: UserPreference | None) -> str | None:
@@ -74,9 +104,13 @@ def _flights(origin: str | None, destination: str, country: str | None, currency
     return best, flights
 
 
-def _itinerary(destination: str, country: str | None, start: date, interests: list[str], prefs: UserPreference | None, currency: str | None):
+def _itinerary(destination: str, country: str | None, start: date, days: int, interests: list[str],
+               prefs: UserPreference | None, currency: str | None):
     guests = max(1, min(int((prefs.group_size if prefs else None) or 1), 20))
     word = BUDGET_WORDS.get((prefs.budget_level if prefs else None) or "", "")
+    diet = [FOOD_WORDS[f] for f in ((prefs.food_preferences if prefs else None) or []) if f in FOOD_WORDS][:2]
+    per_day = ACTIVITIES_PER_DAY.get((prefs.pace if prefs else None) or "", 2)
+    topics = [i.lower() for i in interests] or ["things to do"]
     cache: dict = {}
     used: set = set()
     out: list[dict] = []
@@ -88,20 +122,21 @@ def _itinerary(destination: str, country: str | None, start: date, interests: li
                     "listing": tiles.clean_listing(row, tab), "city": destination})
 
     stay = ListingQuery(category="stay", query=destination, destination=destination, country=country, start_date=start,
-                        end_date=start + timedelta(days=DAYS), guests=guests, preferences={"currency": currency})
+                        end_date=start + timedelta(days=days), guests=guests, preferences={"currency": currency})
     item = _pick(_search(cache, stay), used)
     if item:
         add("stay", start, item)
-    for n in range(DAYS):
+    slot = 0
+    for n in range(days):
         day = start + timedelta(days=n)
-        topic = interests[n % len(interests)].lower() if interests else "things to do"
-        for tab, category, text in (
-            ("activity", "activity", f"{topic} in {destination}"),
-            ("food", "place", f"{word} restaurants in {destination}".strip()),
-        ):
+        searches = [("activity", "activity", f"{topics[(slot + k) % len(topics)]} in {destination}") for k in range(per_day)]
+        slot += per_day
+        meal = " ".join(part for part in (word, *diet, "restaurants", "in", destination) if part)
+        searches.append(("food", "place", meal))
+        for k, (tab, category, text) in enumerate(searches):
             q = ListingQuery(category=category, query=text, destination=destination, country=country,
                              start_date=day, end_date=day, guests=guests, preferences={"currency": currency})
-            item = _pick(_search(cache, q), used, n)
+            item = _pick(_search(cache, q), used, n + k)
             if item:
                 add(tab, day, item)
     return out
@@ -113,16 +148,21 @@ def build(session: Session, user: User, destination: str, country: str | None) -
     today = date.today()
     convert = fx.converter(session, currency)
     best, flights = _flights(_origin(prefs), destination, country, currency, today, convert)
-    start = date.fromisoformat(best[0]["depart"]) if best and best[0]["depart"] else _first_of_next(today, 2) + timedelta(days=13)
+    from_fares = bool(best and best[0]["depart"])
+    start = date.fromisoformat(best[0]["depart"]) if from_fares else _estimate_start(prefs, today)
+    days = trip_days(prefs)
     interests = list((prefs.interests if prefs else None) or [])
-    tiles_out = _itinerary(destination, country, start, interests, prefs, currency)
+    tiles_out = _itinerary(destination, country, start, days, interests, prefs, currency)
     return {
         "destination": destination,
         "origin": _origin(prefs),
         "currency": currency,
         "best_days": best,
         "flights": flights,
-        "itinerary": {"start": start.isoformat(), "days": DAYS, "tiles": tiles_out},
+        # Where the dates came from: "fares" is the cheapest cached fare, "estimate" is worked out from today.
+        "dates": {"start": start.isoformat(), "end": (start + timedelta(days=days)).isoformat(),
+                  "source": "fares" if from_fares else "estimate"},
+        "itinerary": {"start": start.isoformat(), "days": days, "tiles": tiles_out},
         # False means a provider was down or has no key: the app shows a labelled example for that part.
         "live": {"flights": bool(flights), "itinerary": bool(tiles_out)},
     }
