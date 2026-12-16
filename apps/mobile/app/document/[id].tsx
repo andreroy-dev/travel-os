@@ -150,7 +150,7 @@ const styles = createStyles(() => ({
   pill: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   pillText: { color: theme.viewerText, fontWeight: '700' },
   head: { paddingHorizontal: 20, gap: 2 },
-  kind: { color: theme.clay, fontWeight: '700', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
+  kind: { color: theme.clayDeep, fontWeight: '700', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
   title: { color: theme.viewerText, fontSize: 24, fontWeight: '800' },
   meta: { color: theme.viewerMeta },
   hides: { color: theme.viewerDanger, fontWeight: '700', fontSize: 13 },

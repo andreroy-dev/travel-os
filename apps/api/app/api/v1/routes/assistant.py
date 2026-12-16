@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import CurrentUser, DbSession
 from app.api.permissions import Role, require_space
 from app.schemas import ChatIn, ChatOut
-from app.services import gateway, itinerary_draft, planner
+from app.services import companion_extras, gateway, itinerary_draft, planner
 from app.services.assistant import reply
 
 router = APIRouter()
@@ -61,3 +61,30 @@ def planner_push(space_id: UUID, payload: PushIn, user: CurrentUser, session: Db
     """The owner said yes to the companion's draft: each tile goes on its itinerary day. Nothing is booked."""
     space = require_space(session, space_id, user.id, Role.owner)
     return itinerary_draft.push(session, user, space, payload.tiles)
+
+
+@router.post("/ai/changes/{change_id}/undo")
+def undo_change(change_id: UUID, user: CurrentUser, session: DbSession) -> dict:
+    """Take back an AI push from its change receipt. Booked items are never removed."""
+    return companion_extras.undo_change(session, user, change_id)
+
+
+@router.get("/ai/greeting")
+def greeting(user: CurrentUser, session: DbSession, travel_space_id: UUID | None = None) -> dict:
+    """The companion's opening: one sentence, up to three cards and three chips, from the trip's own data."""
+    space = require_space(session, travel_space_id, user.id) if travel_space_id else None
+    return companion_extras.greeting(session, user, space)
+
+
+class FeedbackIn(BaseModel):
+    card_id: str = Field(min_length=1, max_length=200)
+    signal: str = Field(min_length=1, max_length=20)
+    travel_space_id: UUID | None = None
+
+
+@router.post("/ai/feedback")
+def card_feedback(payload: FeedbackIn, user: CurrentUser, session: DbSession) -> dict:
+    """"Not for me" on a suggestion card."""
+    if payload.travel_space_id:
+        require_space(session, payload.travel_space_id, user.id, Role.viewer)
+    return companion_extras.feedback(session, user, payload.card_id, payload.signal, payload.travel_space_id)

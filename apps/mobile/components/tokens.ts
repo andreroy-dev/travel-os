@@ -3,146 +3,177 @@
 export type Scheme = 'light' | 'dark';
 
 /**
- * Colour roles (dark mode wireframe L1). Light values are unchanged from the UI/UX foundation; dark is
- * remapped by role, never inverted: higher surfaces are lighter, text is never pure white, and the
- * brand colours are softened so they can sit on dark without glowing.
+ * Colour roles (Vyago redesign v1, design spec 0.2). Every older role name maps onto a spec token so
+ * screens that have not been restyled still pick up the new palette. The spec names (bg, surface2,
+ * mint, mintInk, mossFill, clayBg, coralInk, dangerBg, header, line2 ...) are added alongside.
+ * Rules: status is never colour alone, and there is no white text on coral.
  */
 const light = {
-  paper: '#F5F5ED',
-  card: '#ffffff',
+  /** Spec tokens. */
+  bg: '#F6F5EF',
+  surface2: '#EEF0EA',
+  surface3: '#E4E8E1',
+  line2: '#D3D7CD',
+  text: '#17241F',
+  mint: '#1D7463',
+  mintInk: '#FFFFFF',
+  /** The spec's "moss": a soft mint fill (confirmed labels, receipts). */
+  mossFill: '#DCEFE8',
+  clayBg: '#F8E7DC',
+  coralInk: '#2A140C',
+  dangerBg: '#FDE8E2',
+  header: '#DCEBE5',
+  /** Older role names, mapped onto the spec. */
+  paper: '#F6F5EF',
+  card: '#FFFFFF',
   /** Card and sheet surfaces; use instead of a literal white. */
-  surface: '#ffffff',
-  surfaceMuted: '#EEEEE4',
+  surface: '#FFFFFF',
+  surfaceMuted: '#EEF0EA',
   /** Sheets, popovers and menus: the highest surface. */
-  elevated: '#F5F5ED',
-  ink: '#1C342F',
-  muted: '#566962',
-  faint: '#8A9993',
-  line: '#E3E3D6',
-  /** Borders of controls (outlined chips, radios), a step stronger than a divider in dark. */
-  outline: '#E3E3D6',
-  clay: '#FF8A65',
-  clayDeep: '#A5482B',
-  moss: '#176B61',
-  mossDeep: '#0F5249',
-  mossSoft: '#DFEAE3',
-  danger: '#B8391A',
-  coralSoft: '#FFF0EA',
+  elevated: '#F6F5EF',
+  ink: '#17241F',
+  muted: '#566560',
+  faint: '#7B8883',
+  line: '#E2E4DC',
+  /** Borders of controls (outlined chips, radios), a step stronger than a divider. */
+  outline: '#D3D7CD',
+  /** Coral: the AI accent and fills that carry coralInk text. */
+  clay: '#F0A088',
+  /** Clay text: planned labels, "Sort out", warnings. */
+  clayDeep: '#9A4A24',
+  /** Primary accent (spec mint). */
+  moss: '#1D7463',
+  mossDeep: '#155A4D',
+  mossSoft: '#DCEFE8',
+  danger: '#B3341C',
+  coralSoft: '#F8E7DC',
   /** Border of a coral-soft control. */
-  coralLine: '#F3C9B8',
+  coralLine: '#EFC8B2',
   /** Money owed to you, and money you owe. */
-  positive: '#1E7A4F',
-  positiveSoft: '#E3F2EA',
-  negative: '#B8391A',
-  negativeSoft: '#FBE9E3',
-  warning: '#A86A00',
-  warningSoft: '#FFF4DC',
-  /** Text and icons on a filled primary or coral control. */
-  onAccent: '#FFFDF8',
+  positive: '#1D7463',
+  positiveSoft: '#DCEFE8',
+  negative: '#B3341C',
+  negativeSoft: '#FDE8E2',
+  warning: '#9A4A24',
+  warningSoft: '#F8E7DC',
+  /** Text and icons on a filled primary control. */
+  onAccent: '#FFFFFF',
   /** Large brand surfaces (expense hero, plan card) and the text on them. */
-  hero: '#176B61',
-  heroDeep: '#0F5249',
-  onHero: '#FFFDF8',
-  onHeroMuted: '#a9cfc2',
+  hero: '#1D7463',
+  heroDeep: '#155A4D',
+  onHero: '#FFFFFF',
+  onHeroMuted: '#B9DDD3',
   /** Secondary text on a hero that needs more contrast than onHeroMuted. */
-  onHeroSoft: '#DFEAE3',
+  onHeroSoft: '#DCEFE8',
   /** The filled part of a progress bar on a hero. */
-  heroFill: '#ffffff',
+  heroFill: '#FFFFFF',
   heroTrack: 'rgba(255,255,255,0.25)',
   /** Hero cards drawn on the page (plan, trip header, flight hero, next-up ticket). */
-  heroStrong: '#0F5249',
+  heroStrong: '#155A4D',
   /** Translucent fills on a hero: icon buttons, pills and the stats strip. */
   heroGlass: 'rgba(255,255,255,0.16)',
   heroGlassSoft: 'rgba(255,255,255,0.1)',
   /** Tab bar, sheets, and floating chips over the map. */
-  tabBar: '#ffffff',
-  sheet: '#F5F5ED',
+  tabBar: '#FFFFFF',
+  sheet: '#F6F5EF',
   floating: 'rgba(255,255,255,0.96)',
-  /** Text and icons on a coral fill (FAB, Go Premium). */
-  onClay: '#1C342F',
+  /** Text and icons on a coral fill (FAB, Ask Vyago). Never white. */
+  onClay: '#2A140C',
   /** The sweep across a loading skeleton. */
   shimmer: 'rgba(255,255,255,0.75)',
   /** Placeholder text in search fields. */
-  placeholder: '#8b978f',
-  placeholderWarm: '#a3988b',
+  placeholder: '#7B8883',
+  placeholderWarm: '#7B8883',
   /** An unfilled step of a progress bar. */
-  trackOff: '#d7e0da',
+  trackOff: '#E4E8E1',
   /** The muted segmented-control track. */
-  segmentTrack: '#e6ece8',
+  segmentTrack: '#EEF0EA',
   /** Destructive text on the full-screen dark viewers (photo and document), which stay dark in both schemes. */
-  viewerDanger: '#ff9b85',
+  viewerDanger: '#FF9A85',
   /** Full-screen photo and document viewers stay dark in both schemes. */
-  viewer: '#0D1512',
-  viewerText: '#FFFDF8',
-  viewerMeta: '#B7C4BE',
-  scrim: 'rgba(20, 33, 28, 0.35)',
-  shadow: '#14211c',
+  viewer: '#111716',
+  viewerText: '#E8EEEC',
+  viewerMeta: '#A2B0AC',
+  scrim: 'rgba(20,30,27,0.38)',
+  shadow: '#14211C',
   /** Wireframe K1 names for the same colours. */
-  teal: '#176B61',
-  coral: '#FF8A65',
-  cream: '#F5F5ED',
-  forest: '#243B36',
+  teal: '#1D7463',
+  coral: '#F0A088',
+  cream: '#F6F5EF',
+  forest: '#17241F',
   sage: '#90B9A5',
 };
 
 export type Palette = { [K in keyof typeof light]: string };
 
 const dark: Palette = {
-  paper: '#101513',
-  card: '#171E1B',
-  surface: '#171E1B',
-  surfaceMuted: '#1E2623',
-  elevated: '#262F2C',
-  ink: '#E4EBE8',
-  muted: '#A3B1AB',
-  faint: '#6E7B76',
-  line: '#2A3430',
-  outline: '#6B7A75',
-  clay: '#FF9E80',
-  clayDeep: '#FFB59E',
-  moss: '#7FD1C0',
-  mossDeep: '#7FD1C0',
-  mossSoft: '#1D3A33',
-  danger: '#FFB59E',
-  coralSoft: '#3A221C',
-  coralLine: '#5A3328',
-  positive: '#8FDCC9',
-  positiveSoft: '#1D3A33',
-  negative: '#FFB59E',
-  negativeSoft: '#3A221C',
-  warning: '#F2C66D',
-  warningSoft: '#3A2F14',
-  onAccent: '#0B2A25',
-  hero: '#1C4740',
-  heroDeep: '#16302B',
-  onHero: '#E4EBE8',
+  bg: '#111716',
+  surface2: '#222B29',
+  surface3: '#2B3533',
+  line2: '#36423F',
+  text: '#E8EEEC',
+  mint: '#8FD0C0',
+  mintInk: '#0E2B25',
+  mossFill: '#1D3A34',
+  clayBg: '#3A2A22',
+  coralInk: '#2A140C',
+  dangerBg: '#3D221D',
+  header: '#24403B',
+  paper: '#111716',
+  card: '#1A2120',
+  surface: '#1A2120',
+  surfaceMuted: '#222B29',
+  elevated: '#2B3533',
+  ink: '#E8EEEC',
+  muted: '#A2B0AC',
+  faint: '#76857F',
+  line: '#2A3432',
+  outline: '#36423F',
+  clay: '#F0A088',
+  clayDeep: '#E8A27C',
+  moss: '#8FD0C0',
+  mossDeep: '#8FD0C0',
+  mossSoft: '#1D3A34',
+  danger: '#FF9A85',
+  coralSoft: '#3A2A22',
+  coralLine: '#5A3A2C',
+  positive: '#8FD0C0',
+  positiveSoft: '#1D3A34',
+  negative: '#FF9A85',
+  negativeSoft: '#3D221D',
+  warning: '#E8A27C',
+  warningSoft: '#3A2A22',
+  onAccent: '#0E2B25',
+  hero: '#24403B',
+  heroDeep: '#1D3A34',
+  onHero: '#E8EEEC',
   onHeroMuted: '#A9CFC2',
   onHeroSoft: '#CFE3DC',
-  heroFill: '#E4EBE8',
-  heroTrack: 'rgba(228,235,232,0.18)',
-  heroStrong: '#1C4740',
-  heroGlass: 'rgba(228,235,232,0.12)',
-  heroGlassSoft: 'rgba(228,235,232,0.08)',
-  tabBar: '#1E2623',
-  sheet: '#262F2C',
-  floating: 'rgba(38,47,44,0.96)',
-  onClay: '#0B2A25',
-  shimmer: 'rgba(228,235,232,0.06)',
-  placeholder: '#6E7B76',
-  placeholderWarm: '#6E7B76',
-  trackOff: '#2A3430',
-  segmentTrack: '#1E2623',
-  viewerDanger: '#FFB59E',
+  heroFill: '#E8EEEC',
+  heroTrack: 'rgba(232,238,236,0.18)',
+  heroStrong: '#24403B',
+  heroGlass: 'rgba(232,238,236,0.12)',
+  heroGlassSoft: 'rgba(232,238,236,0.08)',
+  tabBar: '#1A2120',
+  sheet: '#222B29',
+  floating: 'rgba(34,43,41,0.96)',
+  onClay: '#2A140C',
+  shimmer: 'rgba(232,238,236,0.06)',
+  placeholder: '#76857F',
+  placeholderWarm: '#76857F',
+  trackOff: '#2A3432',
+  segmentTrack: '#222B29',
+  viewerDanger: '#FF9A85',
   /** Full-screen photo and document viewers stay dark in both schemes. */
-  viewer: '#0D1512',
-  viewerText: '#FFFDF8',
-  viewerMeta: '#B7C4BE',
-  scrim: 'rgba(0, 0, 0, 0.55)',
+  viewer: '#111716',
+  viewerText: '#E8EEEC',
+  viewerMeta: '#A2B0AC',
+  scrim: 'rgba(4,8,7,0.62)',
   shadow: '#000000',
-  teal: '#7FD1C0',
-  coral: '#FF9E80',
-  cream: '#E4EBE8',
-  forest: '#E4EBE8',
+  teal: '#8FD0C0',
+  coral: '#F0A088',
+  cream: '#E8EEEC',
+  forest: '#E8EEEC',
   sage: '#90B9A5',
 };
 
@@ -217,7 +248,23 @@ export const type = {
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
-export const radius = { input: 8, row: 14, card: 22, pill: 999 } as const;
+/** Spec radii: chip 18, input/icon 12, card 20, hero 24, sheet 28, pills full. `row` stays for older rows. */
+export const radius = { input: 12, icon: 12, row: 14, chip: 18, card: 20, hero: 24, sheet: 28, pill: 999 } as const;
+
+/** Spec type roles (Inter; the system font stands in until Inter ships). Times use tabular figures. */
+export const text = {
+  largeTitle: { fontSize: 28, fontWeight: '800', lineHeight: 34, letterSpacing: -0.56 },
+  title: { fontSize: 20, fontWeight: '800', lineHeight: 25 },
+  section: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
+  row: { fontSize: 15, fontWeight: '600', lineHeight: 20 },
+  body: { fontSize: 15, fontWeight: '500', lineHeight: 21 },
+  detail: { fontSize: 13, fontWeight: '500', lineHeight: 18 },
+  label: { fontSize: 12, fontWeight: '700', lineHeight: 16 },
+  eyebrow: { fontSize: 11, fontWeight: '700', lineHeight: 14, letterSpacing: 0.9, textTransform: 'uppercase' },
+} as const;
+
+/** Spec sizes: buttons 48 (sm 40, xs 36), icon buttons 44, AskBar 56. */
+export const size = { button: 48, buttonSm: 40, buttonXs: 36, iconButton: 44, askBar: 56, rowMin: 68 } as const;
 
 /** Two elevation levels only: resting cards and floating things (Fab, sheet, toast). */
 export const elevation = {

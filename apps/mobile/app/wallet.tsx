@@ -363,7 +363,7 @@ const styles = createStyles(() => ({
   tileTitle: { color: theme.ink, fontSize: 17, fontWeight: '800' },
   kicker: { color: theme.moss, fontWeight: '700', fontSize: 12 },
   meta: { color: theme.muted, fontSize: 13 },
-  warn: { color: theme.clay, fontWeight: '700' },
+  warn: { color: theme.clayDeep, fontWeight: '700' },
   onDark: { color: theme.mossSoft },
   card: { backgroundColor: theme.card, borderRadius: 24, padding: 14, gap: 8, borderWidth: 1, borderColor: theme.line },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },

@@ -205,9 +205,12 @@ Source: `routes/assistant.py`.
 | POST | `/api/v1/plan/webhook` | A payment provider sets or ends someone's plan. 404 until `PLAN_WEBHOOK_SECRET` is set; 401 on a wrong secret. | `Authorization: Bearer <secret>` | `user_id` or `email`, `plan` (free or premium), `until`, `source` | `user_id, plan` |
 | GET | `/api/v1/admin/costs` | This month's model spend, cost per active AI user, stored photo bytes and plan counts. Same secret. | `Authorization: Bearer <secret>` | none | `ai, photo_storage, users, premium_users` |
 | POST | `/api/v1/ai/chat` | Trip companion chat. A change is only proposed, never written, until the traveller confirms. | Signed-in user | `{message (1-4000), travel_space_id?, conversation_id?}` | `ChatOut`: `conversation_id, reply, used_model, proposal?` (`ActionProposal`: `kind, title, travel_space_id, start_date?, end_date?, starts_on?, slot_id?, tiles?`). For the trip owner, "draft a whole itinerary" returns kind `draft_itinerary` with `tiles[{tab, day, title, listing, city}]`. |
+| POST | `/api/v1/ai/changes/{change_id}/undo` | Undo a draft the caller added (`draft_pushed`). Removes items that are still planned and unbooked; keeps the rest. 404 if not the caller's push, 409 if already undone. | Signed-in user | none | `{removed, kept}` |
+| GET | `/api/v1/ai/greeting` | Companion greeting for a trip. | Signed-in user | query `travel_space_id?` | `{name, days_until, city, line, open_days, cards[{kind, id, title, sub, prompt, day}] (max 3), chips (max 3)}` |
+| POST | `/api/v1/ai/feedback` | Records "not for me" or "more like this" on a companion card (audit row). | Signed-in user | `{card_id, signal (not_for_me or more_like_this; else 422), travel_space_id?}` | `{ok}` |
 | POST | `/api/v1/planner/brief` | Turn a request into a validated trip brief. Writes nothing. | Signed-in user (contributor if a trip is given) | `{request (3-1000), travel_space_id?}` | `{brief{destination, start_date, end_date, travellers, budget_level, pace, interests, stops[{city, nights}]}, used_model}` |
 | POST | `/api/v1/travel-spaces/{id}/planner/draft` | Save a brief as open decisions with sourced options (max 14 days). Nothing booked. | Contributor+ | `{brief}` | `{created, skipped, brief, stops}` (201); `brief.stops` replace the trip's planned cities |
-| POST | `/api/v1/travel-spaces/{space_id}/planner/push` | The owner said yes to the companion's draft: each chosen tile becomes a plain itinerary item (with the tile and a default time: stay 15:00, activity 10:30, food 19:30, or the tile's `time`). Nothing booked. 422 when empty. | Trip owner | `{tiles (1-60)}` | `{placed, skipped}` |
+| POST | `/api/v1/travel-spaces/{space_id}/planner/push` | The owner said yes to the companion's draft: each chosen tile becomes a plain itinerary item (with the tile and a default time: stay 15:00, activity 10:30, food 19:30, or the tile's `time`). Nothing booked. 422 when empty. | Trip owner | `{tiles (1-60)}` | `{placed, skipped, change_id, item_ids}`. `change_id` is the audit row to pass to the undo endpoint. |
 | POST | `/api/v1/client-errors` | The phone app reports a crash or caught error. Logged and forwarded to Sentry when on; nothing stored. | Signed-in user | `{message (1-500), stack? (8000), app_version?}` | `{ok}` (202) |
 
 ## inventory
@@ -422,7 +425,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-16 against the confirm/booked itinerary change.*
+*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*
 
 ## Booking return loop
 

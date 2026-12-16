@@ -5,6 +5,8 @@ import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from
 import { Button, Empty, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { useAiEnabled } from '@/lib/aiEnabled';
 import { ApiError, api } from '@/lib/api';
+import CompanionChat from '@/components/companion/CompanionChat';
+import { REDESIGN_V1 } from '@/lib/flags';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
@@ -26,7 +28,13 @@ const YES = /^\s*(ok(ay)?|yes|yep|yeah|sure|go ahead|do it|sounds good|push it|l
 
 type Turn = { role: 'user' | 'assistant'; content: string; proposal?: Proposal | null };
 
-export default function CompanionScreen() {
+export default function CompanionTab() {
+  const aiOn = useAiEnabled();
+  return REDESIGN_V1 && aiOn ? <CompanionChat /> : <CompanionScreen />;
+}
+
+/** The previous companion screen; still used when REDESIGN_V1 is off, and for the AI-off state. */
+function CompanionScreen() {
   useScheme();
   const { token } = useSession();
   const aiOn = useAiEnabled();
@@ -284,7 +292,7 @@ const styles = createStyles(() => ({
     fontSize: 16,
   },
   confirm: { marginTop: 8, backgroundColor: theme.coralSoft, borderRadius: 16, padding: 12, gap: 8 },
-  confirmTitle: { color: theme.clay, fontWeight: '700' },
+  confirmTitle: { color: theme.clayDeep, fontWeight: '700' },
   confirmRow: { flexDirection: 'row', gap: 8 },
   cancel: { flex: 1, backgroundColor: theme.card, borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
   cancelText: { color: theme.ink, fontWeight: '700' },

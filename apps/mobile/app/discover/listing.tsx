@@ -3,10 +3,11 @@ import { SymbolView } from 'expo-symbols';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PlanActions, type PlanRef } from '@/components/discover/PlanActions';
+import { CoralButton } from '@/components/itinerary/RowSheets';
 import { PhotoCarousel, Stars, Tag, listingTags, shortAddress } from '@/components/discover/parts';
 import { StayDetails } from '@/components/discover/StayDetails';
 import { useSuggest } from '@/components/discover/useSuggest';
@@ -17,6 +18,7 @@ import { ApiError, api } from '@/lib/api';
 import { duration } from '@/lib/dates';
 import { getStash, money, priceLine, putStash, rooms, savedCategory, seenOn, sourceLabel, stayQuery, type StayDetail } from '@/lib/discover';
 import { openOutside } from '@/lib/openOutside';
+import { REDESIGN_V1 } from '@/lib/flags';
 import { useSession } from '@/lib/session';
 
 type PlacePhotos = {
@@ -44,6 +46,7 @@ export default function ListingScreen() {
   const { open: openSuggest, sheet } = useSuggest({ token, defaultSpaceId: null, onDone: setNotice });
   const [stayResult, setStayResult] = useState<{ key: string; stay?: StayDetail; error?: string } | null>(null);
   const [stayTry, setStayTry] = useState(0);
+  const [attachOpen, setAttachOpen] = useState(false);
 
   const isPlace = item?.kind === 'place';
   const lat = item?.latitude;
@@ -125,27 +128,73 @@ export default function ListingScreen() {
     router.push({ pathname: '/discover/map', params: { id: next, selected: item.external_id } });
   }
 
+  function ask() {
+    if (!item) return;
+    router.push({
+      pathname: '/(tabs)/companion',
+      params: plan ? { space: plan.space, about: item.name, itemId: plan.id } : { about: item.name, prompt: `Tell me about ${item.name}` },
+    } as never);
+  }
+
+  function share() {
+    if (!item) return;
+    const link = item.booking_url ?? place?.google_maps_url ?? '';
+    void Share.share({ message: [item.name, link].filter(Boolean).join('\n') }).catch(() => {});
+  }
+
+  // Spec 3.7: booked plans show Map · Ask Vyago; planned ones Attach booking · Book on {provider}; Discover results Decide · Add.
+  const booked = !!plan?.bookingId;
+  const redesign = REDESIGN_V1;
+  const heroButtons = (
+    <>
+      <Pressable
+        onPress={() => goBack()}
+        style={[styles.back, { top: insets.top + 8 }, redesign && styles.heroButton]}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        hitSlop={8}>
+        <SymbolView name="chevron.left" size={17} tintColor={redesign ? '#FFFFFF' : theme.ink} />
+      </Pressable>
+      {redesign ? (
+        <View style={[styles.heroRight, { top: insets.top + 8 }]}>
+          <PressableScale onPress={ask} style={[styles.heroButton, styles.heroAsk]} accessibilityRole="button" accessibilityLabel="Ask Vyago about this place">
+            <SymbolView name="sparkles" size={18} tintColor={theme.coralInk} />
+          </PressableScale>
+          <PressableScale onPress={share} style={styles.heroButton} accessibilityRole="button" accessibilityLabel="Share">
+            <SymbolView name="square.and.arrow.up" size={17} tintColor={'#FFFFFF'} />
+          </PressableScale>
+        </View>
+      ) : null}
+    </>
+  );
+
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: 140 }}>
-        <PhotoCarousel images={images} height={320} radius={0} saved={!!savedId} onSave={item.booking_url ? () => void toggleSave() : undefined}>
-          <Pressable
-            onPress={() => goBack()}
-            style={[styles.back, { top: insets.top + 8 }]}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            hitSlop={8}>
-            <SymbolView name="chevron.left" size={17} tintColor={theme.ink} />
-          </Pressable>
-        </PhotoCarousel>
+        {redesign && !images.length ? (
+          <View style={styles.noPhotos}>
+            {Array.from({ length: 14 }, (_, i) => (
+              <View key={i} style={[styles.stripe, { left: i * 44 - 120 }]} />
+            ))}
+            <View style={styles.noPhotosInner}>
+              <SymbolView name="photo" size={30} tintColor={theme.muted} />
+              <Text style={styles.noPhotosText}>No photos yet</Text>
+            </View>
+            {heroButtons}
+          </View>
+        ) : (
+          <PhotoCarousel images={images} height={redesign ? 300 : 320} radius={0} saved={!!savedId} onSave={item.booking_url ? () => void toggleSave() : undefined}>
+            {heroButtons}
+          </PhotoCarousel>
+        )}
 
         <View style={styles.body}>
           <View style={{ gap: 6 }}>
             <View style={styles.titleRow}>
-              <Text style={styles.name} accessibilityRole="header">
+              <Text style={[styles.name, redesign && styles.nameV1]} numberOfLines={redesign ? 2 : undefined} accessibilityRole="header">
                 {item.name}
               </Text>
-              {mappable ? (
+              {mappable && !redesign ? (
                 <PressableScale onPress={openMap} style={styles.mapIcon} accessibilityRole="button" accessibilityLabel="View on map" hitSlop={6}>
                   <SymbolView name="map" size={18} tintColor={theme.moss} />
                 </PressableScale>
@@ -161,6 +210,16 @@ export default function ListingScreen() {
             </View>
             {data?.context ? <Muted>{data.context.dates}</Muted> : null}
           </View>
+
+          {redesign && plan ? (
+            <PlanActions
+              token={token}
+              plan={plan}
+              onChange={(next) => setPlan({ ...plan, ...next })}
+              pickOpen={attachOpen}
+              onPickChange={setAttachOpen}
+            />
+          ) : null}
 
           {listingTags(item).length ? (
             <View style={styles.tags}>
@@ -224,23 +283,70 @@ export default function ListingScreen() {
             />
           ) : null}
 
-          {mappable ? (
+          {mappable && !redesign ? (
             <View style={styles.links}>
               <Button label="View on map" icon="map" variant="secondary" size="md" onPress={openMap} />
             </View>
           ) : null}
 
-          <View style={styles.note}>
+          {redesign && booked ? null : <View style={styles.note}>
             <SymbolView name="info.circle" size={14} tintColor={theme.muted} />
             <Text style={styles.noteText}>
               {isHotel
                 ? 'Live prices for your dates. The final price and terms are confirmed on the booking site.'
                 : `Not verified as bookable. Prices from ${source}${seen ? `, ${seen}` : ''}. The provider shows the live price and terms.`}
             </Text>
-          </View>
+          </View>}
         </View>
       </ScrollView>
 
+      {redesign ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 10 }]}>
+          {booked ? (
+            <>
+              {mappable ? (
+                <View style={{ flex: 1 }}>
+                  <Button label="Map" icon="map" variant="secondary" size="md" width="full" onPress={openMap} />
+                </View>
+              ) : null}
+              <View style={{ flex: 1.4 }}>
+                <CoralButton label="Ask Vyago" onPress={ask} />
+              </View>
+            </>
+          ) : plan ? (
+            <>
+              <View style={{ flex: 1 }}>
+                <Button label="Attach booking" icon="paperclip" variant="secondary" size="md" width="full" onPress={() => setAttachOpen(true)} />
+              </View>
+              {bookUrl ? (
+                <View style={{ flex: 1.2 }}>
+                  <Button
+                    label={isHotel && firstBook ? `Book on ${firstBook.provider} ↗` : `Book on ${source || 'provider'} ↗`}
+                    size="md"
+                    width="full"
+                    onPress={() => void openOutside(bookUrl)}
+                  />
+                </View>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <View style={{ flex: 1 }}>
+                {price ? <Text style={styles.footerPrice} numberOfLines={1}>{price}</Text> : null}
+                <Button label="Decide" variant="secondary" size="md" width="full" onPress={() => openSuggest(item, data?.query ?? null)} />
+              </View>
+              <View style={{ flex: 1.3, gap: 4 }}>
+                {bookUrl ? (
+                  <PressableScale onPress={() => void openOutside(bookUrl)} accessibilityRole="link" style={styles.provider}>
+                    <Text style={styles.providerText} numberOfLines={1}>{bookLabel}</Text>
+                  </PressableScale>
+                ) : null}
+                <Button label="Add to itinerary" size="md" width="full" onPress={() => openSuggest(item, data?.query ?? null, 'itinerary')} />
+              </View>
+            </>
+          )}
+        </View>
+      ) : (
       <View style={[styles.footer, { paddingBottom: insets.bottom + 10 }]}>
         {plan?.bookingId && !price ? null : <View style={{ flex: plan ? undefined : 1 }}>
           {price ? <Text style={styles.footerPrice}>{price}</Text> : <Text style={styles.meta}>Price on the provider</Text>}
@@ -266,6 +372,7 @@ export default function ListingScreen() {
           ) : null}
         </View>
       </View>
+      )}
       {sheet}
       <FloatingToast message={notice} onHide={() => setNotice(null)} />
     </View>
@@ -276,6 +383,14 @@ const styles = createStyles(() => ({
   screen: { flex: 1, backgroundColor: theme.surface },
   back: { position: 'absolute', left: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: theme.floating, alignItems: 'center', justifyContent: 'center' },
   body: { padding: 20, gap: 16 },
+  heroButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(15,26,24,0.62)', alignItems: 'center', justifyContent: 'center' },
+  heroRight: { position: 'absolute', right: 14, flexDirection: 'row', gap: 8 },
+  heroAsk: { backgroundColor: theme.coral },
+  noPhotos: { height: 300, backgroundColor: theme.surface, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  stripe: { position: 'absolute', top: -60, width: 18, height: 440, backgroundColor: theme.surface2, transform: [{ rotate: '30deg' }] },
+  noPhotosInner: { alignItems: 'center', gap: 8 },
+  noPhotosText: { color: theme.muted, fontSize: 14, fontWeight: '600' },
+  nameV1: { fontSize: 24 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   name: { flex: 1, fontSize: 26, fontWeight: '800', color: theme.ink },
   mapIcon: {

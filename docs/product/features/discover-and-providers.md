@@ -154,3 +154,9 @@ Migrations: `c767c642008b_initial_schema.py`, `f2fb84cb8af7_long_stay_money_memo
 Tapping a booked itinerary row (not a flight) now opens the Discover tile for the place, like an unbooked row, instead of `/bookings/[id]`. The tile shows the green "Booked" bar, a "Your booking" card (provider, category, date, reference, from `GET /bookings/{id}`) and **Booking details ›** to the booking page. Photos, rooms and reviews appear when the row has coordinates or a hotel-provider id; rows pushed from the plan without either show an empty photo area. Booked flights still open their booking page. Night cards still open the booking. Files: `app/spaces/[id].tsx`, `components/discover/PlanActions.tsx`, `app/discover/listing.tsx` (footer layout fix). The redesign brief is in `docs/product/design-brief/`.
 
 *Last reviewed: 2026-12-16 against the booked-rows-open-tile change.*
+
+## 2026-12-16: place page redesign (Vyago redesign v1)
+
+`app/discover/listing.tsx` and `components/discover/PlanActions.tsx` follow the new place page: status shown as word plus icon, plan actions restyled, and an Ask Vyago action that opens the companion about the place (with the trip when the place is on an itinerary).
+
+*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*

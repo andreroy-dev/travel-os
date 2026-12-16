@@ -105,3 +105,16 @@ n/a. The 400-night limit is a constant in code.
 Tapping a booked itinerary row (not a flight) now opens the Discover tile for the place, like an unbooked row, instead of `/bookings/[id]`. The tile shows the green "Booked" bar, a "Your booking" card (provider, category, date, reference, from `GET /bookings/{id}`) and **Booking details ›** to the booking page. Photos, rooms and reviews appear when the row has coordinates or a hotel-provider id; rows pushed from the plan without either show an empty photo area. Booked flights still open their booking page. Night cards still open the booking. Files: `app/spaces/[id].tsx`, `components/discover/PlanActions.tsx`, `app/discover/listing.tsx` (footer layout fix). The redesign brief is in `docs/product/design-brief/`.
 
 *Last reviewed: 2026-12-16 against the booked-rows-open-tile change.*
+
+## 2026-12-16: redesigned trip space and itinerary (Vyago redesign v1)
+
+With the `vyago_redesign_v1` flag on (default):
+- `app/spaces/[id]/index.tsx` (moved from `app/spaces/[id].tsx`) shows `components/itinerary/TripSpace.tsx`: header, Needs attention, "Trip at a glance" tiles that open the itinerary filtered, four shortcuts, the next three days and an Ask Vyago bar. The classic view stays in the More menu.
+- New route `app/spaces/[id]/itinerary.tsx`: the full itinerary grouped by city then day, with sticky day pills and a summary strip that filters (`?filter=booked|toDecide|open|planned`, `?day=YYYY-MM-DD`).
+- Rows (`components/itinerary/parts.tsx`) have a time column, a rail with a status dot, a 40 px tile and text. Status comes from `lib/rowStatus.ts`: booked (mint), confirmed (moss), planned (dashed clay), done (faded), to decide (coral "Vote"). Each status has its own word and icon, never colour alone.
+- Row sheets (`components/itinerary/RowSheets.tsx`): quick view, long-press menu, change time, attach booking, Ask Vyago and Swap (which open the companion about that row).
+- Shared data comes from `components/itinerary/useTrip.ts`.
+
+Tests: `apps/mobile/lib/rowStatus.test.mjs` (8 tests, `npm test`).
+
+*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*

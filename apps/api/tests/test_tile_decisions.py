@@ -180,7 +180,7 @@ def test_push_skips_days_outside_the_trip_and_untitled_tiles(monkeypatch):
         outside = {**good, "title": "Too late", "day": (START + timedelta(days=30)).isoformat()}
         untitled = {**good, "title": "  "}
         r = c.post(f"{API}/travel-spaces/{space}/planner/push", json={"tiles": [good, outside, untitled]}, headers=h).json()
-        assert r == {"placed": 1, "skipped": 2}
+        assert (r["placed"], r["skipped"], len(r["item_ids"])) == (1, 2, 1) and r["change_id"]
         assert c.post(f"{API}/travel-spaces/{space}/planner/push", json={"tiles": []}, headers=h).status_code == 422
 
 

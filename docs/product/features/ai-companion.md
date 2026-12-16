@@ -70,3 +70,20 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
 *Last reviewed: 2026-12-16 against commit e757d8b.*
+
+## 2026-12-16: redesigned companion chat (Vyago redesign v1)
+
+With the `vyago_redesign_v1` flag on (the default; see Configuration), the Companion tab uses `components/companion/CompanionChat.tsx` and the parts in `components/companion/Chat.tsx` (spec 3.8, boards 4.1 to 4.9). With the flag off, or AI off, the previous screen shows.
+
+- **Header:** a trip pill opens the trip switcher sheet; the person button opens the memory sheet (what the companion knows from the travel profile, `GET /preferences`, with Edit going to `/details`); the clock button starts a new chat.
+- **Greeting** (before the first message): avatar, "Hi <name>", days until the trip, a one-line summary, up to three "Worth a look" cards for open days and up to three suggestion chips, from `GET /ai/greeting`. Tapping a card or chip sends it.
+- **Messages:** mint user bubbles, bot messages with the Vyago avatar, and a "Working on it" line with the time taken.
+- **Draft picks:** a `draft_itinerary` proposal shows as a horizontal rail of option cards (photo, name, why, time, source tag) with Add, Details, Ask more and Not for me. "Not for me" removes the card and sends `POST /ai/feedback`. A pick bar ("Add N to itinerary", Review) sits above the composer; Review opens a sheet to switch picks off. Typing yes still adds the draft.
+- **Change receipt:** after picks are added, a moss card says "Added N on <day> · planned" with **Undo** for 10 seconds (`POST /ai/changes/{change_id}/undo`, which removes only items still planned and unbooked) and **View on itinerary** (`/spaces/<id>/itinerary`). Follow-up chips appear under the latest reply.
+- **Arriving with context:** other screens open the companion with `space`, `about`, `itemId` and `prompt` params (itinerary rows, Swap, the place page, Draft my days). `about` shows a context chip above the composer and is prefixed to the message; `prompt` prefills the composer.
+
+The AI still never books. Everything it adds lands as planned and can be undone.
+
+Tests: `apps/api/tests/test_companion_extras.py` (undo removes planned items and refuses a second undo; greeting; feedback validation).
+
+*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*

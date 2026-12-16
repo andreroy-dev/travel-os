@@ -24,6 +24,8 @@ import { clock, localDay, prettyDay, weekday } from '@/lib/dates';
 import { success, tap } from '@/lib/haptics';
 import { leaveTrip } from '@/lib/leaveTrip';
 import { useSession } from '@/lib/session';
+import { REDESIGN_V1 } from '@/lib/flags';
+import { TripSpace } from '@/components/itinerary/TripSpace';
 import type {
   Booking,
   CoverageNight,
@@ -77,9 +79,17 @@ function tripDays(start: string, end: string) {
   return days;
 }
 
+/** Redesigned trip space by default; `?classic=1` (or the flag off) opens the classic tabbed screen. */
 export default function SpaceDetailScreen() {
+  const { id, classic } = useLocalSearchParams<{ id: string; classic?: string }>();
+  const { token } = useSession();
+  if (REDESIGN_V1 && !classic && id) return <TripSpace id={String(id)} token={token ?? null} />;
+  return <LegacySpaceScreen />;
+}
+
+function LegacySpaceScreen() {
   useScheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
   const { token } = useSession();
   const router = useRouter();
   const [space, setSpace] = useState<TravelSpace | null>(null);
@@ -88,7 +98,7 @@ export default function SpaceDetailScreen() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [coverage, setCoverage] = useState<StayCoverage | null>(null);
   const [dayPlan, setDayPlan] = useState<TripDays | null>(null);
-  const [tab, setTab] = useState<SpaceTab>('Itinerary');
+  const [tab, setTab] = useState<SpaceTab>(tabs.includes(tabParam as SpaceTab) ? (tabParam as SpaceTab) : 'Itinerary');
   const [summary, setSummary] = useState<SpaceSummary | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [month, setMonth] = useState<string | null>(null);
@@ -794,7 +804,7 @@ const styles = createStyles(() => ({
   viewMapLabel: { color: theme.moss, fontWeight: '700', fontSize: 16 },
   chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: theme.coralSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
   chipLabel: { flex: 1, color: theme.ink, fontSize: 14, fontWeight: '600' },
-  chipAction: { color: theme.clay, fontSize: 13, fontWeight: '700' },
+  chipAction: { color: theme.clayDeep, fontSize: 13, fontWeight: '700' },
   item: { backgroundColor: theme.card, borderRadius: 18, padding: 14, flexDirection: 'row', gap: 8, alignItems: 'center' },
   itemTitle: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   clock: { color: theme.moss, fontWeight: '700' },

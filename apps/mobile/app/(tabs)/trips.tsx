@@ -261,7 +261,7 @@ const styles = createStyles(() => ({
   featured: { backgroundColor: theme.heroStrong, borderColor: theme.heroStrong },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   badge: { color: theme.moss, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
-  badgeOn: { color: theme.clay },
+  badgeOn: { color: theme.clayDeep },
   cardTitle: { fontSize: 22, fontWeight: '800', color: theme.ink },
   meta: { color: theme.muted },
   onDark: { color: theme.onHeroSoft },

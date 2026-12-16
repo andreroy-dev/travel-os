@@ -74,6 +74,6 @@ const styles = createStyles(() => ({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
   name: { color: theme.ink, fontSize: 16, fontWeight: '700' },
   ok: { color: theme.moss, fontWeight: '700' },
-  warn: { color: theme.clay, fontWeight: '700' },
+  warn: { color: theme.clayDeep, fontWeight: '700' },
   mono: { color: theme.ink, fontSize: 15 },
 }));

@@ -359,3 +359,17 @@ Itinerary rows show time and planned/confirmed/booked looks and open the Discove
 Tapping a booked itinerary row (not a flight) now opens the Discover tile for the place, like an unbooked row, instead of `/bookings/[id]`. The tile shows the green "Booked" bar, a "Your booking" card (provider, category, date, reference, from `GET /bookings/{id}`) and **Booking details ›** to the booking page. Photos, rooms and reviews appear when the row has coordinates or a hotel-provider id; rows pushed from the plan without either show an empty photo area. Booked flights still open their booking page. Night cards still open the booking. Files: `app/spaces/[id].tsx`, `components/discover/PlanActions.tsx`, `app/discover/listing.tsx` (footer layout fix). The redesign brief is in `docs/product/design-brief/`.
 
 *Last reviewed: 2026-12-16 against the booked-rows-open-tile change.*
+
+## 2026-12-16: Vyago redesign v1
+
+Behind `REDESIGN_V1` (`lib/flags.ts`, on by default, `EXPO_PUBLIC_VYAGO_REDESIGN_V1=0` turns it off). Colours and type come from the updated `components/tokens.ts` (mint, moss fill, clay and coral sets, radius and text scales).
+
+| Route | File | What it shows |
+|---|---|---|
+| `/spaces/[id]` | `app/spaces/[id]/index.tsx` (moved) | Redesigned trip space (`components/itinerary/TripSpace.tsx`); classic hub in the More menu or with the flag off. |
+| `/spaces/[id]/itinerary` | `app/spaces/[id]/itinerary.tsx` | Full itinerary by city and day, filters, row sheets. |
+| `/companion` | `app/(tabs)/companion.tsx` → `components/companion/CompanionChat.tsx` | Redesigned chat: header with trip switcher and memory, greeting, option-card rail, pick bar and review sheet, change receipt with Undo, follow-up chips, context chip. Reads params `space`, `about`, `itemId`, `prompt`. Calls `GET /ai/greeting`, `GET /preferences`, `POST /ai/chat`, `POST /travel-spaces/{id}/planner/push`, `POST /ai/changes/{id}/undo`, `POST /ai/feedback`. |
+
+New components: `components/itinerary/` (`parts.tsx`, `RowSheets.tsx`, `TripSpace.tsx`, `useTrip.ts`, `open.ts`) and `components/companion/` (`Chat.tsx`, `CompanionChat.tsx`). Several screens switched clay text to `clayDeep` for contrast.
+
+*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*

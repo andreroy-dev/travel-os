@@ -248,7 +248,7 @@ const styles = createStyles(() => ({
   toggles: { backgroundColor: theme.card, borderRadius: 22, borderWidth: 1, borderColor: theme.line, overflow: 'hidden' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8 },
   toggleLabel: { flex: 1, color: theme.ink, fontSize: 15, fontWeight: '600' },
-  pick: { color: theme.clay, fontWeight: '700', fontSize: 14 },
+  pick: { color: theme.clayDeep, fontWeight: '700', fontSize: 14 },
   edit: { color: theme.moss, fontWeight: '700', fontSize: 15 },
   plan: { color: theme.moss, fontWeight: '700', fontSize: 16 },
   mailRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

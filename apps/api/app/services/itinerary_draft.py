@@ -145,6 +145,7 @@ def push(session: Session, user: User, space: TravelSpace, items: list[dict]) ->
     if not items:
         raise AppError(422, "There is nothing in this draft.")
     placed = skipped = 0
+    added: list[str] = []
     leave_on = {s["arrive_on"]: s["leave_on"] for s in day_plan(session, space)["stops"] if s.get("arrive_on")}
     for raw in items[:MAX_TILES]:
         tab = str(raw.get("tab") or "")[:20] or None
@@ -168,10 +169,12 @@ def push(session: Session, user: User, space: TravelSpace, items: list[dict]) ->
         if tab == "stay" and day:
             leave = leave_on.get(day)
             end = leave or day + timedelta(days=1)
-        tiles.add_to_itinerary(session, space, user, title=title, tab=tab, listing=raw.get("listing"), day=day, end_day=end,
-                           time=_time(raw.get("time")), city=str(raw.get("city") or "")[:120] or None)
+        item = tiles.add_to_itinerary(session, space, user, title=title, tab=tab, listing=raw.get("listing"), day=day, end_day=end,
+                                  time=_time(raw.get("time")), city=str(raw.get("city") or "")[:120] or None)
+        added.append(str(item.id))
         placed += 1
-    record_audit(session, user.id, "planner", space.id, "draft_pushed", travel_space_id=space.id,
-                 summary=f"Vyago put {placed} drafted picks on the itinerary")
+    # The audit row doubles as the change receipt: undo reads the item ids back from it.
+    change = record_audit(session, user.id, "planner", space.id, "draft_pushed", travel_space_id=space.id,
+                          summary=f"Vyago put {placed} drafted picks on the itinerary", changes={"item_ids": added})
     session.commit()
-    return {"placed": placed, "skipped": skipped}
+    return {"placed": placed, "skipped": skipped, "change_id": str(change.id), "item_ids": added}

@@ -161,6 +161,7 @@ These are bundled into the app and are public. Never put a secret in one.
 | `EXPO_PUBLIC_API_URL` | The API base URL (`lib/api.ts`). Falls back to a local address on port 8002 if unset. | Required for builds | `eas.json` for builds; set on the command line by `scripts/dev-remote.sh`; `.claude/launch.json` for the local web config |
 | `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL for sign-in (`lib/supabase.ts`). | Required for sign-in | Not set in any repo config. Where it comes from is unconfirmed (see Gaps). |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase public (anon) key for sign-in. | Required for sign-in | Same as above. |
+| `EXPO_PUBLIC_VYAGO_REDESIGN_V1` | Feature flag `vyago_redesign_v1` (`lib/flags.ts`): the redesigned trip space, itinerary route and companion chat. On when unset; `0`, `false` or `off` brings back the previous screens. | Optional | `apps/mobile/.env`, EAS |
 
 ### Local dev servers: `.claude/launch.json`
 
@@ -415,4 +416,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-15 against commit 4803f6f.*
+*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*

@@ -118,7 +118,7 @@ const styles = createStyles(() => ({
   legRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   end: { flex: 1, gap: 2 },
   time: { color: theme.ink, fontSize: 24, fontWeight: '800' },
-  plusDay: { color: theme.clay, fontSize: 14, fontWeight: '700' },
+  plusDay: { color: theme.clayDeep, fontSize: 14, fontWeight: '700' },
   code: { color: theme.moss, fontSize: 15, fontWeight: '800', letterSpacing: 1 },
   mid: { width: 80, alignItems: 'center', paddingTop: 10, gap: 2 },
   line: { height: 1, alignSelf: 'stretch', backgroundColor: theme.line },
