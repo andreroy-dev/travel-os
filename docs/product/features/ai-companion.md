@@ -59,7 +59,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 - `apps/api/tests/test_gateway.py`: kill switch and missing key, token and cost logging, daily, monthly and spend caps, fallback model, errors not counted, usage endpoint; plan routing (free on the open route with its own prices, Premium on the main vendor, free never falling back to the paid vendor, free on the main vendor until an open route is set) and the free defaults staying under $0.03. `test_companion_chat_in_a_trip_reaches_the_model`: a chat with a `travel_space_id` reaches the model and returns 200 (regression for the trip id breaking the context JSON).
 
 ## History
-- PENDING 2026-12-17 Fix: every Companion question asked inside a trip that went to the model failed with 500 ("Something went wrong on our side") because the trip id in the context could not be written as JSON. Since c59ab1b the app always sends the trip, so the AI stopped answering.
+- 904563a 2026-12-17 Fix: every Companion question asked inside a trip that went to the model failed with 500 ("Something went wrong on our side") because the trip id in the context could not be written as JSON. Since c59ab1b the app always sends the trip, so the AI stopped answering.
 - e757d8b 2026-12-16 Opening state, larger trip chips and clearer copy. No behaviour change.
 - 4d3d46f 2026-12-05 Open to every trip member, not only the owner.
 - 2026-12-04 Model gateway (PRD v4 A8): all model calls go through `services/gateway.py` with usage logging, monthly and spend caps, kill switch and fallback (migration a9c3e5b7d1f2).
@@ -70,7 +70,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-17 against commit PENDING.*
+*Last reviewed: 2026-12-17 against commit 904563a.*
 
 ## 2026-12-16: redesigned companion chat (Vyago redesign v1)
 
