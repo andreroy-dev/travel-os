@@ -411,7 +411,7 @@ def _model_reply(session: Session, user_id: uuid.UUID, message: str, context: di
     )
     messages = [
         {"role": "system", "content": system},
-        {"role": "user", "content": "Context JSON:\n" + json.dumps(context) + "\n\nQuestion:\n" + message},
+        {"role": "user", "content": "Context JSON:\n" + json.dumps(context, default=str) + "\n\nQuestion:\n" + message},
     ]
     result = gateway.complete(session, user_id, "companion", messages)
     return result.text if result else None

@@ -186,3 +186,16 @@ def test_free_defaults_keep_one_person_under_three_cents(monkeypatch):
     s = get_settings()
     assert s.ai_monthly_spend_cap_usd <= 0.015
     assert s.ai_monthly_spend_cap_usd + s.photo_quota_bytes / 1024**3 * 0.015 <= 0.03 + 1e-9
+
+
+def test_companion_chat_in_a_trip_reaches_the_model(monkeypatch):
+    # Regression: the trip id in the context is a UUID, which json.dumps rejected (500 on /ai/chat).
+    _settings(monkeypatch, **_OPEN)
+    calls = _fake_urls(monkeypatch)
+    with TestClient(create_app()) as client:
+        tok = client.post("/api/v1/auth/dev-login", json={"email": "gw-trip@travelos.test", "display_name": "gw"}).json()["access_token"]
+        h = {"Authorization": f"Bearer {tok}"}
+        space = client.post("/api/v1/travel-spaces", json={"title": "Lisbon"}, headers=h).json()["id"]
+        chat = client.post("/api/v1/ai/chat", json={"message": "Any tips for the evening?", "travel_space_id": space}, headers=h)
+        assert chat.status_code == 200 and chat.json()["used_model"] is True
+        assert calls
