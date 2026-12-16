@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** c59ab1b (2026-12-16)
+**Logged through commit:** eb610c2 (2026-12-16)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| (pending) | Redesign fixes to match the boards: simplified Home (greeting, one trip hero with countdown, progress and stats, one Needs attention row, Vyago draft suggestion, four shortcuts); trip space Bookings opens a new grouped bookings page and Calendar a new trip calendar (no longer the classic hub); Saved places page; shared trip tab bar and header; flight detail line; calendar day opens the itinerary at that day; `?attention=1` opens the alerts sheet | features/home-dashboard, itinerary-and-stay-gaps, mobile-app |
+| eb610c2 | Redesign fixes to match the boards: simplified Home (greeting, one trip hero with countdown, progress and stats, one Needs attention row, Vyago draft suggestion, four shortcuts); trip space Bookings opens a new grouped bookings page and Calendar a new trip calendar (no longer the classic hub); Saved places page; shared trip tab bar and header; flight detail line; calendar day opens the itinerary at that day; `?attention=1` opens the alerts sheet | features/home-dashboard, itinerary-and-stay-gaps, mobile-app |
 | c59ab1b | Vyago redesign v1 behind `EXPO_PUBLIC_VYAGO_REDESIGN_V1` (on by default): new colour tokens; redesigned trip space; full itinerary route `/spaces/[id]/itinerary` with status rail (word plus icon), filters and row sheets; place page restyle; companion chat with greeting, option-card rail, pick review, change receipt with 10 s Undo, memory and trip sheets. API: `POST /ai/changes/{id}/undo`, `GET /ai/greeting`, `POST /ai/feedback`; planner push returns `change_id` and `item_ids` | features/ai-companion, itinerary-and-stay-gaps, discover-and-providers, mobile-app, api-reference, configuration-and-operations |
 | 3ecf58b | Booked itinerary rows no longer jump to the booking page: they open the place's tile (photos, rooms, reviews where available) with a Booked bar and a "Your booking" card linking to Booking details; flights still open the booking. Tile footer no longer squeezes the plan actions. Added the design brief for the itinerary and companion redesign with screenshots | features/itinerary-and-stay-gaps, discover-and-providers, mobile-app, design-brief/DESIGN_PROMPT |
 | 06493e3 | Itinerary rows show times and three looks (planned, confirmed, booked); every row opens the Discover tile with Confirm, Confirm booking and Show on map; new PATCH confirm/time and attach-booking endpoints; companion draft picks are selectable with default times | api-reference, mobile-app, features/itinerary-and-stay-gaps, ai-planner, discover-and-providers |

@@ -98,4 +98,4 @@ With the redesign flag on and a current trip, Home follows the simplified board:
 - Shortcuts: Map, Money (shared ledger for group trips, otherwise personal expenses), Docs (wallet), Packing (tools).
 - Booking reviews, pending bookings, the return loop and the reminder strip still show. The old situation card, shortcuts grid, Today's plan list, ticket tiles and AI banner are hidden. With the flag off, Home is unchanged.
 
-*Last reviewed: 2026-12-16 against the redesign fixes (uncommitted).*
+*Last reviewed: 2026-12-16 against commit eb610c2 (redesign fixes).*

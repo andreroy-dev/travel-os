@@ -377,4 +377,4 @@ New components: `components/itinerary/` (`parts.tsx` with `TripPageHeader` and `
 
 *Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*
 
-*Last reviewed: 2026-12-16 against the redesign fixes (uncommitted): simplified Home, trip bookings, calendar and places pages.*
+*Last reviewed: 2026-12-16 against commit eb610c2 (redesign fixes): simplified Home, trip bookings, calendar and places pages.*

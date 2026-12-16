@@ -127,4 +127,4 @@ Tests: `apps/mobile/lib/rowStatus.test.mjs` (8 tests, `npm test`).
 - The trip space and these pages share a trip tab bar and page header (`TripPageHeader`, `TripTabBar` in `components/itinerary/parts.tsx`). Flight rows show their detail line (carrier, number, times).
 - `?attention=1` on `/spaces/{id}` opens the alerts sheet on arrival (used by Home).
 
-*Last reviewed: 2026-12-16 against the redesign fixes (uncommitted).*
+*Last reviewed: 2026-12-16 against commit eb610c2 (redesign fixes).*
