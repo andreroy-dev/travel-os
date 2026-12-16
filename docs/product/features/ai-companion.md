@@ -86,4 +86,4 @@ The AI still never books. Everything it adds lands as planned and can be undone.
 
 Tests: `apps/api/tests/test_companion_extras.py` (undo removes planned items and refuses a second undo; greeting; feedback validation).
 
-*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*
+*Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*

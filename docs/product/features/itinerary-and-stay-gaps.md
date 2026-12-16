@@ -117,4 +117,4 @@ With the `vyago_redesign_v1` flag on (default):
 
 Tests: `apps/mobile/lib/rowStatus.test.mjs` (8 tests, `npm test`).
 
-*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*
+*Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*

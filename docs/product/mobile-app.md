@@ -372,4 +372,4 @@ Behind `REDESIGN_V1` (`lib/flags.ts`, on by default, `EXPO_PUBLIC_VYAGO_REDESIGN
 
 New components: `components/itinerary/` (`parts.tsx`, `RowSheets.tsx`, `TripSpace.tsx`, `useTrip.ts`, `open.ts`) and `components/companion/` (`Chat.tsx`, `CompanionChat.tsx`). Several screens switched clay text to `clayDeep` for contrast.
 
-*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*
+*Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*

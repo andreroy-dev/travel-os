@@ -416,4 +416,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*
+*Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*

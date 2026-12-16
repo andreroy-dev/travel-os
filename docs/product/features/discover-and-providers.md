@@ -159,4 +159,4 @@ Tapping a booked itinerary row (not a flight) now opens the Discover tile for th
 
 `app/discover/listing.tsx` and `components/discover/PlanActions.tsx` follow the new place page: status shown as word plus icon, plan actions restyled, and an Ask Vyago action that opens the companion about the place (with the trip when the place is on an itinerary).
 
-*Last reviewed: 2026-12-16 against the Vyago redesign v1 change (uncommitted at time of writing).*
+*Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*
