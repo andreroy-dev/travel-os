@@ -450,9 +450,10 @@ export default function SpaceDetailScreen() {
                         price_basis: null, rating: null, booking_url: option.url ?? null, last_updated: new Date().toISOString(),
                         details: option.details ?? null, kind: slot?.kind, latitude: item.latitude, longitude: item.longitude, address: item.location_label,
                       } : { provider: 'Plan', external_id: item.id, name: item.title, price_amount: null, price_currency: null, price_basis: null, rating: null,
-                        booking_url: null, last_updated: new Date().toISOString(), kind: item.kind === 'accommodation' ? 'stay' : item.kind === 'activity' ? 'activity' : 'place',
+                        booking_url: null, last_updated: new Date().toISOString(), kind: item.latitude != null && item.longitude != null ? 'place' : item.kind === 'accommodation' ? 'stay' : item.kind === 'activity' ? 'activity' : 'place',
                         latitude: item.latitude, longitude: item.longitude, address: item.location_label })) as { name?: string; kind?: string; tab?: string };
-                      if (item.journey_id || (item.booking_id && !item.listing && !slot)) {
+                      // Flights keep their booking page; everything else (booked or not) opens the place's tile with photos.
+                      if (item.journey_id) {
                         if (item.booking_id) router.push({ pathname: '/bookings/[id]', params: { id: item.booking_id } });
                         else setOpenItem(item);
                         return;

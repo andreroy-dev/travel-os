@@ -100,3 +100,8 @@ n/a. The 400-night limit is a constant in code.
 - Every itinerary row shows its time and one of three looks: dashed (planned), green "Confirmed · not booked yet", fully green "Booked".
 - Tapping any row opens the same Discover tile (photos, reviews, booking link). Older decided rows borrow the suggested tile or chosen option.
 - On the tile: Confirm / Confirmed toggles `PATCH /itinerary/plans/{id}`; "Confirm booking" attaches an existing booking (`POST .../booking`). A booked pick shows only "Show on map".
+
+## Booked rows open the tile (2026-12-16)
+Tapping a booked itinerary row (not a flight) now opens the Discover tile for the place, like an unbooked row, instead of `/bookings/[id]`. The tile shows the green "Booked" bar, a "Your booking" card (provider, category, date, reference, from `GET /bookings/{id}`) and **Booking details ›** to the booking page. Photos, rooms and reviews appear when the row has coordinates or a hotel-provider id; rows pushed from the plan without either show an empty photo area. Booked flights still open their booking page. Night cards still open the booking. Files: `app/spaces/[id].tsx`, `components/discover/PlanActions.tsx`, `app/discover/listing.tsx` (footer layout fix). The redesign brief is in `docs/product/design-brief/`.
+
+*Last reviewed: 2026-12-16 against the booked-rows-open-tile change.*

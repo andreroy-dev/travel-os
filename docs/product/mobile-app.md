@@ -354,3 +354,8 @@ Itinerary rows show time and planned/confirmed/booked looks and open the Discove
 *Last reviewed: 2026-12-16 against the confirm/booked itinerary change. Discover detail pages now offer Push to itinerary and Make a decision; one-city trips no longer need a city to decide; restaurants never show Not booked.*
 
 **2026-12-08 changes:** the trip map (`/map`) now uses Discover's palette-styled map where Google Maps is available (Apple Maps in Expo Go) and opens on the trip's main city; the stay form's Location is a `CityField` typeahead (suggestions after two letters, from `/places/cities`); the passport prompt re-checks on focus so it disappears once a passport is saved; Discover's guest count follows the trip's `travellers`.
+
+## Booked rows open the tile (2026-12-16)
+Tapping a booked itinerary row (not a flight) now opens the Discover tile for the place, like an unbooked row, instead of `/bookings/[id]`. The tile shows the green "Booked" bar, a "Your booking" card (provider, category, date, reference, from `GET /bookings/{id}`) and **Booking details ›** to the booking page. Photos, rooms and reviews appear when the row has coordinates or a hotel-provider id; rows pushed from the plan without either show an empty photo area. Booked flights still open their booking page. Night cards still open the booking. Files: `app/spaces/[id].tsx`, `components/discover/PlanActions.tsx`, `app/discover/listing.tsx` (footer layout fix). The redesign brief is in `docs/product/design-brief/`.
+
+*Last reviewed: 2026-12-16 against the booked-rows-open-tile change.*

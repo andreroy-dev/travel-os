@@ -242,15 +242,15 @@ export default function ListingScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 10 }]}>
-        <View style={{ flex: 1 }}>
+        {plan?.bookingId && !price ? null : <View style={{ flex: plan ? undefined : 1 }}>
           {price ? <Text style={styles.footerPrice}>{price}</Text> : <Text style={styles.meta}>Price on the provider</Text>}
           {isHotel ? (
             stay?.nights ? <Text style={styles.meta}>total for {stay.nights} night{stay.nights === 1 ? '' : 's'}</Text> : null
           ) : source ? (
             <Text style={styles.meta}>from {source}</Text>
           ) : null}
-        </View>
-        <View style={{ gap: 8 }}>
+        </View>}
+        <View style={{ gap: 8, flex: plan ? 1 : undefined }}>
           {plan ? (
             <PlanActions token={token} plan={plan} onChange={(next) => setPlan({ ...plan, ...next })} />
           ) : (

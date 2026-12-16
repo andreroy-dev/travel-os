@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
@@ -32,6 +32,11 @@ export function PlanActions({ token, plan, onChange }: { token: string | null; p
   const [pick, setPick] = useState(false);
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const booked = !!plan.bookingId;
+  const [mine, setMine] = useState<Booking | null>(null);
+  useEffect(() => {
+    if (!token || !plan.bookingId) return;
+    api<Booking>(`/bookings/${plan.bookingId}`, { token }).then(setMine).catch(() => {});
+  }, [token, plan.bookingId]);
   const confirmed = plan.status === 'confirmed';
 
   async function toggle() {
@@ -74,6 +79,13 @@ export function PlanActions({ token, plan, onChange }: { token: string | null; p
         <View style={[styles.banner, styles.bannerBooked]}>
           <Text style={[styles.bannerText, styles.bannerTextBooked]}>Booked{plan.time ? ` · ${plan.time}` : ''}</Text>
         </View>
+        {mine ? (
+          <PressableScale accessibilityRole="button" accessibilityLabel="Open booking details" onPress={() => router.push({ pathname: '/bookings/[id]', params: { id: mine.id } })} style={styles.option}>
+            <Text style={styles.optionTitle}>Your booking · {mine.provider}</Text>
+            <Muted>{[mine.category, mine.starts_at ? mine.starts_at.slice(0, 10) : null, mine.confirmation_reference ? `Ref ${mine.confirmation_reference}` : null].filter(Boolean).join(' · ')}</Muted>
+            <Text style={styles.link}>Booking details ›</Text>
+          </PressableScale>
+        ) : null}
         <Button label="Show on map" variant="secondary" size="md" onPress={showMap} />
       </View>
     );
@@ -117,5 +129,6 @@ const styles = createStyles(() => ({
   bannerTextBooked: { color: theme.onAccent },
   bannerTextOn: { color: theme.moss },
   option: { backgroundColor: theme.card, borderRadius: 14, borderWidth: 1, borderColor: theme.line, padding: 12, gap: 2 },
+  link: { color: theme.moss, fontWeight: '700', fontSize: 13, marginTop: 4 },
   optionTitle: { color: theme.ink, fontWeight: '700', fontSize: 15 },
 }));
