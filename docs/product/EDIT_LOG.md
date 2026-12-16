@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** 06493e3 (2026-12-16)
+**Logged through commit:** 3ecf58b (2026-12-16)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| (this commit) | Booked itinerary rows no longer jump to the booking page: they open the place's tile (photos, rooms, reviews where available) with a Booked bar and a "Your booking" card linking to Booking details; flights still open the booking. Tile footer no longer squeezes the plan actions. Added the design brief for the itinerary and companion redesign with screenshots | features/itinerary-and-stay-gaps, discover-and-providers, mobile-app, design-brief/DESIGN_PROMPT |
+| 3ecf58b | Booked itinerary rows no longer jump to the booking page: they open the place's tile (photos, rooms, reviews where available) with a Booked bar and a "Your booking" card linking to Booking details; flights still open the booking. Tile footer no longer squeezes the plan actions. Added the design brief for the itinerary and companion redesign with screenshots | features/itinerary-and-stay-gaps, discover-and-providers, mobile-app, design-brief/DESIGN_PROMPT |
 | 06493e3 | Itinerary rows show times and three looks (planned, confirmed, booked); every row opens the Discover tile with Confirm, Confirm booking and Show on map; new PATCH confirm/time and attach-booking endpoints; companion draft picks are selectable with default times | api-reference, mobile-app, features/itinerary-and-stay-gaps, ai-planner, discover-and-providers |
 | 592b51b | Itinerary is independent of decisions. AI picks and anything pushed from Discover go straight onto the itinerary with their provider listing; tapping opens the hotel/flight/activity page to book, never a decision. Anyone on the trip can remove items. New `POST /travel-spaces/{id}/itinerary/items`. Discover pages have Push to itinerary and Make a decision. Only stays, flights and activities count as bookable; restaurants and AI picks no longer create "Decided but not booked" reminders. One-city trips skip the cities gate. Decisions stay empty until someone proposes one ("<name> has pushed a thing to be decided"). | api-reference, data-model, mobile-app, features/decisions-and-voting, itinerary-and-stay-gaps, discover-and-providers, trip-cities, ai-planner, bookings |
 | 65e0b77 | Onboarding order: best time to go (edit or keep) comes before the itinerary; a second build uses the chosen dates; results show every trip day and Create this trip is on the results screen. Preview accepts `start` | features/onboarding-and-travel-profile.md, api-reference.md |
