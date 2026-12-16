@@ -50,14 +50,17 @@ export function itemTime(item: ItineraryItem) {
 export function itemDetail(item: ItineraryItem, booking?: Booking | null): string {
   const kind = item.kind.toLowerCase();
   if (booking && (kind.includes('flight') || booking.category === 'flight')) {
-    const seg = booking.details?.segments?.[0];
-    const from = seg?.origin_code || seg?.origin || '';
-    const to = seg?.destination_code || seg?.destination || '';
-    const dep = booking.starts_at ? clock(booking.starts_at, booking.timezone) : '';
-    const arr = booking.ends_at ? clock(booking.ends_at, booking.end_timezone ?? booking.timezone) : '';
-    const shift = dayShift(booking.starts_at, booking.timezone, booking.ends_at, booking.end_timezone ?? booking.timezone);
-    const route = from && to ? `${from} ${dep} → ${to} ${arr}${shift ? ` ${shift}` : ''}`.replace(/\s+/g, ' ').trim() : '';
-    return [route, booking.confirmation_reference ? `Ref ${booking.confirmation_reference}` : null].filter(Boolean).join(' · ');
+    // Spec 1.1 / 3.1: "19:35 → 06:40 +1 · 1 stop". The title already names the cities, so no airport codes.
+    const segs = booking.details?.segments ?? [];
+    const last = segs[segs.length - 1];
+    const dep = booking.starts_at ? clock(booking.starts_at, booking.timezone) : segs[0]?.departure_time ?? '';
+    // Some imports store ends_at equal to starts_at; the last leg's arrival is the better answer then.
+    const endsValid = !!booking.starts_at && !!booking.ends_at && booking.ends_at > booking.starts_at;
+    const arr = endsValid ? clock(booking.ends_at!, booking.end_timezone ?? booking.timezone) : last?.arrival_time ?? '';
+    const shift = endsValid ? dayShift(booking.starts_at, booking.timezone, booking.ends_at, booking.end_timezone ?? booking.timezone) : '';
+    const stops = segs.length > 1 ? `${segs.length - 1} ${segs.length === 2 ? 'stop' : 'stops'}` : segs.length === 1 ? 'Direct' : '';
+    const route = dep && arr ? `${dep} → ${arr}${shift ? ` ${shift}` : ''}` : dep;
+    return [route, stops || null, booking.confirmation_reference ? `Ref ${booking.confirmation_reference}` : null].filter(Boolean).join(' · ');
   }
   if (kind === 'accommodation' || kind === 'stay') {
     const nights = item.starts_on && item.ends_on ? nightsBetween(item.starts_on, item.ends_on) : 0;

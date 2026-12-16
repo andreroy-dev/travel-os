@@ -23,6 +23,8 @@ import { categoryNames, currentBooking } from '@/lib/currentBooking';
 import { clock as clockOf, localDay, prettyDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import { useAiEnabled } from '@/lib/aiEnabled';
+import { REDESIGN_V1 } from '@/lib/flags';
+import { HomeTrip } from '@/components/itinerary/HomeTrip';
 import type { Booking, Dashboard, ItineraryItem, TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
@@ -102,7 +104,7 @@ const LOCKUP = {
 
 export default function HomeScreen() {
   const scheme = useScheme();
-  const { token } = useSession();
+  const { token, user } = useSession();
   const aiOn = useAiEnabled();
   const router = useRouter();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
@@ -177,6 +179,9 @@ export default function HomeScreen() {
       current: currentBooking(bookings, category),
     }))
     .filter((group) => group.count > 0 && group.current);
+  // Redesign (board 10.1): the trip shows as one hero card, one attention row, one suggestion and four shortcuts.
+  const redesign = REDESIGN_V1 && Boolean(space);
+  const firstName = (user?.display_name || '').trim().split(/\s+/)[0] ?? '';
 
   return (
     <Screen safeTop onRefresh={load} refreshing={refreshing}>
@@ -189,8 +194,15 @@ export default function HomeScreen() {
             contentPosition="left center"
             accessibilityLabel="Vyago"
           />
-          <Text style={styles.kicker}>{greeting()}</Text>
-          {loaded && trips.length > 1 ? (
+          {redesign ? (
+            <Text style={styles.heading}>
+              {greeting()}
+              {firstName ? `, ${firstName}` : ''}
+            </Text>
+          ) : (
+            <Text style={styles.kicker}>{greeting()}</Text>
+          )}
+          {redesign && trips.length <= 1 ? null : loaded && trips.length > 1 ? (
             // The heading is the trip switcher: tap the name to show another trip in its place.
             <View style={{ marginTop: 2 }}>
               <Dropdown
@@ -217,7 +229,7 @@ export default function HomeScreen() {
       {error ? <Muted>{error}</Muted> : null}
       <OfflineBanner />
       {!loaded ? <SkeletonList count={4} /> : null}
-      {loaded && space && trips.length <= 1 ? (
+      {loaded && space && trips.length <= 1 && !redesign ? (
         <View style={styles.pill}>
           <Text style={styles.pillText}>
             {/* The heading already names the trip unless it is counting days. */}
@@ -231,10 +243,12 @@ export default function HomeScreen() {
           </View>
       ) : null}
 
+      {loaded && redesign && space ? <HomeTrip id={space.id} token={token} aiOn={aiOn} /> : null}
+
       {loaded ? <BookingReviews token={token} onChanged={load} /> : null}
       {loaded ? <PendingBookings token={token} onChanged={load} /> : null}
 
-      {loaded && dashboard ? (
+      {loaded && dashboard && !redesign ? (
         <HomeSituation
           dashboard={dashboard}
           // With one trip, the heading and status pill above already say "Planning" and the trip's name.
@@ -242,7 +256,7 @@ export default function HomeScreen() {
         />
       ) : null}
 
-      {loaded ? (
+      {loaded && !redesign ? (
         <View style={styles.shortcuts}>
           {(
             [
@@ -260,7 +274,7 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {loaded ? <View style={styles.rowBetween}>
+      {loaded && !redesign ? <View style={styles.rowBetween}>
         <Text style={styles.section}>{todayItems.length > 0 ? "Today's plan" : 'Coming up'}</Text>
         {space ? (
           <PressableScale onPress={() => router.push(`/spaces/${space.id}`)}>
@@ -268,8 +282,8 @@ export default function HomeScreen() {
           </PressableScale>
         ) : null}
       </View> : null}
-      {loaded && plan.length === 0 ? <Muted>Nothing is scheduled yet.</Muted> : null}
-      {loaded
+      {loaded && !redesign && plan.length === 0 ? <Muted>Nothing is scheduled yet.</Muted> : null}
+      {loaded && !redesign
         ? plan.map((item, index) => (
         <Appear key={item.id} index={index}>
         <View style={styles.planRow}>
@@ -287,9 +301,9 @@ export default function HomeScreen() {
       ))
         : null}
 
-      {loaded ? <Text style={styles.section}>Tickets & bookings</Text> : null}
+      {loaded && !redesign ? <Text style={styles.section}>Tickets & bookings</Text> : null}
       <View style={styles.ticketRow}>
-        {groups.map(({ category, count, current }, index) => {
+        {(redesign ? [] : groups).map(({ category, count, current }, index) => {
           const featured = category === 'travel';
           const names = categoryNames[category] ?? categoryNames.other;
           const booking = current!;
@@ -318,14 +332,14 @@ export default function HomeScreen() {
           );
         })}
       </View>
-      {loaded && groups.length === 0 ? (
+      {loaded && !redesign && groups.length === 0 ? (
         <Muted>Confirmed bookings show up here after you add one. A link is not a booking.</Muted>
       ) : null}
 
       {loaded ? <ReturnLoop token={token} /> : null}
       {loaded ? <ReminderStrip token={token} /> : null}
 
-      {loaded && aiOn ? (
+      {loaded && !redesign && aiOn ? (
         <PressableScale onPress={() => router.push('/(tabs)/companion' as never)} style={styles.banner}>
           <Text style={styles.bannerTitle}>Ask your travel assistant</Text>
           <Text style={styles.bannerText}>Get ideas for what to do next, or plan a day.</Text>

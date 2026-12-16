@@ -1,15 +1,15 @@
 /**
  * Trip space overview (Vyago redesign v1, spec 3.4 and 6, board 1.1): header, Needs attention,
  * "Trip at a glance" tiles that open the itinerary filtered, four shortcuts, the next three days
- * and the AskBar. Calendar, bookings and places stay one tap away in the classic view (More menu).
+ * and the AskBar. Bookings, Calendar and Saved places open their own pages (/spaces/[id]/bookings, calendar, places).
  */
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AskBar, AttentionRow, ItineraryRow, kindIcon } from '@/components/itinerary/parts';
+import { AskBar, AttentionRow, ItineraryRow, kindIcon, TRIP_TAB_BAR, TripTabBar } from '@/components/itinerary/parts';
 import { photoFor } from '@/components/itinerary/open';
 import { QuickViewSheet, AttachSheet, TimeSheet, useRowActions } from '@/components/itinerary/RowSheets';
 import { itemDetail, itemTime, useTrip } from '@/components/itinerary/useTrip';
@@ -28,7 +28,9 @@ import { success, tap } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
 import { countByFilter, todayOf, type RowFilter } from '@/lib/rowStatus';
 import { leaveTrip } from '@/lib/leaveTrip';
-import type { IngestResult, ItineraryItem, StayGap } from '@/lib/types';
+import { useAiEnabled } from '@/lib/aiEnabled';
+import { setCurrentTrip } from '@/lib/currentTrip';
+import type { Booking, IngestResult, ItineraryItem, StayGap } from '@/lib/types';
 
 type Member = { role: string; is_you: boolean; display_name?: string | null; name?: string | null; username?: string | null };
 type MenuRow = { label: string; icon: SFSymbol; onPress: () => void; danger?: boolean };
@@ -37,12 +39,15 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
   useScheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const aiOn = useAiEnabled();
   const trip = useTrip(id, token);
   const { space, items, bookings, statusOf, slotById, bookingById, cityByDate } = trip;
   const [summary, setSummary] = useState<SpaceSummary | null>(null);
   const [names, setNames] = useState<string[]>([]);
   const [more, setMore] = useState(false);
-  const [alertsOpen, setAlertsOpen] = useState(false);
+  const params = useLocalSearchParams<{ attention?: string }>();
+  // Home's "things need attention" row opens the trip with its alerts sheet up.
+  const [alertsOpen, setAlertsOpen] = useState(params.attention === '1');
   const [searchGap, setSearchGap] = useState<StayGap | null>(null);
   const [quick, setQuick] = useState<ItineraryItem | null>(null);
   const [timeFor, setTimeFor] = useState<ItineraryItem | null>(null);
@@ -175,7 +180,7 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
   const openItinerary = (filter?: RowFilter) => go(`/spaces/${id}/itinerary${filter && filter !== 'all' ? `?filter=${filter}` : ''}`);
 
   const shortcuts: { label: string; icon: SFSymbol; onPress: () => void }[] = [
-    { label: 'Bookings', icon: 'doc', onPress: () => go(`/spaces/${id}?classic=1&tab=Bookings`) },
+    { label: 'Bookings', icon: 'doc', onPress: () => go(`/spaces/${id}/bookings`) },
     { label: 'Money', icon: 'eurosign', onPress: () => go(isGroup ? `/ledger/${id}` : `/expenses?space=${id}`) },
     { label: 'Docs', icon: 'lock', onPress: () => go('/wallet') },
     { label: 'Packing', icon: 'bag', onPress: () => go(`/tools?space=${id}`) },
@@ -189,7 +194,8 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
     { label: 'Add travel between places', icon: 'tram', onPress: () => go(`/add-journey?spaceId=${id}`) },
     { label: 'Map', icon: 'map', onPress: () => go(`/map?space=${id}`) },
     { label: 'Memories', icon: 'photo.on.rectangle', onPress: () => go(`/memories/${id}`) },
-    { label: 'Calendar and places', icon: 'calendar', onPress: () => go(`/spaces/${id}?classic=1&tab=Calendar`) },
+    { label: 'Calendar', icon: 'calendar', onPress: () => go(`/spaces/${id}/calendar`) },
+    { label: 'Saved places', icon: 'mappin.and.ellipse', onPress: () => go(`/spaces/${id}/places`) },
     ...(isGroup
       ? [
           { label: 'Decisions', icon: 'checkmark.seal', onPress: () => go(`/decisions/${id}`) } as MenuRow,
@@ -211,7 +217,7 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + size.askBar + 40 }]}
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + TRIP_TAB_BAR + size.askBar + 40 }]}
         refreshControl={<RefreshControl refreshing={trip.refreshing} onRefresh={trip.load} tintColor={theme.muted} />}>
         <View style={styles.top}>
           <IconButton icon="chevron.left" accessibilityLabel="Back" onPress={goBack} />
@@ -315,7 +321,7 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
             key={item.id}
             time={item.starts_on ? weekday(item.starts_on).slice(0, 3) : itemTime(item)}
             title={item.title}
-            detail={[itemTime(item), itemDetail(item, item.booking_id ? bookingById.get(item.booking_id) : undefined)].filter(Boolean).join(' · ')}
+            detail={nextDetail(item, item.booking_id ? bookingById.get(item.booking_id) : undefined)}
             status={statusOf.get(item.id) ?? 'planned'}
             icon={kindIcon(item.kind, (item.listing as { tab?: string } | null)?.tab)}
             photo={photoFor(item, item.slot_id ? slotById.get(item.slot_id) : undefined)}
@@ -331,9 +337,24 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
         ))}
       </ScrollView>
 
-      <View style={[styles.askWrap, { bottom: insets.bottom + 12 }]}>
+      <View style={[styles.askWrap, { bottom: insets.bottom + TRIP_TAB_BAR + 10 }]}>
         <AskBar hint="Ask Vyago to change anything…" onPress={() => actions.ask()} />
       </View>
+
+      <TripTabBar
+        bottomInset={insets.bottom}
+        showCompanion={aiOn}
+        onCompanion={() => actions.ask()}
+        onTab={(tab) => {
+          if (tab === 'discover') {
+            // Spec 10.2: Discover opened from inside a trip opens on that trip.
+            setCurrentTrip(id);
+            router.navigate('/(tabs)/discover' as never);
+          } else if (tab === 'home') router.navigate('/(tabs)' as never);
+          else if (tab === 'profile') router.navigate('/(tabs)/profile' as never);
+          else router.navigate('/(tabs)/trips' as never);
+        }}
+      />
 
       <QuickViewSheet
         item={quick}
@@ -441,3 +462,10 @@ const styles = createStyles(() => ({
   menuText: { ...text.body, color: theme.ink },
   askWrap: { position: 'absolute', left: 16, right: 16 },
 }));
+
+/** The time goes in front of the detail, unless the detail already opens with it (flights: "19:35 → 06:00 +1"). */
+function nextDetail(item: ItineraryItem, booking?: Booking) {
+  const time = itemTime(item);
+  const detail = itemDetail(item, booking);
+  return time && !detail.startsWith(time) ? [time, detail].filter(Boolean).join(' · ') : detail;
+}

@@ -384,3 +384,107 @@ const styles = createStyles(() => ({
   },
   askHint: { flex: 1, ...text.body, color: theme.muted },
 }));
+
+/** Top bar shared by the trip's own pages (Itinerary, Bookings, Calendar, Places): back, title over trip · dates, one action. */
+export function TripPageHeader({
+  title,
+  sub,
+  onBack,
+  action,
+}: {
+  title: string;
+  sub?: string | null;
+  onBack: () => void;
+  action?: { icon: SFSymbol; label: string; onPress: () => void };
+}) {
+  useScheme();
+  return (
+    <View style={pageStyles.pageTop}>
+      <PressableScale accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={pageStyles.pageBtn}>
+        <Icon name="chevron.left" color={theme.ink} size={18} />
+      </PressableScale>
+      <View style={{ flex: 1, alignItems: 'center' }}>
+        <Text style={pageStyles.pageTitle}>{title}</Text>
+        {sub ? <Text style={pageStyles.pageSub} numberOfLines={1}>{sub}</Text> : null}
+      </View>
+      {action ? (
+        <PressableScale accessibilityRole="button" accessibilityLabel={action.label} onPress={action.onPress} style={pageStyles.pageBtn}>
+          <Icon name={action.icon} color={theme.ink} size={18} />
+        </PressableScale>
+      ) : (
+        <View style={pageStyles.pageBtn} />
+      )}
+    </View>
+  );
+}
+
+const pageStyles = createStyles(() => ({
+  pageTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, gap: 8 },
+  pageBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  pageTitle: { ...text.section, color: theme.ink },
+  pageSub: { ...text.detail, color: theme.muted },
+}));
+
+/** Tab bar height above the safe area (spec: 84 tall in all, with a 60 px centre button). */
+export const TRIP_TAB_BAR = 56;
+
+type TripTab = 'home' | 'discover' | 'spaces' | 'profile';
+
+/**
+ * Spec 1.1: the trip space keeps the app's tab bar, with Spaces selected, so Home, Discover,
+ * the companion and Profile stay one tap away. The trip space itself lives in the root stack,
+ * so this draws the same bar and switches tabs through the router.
+ */
+export function TripTabBar({
+  bottomInset,
+  showCompanion,
+  onTab,
+  onCompanion,
+}: {
+  bottomInset: number;
+  showCompanion: boolean;
+  onTab: (tab: TripTab) => void;
+  onCompanion: () => void;
+}) {
+  useScheme();
+  const item = (tab: TripTab, label: string, icon: SFSymbol) => {
+    const on = tab === 'spaces';
+    return (
+      <PressableScale
+        key={tab}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={tab === 'spaces' ? 'Travel Spaces' : label}
+        onPress={() => onTab(tab)}
+        style={tabStyles.item}>
+        <Icon name={icon} color={on ? theme.moss : theme.muted} size={22} />
+        <Text style={[tabStyles.label, { color: on ? theme.moss : theme.muted }]}>{label}</Text>
+      </PressableScale>
+    );
+  };
+  return (
+    <View style={[tabStyles.bar, { height: TRIP_TAB_BAR + bottomInset, paddingBottom: bottomInset }]}>
+      {item('home', 'Home', 'house.fill')}
+      {item('discover', 'Discover', 'magnifyingglass')}
+      {showCompanion ? (
+        <PressableScale accessibilityRole="button" accessibilityLabel="Ask Vyago" onPress={onCompanion} style={tabStyles.item}>
+          <View style={tabStyles.centre}>
+            <Icon name="sparkles" color={theme.onClay} size={24} />
+          </View>
+        </PressableScale>
+      ) : null}
+      {item('spaces', 'Spaces', 'briefcase.fill')}
+      {item('profile', 'Profile', 'person.fill')}
+    </View>
+  );
+}
+
+const tabStyles = createStyles(() => ({
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', backgroundColor: theme.tabBar, borderTopWidth: 1, borderTopColor: theme.line },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 44 },
+  label: { fontSize: 12, fontWeight: '700' },
+  centre: {
+    width: 56, height: 56, borderRadius: 28, backgroundColor: theme.clay, alignItems: 'center', justifyContent: 'center',
+    marginTop: -22, borderWidth: 4, borderColor: theme.paper,
+  },
+}));

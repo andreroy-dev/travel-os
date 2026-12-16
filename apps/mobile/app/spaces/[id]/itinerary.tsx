@@ -143,18 +143,26 @@ export default function ItineraryScreen() {
         return next;
       });
     }
-    const y = dayY.current.get(day);
+    const at = dayInGroup.current.get(day);
+    const y = at ? (groupY.current.get(at.groupKey) ?? 0) + at.y : dayY.current.get(day);
     if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
   }
 
   function onDayLayout(day: string, e: LayoutChangeEvent, groupKey: string) {
-    const gY = groupY.current.get(groupKey) ?? 0;
-    dayY.current.set(day, gY + e.nativeEvent.layout.y);
+    const y = e.nativeEvent.layout.y;
+    dayInGroup.current.set(day, { groupKey, y });
+    dayY.current.set(day, (groupY.current.get(groupKey) ?? 0) + y);
     if (!scrolledToParam.current && params.day === day) {
       scrolledToParam.current = true;
-      setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, gY + e.nativeEvent.layout.y - 8), animated: false }), 50);
+      // A day lays out before its city group does, so the group's offset is read when the scroll runs.
+      setTimeout(() => {
+        const top = (groupY.current.get(groupKey) ?? 0) + y;
+        dayY.current.set(day, top);
+        scrollRef.current?.scrollTo({ y: Math.max(0, top - 8), animated: false });
+      }, 120);
     }
   }
+  const dayInGroup = useRef(new Map<string, { groupKey: string; y: number }>());
   const groupY = useRef(new Map<string, number>());
 
   function pressRow(item: ItineraryItem) {

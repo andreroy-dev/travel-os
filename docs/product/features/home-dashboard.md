@@ -87,3 +87,15 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 **Visual refresh (2026-12-04):** plan rows are white cards and a coral banner at the bottom opens the assistant tab. Since 2026-12-06 that banner shows only when AI features are on (`useAiEnabled()`). Behaviour and data are unchanged.
 
 *Last reviewed: 2026-12-16 against commit e757d8b.*
+
+## 2026-12-16: simplified Home (Vyago redesign v1)
+
+With the redesign flag on and a current trip, Home follows the simplified board:
+- Heading "Good morning/afternoon/evening, {first name}". The trip switcher shows only when there are several trips.
+- One hero card (`components/itinerary/HomeTrip.tsx`): photo (first stay or place with a photo; the photo area collapses when there is none), phase pill, trip name, dates and city count, a countdown ("N days to go", or "of N days" during the trip), a progress bar (booked in mint, to decide in clay) and stats (covered/total nights, bookings, open slots). Tapping it opens the trip space.
+- One "Needs attention" row with the alert count. It opens `/spaces/{id}?attention=1`, which opens the trip with the alerts sheet up.
+- "Today on your trips" (AI on only): when one or two free days in one city are coming up, a Vyago card offers **Draft**, which opens the companion with the trip and a prompt filled in.
+- Shortcuts: Map, Money (shared ledger for group trips, otherwise personal expenses), Docs (wallet), Packing (tools).
+- Booking reviews, pending bookings, the return loop and the reminder strip still show. The old situation card, shortcuts grid, Today's plan list, ticket tiles and AI banner are hidden. With the flag off, Home is unchanged.
+
+*Last reviewed: 2026-12-16 against the redesign fixes (uncommitted).*

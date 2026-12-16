@@ -118,3 +118,13 @@ With the `vyago_redesign_v1` flag on (default):
 Tests: `apps/mobile/lib/rowStatus.test.mjs` (8 tests, `npm test`).
 
 *Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*
+
+## 2026-12-16: redesign fixes (bookings, calendar, places)
+
+- The trip space's **Bookings** shortcut opens `/spaces/{id}/bookings`: every booking for the trip grouped by kind (travel, stays, activities), not the classic trip hub.
+- **Calendar** (More menu) opens `/spaces/{id}/calendar`: a month grid of the trip with each day's city and status; tapping a day opens the itinerary scrolled to that day (`?day=`).
+- **Saved places** (More menu) opens `/spaces/{id}/places`.
+- The trip space and these pages share a trip tab bar and page header (`TripPageHeader`, `TripTabBar` in `components/itinerary/parts.tsx`). Flight rows show their detail line (carrier, number, times).
+- `?attention=1` on `/spaces/{id}` opens the alerts sheet on arrival (used by Home).
+
+*Last reviewed: 2026-12-16 against the redesign fixes (uncommitted).*

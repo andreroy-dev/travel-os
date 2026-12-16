@@ -367,9 +367,14 @@ Behind `REDESIGN_V1` (`lib/flags.ts`, on by default, `EXPO_PUBLIC_VYAGO_REDESIGN
 | Route | File | What it shows |
 |---|---|---|
 | `/spaces/[id]` | `app/spaces/[id]/index.tsx` (moved) | Redesigned trip space (`components/itinerary/TripSpace.tsx`); classic hub in the More menu or with the flag off. |
-| `/spaces/[id]/itinerary` | `app/spaces/[id]/itinerary.tsx` | Full itinerary by city and day, filters, row sheets. |
+| `/spaces/[id]/itinerary` | `app/spaces/[id]/itinerary.tsx` | Full itinerary by city and day, filters, row sheets. `?day=` scrolls to that day. |
+| `/spaces/[id]/bookings` | `app/spaces/[id]/bookings.tsx` | The trip's bookings grouped by kind. |
+| `/spaces/[id]/calendar` | `app/spaces/[id]/calendar.tsx` | Month calendar of the trip; a day opens the itinerary at that day. |
+| `/spaces/[id]/places` | `app/spaces/[id]/places.tsx` | Saved places for the trip. |
 | `/companion` | `app/(tabs)/companion.tsx` → `components/companion/CompanionChat.tsx` | Redesigned chat: header with trip switcher and memory, greeting, option-card rail, pick bar and review sheet, change receipt with Undo, follow-up chips, context chip. Reads params `space`, `about`, `itemId`, `prompt`. Calls `GET /ai/greeting`, `GET /preferences`, `POST /ai/chat`, `POST /travel-spaces/{id}/planner/push`, `POST /ai/changes/{id}/undo`, `POST /ai/feedback`. |
 
-New components: `components/itinerary/` (`parts.tsx`, `RowSheets.tsx`, `TripSpace.tsx`, `useTrip.ts`, `open.ts`) and `components/companion/` (`Chat.tsx`, `CompanionChat.tsx`). Several screens switched clay text to `clayDeep` for contrast.
+New components: `components/itinerary/` (`parts.tsx` with `TripPageHeader` and `TripTabBar`, `RowSheets.tsx`, `TripSpace.tsx`, `HomeTrip.tsx` for the simplified Home hero, `useTrip.ts`, `open.ts`) and `components/companion/` (`Chat.tsx`, `CompanionChat.tsx`). Several screens switched clay text to `clayDeep` for contrast.
 
 *Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*
+
+*Last reviewed: 2026-12-16 against the redesign fixes (uncommitted): simplified Home, trip bookings, calendar and places pages.*

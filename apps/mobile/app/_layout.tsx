@@ -173,6 +173,9 @@ function RootNavigator() {
         <Stack.Screen name="new-space" options={{ title: 'New space', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="spaces/[id]/index" options={{ headerShown: false }} />
         <Stack.Screen name="spaces/[id]/itinerary" options={{ headerShown: false }} />
+        <Stack.Screen name="spaces/[id]/bookings" options={{ headerShown: false }} />
+        <Stack.Screen name="spaces/[id]/calendar" options={{ headerShown: false }} />
+        <Stack.Screen name="spaces/[id]/places" options={{ headerShown: false }} />
         <Stack.Screen name="new-booking" options={{ title: 'Add booking', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="import-confirmation" options={{ title: 'Import', presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="gmail" options={{ title: '', headerBackTitle: 'Back' }} />
