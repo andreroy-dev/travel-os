@@ -1,12 +1,17 @@
 import os
 import tempfile
+import uuid
 
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/test.db")
 
+import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
+from app.core.database import get_engine  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.models.entities import AiUsage  # noqa: E402
 
 API = "/api/v1"
 
@@ -51,6 +56,15 @@ def test_webhook_off_without_secret_then_grants_and_ends_premium(monkeypatch):
         # an end date in the past lapses it on its own
         client.post(f"{API}/plan/webhook", json={"email": "plans-c@travelos.test", "plan": "premium", "until": "2020-01-01T00:00:00Z"}, headers=ok)
         assert client.get(f"{API}/plan", headers=h).json()["plan"] == "free"
+        # other tests share this database and record their own spend, so check what one known cost adds
+        before = client.get(f"{API}/admin/costs", headers=ok).json()["ai"]
+        me = uuid.UUID(client.get(f"{API}/users/me", headers=h).json()["id"])
+        with Session(get_engine()) as session:
+            session.add(AiUsage(user_id=me, model="test", cost_micro_usd=2_000_000))
+            session.commit()
         costs = client.get(f"{API}/admin/costs", headers=ok).json()
-        assert costs["ai"]["cost_per_active_user_usd"] == 0.0 and costs["users"] >= 1
+        ai = costs["ai"]
+        assert ai["active_users"] == before["active_users"] + 1 and costs["users"] >= 1
+        assert ai["spend_usd"] == pytest.approx(before["spend_usd"] + 2, abs=1e-4)
+        assert ai["cost_per_active_user_usd"] == pytest.approx(ai["spend_usd"] / ai["active_users"], abs=1e-4)
         assert client.get(f"{API}/admin/costs", headers=h).status_code == 401
