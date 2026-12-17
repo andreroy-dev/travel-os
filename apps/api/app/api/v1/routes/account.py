@@ -1,3 +1,4 @@
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Header
@@ -5,6 +6,7 @@ from pydantic import BaseModel
 from datetime import datetime
 
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession, _follow_phone_zone
 from app.core.config import get_settings
@@ -26,6 +28,8 @@ from app.services.account_data import delete_account, export_account
 from app.services.validation import ensure_currency, ensure_timezone
 
 router = APIRouter()
+
+_EMAIL = re.compile(r"[^@\s]+@[^@\s.]+(\.[^@\s.]+)+")
 
 
 @router.post("/auth/dev-login", response_model=TokenOut)
@@ -60,7 +64,9 @@ def update_me(payload: UserUpdate, user: CurrentUser, session: DbSession) -> Use
     if "username" in changes:
         raw = changes.pop("username")
         if raw is None or not raw.strip():
-            user.username = None
+            # Everyone has a username: it can be changed, not removed.
+            if user.username is not None:
+                raise AppError(422, "Pick a username.")
         else:
             name = usernames.normalise(raw)
             if reason := usernames.problem(name):
@@ -73,9 +79,19 @@ def update_me(payload: UserUpdate, user: CurrentUser, session: DbSession) -> Use
         if not name:
             raise AppError(422, "Your name can't be empty.")
         user.display_name = name
+    if "contact_email" in changes:
+        address = (changes.pop("contact_email") or "").strip().lower()
+        if address and not _EMAIL.fullmatch(address):
+            raise AppError(422, "That email doesn't look right.")
+        user.contact_email = address or None
     for field, value in changes.items():
         setattr(user, field, value)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        # Someone else took the username between the check and the save.
+        session.rollback()
+        raise AppError(409, "That username is taken.") from exc
     return user
 
 

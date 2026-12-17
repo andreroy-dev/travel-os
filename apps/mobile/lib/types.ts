@@ -2,6 +2,8 @@ export type User = {
   id: string;
   /** Empty when the person signed in with Apple without sharing an address. */
   email: string | null;
+  /** An address they typed in themselves. Not checked; undefined on servers that cannot store it. */
+  contact_email?: string | null;
   display_name: string;
   username?: string | null;
   username_visibility?: 'everyone' | 'invited' | 'nobody';
@@ -74,6 +76,22 @@ export type TravelSpace = {
   date_mode?: 'fixed' | 'flexible' | 'open_ended';
   /** Travellers going: the owner, joined members and unused personal invites. */
   travellers?: number;
+  /** Before, during or after the trip, worked out by the API from the trip dates in the trip's own time zones. */
+  trip_phase?: TripPhase | null;
+};
+
+export type TripPhase = {
+  name: 'before' | 'during' | 'after';
+  /** The first day of the trip view. One day before start_date when the first journey leaves the evening before. */
+  starts_on: string | null;
+  ends_on: string | null;
+  start_timezone: string;
+  end_timezone: string;
+  today: string;
+  /** Zone of the city the trip is in today. Missing from older servers. */
+  today_timezone?: string;
+  day: number | null;
+  days: number | null;
 };
 
 export type Stay = {

@@ -4,6 +4,8 @@
 
 > **Current first run:** the personalised onboarding below, for every new account, including Apple sign-ins that share no email. If the first `GET /preferences` fails, the app retries after 2, 5 and 15 seconds, so a dropped request doesn't skip it.
 
+> **2026-12-17:** the "Finish your account" screen runs before this flow when a name, username or email is missing (see [Sign-in and account](sign-in-and-account.md)). Onboarding starts once it is saved.
+
 > **Removed 2026-12-08, replaced 2026-12-15.** The older first run: the welcome carousel, the dream first run, Building your trip, the guided tour, the passport prompt and the Home getting-started checklist are gone from the app (routes `onboarding` and `tour` deleted). The profile screen no longer has a 'Your travel profile' card. The API endpoints (`/onboarding/preview`, preference fields) were kept and the current onboarding uses them. Home airport is set on the 'Language, time zone and details' page (`/details`). The description below is historical.
 
 ## What it does (for users)
@@ -86,4 +88,4 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 
 **2026-12-08:** fixed: a partial preferences save no longer resets `home_currency` to USD (the upper-casing was marking the field as sent). The just-in-time passport card now re-checks on focus and disappears once the passport is saved.
 
-*Last reviewed: 2026-12-16 against the onboarding flight tickets and back-navigation change.*
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*

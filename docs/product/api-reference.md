@@ -74,8 +74,8 @@ Sign-in, profile, preferences, push tokens, health. Source: `routes/account.py`.
 | POST | `/api/v1/auth/dev-login` | Get a dev token for an email; creates the user if new. Only works when the environment is `development` and dev login is on, otherwise 404. | Public | `{email, display_name}` | `{access_token, token_type: "bearer"}` |
 | GET | `/api/v1/auth/config` | Tell the app which sign-in methods the server accepts. | Public | none | `{dev_login: bool, supabase: bool}` |
 | GET | `/api/v1/health` | Liveness and database check. | Public | none | `{status: "ok", service: "travel-os"}` |
-| GET | `/api/v1/users/me` | Read the signed-in user. | Signed-in user | none | `UserOut`: `id, email` (null when the sign-in shared none)`, display_name, username, home_base` |
-| PATCH | `/api/v1/users/me` | Update name, username or home base. | Signed-in user | `UserUpdate`: `display_name?, username? (max 30), home_base?` | `UserOut` |
+| GET | `/api/v1/users/me` | Read the signed-in user. | Signed-in user | none | `UserOut`: `id, email` (null when the sign-in shared none), `contact_email` (null when not given), display_name, username, home_base` |
+| PATCH | `/api/v1/users/me` | Update name, username, contact email or home base. A bad contact email gives 422 "That email doesn't look right."; a taken username gives 409; an empty username is refused once one is set (422). | Signed-in user | `UserUpdate`: `display_name?, username? (max 30), contact_email? (max 320), home_base?` | `UserOut` |
 | GET | `/api/v1/users/username-check` | Check whether a username is usable. | Signed-in user | query `name` | `UsernameCheck` (availability result) |
 | GET | `/api/v1/users/me/access-log` | Your audit trail; `kind` = documents, roles or accounts (else 422), `limit`. | Signed-in user | query | `AccessLogEntry[]` |
 | GET | `/api/v1/users/me/export` | Export all of the user's account data. | Signed-in user | none | JSON object of account data |
@@ -92,7 +92,7 @@ Trips ("travel spaces"), stays, journeys, destinations, saved places. Source: `r
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/travel-spaces` | List trips you own or joined. Rolls statuses forward by date. | Signed-in user | query `archived=false` (true lists only archived) | `TravelSpaceOut[]` |
+| GET | `/api/v1/travel-spaces` | List trips you own or joined. Rolls statuses forward by date. | Signed-in user | query `archived=false` (true lists only archived) | `TravelSpaceOut[]`. Every `TravelSpaceOut` includes `trip_phase`: `name` (before, during, after), `starts_on`, `ends_on`, `start_timezone`, `end_timezone`, `today`, `today_timezone`, `day` (during only), `days` |
 | POST | `/api/v1/travel-spaces` | Create a trip; you become owner. | Signed-in user | `TravelSpaceIn`: `title, kind = holiday, status = planning, start_date?, end_date?, destination_name?, country_code?, summary?, approx_month? (YYYY-MM), is_group = false, start_mode? (booked, planning, both), currency?, cities? ([{name, country_code?, nights?}])` | `TravelSpaceOut` (201). A trip with the default status starts Planning before its start date, then Active or Completed by its dates; `cities` become the trip's planned cities (nights null = an even share); currency defaults to the destination country's. |
 | GET | `/api/v1/travel-spaces/preview` | What a new trip would start as, for the wizard. | Signed-in user | query `start_date?, end_date?, country_code?` | `{status, nights, days, schengen, currency}`; 422 if the end is before the start |
 | GET | `/api/v1/travel-spaces/{space_id}` | Read one trip. | Trip viewer | none | `TravelSpaceOut` |
@@ -192,7 +192,7 @@ Source: `routes/dashboard.py`.
 
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
-| GET | `/api/v1/dashboard` | Adaptive home screen, for the current trip or `travel_space_id` (a trip of yours; others are ignored). | Signed-in user | `travel_space_id` (optional; uses `X-Timezone`) | `DashboardOut`: `mode, headline, travel_space, focus[], today[], situation` |
+| GET | `/api/v1/dashboard` | Adaptive home screen, for the current trip or `travel_space_id` (a trip of yours; others are ignored). | Signed-in user | `travel_space_id` (optional; uses `X-Timezone`) | `DashboardOut`: `mode, headline, travel_space` (with `trip_phase`)`, focus[], today[], situation` |
 
 ## assistant
 
@@ -312,7 +312,7 @@ Travel documents and emergency contacts, private to the user unless a document i
 | GET | `/api/v1/wallet/documents/shared` | Documents shared with you (adds `shared_by`). | Signed-in user | none | `DocumentOut[]` |
 | GET | `/api/v1/wallet/documents/{document_id}/reference` | Full number; writes an audit entry. | Owner or grantee | none | `{reference}` |
 | GET | `/api/v1/wallet/documents/{document_id}/grants` | People it is shared with. | Owner | none | `GrantOut[]`: `user_id, display_name` |
-| PUT | `/api/v1/wallet/documents/{document_id}/grants/{member_id}` | Share with someone on one of your trips (else 422). Optional body `{lasts: 7d|30d|revoke}`; renews an existing grant. | Owner | none | `GrantOut[]` (now with `expires_at`) |
+| PUT | `/api/v1/wallet/documents/{document_id}/grants/{member_id}` | Share with someone on one of your trips (else 422). Optional body `{lasts: 7d\|30d\|revoke}`; renews an existing grant. | Owner | none | `GrantOut[]` (now with `expires_at`) |
 | DELETE | `/api/v1/wallet/documents/{document_id}/grants/{member_id}` | Stop sharing. | Owner | none | 204 |
 | GET | `/api/v1/wallet/companions` | People who share a trip with you. | Signed-in user | none | `GrantOut[]` |
 | DELETE | `/api/v1/wallet/documents` | Delete all your documents, files and grants. | Signed-in user | none | 204 |
@@ -425,7 +425,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
 
 ## Booking return loop
 

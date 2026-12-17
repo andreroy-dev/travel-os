@@ -35,7 +35,7 @@ export default function UsernameScreen() {
 
   return (
     <Screen>
-      <Title>Your username</Title>
+      <Title>Your name and username</Title>
       <Card>
         <AccountEditor token={token} user={user} onSaved={async () => { await refreshUser(); goBack(); }} onCancel={() => goBack()} />
       </Card>

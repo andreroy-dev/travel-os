@@ -12,8 +12,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import PlaceCardLab from '@/app/place-card-lab';
 import SignInScreen from '@/app/sign-in';
+import { AccountDetails } from '@/components/AccountDetails';
 import { theme } from '@/components/ui';
 import { ThemeProvider, useScheme } from '@/components/theme';
+import { accountGaps } from '@/lib/accountDetails';
 import { api } from '@/lib/api';
 import { applyAppearance } from '@/lib/appearance';
 import { useOnline } from '@/lib/online';
@@ -88,12 +90,15 @@ function Shell() {
 
 function RootNavigator() {
   useScheme();
-  const { ready, token } = useSession();
+  const { ready, token, user } = useSession();
   const pathname = usePathname();
   const router = useRouter();
   const online = useOnline();
   // Until we know whether this person still needs onboarding, a cover hides the tabs so Home never flashes.
   const [checked, setChecked] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  // Someone without a name, email or username gives us those first, then goes on to onboarding.
+  const unfinished = user !== null && accountGaps(user).ask;
 
   // Back online: send what was queued while the phone had no connection.
   useEffect(() => {
@@ -106,12 +111,13 @@ function RootNavigator() {
 
   // Register this phone for push once signed in, if reminders are on.
   useEffect(() => {
-    if (!ready || !token) return;
+    setChecked(false);
+    setGaveUp(false);
+    if (!ready || !token || unfinished) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    setChecked(false);
     // Offline or slow: do not keep the cover up for long.
-    const giveUp = setTimeout(() => setChecked(true), 4000);
+    const giveUp = setTimeout(() => setGaveUp(true), 4000);
     const start = (waits: number[]) => api<Preferences>('/preferences', { token })
       .then((prefs) => {
         if (!active) return;
@@ -133,7 +139,7 @@ function RootNavigator() {
       clearTimeout(giveUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, token]);
+  }, [ready, token, unfinished]);
 
   // Tapping a push opens the trip's Decisions for decision and price pushes, otherwise the inbox.
   useEffect(() => {
@@ -149,6 +155,8 @@ function RootNavigator() {
     if (__DEV__ && pathname === '/place-card-lab') return <PlaceCardLab />;
     return <SignInScreen />;
   }
+  if (unfinished) return <AccountDetails key={user.id} token={token} user={user} />;
+  const covered = !gaveUp && !(checked && user);
 
   return (
     <View style={{ flex: 1 }}>
@@ -204,7 +212,7 @@ function RootNavigator() {
         <Stack.Screen name="export-calendar" options={{ title: 'Export calendar', headerBackTitle: 'Back' }} />
         <Stack.Screen name="connections" options={{ title: 'Connections', headerBackTitle: 'Back' }} />
         <Stack.Screen name="notification-settings" options={{ title: 'Notifications', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="username" options={{ title: 'Username', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="username" options={{ title: 'Name and username', headerBackTitle: 'Back' }} />
         <Stack.Screen name="people/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="decisions/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="decision/new" options={{ title: '', headerBackTitle: 'Back' }} />
@@ -228,7 +236,7 @@ function RootNavigator() {
         <Stack.Screen name="planner/[id]" options={{ title: 'Plan with AI', headerBackTitle: 'Back' }} />
         <Stack.Screen name="document/share/[id]" options={{ title: 'Share document', headerBackTitle: 'Back' }} />
       </Stack>
-      {!checked ? <View pointerEvents="auto" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.paper }} /> : null}
+      {covered ? <View pointerEvents="auto" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.paper }} /> : null}
     </View>
   );
 }

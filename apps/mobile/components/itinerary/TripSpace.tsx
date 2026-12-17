@@ -1,19 +1,24 @@
 /**
- * Trip space overview (Vyago redesign v1, spec 3.4 and 6, board 1.1): header, Needs attention,
- * "Trip at a glance" tiles that open the itinerary filtered, four shortcuts, the next three days
- * and the AskBar. Bookings, Calendar and Saved places open their own pages (/spaces/[id]/bookings, calendar, places).
+ * Trip space overview (Vyago redesign v1, boards 12.1 to 12.9). The screen follows the trip's dates:
+ * before it is for planning ("Ready to go" in the last 48 hours), during it is today's plan, map and
+ * tickets, after it is the memory book. The phase pill lets anyone peek at the other two.
+ * Bookings, Calendar, Itinerary and Saved places open their own pages under /spaces/[id].
  */
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AskBar, AttentionRow, ItineraryRow, kindIcon, TRIP_TAB_BAR, TripTabBar } from '@/components/itinerary/parts';
 import { photoFor } from '@/components/itinerary/open';
+import { Cover, coverOf, LookBack, MemoriesBlock, SettleCard, useAfter } from '@/components/itinerary/PhaseAfter';
+import { GlanceCard, ReadyCard, StartNote } from '@/components/itinerary/PhaseBefore';
+import { NowCard, Rise, StartMoment, TodayMap, useNow } from '@/components/itinerary/PhaseDuring';
+import { PhasePill, Shortcuts, type Shortcut } from '@/components/itinerary/PhasePill';
 import { QuickViewSheet, AttachSheet, TimeSheet, useRowActions } from '@/components/itinerary/RowSheets';
 import { itemDetail, itemTime, useTrip } from '@/components/itinerary/useTrip';
-import { PressableScale, SkeletonList, Toast } from '@/components/motion';
+import { FloatingToast, PressableScale, SkeletonList, Toast } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
 import type { SpaceSummary } from '@/components/SpaceHub';
 import { StaySearchSheet } from '@/components/StaySearchSheet';
@@ -23,17 +28,38 @@ import { TripAlertsSheet } from '@/components/TripAlerts';
 import { AvatarStack, ErrorNote, IconButton, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
-import { prettyDay, weekday } from '@/lib/dates';
+import { addDays, deviceZone, prettyDay, weekday } from '@/lib/dates';
+import { directionsUrl, openDirections } from '@/lib/directions';
 import { success, tap } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
-import { countByFilter, todayOf, type RowFilter } from '@/lib/rowStatus';
+import { countByFilter, type RowFilter } from '@/lib/rowStatus';
 import { leaveTrip } from '@/lib/leaveTrip';
 import { useAiEnabled } from '@/lib/aiEnabled';
 import { setCurrentTrip } from '@/lib/currentTrip';
+import {
+  countdownLabel,
+  daysFrom,
+  firstDeparture,
+  inLastHours,
+  phaseAt,
+  readyToGo,
+  timeIn,
+  todayPlan,
+  zoneOn,
+  type PhaseName,
+  type PhaseState,
+  type ReadyRow,
+  type Stop,
+} from '@/lib/tripPhase';
 import type { Booking, IngestResult, ItineraryItem, StayGap } from '@/lib/types';
+import { useOnce } from '@/lib/useOnce';
 
 type Member = { role: string; is_you: boolean; display_name?: string | null; name?: string | null; username?: string | null };
 type MenuRow = { label: string; icon: SFSymbol; onPress: () => void; danger?: boolean };
+
+const NO_DATES: PhaseState = { name: 'before', startsOn: null, endsOn: null, today: '', day: null, days: null, daysUntil: null };
+/** Before the first plan of any day, so a preview of day 1 shows it all still to come. */
+const LONG_AGO = new Date(0);
 
 export function TripSpace({ id, token }: { id: string; token: string | null }) {
   useScheme();
@@ -54,6 +80,9 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
   const [attachFor, setAttachFor] = useState<ItineraryItem | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [peek, setPeek] = useState<PhaseName | null>(null);
+  const [held, setHeld] = useState<{ key: string; state: PhaseState } | null>(null);
+  const [welcomed, setWelcomed] = useState(false);
   const actions = useRowActions({ token, spaceId: id, onChanged: trip.load, onError: (m) => trip.setError(m) });
 
   // The summary feeds "In 13 days"; the members feed the avatars. Both refresh with the trip.
@@ -70,6 +99,27 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
       live = false;
     };
   }, [id, token, trip.loaded, trip.alertsVersion]);
+
+  // The phase is fixed while the screen is being looked at, so it never flips mid-scroll. Coming back
+  // to the trip or to the app, or changing the dates, works it out again.
+  const now = useNow();
+  const release = useCallback(() => setHeld(null), []);
+  useFocusEffect(release);
+  useEffect(() => {
+    const app = AppState.addEventListener('change', (next) => next === 'active' && release());
+    return () => app.remove();
+  }, [release]);
+  const live = space ? phaseAt(space, now, deviceZone()) : null;
+  const heldKey = `${live?.startsOn}|${live?.endsOn}`;
+  if (live && held?.key !== heldKey) setHeld({ key: heldKey, state: live });
+  const state = live ? (held?.key === heldKey && held.state.name !== live.name ? held.state : live) : NO_DATES;
+  const view = peek ?? state.name;
+  const archived = space?.status === 'archived';
+  const isGroup = Boolean(space?.is_group) || trip.memberCount > 1;
+  const started = useOnce(`trip-started:${id}`, trip.loaded && !archived && state.name === 'during' && view === 'during');
+  const ended = useOnce(`trip-ended:${id}`, trip.loaded && !archived && state.name === 'after' && view === 'after');
+  const after = useAfter(id, token, trip.loaded && view === 'after', isGroup, trip.alertsVersion);
+  const cityOn = useCallback((date: string) => cityByDate.get(date)?.city, [cityByDate]);
 
   useEffect(() => {
     if (!notice) return;
@@ -149,42 +199,93 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
   const rows = items.filter((i) => i.kind !== 'stay' && i.starts_on);
   const counts = countByFilter(rows.map((i) => statusOf.get(i.id) ?? 'planned'));
   const toDecide = counts.toDecide + trip.openSlots.filter((s) => !rows.some((r) => r.slot_id === s.id)).length;
-  const glanceTotal = Math.max(1, counts.booked + toDecide + counts.open);
-  const isGroup = Boolean(space?.is_group) || trip.memberCount > 1;
-  const archived = space?.status === 'archived';
+  const sorted = [...rows].sort((a, b) => `${a.starts_on}${a.starts_at ?? '~'}`.localeCompare(`${b.starts_on}${b.starts_at ?? '~'}`));
+  const slotOf = (item: ItineraryItem) => (item.slot_id ? slotById.get(item.slot_id) : undefined);
+  const bookingOf = (item: ItineraryItem) => (item.booking_id ? bookingById.get(item.booking_id) : undefined);
+  const iconOf = (item: ItineraryItem) => kindIcon(item.kind, (item.listing as { tab?: string } | null)?.tab);
 
-  const s = summary ?? ({} as SpaceSummary);
-  const when =
-    s.days_until != null
-      ? s.days_until === 0
-        ? 'Starts today'
-        : `In ${s.days_until} ${s.days_until === 1 ? 'day' : 'days'}`
-      : s.day_number != null && s.total_days
-        ? s.day_number > s.total_days
-          ? 'Finished'
-          : `Day ${s.day_number} of ${s.total_days}`
-        : null;
-  const phase = archived ? 'Archived' : s.days_until != null ? 'Planning' : s.day_number != null && s.total_days && s.day_number <= s.total_days ? 'On the trip' : s.day_number != null ? 'Finished' : 'Planning';
   const cities = [...new Set(trip.days.map((d) => cityByDate.get(d)?.city).filter((c): c is string => Boolean(c)))];
   const cityLine = cities.length > 2 ? `${cities.slice(0, 2).join(', ')} +${cities.length - 2} cities` : cities.join(', ') || space?.destination_name || '';
   const dates = space?.start_date ? `${prettyDay(space.start_date)}${space.end_date ? ` → ${prettyDay(space.end_date)}` : ''}` : null;
 
-  // "Next 3 days": the first three rows from today (or the trip's start) on.
-  const today = todayOf(new Date());
-  const from = space?.start_date && space.start_date > today ? space.start_date : today;
-  const next = [...rows]
-    .filter((r) => (r.starts_on ?? '') >= from)
-    .sort((a, b) => `${a.starts_on}${a.starts_at ?? '~'}`.localeCompare(`${b.starts_on}${b.starts_at ?? '~'}`))
-    .slice(0, 3);
+  // Before: the last 48 hours swap planning for "Ready to go".
+  const { startsOn } = state;
+  const departure = firstDeparture(bookings, startsOn);
+  const ready = view === 'before' && inLastHours(state, departure, now);
+  const from = startsOn && startsOn > state.today ? startsOn : state.today;
+  const next = sorted.filter((r) => (r.starts_on ?? '') >= from && (!ready || (r.starts_on ?? '') <= addDays(from, 1))).slice(0, ready ? 4 : 3);
+  const firstNights = startsOn ? [0, 1, 2].map((n) => trip.nightByDate.get(addDays(startsOn, n))) : [];
+  const firstNight = firstNights.find((n) => n && n.status !== 'transit');
+  const transfer = departure
+    ? rows.find((r) => (r.kind === 'transport' || r.kind === 'journey') && r.booking_id !== departure.id && startsOn && r.starts_on && daysFrom(startsOn, r.starts_on) >= 0 && daysFrom(startsOn, r.starts_on) <= 1)
+    : undefined;
+  const readyRows = ready
+    ? readyToGo({
+        documents: summary?.documents ?? null,
+        packing: summary?.packing ?? null,
+        firstStay: firstNight && firstNight.status !== 'gap' ? firstNight.title ?? 'Place to stay' : null,
+        departure,
+        transfer: transfer?.title ?? null,
+        now,
+      })
+    : [];
+
+  // During: today, or day 1 as a preview when someone peeks from outside the trip.
+  const preview = view === 'during' && state.name !== 'during';
+  const day = preview ? startsOn ?? state.today : state.today;
+  const zone = zoneOn(space, items, day, deviceZone());
+  const plan = todayPlan(items, bookingById, day, preview ? LONG_AGO : now, zone);
+  const focus = plan.current ?? plan.next;
+  const focusBooking = focus ? bookingOf(focus.item) : undefined;
+  const clock = timeIn(now, zone);
+  const nightsOpen = [day, addDays(day || '2000-01-01', 1)].filter((d) => trip.nightByDate.get(d)?.status === 'gap').length;
+  const target = (stop: Stop) => ({ title: stop.item.title, latitude: stop.item.latitude, longitude: stop.item.longitude, address: stop.item.location_label });
+
+  const dayNumber = preview ? 1 : state.day;
+  const when =
+    archived || view === 'after'
+      ? null
+      : view === 'before'
+        ? countdownLabel(state, departure, now)
+        : [dayNumber ? `Day ${dayNumber}${state.days ? ` of ${state.days}` : ''}` : null, cityByDate.get(day)?.city].filter(Boolean).join(' · ') || null;
 
   const openItinerary = (filter?: RowFilter) => go(`/spaces/${id}/itinerary${filter && filter !== 'all' ? `?filter=${filter}` : ''}`);
+  const openItem = (item: ItineraryItem) => {
+    tap();
+    if (item.journey_id && item.booking_id) router.push({ pathname: '/bookings/[id]', params: { id: item.booking_id } });
+    else if (item.journey_id) openItinerary();
+    else setQuick(item);
+  };
+  const openReady = (key: ReadyRow['key']) => {
+    if (key === 'wallet') go(`/wallet?space=${id}`);
+    else if (key === 'packing') go(`/tools?space=${id}`);
+    else if (key === 'checkin' && departure) go(`/bookings/${departure.id}`);
+    else if (key === 'transfer') {
+      if (transfer) openItem(transfer);
+      else go(`/add-journey?spaceId=${id}`);
+    } else if (firstNight?.status === 'gap' || !firstNight) {
+      tap();
+      const start = firstNight?.date ?? startsOn ?? '';
+      router.push({ pathname: '/add-stay', params: { spaceId: id, start, end: start ? addDays(start, 1) : '' } });
+    } else go(`/spaces/${id}/itinerary?day=${firstNight.date}`);
+  };
 
-  const shortcuts: { label: string; icon: SFSymbol; onPress: () => void }[] = [
-    { label: 'Bookings', icon: 'doc', onPress: () => go(`/spaces/${id}/bookings`) },
-    { label: 'Money', icon: 'eurosign', onPress: () => go(isGroup ? `/ledger/${id}` : `/expenses?space=${id}`) },
-    { label: 'Docs', icon: 'lock', onPress: () => go('/wallet') },
-    { label: 'Packing', icon: 'bag', onPress: () => go(`/tools?space=${id}`) },
-  ];
+  const links = {
+    itinerary: { label: 'Itinerary', icon: 'calendar', onPress: () => openItinerary() },
+    bookings: { label: 'Bookings', icon: 'doc', onPress: () => go(`/spaces/${id}/bookings`) },
+    money: { label: 'Money', icon: 'eurosign', onPress: () => go(isGroup ? `/ledger/${id}` : `/expenses?space=${id}`) },
+    wallet: { label: 'Wallet', icon: 'lock', onPress: () => go(`/wallet?space=${id}`) },
+    packing: { label: 'Packing', icon: 'bag', onPress: () => go(`/tools?space=${id}`) },
+    map: { label: 'Map', icon: 'map', onPress: () => go(view === 'during' && day ? `/map?space=${id}&day=${day}` : `/map?space=${id}`) },
+    memories: { label: 'Memories', icon: 'photo.on.rectangle', onPress: () => go(`/memories/${id}`) },
+  } satisfies Record<string, Shortcut>;
+  const shortcuts: Shortcut[] =
+    view === 'before'
+      ? [links.itinerary, links.bookings, links.money, links.wallet, links.packing]
+      : view === 'during'
+        ? [links.map, links.itinerary, links.bookings, links.wallet, { ...links.memories, accent: 'coral' }]
+        : [];
+  const offScreen = Object.values(links).filter((l) => !shortcuts.some((sc) => sc.label === l.label));
 
   const gmailLabel = syncing ? 'Syncing Gmail…' : trip.gmail === 'connected' ? 'Sync Gmail now' : 'Connect Gmail';
   const menu: MenuRow[] = [
@@ -192,8 +293,8 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
     { label: 'Import a confirmation', icon: 'square.and.arrow.down', onPress: () => go(`/import-confirmation?space=${id}`) },
     { label: gmailLabel, icon: 'envelope', onPress: () => (trip.gmail === 'connected' ? (syncing ? undefined : void syncMail()) : go('/gmail')) },
     { label: 'Add travel between places', icon: 'tram', onPress: () => go(`/add-journey?spaceId=${id}`) },
-    { label: 'Map', icon: 'map', onPress: () => go(`/map?space=${id}`) },
-    { label: 'Memories', icon: 'photo.on.rectangle', onPress: () => go(`/memories/${id}`) },
+    ...(view === 'during' ? [{ label: 'Add expense', icon: 'plus.circle', onPress: () => go(`/expenses?space=${id}`) } as MenuRow] : []),
+    ...offScreen,
     { label: 'Calendar', icon: 'calendar', onPress: () => go(`/spaces/${id}/calendar`) },
     { label: 'Saved places', icon: 'mappin.and.ellipse', onPress: () => go(`/spaces/${id}/places`) },
     ...(isGroup
@@ -214,38 +315,85 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
         ]),
   ];
 
-  return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + TRIP_TAB_BAR + size.askBar + 40 }]}
-        refreshControl={<RefreshControl refreshing={trip.refreshing} onRefresh={trip.load} tintColor={theme.muted} />}>
-        <View style={styles.top}>
-          <IconButton icon="chevron.left" accessibilityLabel="Back" onPress={goBack} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            {names.length > 1 ? (
-              <PressableScale onPress={() => go(`/people/${id}`)} accessibilityLabel="People on this trip">
-                <AvatarStack names={names} size={30} max={3} />
-              </PressableScale>
-            ) : null}
-            <IconButton icon="ellipsis" accessibilityLabel="More options" onPress={() => setMore(true)} />
-          </View>
-        </View>
+  const askIdeas = () => {
+    const city = cityByDate.get(day)?.city;
+    tap();
+    router.push({ pathname: '/(tabs)/companion', params: { space: id, prompt: `What could I do in my free time today${city ? ` in ${city}` : ''}?` } } as never);
+  };
+  const pill = <PhasePill state={state} view={view} onView={(name) => setPeek(name === state.name ? null : name)} onPhoto={view === 'after'} archived={archived} />;
+  const askHint = view === 'during' ? 'Ask Vyago about today…' : 'Ask Vyago to change anything…';
 
-        {space ? (
-          <View style={{ gap: 6 }}>
+  /** One plan. `lead` is the left column: the weekday in a run of days, the time on a single day. */
+  const planRow = (item: ItineraryItem, lead: string, detail: string, last: boolean) => (
+    <ItineraryRow
+      key={item.id}
+      time={lead}
+      title={item.title}
+      detail={detail}
+      status={statusOf.get(item.id) ?? 'planned'}
+      icon={iconOf(item)}
+      photo={photoFor(item, slotOf(item))}
+      last={last}
+      onPress={() => openItem(item)}
+      onLongPress={() => go(`/spaces/${id}/itinerary?day=${item.starts_on}`)}
+    />
+  );
+
+  return (
+    <View style={[styles.screen, { paddingTop: view === 'after' && space ? 0 : insets.top }]}>
+      <ScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + TRIP_TAB_BAR + (view === 'after' ? 24 : size.askBar + 40) }]}
+        refreshControl={<RefreshControl refreshing={trip.refreshing} onRefresh={trip.load} tintColor={theme.muted} />}>
+        {view === 'after' && space ? (
+          ended === 'wait' ? (
+            <View style={{ paddingTop: insets.top }}>
+              <SkeletonList count={3} />
+            </View>
+          ) : (
+            <Cover
+              source={coverOf(after.photos, token) ?? items.map((i) => photoFor(i, slotOf(i))).find((p): p is string => Boolean(p)) ?? null}
+              topInset={insets.top}
+              title={space.title}
+              meta={[
+                dates,
+                cities.length ? `${cities.length} ${cities.length === 1 ? 'city' : 'cities'}` : null,
+                space.start_date && space.end_date ? nightsLabel(daysFrom(space.start_date, space.end_date)) : null,
+                after.photos?.length ? `${after.photos.length} ${after.photos.length === 1 ? 'photo' : 'photos'}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              play={ended === 'play'}
+              pill={pill}
+              onBack={goBack}
+              onShare={() => go(`/memories/${id}`)}
+              onMore={() => setMore(true)}
+            />
+          )
+        ) : (
+          <View style={styles.top}>
+            <IconButton icon="chevron.left" accessibilityLabel="Back" onPress={goBack} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={styles.phase}>
-                <SymbolView name="clock" size={13} tintColor={theme.mint} />
-                <Text style={styles.phaseText}>{phase}</Text>
-              </View>
+              {names.length > 1 ? (
+                <PressableScale onPress={() => go(`/people/${id}`)} accessibilityLabel="People on this trip">
+                  <AvatarStack names={names} size={30} max={3} />
+                </PressableScale>
+              ) : null}
+              <IconButton icon="ellipsis" accessibilityLabel="More options" onPress={() => setMore(true)} />
+            </View>
+          </View>
+        )}
+
+        {!space ? <SkeletonList count={1} /> : null}
+        {space && view !== 'after' ? (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              {pill}
               {when ? <Text style={styles.when}>{when}</Text> : null}
             </View>
             <Text style={styles.title} numberOfLines={2}>{space.title}</Text>
-            <Text style={styles.meta}>{[dates, cityLine].filter(Boolean).join(' · ')}</Text>
+            {view === 'before' ? <Text style={styles.meta}>{[dates, cityLine].filter(Boolean).join(' · ')}</Text> : null}
           </View>
-        ) : (
-          <SkeletonList count={1} />
-        )}
+        ) : null}
 
         <ErrorNote message={trip.error} />
         <Toast message={notice} />
@@ -256,90 +404,106 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
           </View>
         ) : null}
 
-        <AttentionRow count={trip.alertCount} onPress={() => setAlertsOpen(true)} />
-
-        {trip.loaded ? (
-          <View style={styles.card}>
-            <View style={styles.cardHead}>
-              <Text style={styles.eyebrow}>TRIP AT A GLANCE</Text>
-              <Text style={styles.hint}>Tap to filter</Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              {(
-                [
-                  ['booked', counts.booked, 'booked'],
-                  ['toDecide', toDecide, 'to decide'],
-                  ['open', counts.open, 'open'],
-                ] as const
-              ).map(([key, n, label]) => (
-                <PressableScale
-                  key={key}
-                  onPress={() => openItinerary(key)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${n} ${label}, show in itinerary`}
-                  style={styles.glance}>
-                  <Text style={styles.glanceValue}>{n}</Text>
-                  <Text style={styles.glanceLabel}>{label}</Text>
-                </PressableScale>
-              ))}
-            </View>
-            <View style={styles.bar}>
-              <View style={{ flex: counts.booked / glanceTotal, backgroundColor: theme.mint }} />
-              <View style={{ flex: toDecide / glanceTotal, backgroundColor: theme.clay }} />
-              <View style={{ flex: counts.open / glanceTotal }} />
-            </View>
-          </View>
-        ) : (
-          <SkeletonList count={1} />
-        )}
-
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {shortcuts.map((sc) => (
-            <PressableScale key={sc.label} onPress={sc.onPress} accessibilityRole="button" accessibilityLabel={sc.label} style={styles.shortcut}>
-              <SymbolView name={sc.icon} size={22} tintColor={sc.label === 'Money' ? theme.mint : theme.ink} />
-              <Text style={styles.shortcutText}>{sc.label}</Text>
-            </PressableScale>
-          ))}
-        </View>
-
-        <View style={styles.cardHead}>
-          <Text style={styles.section}>Next 3 days</Text>
-          <PressableScale onPress={() => openItinerary()} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={styles.link}>Full itinerary</Text>
-            <SymbolView name="chevron.right" size={12} tintColor={theme.mint} />
-          </PressableScale>
-        </View>
-        {!trip.loaded ? <SkeletonList count={3} /> : null}
-        {trip.loaded && next.length === 0 ? (
-          <PressableScale onPress={() => openItinerary()} style={styles.card}>
-            <Text style={styles.cardTitle}>Nothing coming up yet</Text>
-            <Muted>Open the itinerary to add plans, or ask Vyago to draft your days.</Muted>
-          </PressableScale>
+        {view === 'before' ? (
+          <>
+            {ready ? <ReadyCard rows={readyRows} onRow={openReady} /> : <AttentionRow count={trip.alertCount} onPress={() => setAlertsOpen(true)} />}
+            {ready ? null : trip.loaded ? <GlanceCard booked={counts.booked} toDecide={toDecide} open={counts.open} onPick={openItinerary} /> : <SkeletonList count={1} />}
+            <Shortcuts items={shortcuts} />
+            {startsOn && !ready && !archived && state.name === 'before' ? <StartNote startsOn={startsOn} /> : null}
+            <SectionHead title={ready ? 'First 2 days' : 'Next 3 days'} link="Full itinerary" onPress={() => openItinerary()} />
+            {!trip.loaded ? <SkeletonList count={3} /> : null}
+            {trip.loaded && next.length === 0 ? (
+              <PressableScale onPress={() => openItinerary()} style={styles.card}>
+                <Text style={styles.cardTitle}>Nothing coming up yet</Text>
+                <Muted>{aiOn ? 'Open the itinerary to add plans, or ask Vyago to draft your days.' : 'Open the itinerary to add plans.'}</Muted>
+              </PressableScale>
+            ) : null}
+            {next.map((item, index) =>
+              planRow(item, item.starts_on ? weekday(item.starts_on).slice(0, 3) : itemTime(item), nextDetail(item, bookingOf(item)), index === next.length - 1),
+            )}
+          </>
         ) : null}
-        {next.map((item, index) => (
-          <ItineraryRow
-            key={item.id}
-            time={item.starts_on ? weekday(item.starts_on).slice(0, 3) : itemTime(item)}
-            title={item.title}
-            detail={nextDetail(item, item.booking_id ? bookingById.get(item.booking_id) : undefined)}
-            status={statusOf.get(item.id) ?? 'planned'}
-            icon={kindIcon(item.kind, (item.listing as { tab?: string } | null)?.tab)}
-            photo={photoFor(item, item.slot_id ? slotById.get(item.slot_id) : undefined)}
-            last={index === next.length - 1}
-            onPress={() => {
-              tap();
-              if (item.journey_id && item.booking_id) router.push({ pathname: '/bookings/[id]', params: { id: item.booking_id } });
-              else if (item.journey_id) openItinerary();
-              else setQuick(item);
-            }}
-            onLongPress={() => go(`/spaces/${id}/itinerary?day=${item.starts_on}`)}
-          />
-        ))}
+
+        {view === 'during' ? (
+          <>
+            {!trip.loaded || started === 'wait' ? (
+              <SkeletonList count={2} />
+            ) : (
+              <StartMoment play={started === 'play'} day={state.day}>
+                <NowCard
+                  plan={plan}
+                  clock={clock}
+                  day={dayNumber}
+                  preview={preview}
+                  photo={focus ? photoFor(focus.item, slotOf(focus.item)) : null}
+                  icon={focus ? iconOf(focus.item) : 'calendar'}
+                  detail={focus ? nextDetail(focus.item, focusBooking) : ''}
+                  canDirect={Boolean(focus && directionsUrl(target(focus)))}
+                  ticket={focusBooking ? (focusBooking.category === 'flight' ? 'Flight details' : 'Booking') : null}
+                  onOpen={(stop) => openItem(stop.item)}
+                  onDirections={(stop) => {
+                    tap();
+                    void openDirections(target(stop));
+                  }}
+                  onTicket={(stop) => go(`/bookings/${stop.item.booking_id}`)}
+                  onMap={links.map.onPress}
+                  onIdeas={aiOn && !preview ? () => askIdeas() : undefined}
+                />
+              </StartMoment>
+            )}
+            <AttentionRow count={preview ? 0 : nightsOpen} onPress={() => setAlertsOpen(true)} />
+            <Shortcuts items={shortcuts} />
+            {trip.loaded && started !== 'wait' ? (
+              <>
+                <SectionHead
+                  title={`${preview ? 'Day 1' : 'Today'}${day ? ` · ${weekday(day).slice(0, 3)} ${prettyDay(day)}` : ''}`}
+                  link="Full day"
+                  onPress={() => go(`/spaces/${id}/itinerary?day=${day}`)}
+                />
+                <TodayMap stops={plan.stops} onPress={links.map.onPress} />
+                {plan.stops.length === 0 ? (
+                  <PressableScale onPress={() => go(`/spaces/${id}/itinerary?day=${day}`)} style={styles.card}>
+                    <Text style={styles.cardTitle}>Nothing planned</Text>
+                    <Muted>Open the day to add something.</Muted>
+                  </PressableScale>
+                ) : null}
+                {plan.stops.map((stop, index) => (
+                  <Rise key={stop.item.id} play={started === 'play'} index={index}>
+                    <View style={stop.state === 'done' ? { opacity: 0.55 } : undefined}>
+                      {planRow(stop.item, stop.time || 'Any', itemDetail(stop.item, bookingOf(stop.item)), index === plan.stops.length - 1)}
+                    </View>
+                  </Rise>
+                ))}
+              </>
+            ) : null}
+          </>
+        ) : null}
+
+        {view === 'after' && ended !== 'wait' ? (
+          <>
+            <MemoriesBlock
+              photos={after.photos}
+              token={token}
+              cityOn={cityOn}
+              onAll={() => go(`/memories/${id}`)}
+              onCity={(city) => go(`/memories/${id}?city=${encodeURIComponent(city)}`)}
+            />
+            <SettleCard owed={after.owed} onPress={() => go(`/ledger/${id}`)} />
+            <LookBack onDiary={() => openItinerary()} onAgain={() => go('/new-space')} />
+          </>
+        ) : null}
       </ScrollView>
 
-      <View style={[styles.askWrap, { bottom: insets.bottom + TRIP_TAB_BAR + 10 }]}>
-        <AskBar hint="Ask Vyago to change anything…" onPress={() => actions.ask()} />
-      </View>
+      {view !== 'after' ? (
+        <View style={[styles.askWrap, { bottom: insets.bottom + TRIP_TAB_BAR + 10 }]}>
+          <AskBar hint={askHint} onPress={() => actions.ask()} />
+        </View>
+      ) : null}
+      <FloatingToast
+        message={ended === 'play' && !welcomed ? 'Welcome back. Your trip is now a memory book.' : null}
+        onHide={() => setWelcomed(true)}
+        bottom={insets.bottom + TRIP_TAB_BAR + 16}
+      />
 
       <TripTabBar
         bottomInset={insets.bottom}
@@ -436,26 +600,30 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
   );
 }
 
+const nightsLabel = (n: number) => `${n} ${n === 1 ? 'night' : 'nights'}`;
+
+function SectionHead({ title, link, onPress }: { title: string; link: string; onPress: () => void }) {
+  return (
+    <View style={styles.cardHead}>
+      <Text style={styles.section}>{title}</Text>
+      <PressableScale onPress={onPress} accessibilityRole="link" accessibilityLabel={link} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Text style={styles.link}>{link}</Text>
+        <SymbolView name="chevron.right" size={12} tintColor={theme.mint} fallback={<View />} />
+      </PressableScale>
+    </View>
+  );
+}
+
 const styles = createStyles(() => ({
   screen: { flex: 1, backgroundColor: theme.paper },
   body: { paddingHorizontal: 16, gap: 16 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 6 },
-  phase: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: theme.mossFill, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
-  phaseText: { ...text.label, color: theme.mint },
   when: { ...text.label, color: theme.muted },
   title: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: theme.ink, letterSpacing: -0.4 },
   meta: { ...text.body, color: theme.muted },
   card: { backgroundColor: theme.card, borderRadius: radius.card, padding: 16, gap: 12 },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { ...text.row, color: theme.ink },
-  eyebrow: { ...text.eyebrow, color: theme.muted },
-  hint: { ...text.detail, color: theme.muted },
-  glance: { flex: 1, backgroundColor: theme.surface2, borderRadius: radius.row, padding: 12, gap: 2 },
-  glanceValue: { fontSize: 24, fontWeight: '800', color: theme.ink },
-  glanceLabel: { ...text.detail, color: theme.muted },
-  bar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: theme.line },
-  shortcut: { flex: 1, backgroundColor: theme.card, borderRadius: radius.row, paddingVertical: 14, alignItems: 'center', gap: 8 },
-  shortcutText: { ...text.label, color: theme.ink },
   section: { ...text.section, color: theme.ink },
   link: { ...text.label, color: theme.mint },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },

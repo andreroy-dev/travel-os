@@ -11,6 +11,7 @@ from app.schemas import DashboardOut, FocusOut, ItineraryOut, TravelSpaceOut
 from app.services.dashboard import determine_dashboard
 from app.services.dashboard_situation import build_situation
 from app.services.space_status import roll_statuses
+from app.services.trip_phase import trip_phases
 
 router = APIRouter()
 
@@ -55,6 +56,7 @@ def dashboard(
             destination_name=space.destination.name if space.destination is not None else None,
             country_code=space.destination.country_code if space.destination is not None else None,
             summary=space.summary,
+            trip_phase=trip_phases(session, [space])[space.id],
         )
     return DashboardOut(
         mode=mode.mode,

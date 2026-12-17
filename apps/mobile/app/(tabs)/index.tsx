@@ -12,6 +12,7 @@ import { PendingBookings } from '@/components/PendingBookings';
 import { ReturnLoop } from '@/components/ReturnLoop';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { Appear, PressableScale, SkeletonList } from '@/components/motion';
+import { text } from '@/components/tokens';
 import { Muted, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
@@ -194,14 +195,12 @@ export default function HomeScreen() {
             contentPosition="left center"
             accessibilityLabel="Vyago"
           />
-          {redesign ? (
-            <Text style={styles.heading}>
-              {greeting()}
-              {firstName ? `, ${firstName}` : ''}
-            </Text>
-          ) : (
-            <Text style={styles.kicker}>{greeting()}</Text>
-          )}
+          {/* The trip name is the title, so the greeting is a quiet line above it. With one trip the card
+              below carries the name, and the greeting becomes the heading at a smaller title size. */}
+          <Text style={redesign && trips.length <= 1 ? styles.greetingAlone : styles.kicker} numberOfLines={1}>
+            {greeting()}
+            {redesign && firstName ? `, ${firstName}` : ''}
+          </Text>
           {redesign && trips.length <= 1 ? null : loaded && trips.length > 1 ? (
             // The heading is the trip switcher: tap the name to show another trip in its place.
             <View style={{ marginTop: 2 }}>
@@ -351,9 +350,10 @@ export default function HomeScreen() {
 
 const styles = createStyles(() => ({
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  logo: { width: 112, aspectRatio: 900 / 247, marginBottom: 6 },
-  kicker: { color: theme.muted, fontSize: 15 },
-  heading: { fontSize: 32, fontWeight: '800', color: theme.ink, marginTop: 2, letterSpacing: -0.4 },
+  logo: { width: 112, aspectRatio: 900 / 247, marginBottom: 12 },
+  kicker: { ...text.body, color: theme.muted },
+  greetingAlone: { ...text.title, color: theme.ink },
+  heading: { ...text.largeTitle, color: theme.ink, marginTop: 2 },
   bell: {
     width: 42,
     height: 42,

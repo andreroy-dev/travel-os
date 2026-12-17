@@ -1,10 +1,11 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { Text, View } from 'react-native';
 
+import { WalletToday } from '@/components/itinerary/WalletToday';
 import { PressableScale } from '@/components/motion';
 
 import { ChoicePicker } from '@/components/Pickers';
@@ -47,6 +48,8 @@ export default function WalletScreen() {
   useScheme();
   const { token } = useSession();
   const router = useRouter();
+  // Opened from a trip: today's tickets come first.
+  const { space } = useLocalSearchParams<{ space?: string }>();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [visas, setVisas] = useState<VisaLog[]>([]);
@@ -201,6 +204,7 @@ export default function WalletScreen() {
         </View>
       </View>
       <ErrorNote message={error} />
+      {space ? <WalletToday spaceId={space} token={token} documents={documents} unlocked={unlocked} onUnlock={() => void unlock()} /> : null}
       {!unlocked ? (
         <View style={styles.locked}>
           <SymbolView name="lock.fill" tintColor={theme.moss} size={34} />

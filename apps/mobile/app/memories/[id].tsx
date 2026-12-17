@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useTrip } from '@/components/itinerary/useTrip';
 import { Appear, PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
 import { TripVideo } from '@/components/VideoPlayer';
@@ -16,6 +17,7 @@ import { success, tap } from '@/lib/haptics';
 import { assetUris, galleryPermission, syncWindow } from '@/lib/photoSync';
 import { type GalleryAsset, type ShareProgress, photoSource, saveToPhone, sharePhotos, tripGalleryAssets } from '@/lib/photoShare';
 import { useSession } from '@/lib/session';
+import { photosByCity } from '@/lib/tripPhase';
 import type { TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
@@ -67,15 +69,26 @@ function group(photos: Photo[], by: 'place' | 'day') {
 
 export default function MemoriesScreen() {
   useScheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, city } = useLocalSearchParams<{ id: string; city?: string }>();
   const { token } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const trip = useTrip(String(id), token);
+  /** What was on the itinerary each day, to caption that day's photos. */
+  const plansOn = useMemo(() => {
+    const days = new Map<string, string[]>();
+    for (const item of trip.items) {
+      if (!item.starts_on || item.stay_id) continue;
+      days.set(item.starts_on, [...(days.get(item.starts_on) ?? []), item.title]);
+    }
+    return new Map([...days].map(([day, titles]) => [day, titles.slice(0, 3).join(', ') + (titles.length > 3 ? ` and ${titles.length - 3} more` : '')]));
+  }, [trip.items]);
   const [space, setSpace] = useState<TravelSpace | null>(null);
   const [bundle, setBundle] = useState<Bundle | null>(null);
   const [uris, setUris] = useState<Record<string, string>>({});
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [view, setView] = useState<'place' | 'day'>('place');
+  const [view, setView] = useState<'place' | 'day'>('day');
+  const [cityPick, setCityPick] = useState<string | null>(city ?? null);
   const [open, setOpen] = useState<Photo | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
@@ -217,7 +230,12 @@ export default function MemoriesScreen() {
   }
 
   const photos = bundle?.photos ?? [];
-  const groups = group(photos, view);
+  const cityOn = (date: string | null) => (date ? trip.cityByDate.get(date)?.city || null : null);
+  const cities = photosByCity(photos, cityOn);
+  // A city from a link that has no photos falls back to everything.
+  const cityShown = cities.some((c) => c.city === cityPick) ? cityPick : null;
+  const shown = cityShown ? photos.filter((p) => cityOn(p.taken_on) === cityShown) : photos;
+  const groups = group(shown, view);
   const placeCount = new Set(photos.map((p) => p.place_label).filter(Boolean)).size;
   const window = space ? syncWindow(space) : null;
 
@@ -254,6 +272,28 @@ export default function MemoriesScreen() {
       {notice ? <Muted>{notice}</Muted> : null}
       <ErrorNote message={error} />
 
+      {cities.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cities}>
+          {[{ city: null, count: photos.length }, ...cities].map((item) => {
+            const on = item.city === cityShown;
+            return (
+              <PressableScale
+                key={item.city ?? 'all'}
+                onPress={() => {
+                  tap();
+                  setCityPick(item.city);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${item.city ?? 'All'}, ${item.count} photos`}
+                style={[styles.city, on && styles.cityOn]}>
+                <Text style={[styles.cityText, on && { color: theme.mintInk }]}>{item.city ?? 'All'}</Text>
+                <Text style={[styles.cityText, { fontWeight: '500', color: on ? theme.mintInk : theme.muted }]}>{item.count}</Text>
+              </PressableScale>
+            );
+          })}
+        </ScrollView>
+      ) : null}
       {photos.length > 0 ? (
         <View style={styles.segment}>
           {(['place', 'day'] as const).map((value) => (
@@ -286,7 +326,7 @@ export default function MemoriesScreen() {
             <Button
               label={picked.size ? `Save ${picked.size} to phone` : 'Save all to phone'}
               busy={saving}
-              onPress={() => void saveSome(picked.size ? photos.filter((p) => picked.has(p.id)) : photos.filter((p) => p.has_file))}
+              onPress={() => void saveSome(picked.size ? photos.filter((p) => picked.has(p.id)) : shown.filter((p) => p.has_file))}
             />
           ) : null}
         </View>
@@ -296,11 +336,12 @@ export default function MemoriesScreen() {
         <Appear key={key} index={index}>
           <View style={styles.group}>
             <View style={styles.groupHead}>
-              <Text style={styles.title}>
-                {view === 'day' && /^\d{4}-/.test(key) ? `${weekday(key)} · ${prettyDay(key)}` : key}
+              <Text style={[styles.title, { flexShrink: 1 }]}>
+                {view === 'day' && /^\d{4}-/.test(key) ? [`${weekday(key)} · ${prettyDay(key)}`, cityOn(key)].filter(Boolean).join(' · ') : key}
               </Text>
               <Muted>{items.length}</Muted>
             </View>
+            {view === 'day' && plansOn.get(key) ? <Muted>{plansOn.get(key)}</Muted> : null}
             <View style={styles.grid}>
               {items.map((photo) => (
                 <Pressable
@@ -313,7 +354,9 @@ export default function MemoriesScreen() {
                     else next.add(photo.id);
                     setPicked(next);
                   }}
-                  style={styles.cell}>
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={photo.caption || photo.place_label || (isVideo(photo) ? 'Video' : 'Photo')}
+                  style={styles.memory}>
                   {photo.has_file && token ? (
                     <Image source={photoSource(token, photo.id, 'thumb')} style={styles.thumb} contentFit="cover" recyclingKey={photo.id} transition={150} />
                   ) : uris[photo.asset_key] ? (
@@ -330,6 +373,15 @@ export default function MemoriesScreen() {
             </View>
             {view === 'day' ? (
               <Muted>{[...new Set(items.map((p) => p.place_label).filter(Boolean))].join(' · ') || 'Places not recorded'}</Muted>
+            ) : null}
+            {view === 'day' && items.some((p) => p.has_file) ? (
+              <PressableScale
+                onPress={() => router.push(`/memories/story/${id}` as never)}
+                accessibilityRole="button"
+                accessibilityLabel={`Make a highlight from ${/^\d{4}-/.test(key) ? prettyDay(key) : 'these photos'}`}
+                style={styles.highlight}>
+                <Text style={styles.highlightText}>✦ Make a highlight</Text>
+              </PressableScale>
             ) : null}
           </View>
         </Appear>
@@ -456,6 +508,13 @@ const styles = createStyles(() => ({
   groupHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -2 },
   cell: { width: '33.333%', padding: 2 },
+  memory: { width: '25%', padding: 2 },
+  cities: { gap: 8 },
+  city: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, borderRadius: 20, paddingHorizontal: 14, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.line },
+  cityOn: { backgroundColor: theme.mint, borderColor: theme.mint },
+  cityText: { color: theme.ink, fontSize: 14, fontWeight: '700' },
+  highlight: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  highlightText: { color: theme.clayDeep, fontSize: 14, fontWeight: '700' },
   thumb: { width: '100%', aspectRatio: 1, borderRadius: 10, backgroundColor: theme.mossSoft },
   missing: { alignItems: 'center', justifyContent: 'center' },
   missingText: { color: theme.muted, fontSize: 12, textAlign: 'center' },

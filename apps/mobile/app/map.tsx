@@ -2,13 +2,15 @@ import { goBack } from '@/lib/nav';
 import * as Location from 'expo-location';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DayMap } from '@/components/itinerary/DayMap';
 import { PressableScale } from '@/components/motion';
 import { type MapPoint, pinColor, TripMap, type TripMapHandle } from '@/components/TripMap';
 import { Button, ErrorNote, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { openDirections } from '@/lib/directions';
 import { tap } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
@@ -25,7 +27,13 @@ const filters = [
 
 const kindLabel: Record<string, string> = { booking: 'Booking', item: 'Itinerary', place: 'Saved place', photo: 'Photo' };
 
+/** `?space=&day=` opens one day of a trip; otherwise the map of everything on the trip. */
 export default function MapScreen() {
+  const { space, day } = useLocalSearchParams<{ space?: string; day?: string }>();
+  return space && day ? <DayMap spaceId={space} day={day} /> : <TripMapScreen />;
+}
+
+function TripMapScreen() {
   useScheme();
   const { space } = useLocalSearchParams<{ space?: string }>();
   const { token } = useSession();
@@ -131,12 +139,7 @@ export default function MapScreen() {
   }
 
   function directions(point: MapPoint) {
-    const ll = `${point.latitude},${point.longitude}`;
-    void Linking.openURL(
-      Platform.OS === 'ios'
-        ? `https://maps.apple.com/?daddr=${ll}&q=${encodeURIComponent(point.title)}`
-        : `https://www.google.com/maps/dir/?api=1&destination=${ll}`,
-    );
+    void openDirections(point);
   }
 
   function open(point: MapPoint) {

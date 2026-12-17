@@ -139,8 +139,12 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     # Empty when the sign-in provider shares no address (Apple can do this).
     email: Mapped[str | None] = mapped_column(String(320), unique=True, index=True)
+    # Typed by the traveller when the sign-in shares no address, or a hidden one (Apple). Nobody has
+    # checked it, so it is only for showing and writing to: never for signing in, linking accounts
+    # or trusting forwarded mail.
+    contact_email: Mapped[str | None] = mapped_column(String(320))
     display_name: Mapped[str] = mapped_column(String(120))
-    # Lower-case handle, unique. Optional until the traveller picks one.
+    # Lower-case handle, unique. Empty until the traveller picks one.
     username: Mapped[str | None] = mapped_column(String(30), unique=True, index=True)
     # Who can look this person up by username: everyone, nobody. Invite links always work.
     username_visibility: Mapped[str] = mapped_column(String(12), default="everyone", server_default="everyone")

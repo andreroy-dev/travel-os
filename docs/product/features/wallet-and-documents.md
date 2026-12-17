@@ -89,3 +89,15 @@ Migrations: `a4c7e1f9b2d6_document_protection.py` (reference_enc, document_grant
 [Visa day tracking](visa-day-tracking.md), [Home dashboard](home-dashboard.md), [Notifications and push](notifications-and-push.md), [Sign-in and account](sign-in-and-account.md), [Living abroad](living-abroad.md)
 
 *Last reviewed: 2026-12-04 against commit 49f3b49 + uncommitted.*
+
+## 2026-12-17: wallet for a trip
+
+`/wallet?space=<trip>` (the Wallet shortcut on a trip) puts today first (`components/itinerary/WalletToday.tsx`):
+- A banner: "Trip details are saved on this phone and open without signal".
+- **Today**: the day's tickets with their booking reference, or "No tickets needed today" and the next one.
+- **Everything else**: passport, tickets and passes, booking confirmations (opens the trip's bookings), travel insurance.
+- **Your documents**: the existing wallet, below.
+
+The lock is unchanged. While locked, document rows say only "Saved · Face ID to open". `/wallet` without `space` is unchanged. See [Trip phases](trip-phases.md).
+
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*

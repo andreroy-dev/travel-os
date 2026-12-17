@@ -153,7 +153,8 @@ The file names above follow the route names; the `File` column gives the expecte
 | `Dropdown.tsx` | `Dropdown`: a select that opens a menu anchored under it. Styles: `box` (caption, current choice, chevron), `title` (the screen heading with a down arrow; Home's trip) and `link` (text with a down arrow; Discover's trip and city). |
 | `Pickers.tsx` | `CurrencyPicker`, `ChoicePicker`, `TimeZonePicker`. |
 | `DateField.tsx` | `isoDate`, `dateFromIso`, `DateField` (uses `@react-native-community/datetimepicker`). |
-| `AccountEditor.tsx` | Edit name and username with a live availability check (`GET /users/username-check`, then update on `/users/me`; method not verified). |
+| `AccountEditor.tsx` | Edit name and username with a live availability check (`GET /users/username-check`, then update on `/users/me`). When the sign-in email is missing or hidden by Apple, an optional contact email field is shown. |
+| `AccountDetails.tsx` | "Finish your account" gate (2026-12-17). Shown by the root layout when the signed-in person lacks a name, username or email; asks for first and last name when unknown, email when required or optional (Apple relay), and a username with a live check (`UsernameStatus.tsx`, `lib/useUsernameCheck.ts`). Saves in one `PATCH /users/me`, then onboarding follows. "Use a different account" signs out. Rules in `lib/accountDetails.ts` (tests in `lib/accountDetails.test.mjs`); Apple's first-sign-in name is kept by `lib/appleName.ts` until saved. |
 | `TravelProfile.tsx` | Travel profile fields (language, time zone override, budget, interests, food, stays, accessibility), saved one at a time with `PUT /preferences`. Exports `LANGUAGES`. |
 | `ReturnLoop.tsx` | "Did you book?" and "This is the booking for X" cards (Home and Decisions) with a split switch: `GET /return-loop`, `POST /slots/{id}/confirm-booking`, `/options/{id}/not-booked`. |
 | `BookingReviews.tsx` | Cancellation and change reviews: `GET /reviews`, `POST /reviews/{id}/apply`, `/match`, `/keep`, `GET /bookings`. |
@@ -243,7 +244,7 @@ Fonts: bold system sans for titles (`serif` export kept but unused) and SpaceMon
 1. The root navigator renders a blank view until the session is ready.
 2. With no token it shows the sign-in screen directly.
 3. Sign-in options: Apple (iOS only, `usesAppleSignIn` is on), Google OAuth, email one-time code (all through Supabase, PKCE), and a Developer sign-in. The Developer option appears only when `GET /auth/config` says dev login is enabled; it posts an email to the API's `/auth/dev-login`. When Supabase variables are not set, developer login is the only path.
-4. After sign-in, unless onboarding was skipped this launch, the layout calls `GET /preferences`. If `onboarding_complete === false` it replaces the route with `/onboarding`.
+4. After sign-in, if the account lacks a name, username or (when required) email, the layout shows the `AccountDetails` gate first (2026-12-17). Then, unless onboarding was skipped this launch, the layout calls `GET /preferences`. If `onboarding_complete === false` it replaces the route with `/onboarding`.
 5. Onboarding saves each answer with `PUT /preferences` (partial), resumes from `onboarding_step`, needs home country and passport to count as complete (first run is 6 steps; the rest is under Finish your profile), and can be skipped; the skip lasts until the app process closes (in-memory flag in `onboarding.ts`).
 6. The layout then registers for push (`registerForPush`, respecting `notifications_enabled`).
 7. OAuth returns to `vyago://auth-callback`, which immediately redirects to `/`.
@@ -378,3 +379,19 @@ New components: `components/itinerary/` (`parts.tsx` with `TripPageHeader` and `
 *Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*
 
 *Last reviewed: 2026-12-16 against commit eb610c2 (redesign fixes): simplified Home, trip bookings, calendar and places pages.*
+
+## 2026-12-17: trip phases
+
+The trip space and Home lay themselves out by trip phase (before, during, after). See [Trip phases](features/trip-phases.md). No new routes; these gained parameters or views:
+
+| Route | Change |
+|---|---|
+| `/spaces/[id]` | Three layouts, the phase label and the Trip view menu |
+| `/spaces/[id]/itinerary` | List / Day / Week switch |
+| `/map` | `?space=&day=` opens the day map |
+| `/wallet` | `?space=` opens the trip wallet, today first |
+| `/memories/[id]` | Opens by day, 4-column grid, city chips (`?city=`) |
+
+New in `components/itinerary/`: `PhasePill`, `PhaseBefore`, `PhaseDuring`, `PhaseAfter`, `DayMap`, `DayCalendar`, `Segments`, `WalletToday`. New in `lib/`: `tripPhase.ts`, `dayCalendar.ts`, `directions.ts`, `useOnce.ts`. `TripMap` takes `compact` and `bottomInset`, and `MapPoint` an optional `state` that colours the pin. `npm test` runs the `lib/*.test.mjs` tests.
+
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*

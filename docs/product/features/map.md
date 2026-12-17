@@ -64,3 +64,9 @@ None on the server. Native map keys and permissions are set in the app config (`
 **2026-12-08:** the trip map shares Discover's palette (light/dark styles, Google provider when a Maps key is present; Expo Go on iOS still shows Apple Maps) and opens centred on the trip's main city (geocoded from the trip destination), fitting only pins within about 1.5 degrees of it.
 
 *Last reviewed: 2026-12-08 against commit 8171b06 (plus uncommitted changes).*
+
+## 2026-12-17: day map
+
+`/map?space=<trip>&day=YYYY-MM-DD` opens a full-screen map of one day (`components/itinerary/DayMap.tsx`): a Today / Tomorrow / All of the city switch, and a panel of stop cards at the bottom. Done stops are grey, the current one coral and the rest mint. Directions opens the phone's maps app. `/map` without `day` is unchanged. See [Trip phases](trip-phases.md).
+
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*

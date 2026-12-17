@@ -7,6 +7,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 import { Appear } from '@/components/motion';
 import { Button, ErrorNote, Field, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { keepAppleName } from '@/lib/appleName';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { createStyles, useScheme } from '@/components/theme';
@@ -79,6 +80,8 @@ export default function SignInScreen() {
         ],
       });
       if (!credential.identityToken) throw new Error('Apple did not return a sign-in token.');
+      // Saved before signing in, so the next screen already has it.
+      await keepAppleName({ first: credential.fullName?.givenName?.trim() ?? '', last: credential.fullName?.familyName?.trim() ?? '' });
       const { error: failure } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken });
       if (failure) throw failure;
     });

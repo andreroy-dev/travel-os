@@ -7,6 +7,9 @@
 - Signing in with Apple works even when Apple shares no email address. You get your own account and the normal onboarding; Profile leaves the email line out.
 - If a sign-in can't be used because its email belongs to another account, you return to the sign-in screen with the reason.
 - Your name, username and email live on one account screen in Profile.
+- **Finish your account (2026-12-17):** after sign-in, if your name, username or email is missing, a short screen asks for them before onboarding. It is titled "Pick your username" when only the username is missing, else "Finish your account". First and last name are asked only when unknown (a "Traveller" name counts as unknown). Email is required when sign-in gave none, optional when Apple hides it behind a relay address, and not asked when known. A relay address alone never shows the step. "Use a different account" signs out.
+- Apple sends your name only on the first sign-in, so the app keeps it on the phone until the account is saved, and clears it on sign-out.
+- Your email is kept as a contact address. It is not verified and is not used for sign-in. Profile shows the email, or "Email kept private" when there is none.
 - You can download everything the app holds about you, or delete your account and all its data.
 - Notifications can be switched on or off from Profile.
 
@@ -17,7 +20,8 @@
 - `GET /auth/config` tells the app which sign-in methods this server accepts.
 - `POST /auth/dev-login` exists for development only. It is not available in production.
 - In production the API refuses to start if the database is SQLite or `JWT_SECRET` is still the development default.
-- `PATCH /users/me` changes display name, username and other user fields. An empty display name is rejected with 422. Username rules are in [Usernames](usernames.md).
+- `PATCH /users/me` changes display name, username, contact email and other user fields. An empty display name is rejected with 422. A bad contact email is rejected with 422 "That email doesn't look right."; a taken username with 409. Username rules are in [Usernames](usernames.md).
+- Servers from before 2026-12-17 leave `contact_email` out of the response. The app then never asks for an email, so it works against an older API.
 - `GET /users/me/export` returns the account's data as JSON. `DELETE /users/me` deletes the account and returns 204.
 - Known gaps:
   - Account deletion does not state in code what happens to a trip shared with other members; read `app/services/account_data.py` before promising anything here.
@@ -26,7 +30,8 @@
 
 ## Screens and components
 - `apps/mobile/app/sign-in.tsx` (sign-in screen; the Apple and Google buttons carry their own logos) and `apps/mobile/app/auth-callback.tsx` (OAuth return).
-- `apps/mobile/app/(tabs)/profile.tsx` (profile and connections) with `apps/mobile/components/AccountEditor.tsx` (name and username).
+- `apps/mobile/components/AccountDetails.tsx`: the "Finish your account" gate, shown by `apps/mobile/app/_layout.tsx` before onboarding and the app. Gap rules in `apps/mobile/lib/accountDetails.ts`; Apple name kept in secure storage by `apps/mobile/lib/appleName.ts`; live username check in `apps/mobile/lib/useUsernameCheck.ts` with `components/UsernameStatus.tsx`.
+- `apps/mobile/app/(tabs)/profile.tsx` (profile and connections) with `apps/mobile/components/AccountEditor.tsx` (name, username and, when the sign-in email is missing or hidden, an optional contact email).
 - `apps/mobile/lib/session` (token handling).
 
 ## API
@@ -36,7 +41,7 @@
 | GET | /auth/config | Which sign-in methods are on | Anyone |
 | GET | /health | Liveness check | Anyone |
 | GET | /users/me | Read own profile | Signed-in user |
-| PATCH | /users/me | Update name, username and similar | Signed-in user |
+| PATCH | /users/me | Update name, username, contact email and similar | Signed-in user |
 | GET | /users/me/export | Download own data as JSON | Signed-in user |
 | DELETE | /users/me | Delete the account (204) | Signed-in user |
 | POST | /push-tokens | Save a phone push token (204) | Signed-in user |
@@ -44,16 +49,17 @@
 All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py`.
 
 ## Data
-- `users` (display name, email, username, forwarding token), `push_tokens` (user, token, platform).
+- `users` (display name, email, contact_email, username, forwarding token), `push_tokens` (user, token, platform). `contact_email` is nullable (migration `b3e7d1f5a9c4`).
 - The export and delete logic is in `apps/api/app/services/account_data.py`.
 
 ## Settings
 `ENVIRONMENT`, `JWT_SECRET`, `JWT_TTL_DAYS`, `SUPABASE_JWT_SECRET`, `SUPABASE_URL`, `DATABASE_URL`.
 
 ## Tests
-`test_account.py`, `test_production_safety.py`, `test_v1_connections.py` in `apps/api/tests`.
+`test_account.py`, `test_production_safety.py`, `test_v1_connections.py`, `test_usernames.py` in `apps/api/tests`. App: `apps/mobile/lib/accountDetails.test.mjs`.
 
 ## History
+- 2026-12-17 (uncommitted) Finish your account: gate for missing name, username or email; optional contact email; Apple name kept until saved.
 - 2026-12-16 Accept Apple sign-ins that share no email; show the reason when a sign-in is refused.
 - e757d8b 2026-12-16 Apple and Google logos on the sign-in buttons in place of the Vyago mark.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
@@ -67,4 +73,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*

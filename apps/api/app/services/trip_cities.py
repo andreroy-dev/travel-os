@@ -163,14 +163,14 @@ def sync_trip_cities(session: Session, space: TravelSpace) -> list[TripCity]:
         session.add(city)
     # Planned cities stay even when a booking covers them: they are the plan that a booking
     # is checked against (see `find_conflicts`). `lay_out` lets the booking set their nights.
-    ordered = _order(built + manual)
+    ordered = order_cities(built + manual)
     for index, city in enumerate(ordered):
         city.position = index
     session.flush()
     return ordered
 
 
-def _order(cities: list[TripCity]) -> list[TripCity]:
+def order_cities(cities: list[TripCity]) -> list[TripCity]:
     """Dated cities by arrival; undated planned ones keep their place after them."""
     far = date.max
     dated = sorted((c for c in cities if c.arrive_on), key=lambda c: (c.arrive_on or far, c.position))

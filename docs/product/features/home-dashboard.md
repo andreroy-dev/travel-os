@@ -4,7 +4,7 @@
 ## What it does (for users)
 - With no trip yet, Home shows the dream trip from onboarding as a draft card ("Create this trip") and, below, a getting-started checklist that can be hidden. See [Onboarding](onboarding-and-travel-profile.md).
 - Opening the app shows a Home screen tuned to where you are in your travels. Before a trip it counts down the days and shows open nights, confirmed bookings and packing progress. On a short holiday it shows tonight's stay, spend this month and places to visit. On a long stay it shows the month's spend, the tightest visa count and a shortcut to local life. Back from a trip, it points to memories and spend.
-- **Switch trip (2026-12-07).** With more than one trip still ahead, under way or ended in the last two weeks, the heading itself is the switcher: the trip name with a down arrow. Tapping it opens a menu of those trips (each with its status and start date); picking one puts that trip's name in the heading and reloads the whole screen for it. It starts on the current trip. With one trip the heading is plain text and the status pill shows under it.
+- **Switch trip (2026-12-07).** With more than one trip still ahead, under way or ended in the last two weeks, the heading itself is the switcher: the trip name with a down arrow. Tapping it opens a menu of those trips (each with its status and start date); picking one puts that trip's name in the heading and reloads the whole screen for it. It starts on the current trip. With one trip the heading is plain text and the status pill shows under it (in the simplified Home the greeting is the heading and the trip name sits on the card below).
 - **Same trip as Discover (2026-12-07).** The trip chosen on Home is the trip Discover searches, and picking a trip on Discover changes Home too. The choice is kept on the phone (`lib/currentTrip.ts`); Discover's Anywhere leaves Home on its own current trip.
 - With no active trip, Home lists your next trips (up to three) and how many trips you have completed, or invites you to create a Travel Space.
 - The heading says the day and the place, for example "Day 7 in Florence". The place is read from where your itinerary says you are today, not only from the trip's destination.
@@ -41,7 +41,7 @@ Known gaps:
 - The Home screen computes "Day N" and today's plan using the phone's local date, while the API uses the header zone; they can differ briefly around midnight in unusual setups.
 
 ## Screens and components
-- `apps/mobile/app/(tabs)/index.tsx`: the Home tab. Greeting, heading (with more than one trip, the heading is the trip switcher: `components/Dropdown.tsx`, `title` style; trips from `GET /travel-spaces`; each choice cached as `home:<token>:<trip id>`), bell to notifications, review and pending-booking cards, the situation block, shortcuts, today's plan, ticket tiles, and the reminder strip (calls `/reminders` and schedules local notifications). It also starts a background gallery photo sync for the current trip.
+- `apps/mobile/app/(tabs)/index.tsx`: the Home tab. Greeting, heading. The greeting is one muted line (`text.body`, 15/500, cut to one line). With more than one trip, the trip name below it is the title and the trip switcher (`components/Dropdown.tsx`, `title` style, `text.largeTitle`, 28/800; trips from `GET /travel-spaces`; each choice cached as `home:<token>:<trip id>`). With one trip the greeting itself is the heading (`text.title`, 20/800), because the trip name is on the card below. Sizes come from the type tokens in `components/tokens.ts`; the app uses the phone's system font as the stand-in for Inter. Also: bell to notifications, review and pending-booking cards, the situation block, shortcuts, today's plan, ticket tiles, and the reminder strip (calls `/reminders` and schedules local notifications). It also starts a background gallery photo sync for the current trip.
 - `apps/mobile/components/HomeSituation.tsx`: the per-mode cards listed above. With `hideHeadline` (used when the page heading is already the trip) it shows only the status, so the trip name appears once.
 - `apps/mobile/components/PendingBookings.tsx` and `BookingReviews.tsx`: cards shown above the situation block (see [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md)).
 - `apps/mobile/lib/currentBooking.ts`: picks the booking each ticket tile shows.
@@ -91,11 +91,20 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 ## 2026-12-16: simplified Home (Vyago redesign v1)
 
 With the redesign flag on and a current trip, Home follows the simplified board:
-- Heading "Good morning/afternoon/evening, {first name}". The trip switcher shows only when there are several trips.
-- One hero card (`components/itinerary/HomeTrip.tsx`): photo (first stay or place with a photo; the photo area collapses when there is none), phase pill, trip name, dates and city count, a countdown ("N days to go", or "of N days" during the trip), a progress bar (booked in mint, to decide in clay) and stats (covered/total nights, bookings, open slots). Tapping it opens the trip space.
+- Greeting "Good morning/afternoon/evening, {first name}" as one muted line above the trip name. With several trips the trip name is the title and the trip switcher; with one trip the greeting is the heading (title size) and the trip name stays on the hero card.
+- One hero card (`components/itinerary/HomeTrip.tsx`): photo (first stay or place with a photo; the photo area collapses when there is none), phase pill, trip name, dates and city count, a countdown ("N days to go", or "of N days" during the trip), a progress bar (booked in mint, to decide in clay) and stats (covered/total nights, bookings, open slots). Tapping it opens the trip space. The phase label, first stat and booked progress use the pale `theme.onHeroMuted` mint (readable on the green card in light mode), and the phase pill is darker so it reads over bright photos.
 - One "Needs attention" row with the alert count. It opens `/spaces/{id}?attention=1`, which opens the trip with the alerts sheet up.
 - "Today on your trips" (AI on only): when one or two free days in one city are coming up, a Vyago card offers **Draft**, which opens the companion with the trip and a prompt filled in.
 - Shortcuts: Map, Money (shared ledger for group trips, otherwise personal expenses), Docs (wallet), Packing (tools).
 - Booking reviews, pending bookings, the return loop and the reminder strip still show. The old situation card, shortcuts grid, Today's plan list, ticket tiles and AI banner are hidden. With the flag off, Home is unchanged.
 
 *Last reviewed: 2026-12-16 against commit eb610c2 (redesign fixes).*
+
+## 2026-12-17: Home follows the trip phase
+
+- The hero card uses the same phase label and countdown as the trip space ("In 13 days", "Leaves tomorrow, 19:35", "Day 3 of 34", "Trip complete").
+- Shortcuts change with the phase. Before: Map, Money, Wallet, Packing. During: Map (at today), Itinerary, Wallet, Memories. After: Memories, Itinerary, Money, Bookings.
+- After the trip, the Needs attention row and the AI idea card are hidden.
+- `GET /dashboard` returns `travel_space.trip_phase`. See [Trip phases](trip-phases.md).
+
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*

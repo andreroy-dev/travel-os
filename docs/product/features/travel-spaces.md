@@ -101,3 +101,9 @@ n/a. No environment variables are specific to this feature.
 **2026-12-08:** `TravelSpaceOut.travellers` reports how many people are going (members including the owner, plus unused personal invites).
 
 *Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*
+
+## 2026-12-17: trip phases
+
+The trip space now has three layouts, picked from the trip dates: Planning, On the trip and Memories. Every trip response carries `trip_phase`. The phase is separate from the trip's `status`, which is unchanged. See [Trip phases](trip-phases.md).
+
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*

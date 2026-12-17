@@ -4,26 +4,22 @@
  * the same trip data the trip space uses, so Home and the trip space always agree.
  */
 import { Image } from 'expo-image';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView } from 'expo-symbols';
 import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { AttentionRow, VyagoAvatar } from '@/components/itinerary/parts';
 import { photoFor } from '@/components/itinerary/open';
+import { PHASE_ICON, PHASE_LABEL, Shortcuts, type Shortcut } from '@/components/itinerary/PhasePill';
 import { useTrip } from '@/components/itinerary/useTrip';
 import { PressableScale, SkeletonList } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
 import { radius, text } from '@/components/tokens';
 import { theme } from '@/components/ui';
-import { prettyDay, weekday } from '@/lib/dates';
+import { deviceZone, prettyDay, weekday } from '@/lib/dates';
 import { tap } from '@/lib/haptics';
-import { countByFilter, todayOf } from '@/lib/rowStatus';
-
-const DAY = 86400000;
-
-function daysBetween(from: string, to: string) {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
-}
+import { countByFilter } from '@/lib/rowStatus';
+import { phaseAt } from '@/lib/tripPhase';
 
 /** "Thu 31" */
 function shortDay(date: string) {
@@ -49,15 +45,15 @@ export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null
   const total = Math.max(1, counts.booked + toDecide + counts.open);
   const booked = trip.bookings.filter((b) => b.status !== 'cancelled').length;
 
-  const today = todayOf(new Date());
-  const ended = Boolean(space.end_date && space.end_date < today);
-  const started = Boolean(space.start_date && space.start_date <= today);
-  const phase = space.status === 'archived' ? 'Archived' : ended ? 'Finished' : started ? 'On the trip' : 'Planning';
-  const countdown = space.start_date && !started
-    ? { value: daysBetween(today, space.start_date), label: daysBetween(today, space.start_date) === 1 ? 'day to go' : 'days to go' }
-    : started && !ended && space.start_date && space.end_date
-      ? { value: daysBetween(space.start_date, today) + 1, label: `of ${daysBetween(space.start_date, space.end_date) + 1} days` }
-      : null;
+  // Same dates, zones and labels as the trip space.
+  const state = phaseAt(space, new Date(), deviceZone());
+  const archived = space.status === 'archived';
+  const countdown =
+    state.daysUntil != null
+      ? { value: state.daysUntil, label: state.daysUntil === 1 ? 'day to go' : 'days to go' }
+      : state.day != null && state.days
+        ? { value: state.day, label: `of ${state.days} days` }
+        : null;
 
   const cities = [...new Set(trip.days.map((d) => cityByDate.get(d)?.city).filter((c): c is string => Boolean(c)))];
   const dates = space.start_date ? `${prettyDay(space.start_date)}${space.end_date ? ` → ${prettyDay(space.end_date)}` : ''}` : null;
@@ -75,7 +71,7 @@ export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null
 
   // "Thu 31 and Fri 1 are open in Munich": the first run of days ahead with nothing planned, in one city.
   const busy = new Set(rows.map((r) => r.starts_on));
-  const from = space.start_date && space.start_date > today ? space.start_date : today;
+  const from = state.startsOn && state.startsOn > state.today ? state.startsOn : state.today;
   const open: string[] = [];
   for (const day of trip.days) {
     if (day < from) continue;
@@ -88,12 +84,20 @@ export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null
   const openCity = open.length ? cityByDate.get(open[0])?.city : null;
   const openLabel = open.map(shortDay).join(' and ');
 
-  const shortcuts: { label: string; icon: SFSymbol; path: string }[] = [
-    { label: 'Map', icon: 'map', path: `/map?space=${id}` },
-    { label: 'Money', icon: 'eurosign', path: space.is_group || trip.memberCount > 1 ? `/ledger/${id}` : `/expenses?space=${id}` },
-    { label: 'Docs', icon: 'lock', path: '/wallet' },
-    { label: 'Packing', icon: 'bag', path: `/tools?space=${id}` },
-  ];
+  const links = {
+    map: { label: 'Map', icon: 'map', onPress: () => go(state.name === 'during' ? `/map?space=${id}&day=${state.today}` : `/map?space=${id}`) },
+    itinerary: { label: 'Itinerary', icon: 'calendar', onPress: () => go(`/spaces/${id}/itinerary`) },
+    bookings: { label: 'Bookings', icon: 'doc', onPress: () => go(`/spaces/${id}/bookings`) },
+    money: { label: 'Money', icon: 'eurosign', onPress: () => go(space.is_group || trip.memberCount > 1 ? `/ledger/${id}` : `/expenses?space=${id}`) },
+    wallet: { label: 'Wallet', icon: 'lock', onPress: () => go(`/wallet?space=${id}`) },
+    packing: { label: 'Packing', icon: 'bag', onPress: () => go(`/tools?space=${id}`) },
+    memories: { label: 'Memories', icon: 'photo.on.rectangle', onPress: () => go(`/memories/${id}`), accent: 'coral' },
+  } satisfies Record<string, Shortcut>;
+  const shortcuts: Shortcut[] = {
+    before: [links.map, links.money, links.wallet, links.packing],
+    during: [links.map, links.itinerary, links.wallet, links.memories],
+    after: [links.memories, links.itinerary, links.money, links.bookings],
+  }[state.name];
 
   return (
     <View style={{ gap: 14 }}>
@@ -101,8 +105,8 @@ export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null
         <View style={[styles.photo, hero ? styles.photoTall : null]}>
           {hero ? <Image source={{ uri: hero }} style={styles.photoImg} contentFit="cover" transition={200} /> : null}
           <View style={styles.phase}>
-            <SymbolView name="clock" size={13} tintColor={theme.mint} />
-            <Text style={styles.phaseText}>{phase}</Text>
+            <SymbolView name={archived ? 'archivebox' : PHASE_ICON[state.name]} size={13} tintColor={theme.onHeroMuted} fallback={<View />} />
+            <Text style={styles.phaseText}>{archived ? 'Archived' : PHASE_LABEL[state.name]}</Text>
           </View>
         </View>
         <View style={styles.heroBody}>
@@ -121,13 +125,13 @@ export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null
             ) : null}
           </View>
           <View style={styles.bar} accessibilityLabel={`${counts.booked} booked, ${toDecide} to decide, ${counts.open} open`}>
-            <View style={{ flex: counts.booked / total, backgroundColor: theme.mint }} />
+            <View style={{ flex: counts.booked / total, backgroundColor: theme.onHeroMuted }} />
             <View style={{ flex: toDecide / total, backgroundColor: theme.clay }} />
             <View style={{ flex: counts.open / total }} />
           </View>
           <View style={styles.stats}>
             {stats.map((s, i) => (
-              <Text key={s} style={[styles.stat, i === 0 && { color: theme.mint }]}>
+              <Text key={s} style={[styles.stat, i === 0 && { color: theme.onHeroMuted }]}>
                 {s}
               </Text>
             ))}
@@ -135,9 +139,9 @@ export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null
         </View>
       </PressableScale>
 
-      <AttentionRow count={trip.alertCount} onPress={() => go(`/spaces/${id}?attention=1`)} />
+      {state.name === 'after' ? null : <AttentionRow count={trip.alertCount} onPress={() => go(`/spaces/${id}?attention=1`)} />}
 
-      {aiOn && open.length && openCity ? (
+      {aiOn && state.name !== 'after' && open.length && openCity ? (
         <>
           <Text style={styles.section}>Today on your trips</Text>
           <View style={styles.suggest}>
@@ -165,14 +169,7 @@ export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null
         </>
       ) : null}
 
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {shortcuts.map((sc) => (
-          <PressableScale key={sc.label} onPress={() => go(sc.path)} accessibilityRole="button" accessibilityLabel={sc.label} style={styles.shortcut}>
-            <SymbolView name={sc.icon} size={22} tintColor={sc.label === 'Money' ? theme.mint : theme.ink} />
-            <Text style={styles.shortcutText}>{sc.label}</Text>
-          </PressableScale>
-        ))}
-      </View>
+      <Shortcuts items={shortcuts} />
     </View>
   );
 }
@@ -187,12 +184,13 @@ const styles = createStyles(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    // Dark enough to read over a bright photo, like the trip space's pill.
+    backgroundColor: 'rgba(17,23,22,0.78)',
     borderRadius: radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  phaseText: { ...text.label, color: theme.mint },
+  phaseText: { ...text.label, color: theme.onHeroMuted },
   heroBody: { padding: 16, gap: 12 },
   heroTitle: { fontSize: 24, lineHeight: 29, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3 },
   heroSub: { ...text.detail, color: theme.onHeroSoft, opacity: 0.85 },
@@ -206,6 +204,4 @@ const styles = createStyles(() => ({
   suggestBody: { ...text.detail, color: theme.muted },
   draft: { backgroundColor: theme.clay, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
   draftText: { ...text.row, color: theme.onClay },
-  shortcut: { flex: 1, backgroundColor: theme.card, borderRadius: radius.row, paddingVertical: 14, alignItems: 'center', gap: 8 },
-  shortcutText: { ...text.label, color: theme.ink },
 }));

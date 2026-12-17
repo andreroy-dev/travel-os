@@ -148,6 +148,9 @@ export function Field({
   multiline,
   secure,
   keyboardType,
+  autoCapitalize = 'none',
+  autoComplete,
+  autoCorrect,
 }: {
   label: string;
   value: string;
@@ -157,6 +160,11 @@ export function Field({
   secure?: boolean;
   /** 'decimal-pad' for money, 'number-pad' for counts, 'email-address' for emails. */
   keyboardType?: 'default' | 'decimal-pad' | 'number-pad' | 'email-address' | 'phone-pad' | 'url';
+  /** 'words' for people's names. */
+  autoCapitalize?: 'none' | 'words' | 'sentences';
+  /** Lets the phone offer the person's own details. */
+  autoComplete?: 'given-name' | 'family-name' | 'email' | 'username-new';
+  autoCorrect?: boolean;
 }) {
   useScheme();
   const [focused, setFocused] = useState(false);
@@ -168,12 +176,13 @@ export function Field({
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.faint}
-        autoCapitalize="none"
+        autoCapitalize={autoCapitalize}
+        autoComplete={autoComplete}
         multiline={multiline}
         secureTextEntry={secure}
         keyboardType={keyboardType}
         returnKeyType="done"
-        autoCorrect={secure ? false : undefined}
+        autoCorrect={secure ? false : autoCorrect}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={[styles.input, focused && styles.inputFocused, multiline && styles.multiline]}

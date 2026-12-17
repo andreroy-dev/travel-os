@@ -1,12 +1,13 @@
 /**
  * The full itinerary (Vyago redesign v1, spec 3.1–3.3, 4, 6 and 7): rows grouped by city, then by day,
  * with sticky day pills and a summary strip that filters. `?filter=booked|toDecide|open|planned` and
- * `?day=YYYY-MM-DD` open it pre-filtered or at a day.
+ * `?day=YYYY-MM-DD` open it pre-filtered or at a day. List, Day and Week (trip phases, board 12.6) are three
+ * views of the same plan; during the trip it opens on Day.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SymbolView } from 'expo-symbols';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,8 +25,11 @@ import {
   kindIcon,
   type DayPill,
 } from '@/components/itinerary/parts';
+import { DayCalendar, WeekList } from '@/components/itinerary/DayCalendar';
 import { openPlace, photoFor } from '@/components/itinerary/open';
 import { AttachSheet, QuickViewSheet, RowMenuSheet, SwipeableItineraryRow, TimeSheet, useRowActions } from '@/components/itinerary/RowSheets';
+import { useNow } from '@/components/itinerary/PhaseDuring';
+import { Segments } from '@/components/itinerary/Segments';
 import { itemDetail, itemTime, useTrip } from '@/components/itinerary/useTrip';
 import { PressableScale, SkeletonList } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
@@ -36,14 +40,22 @@ import { TripAlertsSheet } from '@/components/TripAlerts';
 import { Button, ErrorNote, IconButton, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
-import { prettyDay, weekday } from '@/lib/dates';
+import { deviceZone, prettyDay, weekday } from '@/lib/dates';
 import { tap } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
 import { dayConfirmed, matchesFilter, todayOf, countByFilter, type RowFilter } from '@/lib/rowStatus';
 import { useSession } from '@/lib/session';
+import { phaseAt, timeIn, todayPlan, zoneOn } from '@/lib/tripPhase';
 import type { CoverageNight, ItineraryItem, StayGap, StayMove } from '@/lib/types';
 
 const TIP_KEY = 'vyago.itineraryTip.v1';
+
+type Mode = 'list' | 'day' | 'week';
+const MODES = [
+  { value: 'list', label: 'List' },
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+] as const;
 
 function parseFilter(value?: string): RowFilter {
   if (value === 'booked' || value === 'toDecide' || value === 'open') return value;
@@ -81,8 +93,22 @@ export default function ItineraryScreen() {
   const scrollRef = useRef<{ scrollTo: (o: { y: number; animated: boolean }) => void } | null>(null);
   const dayY = useRef(new Map<string, number>());
   const scrolledToParam = useRef(false);
-  const now = new Date();
-  const today = todayOf(now);
+  const now = useNow();
+  const phase = space ? phaseAt(space, now, deviceZone()) : null;
+  const during = phase?.name === 'during';
+  const today = during ? phase.today : todayOf(now);
+  const [picked, setMode] = useState<Mode | null>(null);
+  // A link to a filter asks for the list; otherwise the trip itself decides until someone picks a view.
+  const mode: Mode = picked ?? (during && !params.filter ? 'day' : 'list');
+  const shownDay =
+    activeDay && trip.days.includes(activeDay) ? activeDay : trip.days.includes(today) ? today : trip.days[0] ?? null;
+  const focused = useRef('');
+  // Once per day: later layouts (a refresh, the minute ticking) must not move the page.
+  const focusDay = useCallback((day: string, y: number) => {
+    if (focused.current === day) return;
+    focused.current = day;
+    scrollRef.current?.scrollTo({ y, animated: false });
+  }, []);
 
   const actions = useRowActions({ token, spaceId: id, onChanged: trip.load, onError: (m) => trip.setError(m) });
 
@@ -135,6 +161,7 @@ export default function ItineraryScreen() {
   function jumpTo(day: string) {
     tap();
     setActiveDay(day);
+    if (mode !== 'list') return;
     const group = groups.find((g) => g.days.includes(day));
     if (group && folded.has(group.city + group.days[0])) {
       setFolded((prev) => {
@@ -214,6 +241,43 @@ export default function ItineraryScreen() {
   const nowLabel = `Now · ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const dates = space?.start_date && space.end_date ? `${prettyDay(space.start_date)} – ${prettyDay(space.end_date)}` : '';
   const noRows = trip.loaded && counts.all === 0 && trip.openSlots.length === 0;
+
+  const cityOn = (day: string) => cityByDate.get(day)?.city || space?.destination_name || null;
+  const topSub = (during && phase.day
+    ? [phase.days ? `Day ${phase.day} of ${phase.days}` : `Day ${phase.day}`, cityOn(today)]
+    : [space?.title, dates]
+  )
+    .filter(Boolean)
+    .join(' · ');
+  const aboutToday = during && mode === 'day' && shownDay === today;
+  // The week that holds the chosen day, counted from the trip's first day.
+  const weekFrom = shownDay ? Math.floor(trip.days.indexOf(shownDay) / 7) * 7 : 0;
+
+  function changeMode(next: Mode) {
+    focused.current = '';
+    setMode(next);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function renderCalendar(day: string) {
+    const zone = zoneOn(space, items, day, deviceZone());
+    const plan = todayPlan(items, bookingById, day, now, zone);
+    return (
+      <DayCalendar
+        key={day}
+        stops={plan.stops}
+        statusOf={statusOf}
+        detailOf={(item) => itemDetail(item, item.booking_id ? bookingById.get(item.booking_id) : undefined)}
+        nowTime={during && day === today ? timeIn(now, zone) : null}
+        past={day < today}
+        onPress={pressRow}
+        onLongPress={setMenu}
+        onOpening={() => actions.ask()}
+        day={day}
+        onFocusY={focusDay}
+      />
+    );
+  }
 
   function renderDay(day: string, groupKey: string) {
     const rows = [...(dayItems.get(day) ?? [])].sort((a, b) => (a.starts_at ?? '~').localeCompare(b.starts_at ?? '~'));
@@ -317,7 +381,7 @@ export default function ItineraryScreen() {
         <IconButton icon="chevron.left" accessibilityLabel="Back" onPress={goBack} />
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={styles.topTitle}>Itinerary</Text>
-          <Text style={styles.topSub} numberOfLines={1}>{[space?.title, dates].filter(Boolean).join(' · ')}</Text>
+          <Text style={styles.topSub} numberOfLines={1}>{topSub}</Text>
         </View>
         <IconButton icon="map" accessibilityLabel="Show on map" onPress={actions.map} />
       </View>
@@ -327,12 +391,15 @@ export default function ItineraryScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + size.askBar + 40 }}
         refreshControl={<RefreshControl refreshing={trip.refreshing} onRefresh={trip.load} tintColor={theme.muted} />}>
         <View style={styles.sticky}>
-          {trip.days.length ? <DayPills days={pills} active={activeDay} onPick={jumpTo} /> : null}
-          <SummaryStrip counts={counts} active={filter} onPick={(f) => { tap(); setFilter(f); }} />
+          {trip.days.length ? <Segments options={MODES} value={mode} onChange={changeMode} style={{ marginHorizontal: 16 }} /> : null}
+          {trip.days.length ? <DayPills days={pills} active={mode === 'list' ? activeDay : shownDay} onPick={jumpTo} /> : null}
+          {mode === 'list' || !trip.days.length ? (
+            <SummaryStrip counts={counts} active={filter} onPick={(f) => { tap(); setFilter(f); }} />
+          ) : null}
         </View>
         <View style={styles.body}>
           <ErrorNote message={trip.error} />
-          {tip && counts.all > 0 ? (
+          {tip && mode === 'list' && counts.all > 0 ? (
             <View style={styles.tip}>
               <SymbolView name="hand.tap" size={18} tintColor={theme.mint} />
               <View style={{ flex: 1, gap: 6 }}>
@@ -368,7 +435,22 @@ export default function ItineraryScreen() {
               </View>
             </View>
           ) : null}
-          {trip.loaded && !noRows
+          {trip.loaded && !noRows && mode === 'day' && shownDay ? renderCalendar(shownDay) : null}
+          {trip.loaded && !noRows && mode === 'week' ? (
+            <WeekList
+              days={trip.days.slice(weekFrom, weekFrom + 7)}
+              today={today}
+              stopsOn={(day) => todayPlan(items, bookingById, day, now, zoneOn(space, items, day, deviceZone())).stops}
+              cityOn={cityOn}
+              statusOf={statusOf}
+              onPick={(day) => {
+                tap();
+                setActiveDay(day);
+                changeMode('day');
+              }}
+            />
+          ) : null}
+          {trip.loaded && !noRows && (mode === 'list' || !trip.days.length)
             ? groups.map((group) => {
                 const key = group.city + group.days[0];
                 const open = !folded.has(key);
@@ -411,7 +493,7 @@ export default function ItineraryScreen() {
         </View>
       </ScrollView>
       <View style={[styles.askWrap, { bottom: insets.bottom + 12 }]}>
-        <AskBar onPress={() => actions.ask()} />
+        <AskBar hint={aboutToday ? 'Ask Vyago about today…' : undefined} onPress={() => actions.ask()} />
       </View>
 
       <QuickViewSheet

@@ -6,6 +6,7 @@ import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { TimeZonePicker } from '@/components/Pickers';
 import { ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { useHapticsEnabled } from '@/lib/haptics';
+import { shownEmail } from '@/lib/accountDetails';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { currencyByCode } from '@/lib/currencies';
@@ -126,11 +127,11 @@ export default function ProfileScreen() {
             {name}
           </Text>
           {user?.username ? <Text style={styles.handle}>@{user.username}</Text> : null}
-          {user?.email ? <Muted>{user.email}</Muted> : null}
+          {user ? <Muted>{shownEmail(user) ?? 'Email kept private'}</Muted> : null}
         </View>
       </View>
       <Pressable onPress={() => router.push('/username' as never)} accessibilityRole="button" style={styles.changeName}>
-        <Text style={styles.changeNameText}>{user?.username ? 'Change username' : 'Pick a username'}</Text>
+        <Text style={styles.changeNameText}>{user?.username ? 'Edit name and username' : 'Pick a username'}</Text>
       </Pressable>
       <ErrorNote message={error} />
 

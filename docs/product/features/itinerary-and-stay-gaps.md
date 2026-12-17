@@ -128,3 +128,15 @@ Tests: `apps/mobile/lib/rowStatus.test.mjs` (8 tests, `npm test`).
 - `?attention=1` on `/spaces/{id}` opens the alerts sheet on arrival (used by Home).
 
 *Last reviewed: 2026-12-16 against commit eb610c2 (redesign fixes).*
+
+## 2026-12-17: List, Day and Week views
+
+- `/spaces/{id}/itinerary` has a List / Day / Week switch (`components/itinerary/Segments.tsx`). List is the existing view.
+- **Day** (`DayCalendar.tsx`) is an hour grid. Items that overlap share the width. An item with no end time is drawn as two hours, or until the next item. Early starts and overnight items stretch the grid. Items without a time are listed apart from the grid.
+- Free time shows as an opening; for today, only openings still to come.
+- **Week** lists the days of the week; tapping one opens it in Day.
+- The trip space shows the next 3 days before the trip, today during it and a day by day diary after it. See [Trip phases](trip-phases.md).
+
+Tests: `apps/mobile/lib/dayCalendar.test.mjs` (6 tests).
+
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*

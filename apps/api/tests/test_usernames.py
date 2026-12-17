@@ -41,9 +41,36 @@ def test_invalid_and_reserved_names_refused():
             r = c.patch(f"{API}/users/me", json={"username": bad}, headers=a)
             assert r.status_code == 422, (bad, r.text)
         assert c.patch(f"{API}/users/me", json={"display_name": "   "}, headers=a).status_code == 422
-        # clearing it is allowed
+        # once picked it can be changed, not removed
+        assert c.patch(f"{API}/users/me", json={"username": ""}, headers=a).status_code == 200
         c.patch(f"{API}/users/me", json={"username": "cara_t"}, headers=a)
-        assert c.patch(f"{API}/users/me", json={"username": ""}, headers=a).json()["username"] is None
+        assert c.patch(f"{API}/users/me", json={"username": ""}, headers=a).status_code == 422
+        assert c.get(f"{API}/users/me", headers=a).json()["username"] == "cara_t"
+
+
+def test_name_email_and_username_saved_together():
+    with TestClient(create_app()) as c:
+        a = _login(c, "eli-un@t.test", "Traveller")
+        assert c.get(f"{API}/users/me", headers=a).json()["contact_email"] is None
+        for bad in ("eli", "eli@", "eli@host", "e li@t.test", "eli@t..test"):
+            assert c.patch(f"{API}/users/me", json={"contact_email": bad}, headers=a).status_code == 422, bad
+        body = {"display_name": "Eli Moss", "contact_email": " Eli.Real@T.test ", "username": "eli.moss"}
+        me = c.patch(f"{API}/users/me", json=body, headers=a).json()
+        assert (me["display_name"], me["contact_email"], me["username"]) == ("Eli Moss", "eli.real@t.test", "eli.moss")
+        # the sign-in address is untouched, and two people may type the same contact address
+        assert me["email"] == "eli-un@t.test"
+        b = _login(c, "fay-un@t.test", "Fay")
+        assert c.patch(f"{API}/users/me", json={"contact_email": "eli.real@t.test"}, headers=b).status_code == 200
+
+
+def test_username_lost_to_someone_else_while_saving(monkeypatch):
+    with TestClient(create_app()) as c:
+        a = _login(c, "gus-un@t.test", "Gus")
+        b = _login(c, "hal-un@t.test", "Hal")
+        c.patch(f"{API}/users/me", json={"username": "race.name"}, headers=a)
+        monkeypatch.setattr("app.services.usernames.taken", lambda *args, **kwargs: False)
+        r = c.patch(f"{API}/users/me", json={"username": "race.name"}, headers=b)
+        assert r.status_code == 409, r.text
 
 
 def test_members_show_username():

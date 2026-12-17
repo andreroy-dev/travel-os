@@ -93,3 +93,12 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 **Videos and the download window.** Upload accepts MP4 and MOV as well as photos, sniffed from the bytes. Size caps and the 30-day download window after a Trip Pass ends are described in [premium-and-costs.md](premium-and-costs.md). Tests: `apps/api/tests/test_media_limits.py`.
 
 *Last reviewed: 2026-12-15 against commit 2085dcf*
+
+## 2026-12-17: memories by city and day
+
+- `/memories/[id]` opens on the day view: a 4-column grid under each day, with the city and a short summary of that day's itinerary.
+- City chips with photo counts filter the page (`?city=`). They show only when the photos cover more than one city. "Save all" saves the filtered photos.
+- **Make a highlight** on a day opens the trip story (`/memories/story/[id]`).
+- After a trip, the trip space itself opens on these photos. See [Trip phases](trip-phases.md).
+
+*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*

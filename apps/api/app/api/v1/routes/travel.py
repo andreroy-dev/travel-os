@@ -51,6 +51,7 @@ from app.schemas import (
     TripCityPlanIn,
     TripConflictIn,
     TripDaysOut,
+    TripPhaseOut,
 )
 from app.services import plans
 from app.services.catalog import find_or_create_destination
@@ -71,6 +72,7 @@ from app.services.trip_cities import (
     replace_plan,
     sync_trip_cities,
 )
+from app.services.trip_phase import trip_phases
 from app.services.validation import ensure_date_order
 
 router = APIRouter()
@@ -105,9 +107,14 @@ def _party_sizes(session: DbSession, space_ids: list[UUID]) -> dict[UUID, int]:
     return {sid: max(1, members.get(sid, 0) + pending.get(sid, 0)) for sid in space_ids}
 
 
-def _space_out(space: TravelSpace, travellers: int = 1) -> TravelSpaceOut:
+def _one_space_out(session: DbSession, space: TravelSpace) -> TravelSpaceOut:
+    return _space_out(space, _party_sizes(session, [space.id])[space.id], trip_phases(session, [space])[space.id])
+
+
+def _space_out(space: TravelSpace, travellers: int = 1, phase: TripPhaseOut | None = None) -> TravelSpaceOut:
     return TravelSpaceOut(
         travellers=travellers,
+        trip_phase=phase,
         id=space.id,
         title=space.title,
         kind=space.kind,
@@ -153,7 +160,8 @@ def list_spaces(
     if not archived and roll_statuses(list(spaces), today):
         session.commit()
     sizes = _party_sizes(session, [space.id for space in spaces])
-    return [_space_out(space, sizes.get(space.id, 1)) for space in spaces]
+    phases = trip_phases(session, spaces)
+    return [_space_out(space, sizes.get(space.id, 1), phases.get(space.id)) for space in spaces]
 
 
 @router.get("/travel-spaces/preview")
@@ -214,7 +222,7 @@ def create_space(
         session.add(_manual_city(space, city, index))
     session.commit()
     session.refresh(space)
-    return _space_out(space, _party_sizes(session, [space.id])[space.id])
+    return _one_space_out(session, space)
 
 
 def _manual_city(space: TravelSpace, city: TripCityIn, position: int) -> TripCity:
@@ -413,7 +421,7 @@ def read_space(space_id: UUID, user: CurrentUser, session: DbSession, today: Tod
     if roll_status(space, today):
         session.commit()
         session.refresh(space)
-    return _space_out(space, _party_sizes(session, [space.id])[space.id])
+    return _one_space_out(session, space)
 
 
 @router.patch("/travel-spaces/{space_id}", response_model=TravelSpaceOut)
@@ -453,7 +461,7 @@ def update_space(
         roll_status(space, today)
     session.commit()
     session.refresh(space)
-    return _space_out(space, _party_sizes(session, [space.id])[space.id])
+    return _one_space_out(session, space)
 
 
 @router.post("/travel-spaces/{space_id}/merge", response_model=TravelSpaceOut)
@@ -468,7 +476,7 @@ def merge_space(
     merge_spaces(session, source, target)
     session.commit()
     session.refresh(target)
-    return _space_out(target, _party_sizes(session, [target.id])[target.id])
+    return _one_space_out(session, target)
 
 
 @router.delete("/travel-spaces/{space_id}", status_code=204)
@@ -487,7 +495,7 @@ def restore_space(space_id: UUID, user: CurrentUser, session: DbSession, today: 
         space.status = status_from_dates(space.start_date, space.end_date, today)
         session.commit()
         session.refresh(space)
-    return _space_out(space, _party_sizes(session, [space.id])[space.id])
+    return _one_space_out(session, space)
 
 
 @router.get("/travel-spaces/{space_id}/date-suggestion")

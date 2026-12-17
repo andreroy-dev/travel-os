@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Button, Field, Muted, theme } from '@/components/ui';
+import { Button, Field, theme } from '@/components/ui';
+import { UsernameStatus } from '@/components/UsernameStatus';
+import { isHiddenEmail, looksLikeEmail } from '@/lib/accountDetails';
 import { ApiError, api } from '@/lib/api';
 import type { User } from '@/lib/types';
+import { suggestUsername, useUsernameCheck } from '@/lib/useUsernameCheck';
 import { createStyles, useScheme } from '@/components/theme';
-
-type Check = { username: string; available: boolean; reason?: string | null };
 
 /** Edit your name and username. The username is checked as you type. */
 export function AccountEditor({
@@ -23,33 +24,18 @@ export function AccountEditor({
   useScheme();
   const [name, setName] = useState(user.display_name);
   const [username, setUsername] = useState(user.username ?? '');
-  const [result, setResult] = useState<Check | null>(null);
-  const wanted = username.trim().replace(/^@/, '').toLowerCase();
-  const unchanged = !wanted || wanted === user.username;
-  // Only show the answer for what is in the field now.
-  const check = !unchanged && result?.username === wanted ? result : null;
+  const check = useUsernameCheck(token, username, user.username);
+  // Their sign-in address is fixed; a separate one is only useful when sign-in gave none or hides it.
+  const ownEmail = user.contact_email !== undefined && (!user.email || isHiddenEmail(user.email));
+  const [email, setEmail] = useState(user.contact_email ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Offer a suggestion when there is no username yet.
   useEffect(() => {
     if (user.username) return;
-    api<Check>('/users/username-check', { token })
-      .then((hint) => {
-        if (hint.username) setUsername((current) => current || hint.username);
-      })
-      .catch(() => undefined);
+    void suggestUsername(token).then((idea) => setUsername((current) => current || idea));
   }, [token, user.username]);
-
-  useEffect(() => {
-    if (unchanged) return;
-    const timer = setTimeout(() => {
-      api<Check>(`/users/username-check?name=${encodeURIComponent(wanted)}`, { token })
-        .then(setResult)
-        .catch(() => setResult(null));
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [wanted, unchanged, token]);
 
   async function save() {
     setBusy(true);
@@ -58,7 +44,7 @@ export function AccountEditor({
       await api<User>('/users/me', {
         method: 'PATCH',
         token,
-        body: { display_name: name.trim(), username: username.trim() },
+        body: { display_name: name.trim(), username: username.trim(), ...(ownEmail ? { contact_email: email.trim() } : {}) },
       });
       await onSaved();
     } catch (err) {
@@ -68,25 +54,22 @@ export function AccountEditor({
     }
   }
 
-  const blocked = !name.trim() || (check !== null && !check.available);
+  const blocked = !name.trim() || check.state === 'refused' || !username.trim() || (ownEmail && !!email.trim() && !looksLikeEmail(email));
   return (
     <View style={styles.wrap}>
-      <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" />
+      <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" autoCapitalize="words" autoCorrect={false} />
       <Field label="Username" value={username} onChangeText={setUsername} placeholder="e.g. ana.travels" />
-      {check ? (
-        <Text style={[styles.hint, !check.available && styles.bad]}>
-          {check.available ? `Congratulations, @${check.username} is available` : check.reason}
-        </Text>
-      ) : (
-        <Muted>Letters, numbers, dots and underscores. Friends can find you by it.</Muted>
-      )}
+      <UsernameStatus check={check} />
+      {ownEmail ? (
+        <Field label="Email (optional)" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoComplete="email" autoCorrect={false} />
+      ) : null}
       {error ? <Text style={[styles.hint, styles.bad]}>{error}</Text> : null}
       <View style={styles.row}>
         <View style={styles.grow}>
           <Button label="Cancel" tone="quiet" onPress={onCancel} />
         </View>
         <View style={styles.grow}>
-          <Button label="Save" onPress={blocked ? () => undefined : save} busy={busy} />
+          <Button label="Save" onPress={() => void save()} busy={busy} disabled={blocked} />
         </View>
       </View>
     </View>

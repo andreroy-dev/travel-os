@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Platform } from 'react-native';
 
 import { ApiError, api } from '@/lib/api';
+import { clearAppleName } from '@/lib/appleName';
 import { identify } from '@/lib/billing';
 import { setCurrentTrip } from '@/lib/currentTrip';
 import { supabase } from '@/lib/supabase';
@@ -147,6 +148,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     if (supabase) await supabase.auth.signOut().catch(() => undefined);
     await writeToken(null);
+    await clearAppleName();
     setToken(null);
     setUser(null);
     setCurrentTrip(null);

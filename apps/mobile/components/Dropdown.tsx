@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols';
 
 import { PressableScale } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
+import { text } from '@/components/tokens';
 import { theme } from '@/components/ui';
 import { light } from '@/lib/haptics';
 
@@ -144,7 +145,7 @@ const styles = createStyles(() => ({
   valueMeta: { color: theme.muted, fontSize: 13, fontWeight: '500' },
   inlineWrap: { alignSelf: 'flex-start', maxWidth: '100%' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  titleText: { fontSize: 32, fontWeight: '800', color: theme.ink, letterSpacing: -0.4, flexShrink: 1 },
+  titleText: { ...text.largeTitle, color: theme.ink, flexShrink: 1 },
   linkText: { fontSize: 16, fontWeight: '700', color: theme.ink, flexShrink: 1 },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   menu: {

@@ -33,6 +33,7 @@ class UserOut(BaseModel):
 
     id: UUID
     email: str | None
+    contact_email: str | None = None
     display_name: str
     username: str | None = None
     username_visibility: str = "everyone"
@@ -41,6 +42,7 @@ class UserOut(BaseModel):
 
 class UserUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=120)
+    contact_email: str | None = Field(default=None, max_length=320)
     username: str | None = Field(default=None, max_length=30)
     username_visibility: Literal["everyone", "invited", "nobody"] | None = None
     home_base: str | None = Field(default=None, max_length=160)
@@ -367,6 +369,20 @@ class MergeIn(BaseModel):
     from_space_id: UUID
 
 
+class TripPhaseOut(BaseModel):
+    """Where a trip is in time, the same for everyone on it."""
+
+    name: Literal["before", "during", "after"]
+    starts_on: date | None = None  # day 1: the start date, or the day before when the first leg leaves then
+    ends_on: date | None = None
+    start_timezone: str = "UTC"  # the first city's zone: the trip starts at midnight there
+    end_timezone: str = "UTC"  # the last city's zone: the trip ends at midnight there
+    today: date  # the calendar day at the trip right now
+    today_timezone: str = "UTC"  # the zone of the city the trip is in today
+    day: int | None = None  # "Day 3 of 34", only during the trip
+    days: int | None = None
+
+
 class TravelSpaceOut(BaseModel):
     id: UUID
     title: str
@@ -383,6 +399,7 @@ class TravelSpaceOut(BaseModel):
     currency: str | None = None
     date_mode: str = "open_ended"  # fixed (dates), flexible (a month) or open_ended (neither)
     travellers: int = 1  # members plus unused personal invites; the owner counts
+    trip_phase: TripPhaseOut | None = None
 
 
 class StayIn(BaseModel):
