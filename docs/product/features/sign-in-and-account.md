@@ -63,7 +63,7 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 `test_account.py`, `test_account_login_deletion.py`, `test_production_safety.py`, `test_v1_connections.py`, `test_usernames.py` in `apps/api/tests`. The login tests use a stand-in for Supabase. App: `apps/mobile/lib/accountDetails.test.mjs`.
 
 ## History
-- 2026-12-17 (pending) Delete the Supabase login with the account (502 and nothing deleted if refused; 404 counts as done); an old token cannot recreate a deleted account.
+- 2026-12-17 (99c1371) Delete the Supabase login with the account (502 and nothing deleted if refused; 404 counts as done); an old token cannot recreate a deleted account.
 - 2026-12-17 (f1e46bd) Finish your account: gate for missing name, username or email; optional contact email; Apple name kept until saved.
 - 2026-12-16 Accept Apple sign-ins that share no email; show the reason when a sign-in is refused.
 - e757d8b 2026-12-16 Apple and Google logos on the sign-in buttons in place of the Vyago mark.
