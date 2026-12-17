@@ -104,10 +104,10 @@ None of its own. `EXPO_PUBLIC_VYAGO_REDESIGN_V1` turns the redesigned screens on
 
 ## History
 
-- (uncommitted) 2026-12-17 Trip phases on the trip space, Home, map, itinerary, wallet and memories.
+- (f1e46bd) 2026-12-17 Trip phases on the trip space, Home, map, itinerary, wallet and memories.
 
 ## Related
 
 [Travel spaces](travel-spaces.md), [Home dashboard](home-dashboard.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Map](map.md), [Wallet and documents](wallet-and-documents.md), [Memories](memories.md), [Trip cities](trip-cities.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

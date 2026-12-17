@@ -88,4 +88,4 @@ None specific. `PUSH_ENABLED` affects the notification switch, see [Notification
 
 **2026-12-08:** fixed: a partial preferences save no longer resets `home_currency` to USD (the upper-casing was marking the field as sent). The just-in-time passport card now re-checks on focus and disappears once the passport is saved.
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

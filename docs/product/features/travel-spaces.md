@@ -106,4 +106,4 @@ n/a. No environment variables are specific to this feature.
 
 The trip space now has three layouts, picked from the trip dates: Planning, On the trip and Memories. Every trip response carries `trip_phase`. The phase is separate from the trip's `status`, which is unchanged. See [Trip phases](trip-phases.md).
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

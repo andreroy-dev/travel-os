@@ -107,4 +107,4 @@ With the redesign flag on and a current trip, Home follows the simplified board:
 - After the trip, the Needs attention row and the AI idea card are hidden.
 - `GET /dashboard` returns `travel_space.trip_phase`. See [Trip phases](trip-phases.md).
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

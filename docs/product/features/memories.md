@@ -101,4 +101,4 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 - **Make a highlight** on a day opens the trip story (`/memories/story/[id]`).
 - After a trip, the trip space itself opens on these photos. See [Trip phases](trip-phases.md).
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

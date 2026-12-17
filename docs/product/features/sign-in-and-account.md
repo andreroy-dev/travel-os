@@ -59,7 +59,7 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 `test_account.py`, `test_production_safety.py`, `test_v1_connections.py`, `test_usernames.py` in `apps/api/tests`. App: `apps/mobile/lib/accountDetails.test.mjs`.
 
 ## History
-- 2026-12-17 (uncommitted) Finish your account: gate for missing name, username or email; optional contact email; Apple name kept until saved.
+- 2026-12-17 (f1e46bd) Finish your account: gate for missing name, username or email; optional contact email; Apple name kept until saved.
 - 2026-12-16 Accept Apple sign-ins that share no email; show the reason when a sign-in is refused.
 - e757d8b 2026-12-16 Apple and Google logos on the sign-in buttons in place of the Vyago mark.
 - 0e99b1b 2026-11-10 Add Travel OS with Gmail booking import and typed booking details.
@@ -73,4 +73,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

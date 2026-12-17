@@ -394,4 +394,4 @@ The trip space and Home lay themselves out by trip phase (before, during, after)
 
 New in `components/itinerary/`: `PhasePill`, `PhaseBefore`, `PhaseDuring`, `PhaseAfter`, `DayMap`, `DayCalendar`, `Segments`, `WalletToday`. New in `lib/`: `tripPhase.ts`, `dayCalendar.ts`, `directions.ts`, `useOnce.ts`. `TripMap` takes `compact` and `bottomInset`, and `MapPoint` an optional `state` that colours the pin. `npm test` runs the `lib/*.test.mjs` tests.
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

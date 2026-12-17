@@ -69,4 +69,4 @@ None on the server. Native map keys and permissions are set in the app config (`
 
 `/map?space=<trip>&day=YYYY-MM-DD` opens a full-screen map of one day (`components/itinerary/DayMap.tsx`): a Today / Tomorrow / All of the city switch, and a panel of stop cards at the bottom. Done stops are grey, the current one coral and the rest mint. Directions opens the phone's maps app. `/map` without `day` is unchanged. See [Trip phases](trip-phases.md).
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

@@ -100,4 +100,4 @@ Migrations: `a4c7e1f9b2d6_document_protection.py` (reference_enc, document_grant
 
 The lock is unchanged. While locked, document rows say only "Saved · Face ID to open". `/wallet` without `space` is unchanged. See [Trip phases](trip-phases.md).
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

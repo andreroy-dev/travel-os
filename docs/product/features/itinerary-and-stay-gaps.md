@@ -139,4 +139,4 @@ Tests: `apps/mobile/lib/rowStatus.test.mjs` (8 tests, `npm test`).
 
 Tests: `apps/mobile/lib/dayCalendar.test.mjs` (6 tests).
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*

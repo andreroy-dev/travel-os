@@ -40,17 +40,17 @@ n/a
 `apps/api/tests/test_usernames.py`.
 
 ## History
-- 2026-12-17 (uncommitted) Username is required in the sign-in gate; a set username cannot be cleared.
+- 2026-12-17 (f1e46bd) Username is required in the sign-in gate; a set username cannot be cleared.
 - 662e5b6 2026-12-02 Fix the 2 December test findings: sync sanity checks, expense splits, place on home, usernames and a cleaner profile.
 
 ## Related
 [Sign-in and account](sign-in-and-account.md), [Invites](invites.md), [Trip members and roles](trip-members-and-roles.md)
 
-*Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).*
+*Last reviewed: 2026-12-17 against commit f1e46bd.*
 
 ## Who can find you (J2)
 - `users.username_visibility`: everyone (default), invited (only people who share a trip with you) or nobody. Set from the **Username** screen (Profile) with `PATCH /users/me {username_visibility}`.
 - `GET /users/find?username=` returns 404 for nobody, for invited when you share no trip, for yourself and for unknown names. Invite links already sent keep working.
 - Screen: `app/username.tsx` (reuses the live availability check). Tests: `test_settings_notifications.py`.
 
-Last reviewed: 2026-12-17 against commit e9e7326 (plus uncommitted changes).
+Last reviewed: 2026-12-17 against commit f1e46bd.
