@@ -13,6 +13,7 @@ from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.security import decode_access_token
 from app.models.entities import User, UserPreference
+from app.services import auth_logins
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -43,6 +44,9 @@ def get_current_user(
                 session.commit()
                 user = existing
         if user is None:
+            # A request still in flight when the account was deleted must not bring it back.
+            if auth_logins.is_deleted(identity.supabase_user_id):
+                raise AppError(401, "Sign in again.")
             # Apple can sign someone in without sharing an email. They are known by their
             # Supabase id alone, and get an account (and onboarding) like anyone else.
             email = identity.email.lower() if identity.email else None

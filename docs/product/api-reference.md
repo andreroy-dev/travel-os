@@ -79,7 +79,7 @@ Sign-in, profile, preferences, push tokens, health. Source: `routes/account.py`.
 | GET | `/api/v1/users/username-check` | Check whether a username is usable. | Signed-in user | query `name` | `UsernameCheck` (availability result) |
 | GET | `/api/v1/users/me/access-log` | Your audit trail; `kind` = documents, roles or accounts (else 422), `limit`. | Signed-in user | query | `AccessLogEntry[]` |
 | GET | `/api/v1/users/me/export` | Export all of the user's account data. | Signed-in user | none | JSON object of account data |
-| DELETE | `/api/v1/users/me` | Delete the account and its data. | Signed-in user | none | 204 |
+| DELETE | `/api/v1/users/me` | Delete the account, its data and its Supabase login. If Supabase refuses or is unreachable, nothing is deleted. | Signed-in user | none | 204; 502 |
 | POST | `/api/v1/onboarding/events` | Record an onboarding funnel event; body `step` (`^[a-z0-9_-]+$`, max 32) and `action` (`reached`, `skipped`, `finished`). Source `routes/onboarding.py`. | Signed-in user | body | 204 |
 | GET | `/api/v1/onboarding/preview` | Dream trip preview: `destination, origin, currency, best_days[], flights[] (each keeps `details`: airline, flight number, times, return leg), dates{start, end, nights, source: fares|estimate}, stays[] (up to 3, budget-ordered), itinerary{start, days (one per night, 3 to 7), tiles[]}, live{flights, itinerary, stays}`; nights follow the saved trip length (weekend 2, week 6, two_three_weeks 14, month_plus 28); the itinerary follows the saved pace, interests, food and budget. Query `destination`, `country`. Source `routes/onboarding.py`, `services/onboarding_preview.py`. | Signed-in user | `destination`, `country` | JSON |
 | GET | `/api/v1/preferences` | Read travel preferences. | Signed-in user | none | `PreferenceOut` |
@@ -425,7 +425,7 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-17 against commit f1e46bd.*
+*Last reviewed: 2026-12-17 against commit e16c61c.*
 
 ## Booking return loop
 

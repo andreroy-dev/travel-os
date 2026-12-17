@@ -20,7 +20,7 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `CORS_ORIGINS` | Allowed browser origins. | Optional | `render.yaml` (`*`) |
 | `SUPABASE_URL` | Supabase project URL. Used to verify Supabase tokens (JWKS) and for Storage. Production needs `SUPABASE_URL` or `SUPABASE_JWT_SECRET`, and Storage needs `SUPABASE_URL`. | Required in production | Render dashboard; `.env` locally |
 | `SUPABASE_JWT_SECRET` | Legacy shared secret for verifying Supabase HS256 tokens. Not needed for projects on signing keys. | Optional | Environment only (not in `render.yaml`) |
-| `SUPABASE_SERVICE_KEY` | Service key the API uses to write to Supabase Storage. Production refuses to start without it. | Required in production | Render dashboard; `.env` locally |
+| `SUPABASE_SERVICE_KEY` | Service key the API uses to write to Supabase Storage and to delete a person's Supabase login when they delete their account. Set it in production even when R2 stores the files; without it the account is deleted but its login stays, and the server logs an error. | Required in production for account deletion; for storage, needed unless the `R2_*` settings are set | Render dashboard; `.env` locally |
 | `STORAGE_BUCKET` | Storage bucket name for uploaded documents. Default `documents`. The bucket must exist and be private. | Optional | `render.yaml` (`documents`) |
 | `PHOTO_QUOTA_BYTES` | Shared-photo storage allowed per person. Default 1073741824 (1 GB, part of the $0.0335 free-person cost target). | Optional | Environment only |
 | `PLAN_WEBHOOK_SECRET` | Shared secret a payment provider sends to `POST /plan/webhook`; also guards `GET /admin/costs`. Both return 404 when unset. | Optional | Environment only |
@@ -416,4 +416,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-16 against the commit c59ab1b (Vyago redesign v1).*
+*Last reviewed: 2026-12-17 against commit e16c61c.*

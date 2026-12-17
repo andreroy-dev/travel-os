@@ -7,7 +7,7 @@
 - **Document retention:** delete documents 30, 90, 180 days or 1 year after expiry, or keep them; plus **Delete all documents** now, which also revokes every share.
 - **Connected accounts:** the Gmail inboxes (connected or needing attention), add another, the forwarding address, and a note to connect only your own accounts.
 - **Access log:** your history of documents viewed, granted and removed, role changes and account connections, filterable All, Documents, Roles, Accounts.
-- **Your data:** export everything as JSON, or delete the account after typing DELETE and confirming.
+- **Your data:** export everything as JSON, or delete the account and its sign-in login after typing DELETE and confirming.
 
 The public privacy policy is at `https://vyago.app/privacy/` and the deletion instructions at `/delete-data/` (source in `apps/web/`).
 
@@ -28,4 +28,4 @@ Known gaps:
 ## Tests
 - `apps/api/tests/test_privacy_controls.py`: timed grants lapse and renew, access log filters and privacy, retention 180 and delete-all, AI switch.
 
-Last reviewed: 2026-12-06 against commit 24c07b6
+Last reviewed: 2026-12-17 against commit e16c61c

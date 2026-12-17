@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
+from app.core.errors import AppError
 from app.models.entities import (
     Booking,
     Conversation,
@@ -27,8 +28,7 @@ from app.models.living import Expense, LocalEvent, LocalService, MonthlyBudget, 
 from app.models.memories import JournalNote, MemoryPhoto
 from app.models.tools import PackingItem, TripBudget
 from app.models.wallet import EmergencyContact, TravelDocument
-from app.services import doc_crypto
-from app.services import document_files, photo_files
+from app.services import auth_logins, doc_crypto, document_files, photo_files
 from app.services.gmail import revoke_google_access
 
 # Never leave the server, even in the user's own export.
@@ -115,9 +115,12 @@ def export_account(session: Session, user: User) -> dict:
 
 
 def delete_account(session: Session, user: User) -> None:
-    """Revoke Gmail access, then delete the user; everything they own cascades."""
-    for integration in session.scalars(select(Integration).where(Integration.user_id == user.id)).all():
-        revoke_google_access(integration.token_ciphertext)
+    """Delete the user, everything they own (it cascades) and their login, then revoke Gmail access.
+
+    The login goes before the commit: if Supabase refuses, nothing is lost and the person can try again.
+    """
+    login_id = user.supabase_user_id
+    gmail_tokens = list(session.scalars(select(Integration.token_ciphertext).where(Integration.user_id == user.id)).all())
     # Locations the user created for their own saved places are private to them.
     owned_locations = session.scalars(
         select(Location).where(Location.created_by_user_id == user.id)
@@ -138,6 +141,14 @@ def delete_account(session: Session, user: User) -> None:
     session.flush()
     for location in owned_locations:
         session.delete(location)
+    session.flush()
+    try:
+        auth_logins.delete(login_id)
+    except AppError:
+        session.rollback()
+        raise
     session.commit()
+    for token in gmail_tokens:
+        revoke_google_access(token)
     document_files.delete_all(user_id)
     photo_files.delete(*photo_keys)
