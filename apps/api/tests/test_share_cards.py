@@ -186,3 +186,84 @@ def test_geo_countries_returns_cached_outlines():
         too_many = ",".join(sorted(json.loads(open("app/data/countries.json", encoding="utf-8").read()))[:61])
         assert c.get(f"{API}/geo/countries?codes={too_many}", headers=h).status_code == 422
         assert c.get(f"{API}/geo/countries?codes=PT").status_code == 401
+
+
+def _trip(c: TestClient, h: dict, title: str, start: str | None, end: str | None, cities: list[tuple[str, str]]) -> str:
+    body = {"title": title, "cities": [{"name": n, "country_code": cc, "nights": 2} for n, cc in cities]}
+    if start:
+        body["start_date"], body["end_date"] = start, end
+    r = c.post(f"{API}/travel-spaces", json=body, headers=h)
+    assert r.status_code in (200, 201), r.text
+    return r.json()["id"]
+
+
+def test_rarity_pct_rounds_down_with_a_floor_and_a_threshold():
+    from app.services.share_cards import RARITY_MIN_TRAVELLERS, rarity_pct
+
+    assert RARITY_MIN_TRAVELLERS == 1000
+    assert rarity_pct(5, 999) is None
+    assert rarity_pct(119, 1000) == 11
+    assert rarity_pct(1, 5000) == 1
+    assert rarity_pct(0, 5000) == 1
+    assert rarity_pct(1000, 1000) == 100
+    assert rarity_pct(1, 3, minimum=1) == 33
+
+
+def test_new_country_card_counts_first_visits_and_is_allowlisted(monkeypatch):
+    from app.services import share_cards as svc
+
+    with TestClient(create_app()) as c:
+        h = _login(c, "share-newcountry@t.test")
+        stranger = _login(c, "share-newcountry-stranger@t.test")
+        assert c.put(f"{API}/preferences", json={"home_country": "PT"}, headers=h).status_code == 200
+        spain = _trip(c, h, "Home and Spain", "2025-03-01", "2025-03-08", [("Porto", "PT"), ("Madrid", "ES")])
+        sid = _trip(c, h, "Japan", "2026-04-02", "2026-04-12", [("Tokyo", "JP"), ("Kyoto", "JP")])
+        korea = _trip(c, h, "Back to Japan, then Korea", "2026-06-01", "2026-06-09", [("Osaka", "JP"), ("Seoul", "KR")])
+        peru = _trip(c, h, "Someday Peru", None, None, [("Lima", "PE")])
+        with Session(get_engine()) as s:
+            owner = s.get(TravelSpace, uuid.UUID(sid)).user_id
+            s.add(Booking(
+                id=uuid.uuid4(), user_id=owner, travel_space_id=uuid.UUID(sid),
+                category=BookingCategory.flight, provider="Hotel Gracery", source=BookingSourceKind.gmail,
+                confirmation_reference="JP4411", starts_at=datetime(2026, 4, 2, 9, 0, tzinfo=UTC),
+                location_label="1-19-1 Kabukicho, Tokyo", latitude=35.694512, longitude=139.701234,
+                details={"segments": [{"flight_number": "NH212"}]}, seats=["31A"],
+            ))
+            s.commit()
+
+        r = c.get(f"{API}/share-cards/new-country/jp", headers=h)
+        assert r.status_code == 200, r.text
+        card = r.json()
+        assert set(card) == {
+            "countryCode", "countryName", "ordinal", "month", "year", "firstCity", "rarityPct", "visitedCodes", "status",
+        }
+        # Home country (PT) is left out and the draft trip (PE) never unlocks.
+        assert card["visitedCodes"] == ["ES", "JP", "KR"]
+        assert (card["countryCode"], card["countryName"], card["ordinal"]) == ("JP", "Japan", 2)
+        assert (card["firstCity"], card["month"], card["year"]) == ("Tokyo", "April", 2026)
+        assert card["status"] == "verified"
+        # Fewer active travellers than the threshold: rarity stays hidden.
+        assert card["rarityPct"] is None
+        assert c.get(f"{API}/share-cards/new-country/KR", headers=h).json()["ordinal"] == 3
+
+        assert not [k for k in _keys(card, []) if BANNED_KEYS.search(k)]
+        raw = json.dumps(card)
+        for secret in ("JP4411", "Gracery", "Kabukicho", "NH212", "31A", "694512"):
+            assert secret not in raw
+        assert not COORD.search(raw)
+
+        for code in ("PT", "PE", "FR", "ZZ", "JPN", "1A"):
+            assert c.get(f"{API}/share-cards/new-country/{code}", headers=h).status_code == 404
+        assert c.get(f"{API}/share-cards/new-country/JP", headers=stranger).status_code == 404
+        assert c.get(f"{API}/share-cards/new-country/JP").status_code == 401
+
+        # Entry point: which countries each trip unlocked. Repeat visits, home and drafts unlock nothing.
+        unlocked = {t: c.get(f"{API}/share-cards/trip/{t}/new-countries", headers=h) for t in (spain, sid, korea, peru)}
+        assert {t: r.json() for t, r in unlocked.items()} == {
+            spain: {"countryCodes": ["ES"]}, sid: {"countryCodes": ["JP"]}, korea: {"countryCodes": ["KR"]}, peru: {"countryCodes": []},
+        }
+        assert c.get(f"{API}/share-cards/trip/{sid}/new-countries", headers=stranger).status_code in (403, 404)
+
+        monkeypatch.setattr(svc, "RARITY_MIN_TRAVELLERS", 1)
+        pct = c.get(f"{API}/share-cards/new-country/JP", headers=h).json()["rarityPct"]
+        assert isinstance(pct, int) and 1 <= pct <= 100

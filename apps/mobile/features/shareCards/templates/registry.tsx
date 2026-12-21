@@ -1,6 +1,9 @@
 /** Templates per share object. Trip cards and the Map Sticker so far; see docs/HANDOFF-share-cards.md for the rest. */
 import { LEDGER_ZONE } from '../logic';
-import type { MapCard } from '../types';
+import type { MapCard, NewCountryCard } from '../types';
+import { PassportStamp } from './country/PassportStamp';
+import { Tally } from './country/Tally';
+import { Unlock } from './country/Unlock';
 import { CompassStamp } from './map/CompassStamp';
 import { CountryFill } from './map/CountryFill';
 import { RouteLine } from './map/RouteLine';
@@ -57,9 +60,19 @@ export const MAP_TEMPLATES: TemplateDef<MapCard>[] = [
   },
 ];
 
+const COUNTRY_ZONE = { '9x16': 0.62, '4x5': 0.6, '1x1': 0.58 } as const;
+const always = () => true;
+
+export const NEW_COUNTRY_TEMPLATES: TemplateDef<NewCountryCard>[] = [
+  { id: 'newCountry.unlock', name: 'Unlock', object: 'newCountry', zone: COUNTRY_ZONE, slots: ['logo', 'badge', 'map', 'title', 'stat1'], supports: always, render: (p) => <Unlock {...p} /> },
+  { id: 'newCountry.passportStamp', name: 'Passport Stamp', object: 'newCountry', zone: COUNTRY_ZONE, slots: ['logo', 'badge', 'title', 'stat1'], supports: always, render: (p) => <PassportStamp {...p} /> },
+  { id: 'newCountry.tally', name: 'Tally', object: 'newCountry', zone: COUNTRY_ZONE, slots: ['logo', 'badge', 'map', 'title', 'stat1'], supports: always, render: (p) => <Tally {...p} /> },
+];
+
 export interface TemplatesByObject {
   trip: TemplateDef[];
   map: TemplateDef<MapCard>[];
+  newCountry: TemplateDef<NewCountryCard>[];
 }
 
-export const TEMPLATES: TemplatesByObject = { trip: TRIP_TEMPLATES, map: MAP_TEMPLATES };
+export const TEMPLATES: TemplatesByObject = { trip: TRIP_TEMPLATES, map: MAP_TEMPLATES, newCountry: NEW_COUNTRY_TEMPLATES };

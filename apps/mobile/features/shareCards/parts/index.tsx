@@ -140,6 +140,33 @@ export function CardFrame({
   );
 }
 
+// ---------- pill and rarity (New Country, spec 6.4) ----------
+
+/** Saffron pill with ink caps, e.g. "NEW COUNTRY". On teal the lighter saffron is used (spec 4.1). */
+export function Pill({ theme, children }: { theme: CardTheme; children: string }) {
+  const bg = theme.accent === colors.terracotta ? colors.saffron : theme.accent;
+  return (
+    <View style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: 26, paddingVertical: 12 }}>
+      <Text style={{ fontFamily: fonts.bold, fontSize: 28, letterSpacing: 28 * 0.13, color: colors.ink }}>{children.toUpperCase()}</Text>
+    </View>
+  );
+}
+
+/** "Only 11% of Vyago travellers have been here", with an optional 132×12 bar filled to the percentage. */
+export function RarityLine({ theme, pct, copy, bar = false, style }: { theme: CardTheme; pct: number; copy: string; bar?: boolean; style?: ViewStyle }) {
+  const fill = Math.max(0, Math.min(100, pct)) / 100;
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', columnGap: 24 }, style]}>
+      {bar ? (
+        <View style={{ width: 132, height: 12, borderRadius: 6, backgroundColor: theme.land, overflow: 'hidden' }}>
+          <View style={{ width: Math.max(12, 132 * fill), height: 12, borderRadius: 6, backgroundColor: theme.accent }} />
+        </View>
+      ) : null}
+      <Text style={[{ fontFamily: fonts.medium, fontSize: 34, color: theme.label, flexShrink: 1 }, theme.shadow && STICKER_SHADOW]}>{copy}</Text>
+    </View>
+  );
+}
+
 /** Shows a real-size card scaled down. Same tree as the export, never a separate preview layout. */
 export function Scaled({ format, scale, children }: { format: Format; scale: number; children: ReactNode }) {
   const { width, height } = SIZES[format];

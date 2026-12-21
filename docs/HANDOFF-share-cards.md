@@ -1,6 +1,6 @@
 # Handoff: share cards
 
-> For the next coding agent. The Trip card and the Map object are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b.
+> For the next coding agent. The Trip card, the Map object and the New Country object are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b; New Country as uncommitted.
 
 ## Spec and designs
 
@@ -14,6 +14,7 @@
 - **Trip templates:** Ledger, Route Poster and Stopline (`features/shareCards/templates/trip/`), checked visually against the design exports in the lab.
 - **Share screen** (`features/shareCards/screen/ShareScreen.tsx`, route `apps/mobile/app/share-card/[id].tsx`): a template carousel; format and background controls; colour swatches; a Dark ink switch for clear stickers; a photo picker that strips EXIF by re-encoding; a stats sheet that refuses a fifth stat; a privacy line with an explainer; draft and short-trip notices; remembered settings per trip and per object; Share and Save to Photos (add-only photo access).
 - **Map object (2889c6b):** `GET /api/v1/share-cards/map/{space_id}` and `GET /api/v1/geo/countries` (Natural Earth outlines in `apps/api/app/data/geo/`); Route Line, Country Fill and Compass Stamp (`features/shareCards/templates/map/`); d3-geo projection and outline cache (`features/shareCards/geo/`); the Trip / Map switch in the share screen; faded land under Route Poster; lab toggle. `TemplateDef` is generic over its data type. `npm test` runs 52 tests. No new native build. Known design differences are on the feature page.
+- **New Country object (uncommitted):** `GET /api/v1/share-cards/new-country/{code}` and `GET /api/v1/share-cards/trip/{space_id}/new-countries`; Unlock, Passport Stamp and Tally (`features/shareCards/templates/country/`); `geo/countryShapes.ts`; `Pill` and `RarityLine` parts; a flag-gated **New country** option on the share screen; lab fixtures. Rarity is hidden below 1,000 active travellers. `npm test` runs 58 tests; API suite 435. No new native build.
 - **Entry point:** the Memories screen's **Make a share card** button (`apps/mobile/app/memories/[id].tsx`), and the routes in `apps/mobile/app/_layout.tsx`.
 - **Dev lab:** `apps/mobile/app/share-card-lab.tsx`, at `/share-card-lab`.
 - **Tests:** 11 logic tests in `apps/mobile/features/shareCards/logic.test.mjs`, run by `npm test`.
@@ -30,7 +31,7 @@
 
 Items in order of value. Each one is independent unless a note says otherwise.
 
-a. **Country object** (Unlock, PassportStamp, Tally), with rarity. Templates are `TemplateDef<D>`, so add a data type and a template list to `templates/registry.tsx`.
+a. **Country picker** for when one trip unlocks several countries (the entry uses the first today). The Country object itself is done.
 
 b. **Badge object** (Medal, Ladder, Headline).
 

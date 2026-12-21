@@ -4,9 +4,10 @@ import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
 import { FIXTURES } from '@/features/shareCards/fixtures';
 import { DEFAULT_TOGGLES } from '@/features/shareCards/logic';
+import { NEW_COUNTRY_FIXTURES } from '@/features/shareCards/countryFixtures';
 import { MAP_FIXTURES } from '@/features/shareCards/mapFixtures';
 import { Scaled } from '@/features/shareCards/parts';
-import { MAP_TEMPLATES, TRIP_TEMPLATES } from '@/features/shareCards/templates/registry';
+import { MAP_TEMPLATES, NEW_COUNTRY_TEMPLATES, TRIP_TEMPLATES } from '@/features/shareCards/templates/registry';
 import { themeFor, useCardFonts } from '@/features/shareCards/theme';
 import type { Background, Format } from '@/features/shareCards/types';
 
@@ -24,11 +25,11 @@ function Lab() {
   const [fixture, setFixture] = useState(0);
   const [bg, setBg] = useState(0);
   const [slots, setSlots] = useState(false);
-  const [object, setObject] = useState<'trip' | 'map'>('trip');
+  const [object, setObject] = useState<'trip' | 'map' | 'newCountry'>('trip');
   if (!ready) return <Text>Loading fonts…</Text>;
   const background = BGS[bg];
   const theme = themeFor(background, false);
-  const names = object === 'trip' ? FIXTURES.map((f) => f.title) : MAP_FIXTURES.map((f) => f.title);
+  const names = object === 'trip' ? FIXTURES.map((f) => f.title) : object === 'map' ? MAP_FIXTURES.map((f) => f.title) : NEW_COUNTRY_FIXTURES.map((f) => f.title);
   const pick = Math.min(fixture, names.length - 1);
   // One row per template: name, whether it supports this sample, and a renderer per format.
   const rows =
@@ -37,14 +38,19 @@ function Lab() {
           const data = FIXTURES[pick];
           return { id: t.id, name: t.name, note: t.supports(data) ? '' : ` — ${t.unsupportedNote}`, draw: (f: Format) => t.render({ data, format: f, background, theme, toggles: DEFAULT_TOGGLES, showSlots: slots, zone: t.zone[f] }) };
         })
-      : MAP_TEMPLATES.map((t) => {
-          const data = MAP_FIXTURES[pick];
-          return { id: t.id, name: t.name, note: t.supports(data) ? '' : ` — ${t.unsupportedNote}`, draw: (f: Format) => t.render({ data, format: f, background, theme, toggles: DEFAULT_TOGGLES, showSlots: slots, zone: t.zone[f] }) };
-        });
+      : object === 'map'
+        ? MAP_TEMPLATES.map((t) => {
+            const data = MAP_FIXTURES[pick];
+            return { id: t.id, name: t.name, note: t.supports(data) ? '' : ` — ${t.unsupportedNote}`, draw: (f: Format) => t.render({ data, format: f, background, theme, toggles: DEFAULT_TOGGLES, showSlots: slots, zone: t.zone[f] }) };
+          })
+        : NEW_COUNTRY_TEMPLATES.map((t) => {
+            const data = NEW_COUNTRY_FIXTURES[pick].data;
+            return { id: t.id, name: t.name, note: t.supports(data) ? '' : ` — ${t.unsupportedNote}`, draw: (f: Format) => t.render({ data, format: f, background, theme, toggles: DEFAULT_TOGGLES, showSlots: slots, zone: t.zone[f] }) };
+          });
   return (
     <ScrollView style={{ flex: 1, backgroundColor: '#111716' }} contentContainerStyle={{ padding: 16, gap: 16 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        {(['trip', 'map'] as const).map((o) => (
+        {(['trip', 'map', 'newCountry'] as const).map((o) => (
           <Pressable key={o} testID={`lab-object-${o}`} onPress={() => setObject(o)} style={{ padding: 8, borderRadius: 8, backgroundColor: o === object ? '#F2C14E' : '#1A2120' }}>
             <Text style={{ color: o === object ? '#0E2B25' : '#E8EEEC' }}>{o}</Text>
           </Pressable>

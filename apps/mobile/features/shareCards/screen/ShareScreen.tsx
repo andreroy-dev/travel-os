@@ -16,12 +16,13 @@ import { useSession } from '@/lib/session';
 
 import { cleanPhoto, exportCard, saveFile, shareFile } from '../capture';
 import { loadOutlines } from '../geo/countries';
+import { outlineCodes } from '../geo/countryShapes';
 import { backgroundName, DEFAULT_TOGGLES, formatNumber, MAX_STATS, STAT_LABEL, STAT_ORDER, statAvailable, statValue, toggleStat, visibleStats } from '../logic';
 import { Scaled } from '../parts';
-import { MAP_TEMPLATES, TRIP_TEMPLATES } from '../templates/registry';
+import { MAP_TEMPLATES, NEW_COUNTRY_TEMPLATES, TRIP_TEMPLATES } from '../templates/registry';
 import { themeFor, useCardFonts } from '../theme';
 import { SIZES } from '../tokens';
-import type { Background, Format, MapCard, MapCardData, SolidColor, StatKey, StatToggleState, TripCardData } from '../types';
+import type { Background, Format, MapCard, MapCardData, NewCountryCard, NewCountryData, SolidColor, StatKey, StatToggleState, TripCardData } from '../types';
 
 const C = { bg: '#111716', surface: '#1A2120', surface2: '#222B29', text: '#E8EEEC', muted: '#A2B0AC', mint: '#8FD0C0', mintInk: '#0E2B25' };
 const FORMATS: Format[] = ['9x16', '4x5', '1x1'];
@@ -29,9 +30,13 @@ const FORMAT_LABEL: Record<Format, string> = { '9x16': '9:16', '4x5': '4:5', '1x
 const SWATCH: Record<SolidColor, string> = { teal: '#1D7463', night: '#0E3B35', paper: '#F5F2EA' };
 type BgKind = 'photo' | 'colour' | 'clear';
 type Busy = null | 'share' | 'save';
-/** What the card is about. The Map Sticker sits behind the same SHARE_CARDS flag as this screen. */
-type Obj = 'trip' | 'map';
+/**
+ * What the card is about. The Map Sticker and New Country sit behind the same SHARE_CARDS flag as this screen;
+ * New Country is only offered when this trip was the person's first visit to a country.
+ */
+type Obj = 'trip' | 'map' | 'newCountry';
 const OBJECTS: { key: Obj; label: string }[] = [{ key: 'trip', label: 'Trip' }, { key: 'map', label: 'Map' }];
+const NEW_COUNTRY_OBJECT: { key: Obj; label: string } = { key: 'newCountry', label: 'New country' };
 
 /** One carousel page: a template bound to the loaded data. */
 interface Slide {
@@ -74,6 +79,9 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   const [object, setObject] = useState<Obj>('trip');
   const [mapData, setMapData] = useState<MapCard | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [unlocked, setUnlocked] = useState<string[]>([]);
+  const [countryData, setCountryData] = useState<NewCountryCard | null>(null);
+  const [countryError, setCountryError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [format, setFormat] = useState<Format>('9x16');
   const [bgKind, setBgKind] = useState<BgKind>('colour');
@@ -120,6 +128,37 @@ export function ShareScreen({ tripId }: { tripId: string }) {
       });
   }, [object, token, tripId]);
 
+  // Which countries this trip unlocked (first visits). Decides whether "New country" is offered at all.
+  useEffect(() => {
+    if (!SHARE_CARDS || !token) return;
+    setUnlocked([]);
+    api<{ countryCodes: string[] }>(`/share-cards/trip/${tripId}/new-countries`, { token })
+      .then((r) => setUnlocked(r.countryCodes))
+      .catch(() => setUnlocked([]));
+  }, [token, tripId]);
+
+  // The New Country card loads when picked: the first country this trip unlocked, then outlines for its tiles.
+  const countryFor = useRef<string | null>(null);
+  useEffect(() => {
+    const code = unlocked[0];
+    if (!SHARE_CARDS || object !== 'newCountry' || !token || !code || countryFor.current === `${tripId}:${code}`) return;
+    const key = `${tripId}:${code}`;
+    countryFor.current = key;
+    setCountryError(null);
+    api<NewCountryData>(`/share-cards/new-country/${code}`, { token })
+      .then(async (dto) => {
+        if (countryFor.current !== key) return;
+        setCountryData({ ...dto, outlines: [] });
+        const outlines = await loadOutlines(outlineCodes(dto.visitedCodes, dto.countryCode), token).catch(() => []);
+        if (countryFor.current === key && outlines.length) setCountryData({ ...dto, outlines });
+      })
+      .catch(() => {
+        if (countryFor.current !== key) return;
+        countryFor.current = null;
+        setCountryError('Could not load the new country card.');
+      });
+  }, [object, token, tripId, unlocked]);
+
   // Remember toggles per trip, and template, format and background per object.
   useEffect(() => {
     restored.current = null;
@@ -151,8 +190,16 @@ export function ShareScreen({ tripId }: { tripId: string }) {
 
   const theme = themeFor(background, darkInk);
   const mapMode = SHARE_CARDS && object === 'map';
+  const countryMode = SHARE_CARDS && object === 'newCountry';
   const slides: Slide[] = useMemo(() => {
     const common = { format, toggles };
+    if (countryMode) {
+      if (!countryData) return [];
+      return NEW_COUNTRY_TEMPLATES.map((t) => ({
+        id: t.id, name: t.name, zone: t.zone, ok: t.supports(countryData), note: t.unsupportedNote,
+        render: (bg: Background) => t.render({ ...common, data: countryData, background: bg, theme: themeFor(bg, darkInk), zone: t.zone[format] }),
+      }));
+    }
     if (mapMode) {
       if (!mapData) return [];
       return MAP_TEMPLATES.map((t) => ({
@@ -165,7 +212,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
       id: t.id, name: t.name, zone: t.zone, ok: t.supports(data), note: t.unsupportedNote,
       render: (bg: Background) => t.render({ ...common, data, background: bg, theme: themeFor(bg, darkInk), zone: t.zone[format] }),
     }));
-  }, [mapMode, mapData, data, format, toggles, darkInk]);
+  }, [countryMode, countryData, mapMode, mapData, data, format, toggles, darkInk]);
   const def = slides[Math.min(index, slides.length - 1)] as Slide | undefined;
   const { width: cardW, height: cardH } = SIZES[format];
   const pageW = screenW;
@@ -198,7 +245,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
     try {
       // Two frames so fonts, the photo and the map are drawn before capture.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const uri = await exportCard(cardRef, mapMode ? 'map' : 'trip', def.id, format, background);
+      const uri = await exportCard(cardRef, countryMode ? 'newCountry' : mapMode ? 'map' : 'trip', def.id, format, background);
       if (action === 'share') await shareFile(uri, background.kind === 'clear');
       else if (await saveFile(uri)) showToast('Saved to Photos');
       else showToast('Allow photo access in Settings to save cards.');
@@ -228,10 +275,11 @@ export function ShareScreen({ tripId }: { tripId: string }) {
     );
   }
   if (!data || !fontsReady || !def) {
-    if (mapMode && mapError) {
+    const objectError = mapMode ? mapError : countryMode ? countryError : null;
+    if (objectError) {
       return (
         <SafeAreaView style={[s.root, s.center]}>
-          <Text style={s.muted}>{mapError}</Text>
+          <Text style={s.muted}>{objectError}</Text>
           <Pressable onPress={() => setObject('trip')} accessibilityRole="button" style={s.textBtn}>
             <Text style={[s.text, { color: C.mint }]}>Back to trip cards</Text>
           </Pressable>
@@ -247,7 +295,8 @@ export function ShareScreen({ tripId }: { tripId: string }) {
 
   const available = STAT_ORDER.filter((k) => statAvailable(data, k)).length;
   const shown = visibleStats(data, toggles).length;
-  const fewStats = !mapMode && data.cities <= 1;
+  const fewStats = !mapMode && !countryMode && data.cities <= 1;
+  const objects = unlocked.length ? [...OBJECTS, NEW_COUNTRY_OBJECT] : OBJECTS;
 
   return (
     <SafeAreaView style={s.root} edges={['top', 'bottom']}>
@@ -257,7 +306,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
           <Text style={s.closeX}>✕</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={s.h1}>{mapMode ? 'Share map' : 'Share trip'}</Text>
+          <Text style={s.h1}>{countryMode ? 'Share new country' : mapMode ? 'Share map' : 'Share trip'}</Text>
           <Text style={s.muted} numberOfLines={1}>{data.title}</Text>
         </View>
       </View>
@@ -265,7 +314,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {SHARE_CARDS ? (
           <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
-            <Seg label="Card" items={OBJECTS} value={object} onChange={(o: Obj) => { setStatsOpen(false); setIndex(0); setObject(o); }} />
+            <Seg label="Card" items={objects} value={object} onChange={(o: Obj) => { setStatsOpen(false); setIndex(0); setObject(o); }} />
           </View>
         ) : null}
         {data.status === 'draft' ? (
@@ -285,7 +334,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
 
         {/* Carousel */}
         <ScrollView
-          key={mapMode ? 'map' : 'trip'}
+          key={object}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
@@ -347,7 +396,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
               <Text style={s.text}>Photo</Text>
               <Text style={s.muted}>{photo ? 'Change' : 'Choose'}</Text>
             </Pressable>
-            {!mapMode ? (
+            {!mapMode && !countryMode ? (
               <Pressable style={s.tile} onPress={() => setStatsOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`Stats, ${shown} of ${available} shown`}>
                 <Text style={s.text}>Stats</Text>
                 <Text style={s.muted}>{`${shown} of ${available} shown`}</Text>
@@ -355,7 +404,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
             ) : null}
           </View>
 
-          {statsOpen && !mapMode ? (
+          {statsOpen && !mapMode && !countryMode ? (
             <View style={s.sheet}>
               {STAT_ORDER.map((k) => {
                 const ok = statAvailable(data, k);

@@ -62,3 +62,25 @@ export interface MapCardData {
 export interface MapCard extends MapCardData {
   outlines: CountryFeature[];
 }
+
+/** New Country data from GET /share-cards/new-country/{code}. Country and city names only. */
+export interface NewCountryData {
+  countryCode: string;
+  countryName: string;
+  /** This was the nth country the person visited, by first trip date (home country left out). */
+  ordinal: number;
+  /** Month name and year of the first visit, e.g. "April" and 2026. */
+  month: string;
+  year: number;
+  firstCity: string;
+  /** Whole percent of active travellers who have been there; null below the server's traveller threshold. */
+  rarityPct: number | null;
+  /** Every country visited, in first-visit order. */
+  visitedCodes: string[];
+  status: 'verified' | 'draft';
+}
+
+/** What the New Country templates draw from: the DTO plus outlines for the country and the tally tiles. */
+export interface NewCountryCard extends NewCountryData {
+  outlines: CountryFeature[];
+}
