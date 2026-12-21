@@ -5,8 +5,9 @@
 // passed through as it is, minus cookies.
 
 const DEFAULT_API = "https://api.vyago.app";
-// /c/{shareId}, /c/{shareId}/image and /c/{shareId}/og.png; nothing else is forwarded.
-const SHARE_PATH = /^\/c\/[A-Za-z0-9]{10}(\/image|\/og\.png)?\/?$/;
+// /c/{shareId}, /c/{shareId}/image, /c/{shareId}/og.png and /c/{shareId}/make (the "Make yours"
+// redirect, which counts the click); nothing else is forwarded.
+const SHARE_PATH = /^\/c\/[A-Za-z0-9]{10}(\/image|\/og\.png|\/make)?\/?$/;
 const TIMEOUT_MS = 60000; // the API's free plan can take ~40 s to wake
 
 export default {

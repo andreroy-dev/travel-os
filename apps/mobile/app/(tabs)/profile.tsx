@@ -144,7 +144,14 @@ export default function ProfileScreen() {
       </Group>
       {SHARE_CARDS ? (
         <Group>
-          <Row icon="sparkles" label={`${wrappedYear} Wrapped`} value="Your year in travel" onPress={() => router.push(`/share-card/wrapped/${wrappedYear}` as never)} last />
+          <Row icon="square.and.arrow.up" label="Share" value="Trips, badges, Wrapped" onPress={() => router.push('/share-card' as never)} />
+          <Row
+            icon="sparkles"
+            label={`${wrappedYear} Wrapped`}
+            value="Your year in travel"
+            onPress={() => router.push(`/share-card/wrapped/${wrappedYear}?entry=profile_wrapped` as never)}
+            last
+          />
         </Group>
       ) : null}
 

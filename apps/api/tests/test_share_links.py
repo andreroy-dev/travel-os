@@ -360,3 +360,27 @@ def test_deleting_the_account_removes_every_link_and_image():
         assert not any(_stored(k) for k in keys)
         assert c.get(f"{API}/public/share-links/{own}").status_code == 404
         assert c.get(f"/c/{friends}").status_code == 404
+
+
+def test_links_and_the_public_page_log_object_only_events(caplog):
+    with TestClient(create_app()) as c:
+        h = _login(c, "links-events@t.test")
+        sid = _trip(c, h)
+        with caplog.at_level("INFO", logger="travel_os"):
+            share_id = _post(c, h, _meta(sid)).json()["shareId"]
+            _post(c, h, _meta(sid))  # same design: reused, not a new link
+            page = c.get(f"/c/{share_id}")
+            assert f'href="/c/{share_id}/make"' in page.text
+            made = c.get(f"/c/{share_id}/make", follow_redirects=False)
+            assert made.status_code == 302 and made.headers["location"] == f"{WEB}/#beta"
+            assert c.get("/c/zzzzzzzzzz/make", follow_redirects=False).status_code == 302
+            assert c.delete(f"{API}/share-links/{share_id}", headers=h).status_code == 204
+        lines = [json.loads(r.getMessage()[len("share_event "):]) for r in caplog.records
+                 if r.getMessage().startswith("share_event ")]
+        assert [(x["event"], x["props"]) for x in lines] == [
+            ("share_link_created", {"object": "trip"}),
+            ("web_card_viewed", {"object": "trip"}),
+            ("web_make_yours_clicked", {"object": "trip"}),
+            ("share_link_revoked", {"object": "trip"}),
+        ]
+        assert "Lisbon" not in "".join(r.getMessage() for r in caplog.records if r.getMessage().startswith("share_event"))

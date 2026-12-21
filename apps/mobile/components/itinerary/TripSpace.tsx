@@ -26,11 +26,14 @@ import { createStyles, useScheme } from '@/components/theme';
 import { radius, size, text } from '@/components/tokens';
 import { TripAlertsSheet } from '@/components/TripAlerts';
 import { AvatarStack, ErrorNote, IconButton, Muted, theme } from '@/components/ui';
+import { canShareTrip } from '@/features/shareCards/entryLogic';
+import { TripEndedPrompt } from '@/features/shareCards/TripEndedPrompt';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { addDays, deviceZone, prettyDay, weekday } from '@/lib/dates';
 import { directionsUrl, openDirections } from '@/lib/directions';
 import { success, tap } from '@/lib/haptics';
+import { SHARE_CARDS } from '@/lib/flags';
 import { goBack } from '@/lib/nav';
 import { countByFilter, type RowFilter } from '@/lib/rowStatus';
 import { leaveTrip } from '@/lib/leaveTrip';
@@ -297,6 +300,10 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
     ...offScreen,
     { label: 'Calendar', icon: 'calendar', onPress: () => go(`/spaces/${id}/calendar`) },
     { label: 'Saved places', icon: 'mappin.and.ellipse', onPress: () => go(`/spaces/${id}/places`) },
+    // Share cards (flag-gated): only once the trip has somewhere to show, the API's rule for an empty trip.
+    ...(SHARE_CARDS && canShareTrip(cities.length, space?.destination_name)
+      ? [{ label: 'Share trip', icon: 'square.and.arrow.up', onPress: () => go(`/share-card/${id}?entry=trip_menu`) } as MenuRow]
+      : []),
     ...(isGroup
       ? [
           { label: 'Decisions', icon: 'checkmark.seal', onPress: () => go(`/decisions/${id}`) } as MenuRow,
@@ -481,6 +488,14 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
 
         {view === 'after' && ended !== 'wait' ? (
           <>
+            {space && canShareTrip(cities.length, space.destination_name) ? (
+              <TripEndedPrompt
+                tripId={id}
+                title={space.title}
+                endDate={space.end_date}
+                onOpen={() => go(`/share-card/${id}?entry=trip_ended`)}
+              />
+            ) : null}
             <MemoriesBlock
               photos={after.photos}
               token={token}

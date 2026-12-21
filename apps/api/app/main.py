@@ -48,6 +48,8 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Vyago", version="0.1.0", lifespan=lifespan)
     # New share links per person per hour (in memory, per process, like the other limits).
     app.state.share_link_limiter = RateLimiter()
+    # Share card analytics batches per person per minute.
+    app.state.share_event_limiter = RateLimiter()
     app.add_middleware(WriteIntentMiddleware)
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(

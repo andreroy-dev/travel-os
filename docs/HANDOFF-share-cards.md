@@ -1,6 +1,6 @@
 # Handoff: share cards
 
-> For the next coding agent. The Trip card, the Map object, the New Country object, the Badge object, the Wrapped object and the adaptive scrim are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b; New Country as db5a977; Badge as 2f5810c; Wrapped as 093eed1; adaptive scrim as 222f32f; share actions as fd77284; public share links (Copy link) 33023bf.
+> For the next coding agent. The Trip card, the Map object, the New Country object, the Badge object, the Wrapped object and the adaptive scrim are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b; New Country as db5a977; Badge as 2f5810c; Wrapped as 093eed1; adaptive scrim as 222f32f; share actions as fd77284; public share links (Copy link) 33023bf; Step H (entry points, states, accessibility, analytics) uncommitted.
 
 ## Spec and designs
 
@@ -20,6 +20,7 @@
 - **Adaptive scrim (222f32f):** `scrimSampler.ts` (Skia, lazy and guarded), `scrimSampler.web.ts` (stub), `useScrimAlpha.ts` and the `CardFrame` wiring; pure helpers in `logic.ts`. Needs a new development build for `@shopify/react-native-skia`; until then and on web the 0.68 fallback is used. Route Poster keeps its fixed gradient.
 - **Share actions (fd77284):** Copy sticker (the Clear PNG on the clipboard through expo-clipboard, with a share-sheet fallback) and Instagram Stories (`react-native-share` ^12.3.1). Rules are in `features/shareCards/shareActions.ts`; native calls in `shareNative.ts` and `shareNative.web.ts`; the Android query is `apps/mobile/plugins/withInstagramQueries.js`. Needs a new development build. Instagram shows only when `EXPO_PUBLIC_META_APP_ID` is set. `npm test` runs 84 tests.
 - **Share links (33023bf):** public links for a card. `POST`/`GET /api/v1/share-links`, `DELETE /api/v1/share-links/{shareId}`, the public data, image and OG image under `/api/v1/public/share-links/`, and the public page `/c/{shareId}` (rendered by the API, proxied by the website Worker in `workers/site/`). Model `apps/api/app/models/share_links.py`, migration `a9d4e7b1c3f6`, services `share_links.py` and `share_page.py`. Links are revoked when a trip is archived, deleted or merged, and when the account is deleted. App: **Copy link** in the share row (hidden on web), Share adds the link to the message (waits up to 8 s), and the Shared links screen at `/privacy/shared-links`. The website needs a deploy (`npx wrangler deploy`) once committed; it has not been tested on Cloudflare yet. API suite 453 (13 new); `npm test` 93 (8 new in `linkLogic.test.mjs`, one new in `shareActions.test.mjs`).
+- **Step H (uncommitted):** entry points and states. Profile › **Share** opens the hub at `/share-card` (trips, countries, badges, Wrapped years; empty, draft and locked states). The trip overflow menu has **Share trip** (only with a city stop or destination). The After view shows the **Your {title} card is ready** prompt for trips that ended 1 to 14 days ago, once per trip. Routes `share-card/badge/[kind]` and `share-card/country/[code]`. Offline view with Retry and Close. Accessibility: alt text on the preview, the carousel as one adjustable control, radio groups, switch labels, 44 pt targets, Reduce Motion followed live. Analytics: `features/shareCards/analytics.ts` batches events to `POST /api/v1/share-cards/events` (7 client events, fixed allowlist, one log line each, no table). `GET /api/v1/share-cards/overview` for the hub. `GET /c/{shareId}/make` on the API (302, logs the click); the website Worker forwards `/make`, so it needs `npx wrangler deploy`. New setting `RATE_LIMIT_SHARE_EVENTS_PER_MINUTE` (default 30, 0 off). API suite 459; `npm test` 107 (14 new). No new native build. Feature page: [Share cards](product/features/share-cards.md).
 - **Entry point:** the Memories screen's **Make a share card** button (`apps/mobile/app/memories/[id].tsx`), and the routes in `apps/mobile/app/_layout.tsx`.
 - **Dev lab:** `apps/mobile/app/share-card-lab.tsx`, at `/share-card-lab`.
 - **Tests:** 15 logic tests in `apps/mobile/features/shareCards/logic.test.mjs`, run by `npm test`.
@@ -49,11 +50,13 @@ e. **Share actions: done.**
    - Instagram Stories: done (fd77284). Needs `EXPO_PUBLIC_META_APP_ID` to show.
    - Copy link: done (33023bf, see Done). Public link, `/c/:id` page with OG image, and the Shared links screen.
 
-f. **Analytics events** from spec section 16. No analytics client exists in the app yet.
+f. **Analytics events: done in Step H** (see Done). Still to do: check the `share_event` lines reach the logs once the API is deployed.
 
-g. **Golden image tests and the states list** from spec section 14. Offline, export failure with retry and permission-denied flows are partly done. The rest is not.
+g. **Golden image tests and the states list** from spec section 14. Offline (done in Step H), export failure with retry and permission-denied flows are partly done. Check the rest of the list against the spec.
 
-h. **Entry points beyond Memories** (the trip screen, and after a trip ends), and turning the flag on for store builds.
+h. **Entry points: done in Step H** (trip menu, after-trip prompt, Profile hub). Still to do: turning the flag on for store builds.
+
+i. **Not built in Step H:** a Share button on the new-country unlock toast, and Profile › Badges › badge › Share (the hub's badge rows stand in). The country and badge pickers (a and b) are also still open.
 
 ## Rules for the next agent
 

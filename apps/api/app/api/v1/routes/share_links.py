@@ -3,7 +3,7 @@
 import time
 
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import update
 
 from app.api.deps import CurrentUser, DbSession
@@ -11,7 +11,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models import User
 from app.models.share_links import ShareLink
-from app.services import share_links, share_page
+from app.services import share_events, share_links, share_page
 
 router = APIRouter()
 # Mounted at the site root by app.main: /c/{share_id}, reached through the website's /c/* proxy.
@@ -44,6 +44,8 @@ async def create_share_link(
     parsed = share_links.parse_meta(meta)
     raw = await image.read(share_links.MAX_IMAGE_BYTES + 1)
     link, reused = share_links.create_or_refresh(session, user, parsed, raw)
+    if not reused:
+        share_events.record_server("share_link_created", link.object)
     return {"shareId": link.share_id, "url": share_links.page_url(link.share_id), "reused": reused}
 
 
@@ -62,6 +64,7 @@ def revoke_share_link(share_id: str, user: CurrentUser, session: DbSession) -> N
     keys = share_links.revoke(session, link)
     session.commit()
     share_links.delete_files(keys)
+    share_events.record_server("share_link_revoked", link.object)
 
 
 # ---------- public, signed out, read-only ----------
@@ -91,6 +94,7 @@ def public_share_link(share_id: str, session: DbSession, response: Response) -> 
     owner = session.get(User, link.user_id)
     body = share_links.public_item(link, owner)
     _count_view(session, link)
+    share_events.record_server("web_card_viewed", link.object)
     response.headers["Cache-Control"] = "public, max-age=60"
     response.headers["X-Robots-Tag"] = "noindex"
     return body
@@ -129,7 +133,17 @@ def public_page(share_id: str, session: DbSession) -> HTMLResponse:
     owner = session.get(User, link.user_id)
     html = share_page.card_page(link, owner)
     _count_view(session, link)
+    share_events.record_server("web_card_viewed", link.object)
     return HTMLResponse(html, headers=share_page.headers())
+
+
+@page_router.get("/c/{share_id}/make", include_in_schema=False)
+def page_make_yours(share_id: str, session: DbSession) -> RedirectResponse:
+    """"Make yours" on a card page: counts the click by card type only, then goes to the beta page."""
+    link = share_links.find(session, share_id)
+    if link is not None:
+        share_events.record_server("web_make_yours_clicked", link.object)
+    return RedirectResponse(share_links.make_yours_url(), status_code=302, headers={"X-Robots-Tag": "noindex"})
 
 
 @page_router.get("/c/{share_id}/image", include_in_schema=False)

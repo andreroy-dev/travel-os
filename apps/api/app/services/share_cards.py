@@ -489,6 +489,18 @@ def trip_milestones(session: Session, user_id, space_id, today: date | None = No
     return kinds
 
 
+def share_overview(session: Session, user_id, today: date | None = None) -> dict:
+    """What Profile > Share lists: countries the person can make a New Country card for (first-visit
+    order, home left out) and each badge with its earned tier, or null with the first tier to reach."""
+    countries = [{"code": v["code"], "name": country_name(v["code"])} for v in country_visits(session, user_id, today)]
+    badges = []
+    for kind, targets in TIERS.items():
+        value = len(_milestone_events(session, user_id, kind, today))
+        progress = tier_progress(kind, value)
+        badges.append({"kind": kind, "tier": progress["tier"], "value": value, "firstTarget": targets[0]})
+    return {"countries": countries, "badges": badges}
+
+
 # ---------- Travel Wrapped (GET /share-cards/wrapped/{year}) ----------
 
 WRAPPED_FIRST_YEAR = 2000

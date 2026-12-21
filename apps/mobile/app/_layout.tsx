@@ -197,6 +197,9 @@ function RootNavigator() {
         <Stack.Screen name="memories/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="share-card/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="share-card/wrapped/[year]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="share-card/badge/[kind]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="share-card/country/[code]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="share-card/index" options={{ title: 'Share', headerBackTitle: 'Back' }} />
         <Stack.Screen name="memories/story/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
         <Stack.Screen name="ledger/[id]" options={{ title: 'Money', headerBackTitle: 'Back' }} />

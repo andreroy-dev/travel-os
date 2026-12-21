@@ -111,6 +111,8 @@ class Settings(BaseSettings):
     # JSON and image requests per client address per minute. 0 turns a limit off.
     rate_limit_share_links_per_hour: int = 30
     rate_limit_public_share_per_minute: int = 120
+    # Share card analytics batches (POST /share-cards/events) per signed-in person per minute. 0 turns it off.
+    rate_limit_share_events_per_minute: int = 30
     # The public website (Cloudflare Workers static assets). Share links are {public_web_url}/c/{share_id}.
     public_web_url: str = "https://vyago.app"
     # Where "Make yours" on a shared card page goes. Empty: the website's beta section.

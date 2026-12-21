@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { type ComponentRef, type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View,
+  AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Switch, Text, useWindowDimensions, View,
   type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,11 +15,15 @@ import { ApiError, api } from '@/lib/api';
 import { SHARE_CARDS } from '@/lib/flags';
 import { useSession } from '@/lib/session';
 
+import { cardAltText, type AltInput } from '../altText';
+import { flush as flushAnalytics, setAnalyticsToken, track } from '../analytics';
+import { entryPoint, statsOn } from '../analyticsLogic';
 import { cleanPhoto, exportCard, saveFile, shareFile } from '../capture';
+import { loadErrorText } from '../entryLogic';
 import { loadOutlines } from '../geo/countries';
 import { outlineCodes } from '../geo/countryShapes';
 import { backgroundName, DEFAULT_TOGGLES, formatNumber, MAX_STATS, STAT_LABEL, STAT_ORDER, statAvailable, statValue, toggleStat, visibleStats } from '../logic';
-import { linkErrorToast, shareMessage, TOAST_LINK_COPIED, type LinkConfig } from '../linkLogic';
+import { linkErrorToast, linkObject, shareMessage, templateToken, TOAST_LINK_COPIED, type LinkConfig } from '../linkLogic';
 import { createLinkCache, createShareLink, type ShareLinkResult } from '../links';
 import { Scaled } from '../parts';
 import {
@@ -86,29 +90,42 @@ function Seg<T extends string>({ items, value, onChange, label }: { items: { key
   );
 }
 
+const SWATCH_NAME: Record<SolidColor, string> = { teal: 'Teal', night: 'Night', paper: 'Paper' };
+const errStatus = (err: unknown) => (err instanceof ApiError ? err.status : null);
+
 const nextFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
 /**
  * Pass `tripId` for a trip's cards, or `wrappedYear` for Travel Wrapped (a 4-card series per template,
  * picked with the Card 1–4 control; "Save all 4" exports the series one card after another).
+ * From Profile › Share, `badgeKind` or `countryCode` opens just that badge or New Country card.
+ * `entry` says where the screen was opened from (analytics only, spec 16).
  */
-export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wrappedYear?: number }) {
+export function ShareScreen({ tripId = '', wrappedYear, badgeKind, countryCode, entry }: {
+  tripId?: string; wrappedYear?: number; badgeKind?: BadgeKind; countryCode?: string; entry?: string;
+}) {
   const wrappedMode = SHARE_CARDS && wrappedYear != null;
+  const badgeOnly = SHARE_CARDS && !wrappedMode && !tripId && !!badgeKind;
+  const countryOnly = SHARE_CARDS && !wrappedMode && !tripId && !badgeOnly && !!countryCode;
+  // Wrapped, a badge or a country on its own: no trip behind the card, so no trip object switcher.
+  const standalone = wrappedMode || badgeOnly || countryOnly;
   const { token } = useSession();
   const fontsReady = useCardFonts();
   const { width: screenW } = useWindowDimensions();
   const [data, setData] = useState<TripCardData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [object, setObject] = useState<Obj>(wrappedMode ? 'wrapped' : 'trip');
+  const [object, setObject] = useState<Obj>(wrappedMode ? 'wrapped' : badgeOnly ? 'badge' : countryOnly ? 'newCountry' : 'trip');
+  // Bumped by Retry: every card request runs again.
+  const [reload, setReload] = useState(0);
   const [wrappedData, setWrappedData] = useState<WrappedData | null>(null);
   const [wrappedError, setWrappedError] = useState<string | null>(null);
   const [card, setCard] = useState<WrappedCard>(0);
   const [mapData, setMapData] = useState<MapCard | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
-  const [unlocked, setUnlocked] = useState<string[]>([]);
+  const [unlocked, setUnlocked] = useState<string[]>(countryOnly && countryCode ? [countryCode.toUpperCase()] : []);
   const [countryData, setCountryData] = useState<NewCountryCard | null>(null);
   const [countryError, setCountryError] = useState<string | null>(null);
-  const [milestones, setMilestones] = useState<BadgeKind[]>([]);
+  const [milestones, setMilestones] = useState<BadgeKind[]>(badgeOnly && badgeKind ? [badgeKind] : []);
   const [badgeData, setBadgeData] = useState<MilestoneData | null>(null);
   const [badgeError, setBadgeError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
@@ -138,7 +155,22 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => sub.remove();
   }, []);
+
+  // Analytics (spec 16): names only, never titles, places, dates or image URLs.
+  const eventObject = linkObject(wrappedMode ? 'wrapped' : object);
+  useEffect(() => {
+    setAnalyticsToken(token ?? null);
+  }, [token]);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!token || opened.current) return;
+    opened.current = true;
+    track('share_screen_opened', { object: eventObject, entry_point: entryPoint(entry) });
+  }, [token, eventObject, entry]);
+  useEffect(() => () => flushAnalytics(), []);
 
   // Instagram Stories shows only with a Meta app id, on a phone, with Instagram installed.
   useEffect(() => {
@@ -154,8 +186,11 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
 
   useEffect(() => {
     if (!token || !tripId) return;
-    api<TripCardData>(`/share-cards/trip/${tripId}`, { token }).then(setData).catch(() => setError('Could not load this trip.'));
-  }, [token, tripId]);
+    setError(null);
+    api<TripCardData>(`/share-cards/trip/${tripId}`, { token })
+      .then(setData)
+      .catch((err) => setError(loadErrorText(errStatus(err), 'Could not load this trip.')));
+  }, [token, tripId, reload]);
 
   // Travel Wrapped: one DTO for the year (404 when there is nothing to show yet).
   useEffect(() => {
@@ -163,8 +198,8 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
     setWrappedError(null);
     api<WrappedData>(`/share-cards/wrapped/${wrappedYear}`, { token })
       .then(setWrappedData)
-      .catch(() => setWrappedError(`No ${wrappedYear} Wrapped yet. It needs at least one confirmed trip that year.`));
-  }, [wrappedMode, token, wrappedYear]);
+      .catch((err) => setWrappedError(loadErrorText(errStatus(err), `No ${wrappedYear} Wrapped yet. It needs at least one confirmed trip that year.`)));
+  }, [wrappedMode, token, wrappedYear, reload]);
 
   // The map DTO loads the first time Map is picked; country outlines follow from GET /geo/countries (cached).
   const mapFor = useRef<string | null>(null);
@@ -179,12 +214,12 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
         const outlines = await loadOutlines(dto.countries.map((c) => c.code), token).catch(() => []);
         if (mapFor.current === tripId && outlines.length) setMapData({ ...dto, outlines });
       })
-      .catch(() => {
+      .catch((err) => {
         if (mapFor.current !== tripId) return;
         mapFor.current = null;
-        setMapError('Could not load the map for this trip.');
+        setMapError(loadErrorText(errStatus(err), 'Could not load the map for this trip.'));
       });
-  }, [object, token, tripId]);
+  }, [object, token, tripId, reload]);
 
   // Which countries this trip unlocked (first visits). Decides whether "New country" is offered at all.
   useEffect(() => {
@@ -210,12 +245,12 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
         const outlines = await loadOutlines(outlineCodes(dto.visitedCodes, dto.countryCode), token).catch(() => []);
         if (countryFor.current === key && outlines.length) setCountryData({ ...dto, outlines });
       })
-      .catch(() => {
+      .catch((err) => {
         if (countryFor.current !== key) return;
         countryFor.current = null;
-        setCountryError('Could not load the new country card.');
+        setCountryError(loadErrorText(errStatus(err), 'Could not load the new country card.'));
       });
-  }, [object, token, tripId, unlocked]);
+  }, [object, token, tripId, unlocked, reload]);
 
   // Which milestone tiers were crossed on this trip. Decides whether "Badge" is offered at all.
   useEffect(() => {
@@ -238,12 +273,12 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
       .then((dto) => {
         if (badgeFor.current === key) setBadgeData(dto);
       })
-      .catch(() => {
+      .catch((err) => {
         if (badgeFor.current !== key) return;
         badgeFor.current = null;
-        setBadgeError('Could not load the badge card.');
+        setBadgeError(loadErrorText(errStatus(err), 'Could not load the badge card.'));
       });
-  }, [object, token, tripId, milestones]);
+  }, [object, token, tripId, milestones, reload]);
 
   // Remember toggles per trip, and template, format and background per object.
   const togglesKey = `share:toggles:${tripId || 'wrapped'}`;
@@ -325,18 +360,59 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast(msg);
     setToastRetry(retry);
+    AccessibilityInfo.announceForAccessibility(msg);
     toastTimer.current = setTimeout(() => {
       setToast(null);
       setToastRetry(null);
     }, retry ? 5000 : 2600);
   };
 
+  const carouselRef = useRef<ScrollViewInstance>(null);
+  const pickTemplate = (next: number) => {
+    if (next === index || next < 0 || next >= slides.length) return;
+    setIndex(next);
+    track('share_template_changed', { object: eventObject, template: templateToken(slides[next].id) });
+  };
   const onSnap = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(e.nativeEvent.contentOffset.x / pageW);
     if (next !== index) {
-      setIndex(next);
+      pickTemplate(next);
       void Haptics.selectionAsync();
     }
+  };
+  // VoiceOver / TalkBack swipe up and down on the template control moves through the carousel.
+  const stepTemplate = (delta: number) => {
+    const next = index + delta;
+    if (next < 0 || next >= slides.length) return;
+    carouselRef.current?.scrollTo({ x: next * pageW, animated: !reduceMotion });
+    pickTemplate(next);
+  };
+
+  const changeFormat = (f: Format) => {
+    if (f === format) return;
+    setFormat(f);
+    track('share_format_changed', { value: f });
+  };
+  const changeBackground = (kind: BgKind, c: SolidColor = color) => {
+    if (bgKind === 'photo' && kind === 'colour') track('share_photo_changed', { source: 'colour' });
+    setBgKind(kind);
+    if (kind === 'colour') setColor(c);
+    track('share_background_changed', { value: kind === 'colour' ? c : kind });
+  };
+  const changeToggles = (next: StatToggleState) => {
+    setToggles(next);
+    track('share_stats_changed', { stats_on: statsOn(next as unknown as Record<string, boolean>) });
+  };
+  const retryLoad = () => {
+    mapFor.current = null;
+    countryFor.current = null;
+    badgeFor.current = null;
+    setMapError(null);
+    setCountryError(null);
+    setBadgeError(null);
+    setWrappedError(null);
+    setError(null);
+    setReload((n) => n + 1);
   };
 
   const pickPhoto = async () => {
@@ -345,6 +421,8 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
     const a = result.assets[0];
     setPhoto(await cleanPhoto(a.uri, a.width, a.height));
     setBgKind('photo');
+    track('share_photo_changed', { source: 'library' });
+    track('share_background_changed', { value: 'photo' });
   };
 
   const exportFrom = (ref: typeof cardRef, bg: Background) => {
@@ -431,8 +509,16 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
     await shareFile(uri, true);
   };
 
+  const trackAction = (action: ShareAction | 'save_all') => {
+    if (!def) return;
+    track('share_action', {
+      action, object: eventObject, template: templateToken(def.id), format, background: backgroundName(background),
+    });
+  };
+
   const run = async (action: ShareAction) => {
-    if ((!data && !wrappedMode) || !def || busy) return;
+    if ((!data && !standalone) || !def || busy) return;
+    trackAction(action);
     setBusy(action);
     try {
       // Two frames so fonts, the photo and the map are drawn before capture.
@@ -462,6 +548,7 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
   // Wrapped: save the 4 cards of the current template in order, re-drawing the off-screen card for each.
   const saveAll = async () => {
     if (!wrappedMode || !def || busy) return;
+    trackAction('save_all');
     const start = card;
     setBusy('save');
     try {
@@ -494,25 +581,38 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
       return;
     }
     setHint(null);
-    setToggles(next);
+    changeToggles(next);
   };
 
   if (error) {
     return (
       <SafeAreaView style={[s.root, s.center]}>
-        <Text style={s.muted}>{error}</Text>
+        <Text style={[s.muted, s.errorText]} accessibilityLiveRegion="polite">{error}</Text>
+        <View style={s.errorActions}>
+          <Pressable onPress={retryLoad} accessibilityRole="button" style={s.textBtn}>
+            <Text style={[s.text, { color: C.mint }]}>Retry</Text>
+          </Pressable>
+          <Pressable onPress={() => router.back()} accessibilityRole="button" style={s.textBtn}>
+            <Text style={s.text}>Close</Text>
+          </Pressable>
+        </View>
       </SafeAreaView>
     );
   }
-  if ((!data && !wrappedMode) || !fontsReady || !def) {
+  if ((!data && !standalone) || !fontsReady || !def) {
     const objectError = wrappedMode ? wrappedError : mapMode ? mapError : countryMode ? countryError : badgeMode ? badgeError : null;
     if (objectError) {
       return (
         <SafeAreaView style={[s.root, s.center]}>
-          <Text style={[s.muted, { textAlign: 'center', paddingHorizontal: 24 }]}>{objectError}</Text>
-          <Pressable onPress={() => (wrappedMode ? router.back() : setObject('trip'))} accessibilityRole="button" style={s.textBtn}>
-            <Text style={[s.text, { color: C.mint }]}>{wrappedMode ? 'Close' : 'Back to trip cards'}</Text>
-          </Pressable>
+          <Text style={[s.muted, s.errorText]} accessibilityLiveRegion="polite">{objectError}</Text>
+          <View style={s.errorActions}>
+            <Pressable onPress={retryLoad} accessibilityRole="button" style={s.textBtn}>
+              <Text style={[s.text, { color: C.mint }]}>Retry</Text>
+            </Pressable>
+            <Pressable onPress={() => (standalone ? router.back() : setObject('trip'))} accessibilityRole="button" style={s.textBtn}>
+              <Text style={s.text}>{standalone ? 'Close' : 'Back to trip cards'}</Text>
+            </Pressable>
+          </View>
         </SafeAreaView>
       );
     }
@@ -529,6 +629,14 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
   const fewStats = tripStats && !!data && data.cities <= 1;
   const actions = shareRow({ platform: Platform.OS, appId: META_APP_ID, instagramReady: igReady }).filter((a) => a !== 'link' || SHARE_CARDS);
   const primary = primaryAction(background, actions);
+  const altInput: AltInput | null = wrappedMode
+    ? (wrappedData ? { object: 'wrapped', data: wrappedData } : null)
+    : badgeMode
+      ? (badgeData ? { object: 'milestone', data: badgeData } : null)
+      : countryMode
+        ? (countryData ? { object: 'new_country', data: countryData } : null)
+        : data ? { object: mapMode ? 'map' : 'trip', data } : null;
+  const alt = altInput ? cardAltText(altInput) : '';
   const objects = [...OBJECTS, ...(unlocked.length ? [NEW_COUNTRY_OBJECT] : []), ...(milestones.length ? [BADGE_OBJECT] : [])];
 
   return (
@@ -539,22 +647,34 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
           <Text style={s.closeX}>✕</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={s.h1}>{wrappedMode ? 'Share Wrapped' : badgeMode ? 'Share badge' : countryMode ? 'Share new country' : mapMode ? 'Share map' : 'Share trip'}</Text>
-          <Text style={s.muted} numberOfLines={1}>{wrappedMode ? `Your ${wrappedYear} in travel` : data?.title}</Text>
+          <Text style={s.h1} accessibilityRole="header">{wrappedMode ? 'Share Wrapped' : badgeMode ? 'Share badge' : countryMode ? 'Share new country' : mapMode ? 'Share map' : 'Share trip'}</Text>
+          <Text style={s.muted} numberOfLines={1}>
+            {wrappedMode ? `Your ${wrappedYear} in travel` : badgeOnly ? 'Your badge' : countryOnly ? (countryData?.countryName ?? 'Your new country') : data?.title}
+          </Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        {SHARE_CARDS && !wrappedMode ? (
+        {SHARE_CARDS && !standalone ? (
           <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
             <Seg label="Card" items={objects} value={object} onChange={(o: Obj) => { setStatsOpen(false); setIndex(0); setObject(o); }} />
           </View>
         ) : null}
-        {data?.status === 'draft' && !wrappedMode ? (
+        {data?.status === 'draft' && !standalone ? (
           <View style={s.note}>
             <Text style={s.noteText}>
               <Text style={s.bold}>Imported, not confirmed yet. </Text>Cards show a small &quot;Draft&quot; tag until you confirm the dates.
             </Text>
+            {SHARE_CARDS && tripId ? (
+              <Pressable
+                onPress={() => router.push(`/new-space?id=${encodeURIComponent(tripId)}` as never)}
+                accessibilityRole="button"
+                accessibilityHint="Opens the trip's name, dates and destination"
+                style={s.noteBtn}
+              >
+                <Text style={[s.text, { color: C.mint, fontWeight: '600' }]}>Confirm trip</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
         {fewStats ? (
@@ -568,18 +688,29 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
         {/* Carousel */}
         <ScrollView
           key={object}
+          ref={carouselRef}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={onSnap}
           contentOffset={{ x: index * pageW, y: 0 }}
-          accessibilityLabel={`Template, ${def.name}, ${index + 1} of ${slides.length}, swipe left or right for more`}
         >
           {slides.map((t, i) => {
             const ok = t.ok;
+            const current = i === index;
             return (
-              <View key={t.id} style={{ width: pageW, alignItems: 'center', paddingVertical: 12 }}>
-                <View style={[s.cardShadow, { opacity: ok ? 1 : 0.4, transform: reduceMotion || i === index ? [] : [{ scale: 0.8 }] }]}>
+              <View
+                key={t.id}
+                style={{ width: pageW, alignItems: 'center', paddingVertical: 12 }}
+                accessibilityElementsHidden={!current}
+                importantForAccessibility={current ? 'auto' : 'no-hide-descendants'}
+              >
+                <View
+                  style={[s.cardShadow, { opacity: ok ? 1 : 0.4, transform: reduceMotion || current ? [] : [{ scale: 0.8 }] }]}
+                  accessible
+                  accessibilityRole="image"
+                  accessibilityLabel={ok ? alt : `${alt} ${t.note ?? ''}`.trim()}
+                >
                   <Scaled format={format} scale={previewScale}>{t.render(background)}</Scaled>
                 </View>
                 {!ok ? <Text style={[s.muted, { marginTop: 8 }]}>{t.note}</Text> : null}
@@ -587,8 +718,18 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
             );
           })}
         </ScrollView>
-        <Text style={s.templateName}>{def.name}</Text>
-        <View style={s.dots}>
+        <Text
+          style={s.templateName}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={`Template, ${def.name}, ${index + 1} of ${slides.length}, swipe left or right for more`}
+          accessibilityState={{ selected: true }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) => stepTemplate(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+        >
+          {def.name}
+        </Text>
+        <View style={s.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {slides.map((t, i) => (
             <View key={t.id} style={[s.dot, i === index && s.dotOn]} />
           ))}
@@ -605,23 +746,23 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
               onChange={(v: string) => setCard(Number(v) as WrappedCard)}
             />
           ) : null}
-          <Seg label="Format" items={FORMATS.map((f) => ({ key: f, label: FORMAT_LABEL[f] }))} value={format} onChange={setFormat} />
+          <Seg label="Format" items={FORMATS.map((f) => ({ key: f, label: FORMAT_LABEL[f] }))} value={format} onChange={changeFormat} />
           <Seg
             label="Background"
             items={[{ key: 'photo', label: 'Photo' }, { key: 'colour', label: 'Colour' }, { key: 'clear', label: 'Clear' }]}
             value={bgKind}
-            onChange={(k: BgKind) => (k === 'photo' && !photo ? void pickPhoto() : setBgKind(k))}
+            onChange={(k: BgKind) => (k === 'photo' && !photo ? void pickPhoto() : k !== bgKind ? changeBackground(k) : undefined)}
           />
           {bgKind === 'colour' ? (
-            <View style={s.swatches}>
+            <View style={s.swatches} accessibilityRole="radiogroup" accessibilityLabel="Colour">
               {(Object.keys(SWATCH) as SolidColor[]).map((c) => (
                 <Pressable
                   key={c}
-                  onPress={() => setColor(c)}
+                  onPress={() => (c !== color ? changeBackground('colour', c) : undefined)}
                   style={[s.swatch, { backgroundColor: SWATCH[c] }, color === c && s.swatchOn]}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: color === c }}
-                  accessibilityLabel={`${c}${color === c ? ', selected' : ''}`}
+                  accessibilityLabel={`${SWATCH_NAME[c]}${color === c ? ', selected' : ''}`}
                 />
               ))}
             </View>
@@ -629,16 +770,22 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
           {bgKind === 'clear' ? (
             <View style={s.row}>
               <Text style={s.text}>Dark ink</Text>
-              <Switch value={darkInk} onValueChange={setDarkInk} accessibilityLabel="Dark ink" />
+              <Switch value={darkInk} onValueChange={setDarkInk} accessibilityLabel={`Dark ink, ${darkInk ? 'on' : 'off'}`} />
             </View>
           ) : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Pressable style={s.tile} onPress={() => void pickPhoto()} accessibilityRole="button" accessibilityLabel="Photo, change">
+            <Pressable style={s.tile} onPress={() => void pickPhoto()} accessibilityRole="button" accessibilityLabel={photo ? 'Photo, change' : 'Photo, choose'}>
               <Text style={s.text}>Photo</Text>
               <Text style={s.muted}>{photo ? 'Change' : 'Choose'}</Text>
             </Pressable>
             {tripStats ? (
-              <Pressable style={s.tile} onPress={() => setStatsOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`Stats, ${shown} of ${available} shown`}>
+              <Pressable
+                style={s.tile}
+                onPress={() => setStatsOpen((v) => !v)}
+                accessibilityRole="button"
+                accessibilityLabel={`Stats, ${shown} of ${available} shown`}
+                accessibilityState={{ expanded: statsOpen }}
+              >
                 <Text style={s.text}>Stats</Text>
                 <Text style={s.muted}>{`${shown} of ${available} shown`}</Text>
               </Pressable>
@@ -650,6 +797,7 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
               {STAT_ORDER.map((k) => {
                 const ok = statAvailable(data, k);
                 const v = k === 'distance' ? `${formatNumber(statValue(data, k))} km` : formatNumber(statValue(data, k));
+                const spoken = k === 'distance' ? `Distance, ${formatNumber(statValue(data, k))} kilometres` : `${STAT_LABEL[k]}, ${v}`;
                 return (
                   <View key={k} style={s.row}>
                     <Text style={[s.text, !ok && s.muted]}>{`${STAT_LABEL[k]}  ${ok ? v : '(not on this trip)'}`}</Text>
@@ -657,7 +805,7 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
                       value={ok && toggles[k]}
                       disabled={!ok}
                       onValueChange={() => flip(k)}
-                      accessibilityLabel={`${STAT_LABEL[k]}, ${v}, ${toggles[k] ? 'on' : 'off'}`}
+                      accessibilityLabel={ok ? `${spoken}, ${toggles[k] ? 'on' : 'off'}` : `${STAT_LABEL[k]}, not on this trip`}
                     />
                   </View>
                 );
@@ -665,12 +813,16 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
               {(['routeStrip', 'dates'] as const).map((k) => (
                 <View key={k} style={s.row}>
                   <Text style={s.text}>{k === 'routeStrip' ? 'Route strip' : 'Dates'}</Text>
-                  <Switch value={toggles[k]} onValueChange={(v) => setToggles({ ...toggles, [k]: v })} accessibilityLabel={k === 'routeStrip' ? 'Route strip' : 'Dates'} />
+                  <Switch
+                    value={toggles[k]}
+                    onValueChange={(v) => changeToggles({ ...toggles, [k]: v })}
+                    accessibilityLabel={`${k === 'routeStrip' ? 'Route strip' : 'Dates'}, ${toggles[k] ? 'on' : 'off'}`}
+                  />
                 </View>
               ))}
               {hint ? <Text style={[s.muted, { marginTop: 6 }]}>{hint}</Text> : null}
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 16, marginTop: 8 }}>
-                <Pressable onPress={() => { setToggles(DEFAULT_TOGGLES); setHint(null); }} accessibilityRole="button" style={s.textBtn}>
+                <Pressable onPress={() => { changeToggles(DEFAULT_TOGGLES); setHint(null); }} accessibilityRole="button" style={s.textBtn}>
                   <Text style={s.muted}>Reset</Text>
                 </Pressable>
                 <Pressable onPress={() => setStatsOpen(false)} accessibilityRole="button" style={s.textBtn}>
@@ -681,7 +833,7 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
           ) : null}
 
           {/* Privacy line */}
-          <Pressable onPress={() => setPrivacyOpen((v) => !v)} style={s.privacy} accessibilityRole="button" accessibilityLabel="Country and city only. No hotels, addresses or exact places. What's on a card">
+          <Pressable onPress={() => setPrivacyOpen((v) => !v)} style={s.privacy} accessibilityRole="button" accessibilityLabel="Country and city only. No hotels, addresses or exact places. What's on a card" accessibilityState={{ expanded: privacyOpen }}>
             <Text style={s.noteText}>
               🛡 <Text style={s.bold}>Country and city only.</Text> No hotels, addresses or exact places.
             </Text>
@@ -739,7 +891,7 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
         <View style={s.toast} accessibilityLiveRegion="polite">
           <Text style={[s.text, { flexShrink: 1 }]}>{toast}</Text>
           {toast.startsWith('Allow photo') ? (
-            <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button">
+            <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button" style={s.textBtn}>
               <Text style={[s.text, { color: C.mint, marginLeft: 12 }]}>Open Settings</Text>
             </Pressable>
           ) : null}
@@ -771,8 +923,6 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
           </View>
         ) : null}
       </View>
-      {/* background name kept for analytics when it lands (spec 16) */}
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`bg-${backgroundName(background)}`} />
     </SafeAreaView>
   );
 }
@@ -806,6 +956,9 @@ const s = StyleSheet.create({
   sheet: { padding: 12, borderRadius: 12, backgroundColor: C.surface, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   textBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  noteBtn: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', marginTop: 4 },
+  errorText: { textAlign: 'center', paddingHorizontal: 24 },
+  errorActions: { flexDirection: 'row', gap: 24, marginTop: 8 },
   privacy: { minHeight: 44, justifyContent: 'center' },
   shareRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 20, paddingHorizontal: 8 },
   circle: { width: 50, height: 50, borderRadius: 25, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },

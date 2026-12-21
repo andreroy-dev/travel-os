@@ -2,11 +2,16 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response
+import time
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUser, DbSession
 from app.api.permissions import require_space
-from app.services import share_cards
+from app.core.config import get_settings
+from app.core.errors import AppError
+from app.services import share_cards, share_events
 
 router = APIRouter()
 
@@ -59,6 +64,35 @@ def milestone_card(kind: str, user: CurrentUser, session: DbSession) -> dict:
     if card is None:
         raise HTTPException(status_code=404, detail="Not found.")
     return card
+
+
+@router.get("/share-cards/overview")
+def share_overview(user: CurrentUser, session: DbSession) -> dict:
+    """Profile > Share: countries with a New Country card and each badge's earned tier (null until earned)."""
+    return share_cards.share_overview(session, user.id)
+
+
+class ShareEventIn(BaseModel):
+    event: str = Field(min_length=1, max_length=40)
+    props: dict = Field(default_factory=dict)
+
+
+class ShareEventsIn(BaseModel):
+    events: list[ShareEventIn] = Field(min_length=1, max_length=share_events.MAX_BATCH)
+
+
+@router.post("/share-cards/events", status_code=202)
+def share_card_events(payload: ShareEventsIn, request: Request, user: CurrentUser) -> dict:
+    """Share card analytics (spec 16). Unknown events are rejected and properties outside each
+    event's allowlist are dropped; accepted events are logged, not stored."""
+    limit = get_settings().rate_limit_share_events_per_minute
+    limiter = request.app.state.share_event_limiter
+    now = time.monotonic()
+    limiter.sweep(now, 60.0)
+    if not limiter.allow(f"share-events:{user.id}", limit, now, 60.0):
+        raise AppError(429, "Too many events. Try again later.", "rate_limited")
+    accepted, rejected = share_events.record_client([(e.event, e.props) for e in payload.events])
+    return {"accepted": accepted, "rejected": rejected}
 
 
 @router.get("/share-cards/wrapped/{year}")

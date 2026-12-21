@@ -53,7 +53,7 @@
 - The app remembers the last template, format and background, and the stat choices for each trip.
 
 ## Public share links
-- **Copy link** and **Share** make a public page for the card at `https://vyago.app/c/{shareId}`. The page shows the card image, a title and the person's first name only (or "A Vyago traveller" when there is no name). It has an OG image for link previews, a "Make yours" button and a view count.
+- **Copy link** and **Share** make a public page for the card at `https://vyago.app/c/{shareId}`. The page shows the card image, a title and the person's first name only (or "A Vyago traveller" when there is no name). It has an OG image for link previews, a "Make yours" button and a view count. The button goes through `/c/{shareId}/make`, which counts the click before it redirects.
 - One link per person and card design. Making the same card again reuses the link and replaces its image.
 - Each link is a random 10-character id. It is not guessable from the trip.
 - **Revoke:** the person can stop a link from the Shared links screen. A revoked link returns "gone" (410) and its images are deleted. An unknown id returns 404.
@@ -98,6 +98,65 @@
 - **Photo shade (adaptive scrim, spec 7):** `CardFrame` calls `useScrimAlpha(photoUri, { format, zone })` for photo backgrounds and passes the result to `Scrim` (an explicit `scrim` prop still wins). The hook returns 0.68 (`SCRIM_FALLBACK`) at once, then the measured value. Measuring is in `scrimSampler.ts`: the photo is downscaled to 270 pixels wide with expo-image-manipulator, decoded by `@shopify/react-native-skia` (`readPixels`, RGBA) and passed to the pure rules in `logic.ts`. `coverZoneRect` works out the text zone on the downscaled copy with the same cover-crop as `contentFit="cover"`; `brightestInRgba` takes the 95th-percentile pixel by WCAG luminance; `scrimAlpha` picks the smallest alpha, in steps of 0.01, at which the label colour #D5E3DE keeps 4.5:1 and white keeps 3:1 over that pixel, never below the 0.35 floor; `scrimAlphaFromPixels` returns 0.68 on bad input. Results are cached for the session per photo, format and zone (`scrimKey`), with in-flight de-duplication, and recomputed when the photo, format or zone change. Export never waits on the measurement: it captures whatever shade is showing. `scrimSampler.web.ts` is a stub that returns null, so Skia stays out of the web bundle. Skia is loaded lazily inside a guard (the same pattern as `lib/billing.ts`), so a build without the native module keeps the 0.68 fallback and nothing crashes.
 - **Route Poster** is not adaptive: it keeps its own photo gradient (0.42 at the top to 0.72 at the bottom of the photo box), as in its design.
 
+## Entry points
+All entry points are behind the `SHARE_CARDS` flag. With the flag off, none is shown and every share route redirects to Home.
+- **Profile › Share** opens the Share hub at `/share-card`. It lists the trips that can become a card (newest first, up to 8, archived trips left out), the countries for New Country cards, the badges and the Wrapped years (up to 5). Drafts are marked "Draft".
+- **Trip overflow menu › Share trip** opens `/share-card/{id}?entry=trip_menu`. It shows only when the trip has a city stop or a destination.
+- **After-trip prompt.** On a trip's After view, "Your {title} card is ready" shows for a trip that ended 1 to 14 days ago. It shows once per trip. Opening it or dismissing it hides it for good. The phone stores this under `share:ended-prompt:{tripId}`.
+- **Memories › Make a share card** opens `/share-card/{id}?entry=memories`.
+- **Profile › {year} Wrapped** opens `/share-card/wrapped/{year}?entry=profile_wrapped`.
+- **Hub rows** open `/share-card/country/{code}` (New Country) and `/share-card/badge/{kind}` (Badge) with `entry=profile`.
+- The trip Cover's "Share this trip" button still opens Memories.
+- Not built: a Share button on the new-country unlock toast, and Profile › Badges › badge › Share. The hub's badge rows stand in for the second.
+
+## States
+- **Hub, no trips:** "Your first card is one trip away." Two buttons: **Add a past trip** (`/new-space`) and **Import from email** (`/gmail`).
+- **Hub, draft trips:** marked "Draft" with the line "Draft · confirm the dates for a clean card".
+- **Hub, locked badges:** greyed and not tappable. Each shows its first target (for example "Locked · 10 countries"). When any badge is locked, a note says the home country doesn't count toward countries.
+- **Share screen, draft trip:** a note with a **Confirm trip** button.
+- **Share screen, offline:** "You're offline. Your card will be here when you're back." with **Retry** and **Close**.
+- Other load failures keep their own text, as before.
+
+## Accessibility
+- The card preview is labelled with the same alt text the share links use (`altText.ts`).
+- The template carousel is one adjustable control, announced as "Template, {name}, {n} of {total}".
+- Colour swatches, formats and backgrounds are radio groups.
+- The Dark ink and stats switches announce on or off.
+- The main buttons and the prompt's dismiss control are at least 44 pt.
+- Text scales with the phone's text size setting. Toasts are announced.
+- Reduce Motion is read live. With it on, the card does not scale in and the carousel does not scroll with an animation.
+- Known gap: modal sheets still slide, not fade, with Reduce Motion on.
+
+## Analytics
+The app queues share events and sends them in batches. A batch goes out 1.5 seconds after the last event, with up to 20 events per request, to `POST /api/v1/share-cards/events`. The client never throws. Nothing is sent when the flag is off or no one is signed in. A failed send is dropped. There is no third-party analytics service. The code is in `features/shareCards/analytics.ts` and `analyticsLogic.ts`, which mirror the server's allowlist.
+
+Events the app sends (signed-in users, flag on):
+
+| Event | Sent when | Properties |
+|---|---|---|
+| `share_screen_opened` | The builder opens | `object`, `entry_point` |
+| `share_template_changed` | A template is picked | `object`, `template` |
+| `share_format_changed` | A format is picked | `value` |
+| `share_background_changed` | A background is picked | `value` |
+| `share_stats_changed` | A stat switch changes | `stats_on` (list) |
+| `share_photo_changed` | A photo is picked | `source` |
+| `share_action` | A share row button is used | `action`, `object`, `template`, `format`, `background` |
+
+Events the server writes itself: `share_link_created`, `share_link_revoked`, `web_card_viewed` and `web_make_yours_clicked`. Each has only `object`.
+
+Allowed values:
+- `object`: `trip`, `map`, `new_country`, `milestone`, `wrapped`.
+- `entry_point`: `trip_menu`, `trip_ended`, `memories`, `profile`, `profile_wrapped`, `other`.
+- `template`: `ledger`, `routePoster`, `stopline`, `routeLine`, `countryFill`, `compassStamp`, `unlock`, `passportStamp`, `tally`, `medal`, `ladder`, `headline`, `bigNumber`, `spotlight`, `chart`.
+- `value` (format): `9x16`, `4x5`, `1x1`. `value` (background): `photo`, `teal`, `night`, `paper`, `clear`.
+- `stats_on`: `days`, `countries`, `cities`, `distance`, `flights`, `nights`.
+- `source`: `trip`, `library`, `colour`.
+- `action`: `share`, `sticker`, `instagram`, `save`, `link`, `save_all`.
+
+Unknown events are rejected. Unknown property values are dropped. Each accepted event becomes one `share_event` log line on the `travel_os` logger. Nothing is stored in a table.
+
+**Never recorded:** trip titles, place names, dates, image URLs and free text. Values are short fixed names, numbers or booleans only. Anything else is dropped before the line is written.
+
 ## Screens and components
 - `apps/mobile/app/share-card/[id].tsx`: the full-screen route. Redirects to Home when the flag is off or the trip id is missing.
 - `apps/mobile/features/shareCards/screen/ShareScreen.tsx`: the builder. Trip / Map / New country / Badge switch (flag only; New country appears only when the trip unlocked a country and Badge only when it crossed a tier; Map mode loads the map data, then the outlines, and on failure offers "Back to trip cards"), template carousel, format, background (colour swatches, photo, clear), Dark ink switch, photo picker, stats sheet, privacy line and explainer, draft and short-trip notices, and the share row (Share, Copy sticker, Instagram Stories, Save to Photos).
@@ -123,7 +182,11 @@
 - `apps/mobile/features/shareCards/fixtures.ts`: three sample trips from the spec (section 19), used by the lab.
 - `apps/mobile/app/share-card-lab.tsx`: the dev-only lab at `/share-card-lab`. Has a trip / map / new country / milestone / wrapped toggle (Wrapped shows the 2026 fixture with a Card 1 to Card 4 toggle; New country fixtures: Japan as country 25, and Bosnia as country 41 with a long name, a "+N more" tile and no rarity; milestone fixtures: countries silver, continents silver and days abroad gold) and shows every template of the chosen object in every format for the sample data. Needs no sign-in. Outside dev builds it redirects to the tabs.
 - `apps/mobile/app/memories/[id].tsx`: the **Make a share card** button, shown only when the flag is on.
-- `apps/mobile/app/_layout.tsx`: the `share-card/[id]` route (full-screen modal, no header) and the lab route inside the signed-out gate.
+- `apps/mobile/app/_layout.tsx`: the `share-card/[id]` route (full-screen modal, no header) and the lab route inside the signed-out gate. Also `share-card/badge/[kind]` and `share-card/country/[code]` (full-screen modals) and `share-card/index` (titled "Share").
+- `apps/mobile/app/share-card/index.tsx`: the Share hub at `/share-card` (Step H). Redirects to Home when the flag is off.
+- `apps/mobile/app/share-card/badge/[kind].tsx` and `apps/mobile/app/share-card/country/[code].tsx`: the Badge and New Country routes opened from the hub. Redirect to Home when the flag is off or the parameter is not valid.
+- `apps/mobile/features/shareCards/analytics.ts`, `analyticsLogic.ts`: the event queue, batches and allowlist mirror. `altText.ts`: the alt text for the preview. `entryLogic.ts`: entry point rules (trip menu, after-trip prompt, hub lists, badge rows, Wrapped years). `TripEndedPrompt.tsx`: the after-trip prompt.
+- `apps/mobile/components/itinerary/TripSpace.tsx`: the **Share trip** menu item and the after-trip prompt. `apps/mobile/app/(tabs)/profile.tsx`: the **Share** row. `apps/mobile/app/memories/[id].tsx`: the Memories entry, now with `entry=memories`.
 
 ## API
 - `GET /api/v1/share-cards/trip/{space_id}`: the trip card. Any trip member. A stranger and an unknown trip both get 404. Full details in [API reference](../api-reference.md#share-cards).
@@ -139,9 +202,13 @@
 - `DELETE /api/v1/share-links/{shareId}`: stop sharing one link (owner only).
 - `GET /api/v1/public/share-links/{shareId}` (and `/image`, `/og.png`): public data and images for a link. No sign-in.
 - `GET /c/{shareId}` (and `/c/{shareId}/image`, `/c/{shareId}/og.png`) on the API: the public page. The website's `/c/*` Worker forwards these to the API. Not in the OpenAPI schema.
+- `GET /api/v1/share-cards/overview`: the Share hub's data, the countries and badges. Signed-in user.
+- `POST /api/v1/share-cards/events`: the analytics batch (1 to 20 events, 202). Signed-in user. Rate limited per person per minute. See Analytics above.
+- `GET /c/{shareId}/make` on the API: logs `web_make_yours_clicked` and redirects (302) to the "make yours" URL. The website's `/c/*` Worker forwards it. Not in the OpenAPI schema. It needs a website redeploy.
 
 ## Settings
 - `EXPO_PUBLIC_META_APP_ID`: the Meta app id for Instagram Stories. Optional. Empty hides the Instagram button. Set in the EAS environment. Name only here; see [Configuration and operations](../configuration-and-operations.md#mobile-expo_public-variables).
+- `RATE_LIMIT_SHARE_EVENTS_PER_MINUTE` (default 30 batches per signed-in person per minute; `0` turns it off). See [Configuration and operations](../configuration-and-operations.md).
 - `RATE_LIMIT_SHARE_LINKS_PER_HOUR` (default 30, per person), `RATE_LIMIT_PUBLIC_SHARE_PER_MINUTE` (default 120, per IP), `PUBLIC_WEB_URL` (default `https://vyago.app`), `SHARE_MAKE_YOURS_URL` (empty means the website's beta section). API settings; see [Configuration and operations](../configuration-and-operations.md#api-settings-appsapiappcoreconfigpy).
 
 ## Feature flag
@@ -159,9 +226,11 @@
 
 ## Tests
 - `apps/api/tests/test_share_cards.py` (13 tests in all): the tier table is inclusive at each target and every code in `countries.json` has a continent; the Wrapped card has three tests (personality rules in order; year bounds and the 1 December opening; an allowlist with a forbidden-field check, drafts, home-country and undated trips excluded, and the New Year date split); the Badge cards are allowlisted (a forbidden-field test), report where each tier was crossed, and need sign-in and trip membership. the New Country card is allowlisted (a forbidden-field test), excludes the home country, drafts and future trips, hides rarity under 1,000 active travellers and returns 404 for an unvisited or malformed code; the trip new-countries endpoint is gated by membership. The Map card is allowlisted (a forbidden-field test like the trip one) and gated by membership; the outlines endpoint checks codes (422), the 60-code limit, sign-in and cache headers. The trip tests: the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
-- `apps/api/tests/test_share_links.py` (13 tests): link creation and reuse, image checks (size, type, unreadable), rate limit, the public page and JSON allowlist (forbidden-field check), 410 after revoke and 404 for unknown ids, view counts, owner-only revoke, and revoke on trip archive, delete, merge and account deletion. The API suite is 453 tests.
+- `apps/api/tests/test_share_links.py` (13 tests): link creation and reuse, image checks (size, type, unreadable), rate limit, the public page and JSON allowlist (forbidden-field check), 410 after revoke and 404 for unknown ids, view counts, owner-only revoke, and revoke on trip archive, delete, merge and account deletion. The API suite is 459 tests (453 before Step H).
+- `apps/api/tests/test_share_events.py` (5 tests, Step H): the allowlist is clean (no free text, titles or dates); the events endpoint needs sign-in, rejects unknown events and strips bad properties; the rate limit is per person; server events never raise and log only `object`; the overview lists countries and badges.
+- `apps/mobile/features/shareCards/altText.test.mjs` (3 tests), `entryLogic.test.mjs` (6 tests) and `analyticsLogic.test.mjs` (5 tests), all new in Step H.
 - `apps/mobile/features/shareCards/linkLogic.test.mjs` (8 tests): the link metadata, the cache key, the share message per object, the 429 toast, and the stop-sharing copy.
-- `apps/mobile/features/shareCards/shareActions.test.mjs` (7 tests, with the Copy link rule): the share row order and the buttons on a ready phone, Instagram hidden without an app id, on web or when not installed, the app id trim, the filled button per background, the Copy sticker offscreen rule and the Story payload per background. `npm test` in `apps/mobile` now runs 93 tests.
+- `apps/mobile/features/shareCards/shareActions.test.mjs` (7 tests, with the Copy link rule): the share row order and the buttons on a ready phone, Instagram hidden without an app id, on web or when not installed, the app id trim, the filled button per background, the Copy sticker offscreen rule and the Story payload per background. `npm test` in `apps/mobile` now runs 107 tests (93 before Step H).
 - `apps/mobile/features/shareCards/logic.test.mjs` (15 tests; the four new ones cover the cover-crop zone, the 95th-percentile pixel, the alpha from pixels with its fallback, and the cache key) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test`; 74 tests in all (`wrapped.test.mjs` adds 10: busiest month and ties, days in month, the Profile year, bar and histogram scaling, footer dashes, BigNumber and Spotlight copy, chart titles and trait tracks, export file names with no personal data, dot count scale): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
 - Sample shades (spec 7, board 1.3), measured from the design kit's landscape and portrait photos at 9:16 with the Ledger zone and used as test inputs: landscape 95th-percentile pixel luminance about 0.62, shade 0.59; portrait about 0.12, shade 0.35 (the floor). At 4:5 they are 0.58 and 0.35, at 1:1 0.57 and 0.35.
 - Not built: image (golden) tests of the rendered cards.
@@ -192,6 +261,14 @@ Checked in the web lab against the design exports:
 - Wrapped, Chart: the histogram's label row has a minimum height of 100 px so "April · 14 days" fits at 1:1.
 - Native rendering of the Wrapped cards has not been checked on a phone.
 
+## Known gaps (Step H)
+- Modal sheets still slide, not fade, with Reduce Motion on.
+- No Share button on the new-country unlock toast yet.
+- No Profile › Badges › badge › Share. The hub's badge rows stand in.
+- The trip Cover's "Share this trip" button still opens Memories.
+- The new screens, states and share actions have not been tried on a phone.
+- Analytics calls fail quietly until the API with the events route is deployed.
+
 ## Decisions
 - **Wrapped days and exclusions:** days are split by date across New Year; home-country days, drafts and undated trips are excluded.
 - **Wrapped personality:** decided in spec order (see How it works); Long Hauler uses the average distance between public city centres with no home leg; Rail Romantic needs rail at 60% or more of transport legs. Names carry "The".
@@ -216,11 +293,12 @@ Checked in the web lab against the design exports:
 Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../../HANDOFF-share-cards.md), section "Left to do":
 - A country picker when one trip unlocks several countries.
 - A picker for when one trip crosses several milestones (the Badge entry uses the first).
-- Analytics events (no analytics client exists in the app yet).
-- Golden image tests and the full states list from spec section 14.
-- Entry points beyond Memories, and turning the flag on for builds.
+- Share button on the new-country unlock toast, and Profile › Badges › badge › Share (the hub's badge rows stand in).
+- Golden image tests.
+- Turning the flag on for builds.
 
 ## History
+- uncommitted (2026-12-21), Step H: entry points (Profile Share hub, trip menu Share trip, after-trip prompt, hub rows), states (no trips, draft, locked badges, offline), accessibility, analytics batches and the events endpoint, the overview endpoint, the `/make` redirect, the events rate limit. Needs a website redeploy for `/make`.
 - 33023bf (2026-12-21), Share links (step G): `share_links` table and migration `a9d4e7b1c3f6`; the share, copy-link and stop endpoints; the public page `/c/{shareId}` with OG image; Worker in `workers/site/` for `/c/*`; Copy link in the share row; the Shared links screen; account and trip revoke rules; export. Needs a website deploy (the `/c/*` Worker). No new native build.
 - fd77284 (2026-12-21), Share actions: Copy sticker (expo-clipboard) and Instagram Stories (react-native-share ^12.3.1); `shareActions.ts`, `shareNative.ts`, `shareNative.web.ts`; `plugins/withInstagramQueries.js`; iOS URL schemes and the Android package query. Needs a new development build.
 - 222f32f (2026-12-21), Adaptive scrim: per-photo shade from the 95th-percentile luminance of the text zone, `@shopify/react-native-skia` 2.14.0 (needs a new development build), `scrimSampler`, `useScrimAlpha`, session cache.
@@ -233,4 +311,4 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21, 33023bf (share links) · Share links built (step G): public links, Copy link, Shared links screen, `/c/{shareId}` page and OG image, `share_links` table. Previously fd77284 (share actions) · Share actions built (Copy sticker, Instagram Stories). Previously 222f32f: Adaptive scrim built (Skia, per-photo shade). Previously 093eed1: Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
+*Last reviewed: 2026-12-21, uncommitted (Step H) · Share card entry points, states, accessibility and analytics built (Step H). Previously 33023bf (share links) · Share links built (step G): public links, Copy link, Shared links screen, `/c/{shareId}` page and OG image, `share_links` table. Previously fd77284 (share actions) · Share actions built (Copy sticker, Instagram Stories). Previously 222f32f: Adaptive scrim built (Skia, per-photo shade). Previously 093eed1: Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*

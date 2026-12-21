@@ -88,8 +88,9 @@ def _top() -> str:
     )
 
 
-def _make_yours() -> str:
-    return (f'<a class="make" href="{escape(share_links.make_yours_url())}">'
+def _make_yours(href: str | None = None) -> str:
+    """href: a counting redirect (/c/{id}/make) on a live card page; the plain beta link elsewhere."""
+    return (f'<a class="make" href="{escape(href or share_links.make_yours_url())}">'
             '<span class="mark" aria-hidden="true"></span>Make yours</a>')
 
 
@@ -135,7 +136,7 @@ def card_page(link: ShareLink, owner: User | None) -> str:
         + '<section class="details">'
         + f'<p class="who"><span class="avatar" aria-hidden="true">{initial}</span>'
         + f'<span>{who} · shared <time datetime="{created.date().isoformat()}">{shared_on}</time></span></p>'
-        + f"<h1>{escape(link.title)}</h1>{draft}{stats}{_make_yours()}{_fine()}"
+        + f"<h1>{escape(link.title)}</h1>{draft}{stats}{_make_yours(f"/c/{link.share_id}/make")}{_fine()}"
         + "</section></main></body></html>"
     )
 
