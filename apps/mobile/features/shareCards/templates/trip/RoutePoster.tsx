@@ -17,7 +17,9 @@ const TOP = { '9x16': 0.46, '4x5': 0.4, '1x1': 0.42 } as const;
 const TITLE = { '9x16': 118, '4x5': 100, '1x1': 84 } as const;
 const MAP_H = { '9x16': 470, '4x5': 400, '1x1': 300 } as const;
 const STROKE = { '9x16': 10, '4x5': 7, '1x1': 7 } as const;
-const NUM = { '9x16': 112, '4x5': 96, '1x1': 80 } as const;
+// Design cards.css .t-poster .grid: four stats on every format, 112 (84 at 1:1), 56 apart.
+const NUM = { '9x16': 112, '4x5': 112, '1x1': 84 } as const;
+const MAX_STATS = 4;
 
 export function RoutePoster({ data, format, background, theme, toggles, showSlots }: TemplateProps) {
   const { width, height } = SIZES[format];
@@ -29,7 +31,7 @@ export function RoutePoster({ data, format, background, theme, toggles, showSlot
   const pts = projectStops(data.stops, mapW, MAP_H[format]);
   // Faded 110m land under the route, in the same projection as the stops.
   const land = useLandFor(stopsTransform(data.stops, mapW, MAP_H[format]), mapW, MAP_H[format]);
-  const stats = visibleStats(data, toggles).slice(0, format === '9x16' ? 4 : 3);
+  const stats = visibleStats(data, toggles).slice(0, MAX_STATS);
 
   return (
     <View style={{ width, height, overflow: 'hidden', backgroundColor: clear ? 'transparent' : PAPER_THEME.fill! }} collapsable={false}>
@@ -62,7 +64,7 @@ export function RoutePoster({ data, format, background, theme, toggles, showSlot
         <View style={{ flex: 1 }} />
         <Slot name="title" show={showSlots}>
           <Title theme={theme} text={data.title} base={TITLE[format]} />
-          <Meta theme={theme}>{metaLine(data, toggles)}</Meta>
+          <Meta theme={theme} style={format === '1x1' ? { marginTop: 12, fontSize: 30, lineHeight: 30 * 1.35 } : undefined}>{metaLine(data, toggles)}</Meta>
         </Slot>
       </View>
       {/* Bottom panel: map + stats */}
@@ -76,7 +78,7 @@ export function RoutePoster({ data, format, background, theme, toggles, showSlot
             ))}
           </Svg>
         </Slot>
-        <View style={{ flexDirection: 'row', columnGap: 48 }}>
+        <View style={{ flexDirection: 'row', columnGap: 56 }}>
           {stats.map((k, i) => (
             <Slot key={k} name={`stat${i + 1}` as 'stat1'} show={showSlots}>
               <TripStat theme={panel} data={data} k={k} size={NUM[format]} short />

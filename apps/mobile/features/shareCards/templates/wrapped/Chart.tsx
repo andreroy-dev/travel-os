@@ -7,7 +7,7 @@ import { Text, View } from 'react-native';
 
 import { Slot } from '../../parts';
 import { STICKER_SHADOW, type CardTheme } from '../../theme';
-import { fonts, SAFE, SIZES } from '../../tokens';
+import { colors, fonts, SAFE, SIZES } from '../../tokens';
 import type { Format, WrappedData } from '../../types';
 import { barLength, busiestMonth, chartTitle, dotScale, knobX, MONTHS, monthHeights, traitEnds } from '../../wrapped';
 import type { TemplateProps } from '../types';
@@ -27,7 +27,7 @@ export function Chart(props: TemplateProps<WrappedData>) {
   const caption = card === 1 ? 'Days per country' : card === 2 ? 'Days away per month' : null;
 
   return (
-    <WrappedShell {...props}>
+    <WrappedShell {...props} topRight={`${data.year} Wrapped`}>
       <Slot name="title" show={showSlots} style={{ marginTop: 32 * k }}>
         <Words theme={theme} size={TITLE[format]} font={fonts.title} color={theme.fg} lines={2}>
           {chartTitle(data, card)}
@@ -46,6 +46,14 @@ export function Chart(props: TemplateProps<WrappedData>) {
   );
 }
 
+/**
+ * Colour of the one highlighted mark per chart (design --hi): the accent everywhere except paper, where the
+ * design uses teal rather than the terracotta accent.
+ */
+function highlight(theme: CardTheme): string {
+  return theme.fill === colors.paper ? colors.teal : theme.accent;
+}
+
 type Part = { data: WrappedData; theme: CardTheme; width: number; height?: number; k?: number };
 
 function DotCount({ data, theme, width, height = 640 }: Part) {
@@ -59,7 +67,7 @@ function DotCount({ data, theme, width, height = 640 }: Part) {
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', alignItems: 'center', gap }}>
         {Array.from({ length: data.countries }, (_, i) => (
-          <View key={`c${i}`} style={{ width: big, height: big, borderRadius: big / 2, backgroundColor: theme.accent }} />
+          <View key={`c${i}`} style={{ width: big, height: big, borderRadius: big / 2, backgroundColor: highlight(theme) }} />
         ))}
         {Array.from({ length: data.cities }, (_, i) => (
           <View key={`t${i}`} style={{ width: small, height: small, borderRadius: small / 2, borderWidth: ring, borderColor: theme.fg }} />
@@ -76,7 +84,7 @@ function DotCount({ data, theme, width, height = 640 }: Part) {
 function LegendItem({ theme, label, filled = false }: { theme: CardTheme; label: string; filled?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 14 }}>
-      <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: filled ? theme.accent : 'transparent', borderWidth: filled ? 0 : 5, borderColor: theme.fg }} />
+      <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: filled ? highlight(theme) : 'transparent', borderWidth: filled ? 0 : 5, borderColor: theme.fg }} />
       <Words theme={theme} size={30} color={theme.fg}>{label}</Words>
     </View>
   );
@@ -93,7 +101,7 @@ function BarList({ data, theme, width, height = 640, k = 1 }: Part) {
   return (
     <View style={{ flex: 1, justifyContent: 'center', rowGap: gap }}>
       {rows.map((r, i) => {
-        const color = i === 0 ? theme.accent : theme.fg;
+        const color = i === 0 ? highlight(theme) : theme.fg;
         return (
           <View key={`${r.countryName}${i}`} style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ width: nameW }}>
@@ -127,7 +135,7 @@ function Months({ data, theme, width, height = 640, k = 1 }: Part) {
             {d > 0 ? (
               <Text style={[{ fontFamily: fonts.number, fontSize: 34 * k, color: theme.fg, opacity: i === top ? 1 : 0.6, marginBottom: 8 }, shadow]}>{d}</Text>
             ) : null}
-            <View style={{ width: barW, height: heights[i], borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: i === top ? theme.accent : theme.fg, opacity: i === top ? 1 : DIM }} />
+            <View style={{ width: barW, height: heights[i], borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: i === top ? highlight(theme) : theme.fg, opacity: i === top ? 1 : DIM }} />
           </View>
         ))}
       </View>
@@ -164,7 +172,7 @@ function Traits({ data, theme, width, k = 1 }: Part) {
             </View>
             <View style={{ height: knob, justifyContent: 'center', marginTop: 10 * k }}>
               <View style={{ height: track, borderRadius: track / 2, backgroundColor: theme.fg, opacity: DIM }} />
-              <View style={{ position: 'absolute', left: knobX(t.position, width, knob) - knob / 2, width: knob, height: knob, borderRadius: knob / 2, backgroundColor: theme.accent }} />
+              <View style={{ position: 'absolute', left: knobX(t.position, width, knob) - knob / 2, width: knob, height: knob, borderRadius: knob / 2, backgroundColor: highlight(theme) }} />
             </View>
             {low || high ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 * k }}>

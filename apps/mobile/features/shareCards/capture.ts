@@ -8,6 +8,7 @@ import { PixelRatio, type View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { exportFileName } from './logic';
+import { cleanPhotoPlan } from './photoPrivacy';
 import { SIZES } from './tokens';
 import type { Background, Format, ShareObject } from './types';
 
@@ -37,9 +38,8 @@ export async function exportCard(ref: RefObject<ComponentRef<typeof View> | null
  * file with no EXIF, so GPS and camera data never reach the card.
  */
 export async function cleanPhoto(uri: string, width?: number, height?: number): Promise<string> {
-  const long = Math.max(width ?? 0, height ?? 0);
-  const resize = long > 2160 ? [(width ?? 0) >= (height ?? 0) ? { resize: { width: 2160 } } : { resize: { height: 2160 } }] : [];
-  const out = await manipulateAsync(uri, resize, { compress: 0.9, format: SaveFormat.JPEG });
+  const plan = cleanPhotoPlan(width, height);
+  const out = await manipulateAsync(uri, plan.actions, { compress: plan.save.compress, format: SaveFormat.JPEG });
   return out.uri;
 }
 

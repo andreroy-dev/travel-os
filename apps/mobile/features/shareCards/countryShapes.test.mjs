@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { fitName, MAINLAND_BOX, ordinalSuffix, outlineCodes, rarityCopy, shapeBox, shapeD, shortName, tallyLayout } from './geo/countryShapes.ts';
+import { fitName, MAINLAND_BOX, ordinalSuffix, outlineCodes, rarityCopy, shapeBox, shapeD, shortName, tallyLayout, textWidth } from './geo/countryShapes.ts';
 
 const visited = JSON.parse(readFileSync(new URL('./geo/fixtureVisited.json', import.meta.url), 'utf8')).features;
 const shape = (code) => visited.find((f) => f.properties.code === code);
@@ -45,12 +45,72 @@ test('shapes fit their box and draw', () => {
 });
 
 test('long names: size steps, then two lines, then the short name', () => {
-  assert.deepEqual(fitName('Japan', 'Japan', 600, [200, 150, 112], true), { lines: ['JAPAN'], size: 200 });
-  assert.deepEqual(fitName('Switzerland', 'Switzerland', 600, [200, 150, 112], true).size, 112);
-  assert.deepEqual(fitName('Papua New Guinea', 'Papua N. Guinea', 600, [200, 150, 112], true).lines, ['PAPUA NEW', 'GUINEA']);
+  assert.deepEqual(fitName('Japan', 'Japan', 700, [200, 150, 112], true), { lines: ['JAPAN'], size: 200 });
+  // JAPAN at 200 is 642 px in Archivo SemiCondensed ExtraBold: too wide for 600, so it steps down.
+  assert.deepEqual(fitName('Japan', 'Japan', 600, [200, 150, 112], true), { lines: ['JAPAN'], size: 150 });
+  assert.ok(fitName('Switzerland', 'Switzerland', 600, [200, 150, 112], true).size <= 112);
+  assert.deepEqual(fitName('Papua New Guinea', 'Papua N. Guinea', 700, [200, 150, 112], true).lines, ['PAPUA NEW', 'GUINEA']);
+  assert.deepEqual(fitName('Papua New Guinea', 'Papua N. Guinea', 600, [200, 150, 112], true).lines, ['PAPUA N.', 'GUINEA']);
   const bh = fitName('Bosnia and Herzegovina', shortName('BA', 'Bosnia and Herzegovina'), 600, [200, 150, 112], true);
-  assert.deepEqual(bh, { lines: ['BOSNIA & HERZ.'], size: 112 });
+  assert.deepEqual(bh, { lines: ['BOSNIA', '& HERZ.'], size: 112 });
   assert.equal(shortName('fr', 'France'), 'France');
+});
+
+test('title widths come from the font: never narrower than the real advance widths', () => {
+  // Sums of hmtx advances (1/1000 em) of ArchivoSemiCondensed-ExtraBold.ttf.
+  const real = { JAPAN: 3212, 'BOSNIA & HERZ.': 7584, 'Bosnia & Herz.': 6536, WWWW: 3552 };
+  for (const [text, units] of Object.entries(real)) {
+    assert.ok(textWidth(text, 1000) >= units, text);
+    assert.ok(textWidth(text, 1000) <= units * 1.1, `${text} not wildly over`);
+  }
+  // Accented letters measure as their base letter.
+  assert.equal(textWidth('CÔTE', 100), textWidth('COTE', 100));
+});
+
+// Name boxes as the templates size them: [max width, size steps, caps].
+const NAME_BOXES = {
+  'stamp 9x16': [716, [200, 150, 112], true],
+  'stamp 4x5': [616, [200, 150, 112], true],
+  'stamp 1x1': [516, [150, 112, 90], true],
+  // Unlock: card width minus the measured "#{n}" and a 40 gap; worst case is a three-digit country number.
+  'unlock 9x16 / 4x5': [476, [190, 150, 112], false],
+  'unlock 1x1': [597, [140, 112, 90], false],
+  'tally 9x16 / 4x5': [676, [104, 83, 69], false],
+  'tally 1x1': [741, [78, 62, 51], false],
+};
+const LONG_NAMES = [
+  ['JP', 'Japan'],
+  ['BA', 'Bosnia and Herzegovina'],
+  ['GS', 'South Georgia and the South Sandwich Islands'],
+  ['HM', 'Heard Island and McDonald Islands'],
+  ['IO', 'British Indian Ocean Territory'],
+  ['CF', 'Central African Republic'],
+  ['CD', 'Democratic Republic of the Congo'],
+  ['MP', 'Northern Mariana Islands'],
+  ['VC', 'Saint Vincent and the Grenadines'],
+  ['LI', 'Liechtenstein'],
+  ['TM', 'Turkmenistan'],
+  ['CI', "Côte d'Ivoire"],
+];
+
+test('country names fit their box on every format, so nothing is cut off with an ellipsis', () => {
+  for (const [box, [width, steps, caps]] of Object.entries(NAME_BOXES)) {
+    for (const [code, name] of LONG_NAMES) {
+      const label = box.startsWith('tally') ? `${name} is #41` : name;
+      const short = box.startsWith('tally') ? `${shortName(code, name)} is #41` : shortName(code, name);
+      const fit = fitName(label, short, width, steps, caps);
+      assert.ok(fit.lines.length <= 2, `${box}: ${name} uses at most two lines`);
+      assert.ok(fit.size > 0 && fit.size <= steps[0], `${box}: ${name} size`);
+      for (const line of fit.lines) assert.ok(textWidth(line, fit.size) <= width, `${box}: "${line}" at ${fit.size} fits ${width}`);
+    }
+  }
+  // The short forms from the bug report fit whole (wrapping at a space when that keeps them bigger).
+  for (const [text, width, steps, caps] of [['Bosnia & Herz.', 716, [200, 150, 112], true], ['Bosnia & Herz.', 546, [190, 150, 112], false], ['Bosnia & Herz.', 516, [150, 112, 90], true]]) {
+    const fit = fitName(text, text, width, steps, caps);
+    assert.equal(fit.lines.join(' '), caps ? text.toUpperCase() : text);
+    for (const line of fit.lines) assert.ok(textWidth(line, fit.size) <= width, `${line} @ ${fit.size}`);
+  }
+  assert.deepEqual(fitName('Japan', 'Japan', 616, [200, 150, 112], true), { lines: ['JAPAN'], size: 150 });
 });
 
 test('tally: up to 25 tiles, then last 24 and "+N more", dots over 60, new country last', () => {

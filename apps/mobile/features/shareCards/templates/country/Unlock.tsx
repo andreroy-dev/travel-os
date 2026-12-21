@@ -9,6 +9,7 @@ import { RarityLine, Slot } from '../../parts';
 import { STICKER_SHADOW } from '../../theme';
 import { fonts } from '../../tokens';
 import type { Format, NewCountryCard } from '../../types';
+import { numberTextWidth } from '../../wrapped';
 import type { TemplateProps } from '../types';
 import { CountryOutline, CountryShell } from './common';
 
@@ -20,7 +21,8 @@ export function Unlock(props: TemplateProps<NewCountryCard>) {
   const square = format === '1x1';
   const hero = HERO[format];
   const num = square ? 150 : 200;
-  const numW = num * 0.55 * (String(data.ordinal).length + 1) + 20;
+  // Measured width of "#{n}" in the number font, so the name gets all the room the number leaves.
+  const numW = numberTextWidth(`#${data.ordinal}`, num);
   const name = fitName(data.countryName, shortName(data.countryCode, data.countryName), SAFE_W[format] - numW - 40, square ? [140, 112, 90] : [190, 150, 112], false);
   const copy = rarityCopy(data.rarityPct);
   const shadow = theme.shadow ? STICKER_SHADOW : null;

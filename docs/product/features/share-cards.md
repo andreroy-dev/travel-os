@@ -6,8 +6,8 @@
 - The card shows the trip's title, dates and up to four stats: days, countries, cities, distance travelled, flights and nights.
 - Three templates, all for a trip:
   - **Ledger:** logo and kicker at the top; title, meta line, route strip and stats stacked at the bottom. Works for any trip.
-  - **Route Poster:** photo or colour at the top with the title; a paper panel below with a map of the stops joined by arcs, and the stats. Needs two or more stops with known places.
-  - **Stopline:** a big day count on the left and a vertical list of stops on the right. Needs two or more stops.
+  - **Route Poster:** photo or colour at the top with the title; a paper panel below with a map of the stops joined by arcs, and the stats. It shows up to four stats in every format (Step I). Needs two or more stops with known places.
+  - **Stopline:** a big day count on the left and a vertical list of stops on the right. Needs two or more stops. The stop list spacing was fixed in Step I.
 - A **Trip / Map** switch (the "Card" control, shown only when the flag is on) chooses what the card is about. The app remembers the last template for each.
 - Map templates (same formats and backgrounds as the Trip cards):
   - **Route Line:** the route drawn over faded land, with city dots and labels, and a stats row.
@@ -15,6 +15,7 @@
   - **Compass Stamp:** a round stamp with the route inside and the title on the rim.
 - A trip with one city frames the whole country. Route Line draws the country outline and drops the distance stat.
 - Route Poster now shows faded land under its route.
+- Meta lines (the line under each title) use the label colour on every template (Step I).
 - **Photo shade.** On a photo background the dark layer behind the text is now as light as the photo allows. A bright photo gets a stronger shade (a sunny landscape about 0.59); a dark photo gets the 0.35 floor. Until the app has a build with the new native module, and on the web, the old fixed 0.68 shade is used. Route Poster keeps its own fixed gradient.
 - **New country** (shown in the same Card control only when the trip took the person to a country for the first time): a card that celebrates that country. It uses the first unlocked country; there is no picker yet. The Stats tile is hidden for this card. Same formats and backgrounds as the other cards.
   - **Unlock:** the country's outline, "Country N" and its name, the month and year, and the first city.
@@ -22,7 +23,7 @@
   - **Tally:** a grid of every country visited so far, the new one last. Past about 40 countries the oldest collapse into a "+N more" tile placed first.
   - Unlock and Tally show a rarity line and bar (for example "Only 3% of travellers have been here") when the server has a rarity figure. With none, the line is hidden.
 - **Badge** (shown in the same Card control only when this trip crossed a tier of a milestone; with several, the first in the order countries, continents, days abroad is used, no picker yet). The Stats tile is hidden. The title is "Share badge". Same formats and backgrounds as the other cards. If the badge fails to load the screen says "Could not load the badge card." with a "Back to trip cards" link.
-  - **Medal:** the round badge, its tier and title, the month and place it was earned, and a progress bar to the next tier (or the line for gold).
+  - **Medal:** the round badge, its tier and title, the month and place it was earned, and a progress bar to the next tier, drawn as value ÷ next target (25 of 50 shows half), or the line for gold.
   - **Ladder:** the three tier badges in a row, locked ones greyed, with the unlocked line and what is left to go.
   - **Headline:** a big headline such as "Gold · April 2026" with the badge and a line about where the last tier was crossed.
   - **Tiers:** countries 10 / 25 / 50 (bronze, silver, gold), days abroad 100 / 250 / 500, continents 2 / 4 / 6. A tier counts at the exact target.
@@ -31,15 +32,15 @@
 - **Travel Wrapped** (a year in travel, not tied to one trip). Opened from a **{year} Wrapped** row on Profile (flag only), not from a trip. The row shows this year's Wrapped from 1 December and last year's the rest of the year. The screen is titled "Share Wrapped". It has a **Wrapped card** control (Card 1 to Card 4), a template carousel and the usual format and background controls; the stats and object pickers are hidden. If the year has nothing to show the screen says "No {year} Wrapped yet. It needs at least one confirmed trip that year." with a Close link.
   - **Four cards per template:** card 1 is countries and cities (with days away), card 2 the top destination, card 3 the busiest month, card 4 the travel personality. Every card ends with a "{YEAR} WRAPPED" footer and four dashes (the current card is lit).
   - **BigNumber:** a huge fact in the foreground colour with accent words under it (for example "11 countries", "Japan", "April", "The Slow / Explorer").
-  - **Spotlight:** a small label over one very large fact (the fact drops from 320 to 190 px when longer than 6 characters). The personality name drops "The" here.
-  - **Chart:** card 1 a dot count (one big dot per country, small dots per city), card 2 a bar list of days per country, card 3 a 12-month histogram of days away, card 4 three trait tracks (Pace Fast to Slow, Getting around Fly-first to Rail-first, Days out Late starts to Early starts) with a knob.
+  - **Spotlight:** a small label over one very large fact (the fact drops from 320 to 190 px when longer than 6 characters). The personality name drops "The" here. The year and the fact are sized to fit on every platform, and do not overlap at 1×1 (Step I).
+  - **Chart:** card 1 a dot count (one big dot per country, small dots per city), card 2 a bar list of days per country, card 3 a 12-month histogram of days away, card 4 three trait tracks (Pace Fast to Slow, Getting around Fly-first to Rail-first, Days out Late starts to Early starts) with a knob. The chart gets a "{year} Wrapped" label, and its highlights are teal on paper (Step I).
   - **Personality:** The Slow Explorer, The City Hopper, The Weekender, The Long Hauler, The Rail Romantic or the fallback The Curious Traveller, with a line of two facts.
   - **Save all 4:** a button that saves the four cards of the current template to Photos in order. Sharing stays per card (one share sheet at a time).
 - Three formats: 9:16 (1080 × 1920, for stories), 4:5 (1080 × 1350) and 1:1 (1080 × 1080).
 - Four background kinds:
   - **Colour:** teal, night or paper.
   - **Photo:** a photo from the phone's library. Dark text sits on a shade over the photo.
-  - **Clear:** a transparent sticker (PNG). A **Dark ink** switch turns the text dark for light photos.
+  - **Clear:** a transparent sticker (PNG). A **Dark ink** switch turns the text dark for light photos. The Vyago wordmark is an SVG path with a soft shadow on clear stickers, so it reads on a photo (Step I).
 - Stats can be switched on and off. A fifth stat is refused, so there are never more than four. Zero values, and counts of exactly 1 for countries or cities, are never shown.
 - The share row, in this order: **Share** · **Copy sticker** · **Instagram Stories** · **Save to Photos** · **Copy link**. The filled (mint) button is Copy sticker on Clear, Instagram Stories on photo and colour, and Share when Instagram is hidden. Copy link is hidden on web and when the flag is off.
 - **Share** now sends a public link with the image. The message is "See my trip on Vyago: {link}" for Trip and Map cards, and "See it on Vyago: {link}" for the others. The app waits up to 8 seconds for the link. If the link is not ready in time, or fails, the image is shared alone.
@@ -69,7 +70,7 @@
 - The screen has a privacy line: "Country and city only. No hotels, addresses or exact places." Tapping it explains what is on the card.
 - The server sends only an allowlist of fields. Each field is copied one by one. No database row is passed on.
 - The map uses public city centres (rounded to 2 decimals). They are used only to draw the route and are never printed on the card.
-- Photos are re-encoded before use. The new file has no EXIF data, so GPS and camera details never reach the card.
+- Photos are picked with EXIF turned off, then re-encoded to a fresh JPEG, which writes no metadata. The long edge is capped at 2160 px. So GPS and camera details never reach the card (`photoPrivacy.ts`, Step I).
 - Exported file names are generic, such as `vyago-trip-ledger-9x16.jpg`. They never carry the trip title, a city or a date. Wrapped files add the card number: `vyago-wrapped-bignumber-card1-9x16.jpg`.
 - Wrapped sends only counts, country names and codes, days per month, a personality and up to four photo ids. No city names, hotels, addresses, flight numbers, times or coordinates. The photo ids are the person's own Memories photos only, never another member's, and the app does not load them as a background by itself: the person picks a photo with the picker.
 
@@ -86,7 +87,7 @@
 - **New Country card:** `GET /api/v1/share-cards/new-country/{code}` returns the country, which country number it is for the person (`ordinal`), the month and year of the first visit, the first city, a rarity percent, and the codes of all countries visited. The share screen first asks `GET /api/v1/share-cards/trip/{space_id}/new-countries` which countries this trip unlocked; the **New country** option shows only if there is at least one.
 - **What counts as a visit:** a trip with both dates and a start date on or before today, owned or joined (trip member). Drafts and future trips never unlock a country. The person's saved home country is excluded; if none is saved, nothing is excluded. The first-visit date is the city's arrival date when set, otherwise the trip start. The first city is the first stored city of that trip in that country.
 - **Rarity:** the share of active travellers who have been to the country, rounded down, at least 1. An active traveller has a dated, started trip with a non-home country in the last 730 days. Below 1,000 active travellers the field is null and the card hides the rarity line, so early numbers are never shown from a tiny sample.
-- **Country shapes** (`geo/countryShapes.ts`): outlines come from the same endpoint as Country Fill. Countries with far islands (France, Portugal, the United States, Norway and others) are framed on their mainland with a per-country box and the projection is clipped to it; other countries use the bounds of polygons at least 5% of the largest. The file also holds short names, ordinal suffixes, name fitting, the rarity copy and the Tally layout. Name and number widths use a character-width estimate, not measured text.
+- **Country shapes** (`geo/countryShapes.ts`): outlines come from the same endpoint as Country Fill. Countries with far islands (France, Portugal, the United States, Norway and others) are framed on their mainland with a per-country box and the projection is clipped to it; other countries use the bounds of polygons at least 5% of the largest. The file also holds short names, ordinal suffixes, name fitting, the rarity copy and the Tally layout. Name widths use per-letter widths measured from the Archivo font. `fitName` tries the full name on one line, then two, then the short name, and shrinks the text rather than cutting it off (Step I). Number widths still use a character-width estimate.
 - **Badge card:** `GET /api/v1/share-cards/milestone/{kind}` (`kind` is `countries`, `continents` or `daysAbroad`) returns the person's highest earned tier, the value, the next target (null after gold), the month and place it was earned, and the tiers earned so far. The share screen first asks `GET /api/v1/share-cards/trip/{space_id}/milestones` which kinds had their highest tier crossed on this trip; **Badge** shows only if there is at least one. A person with no tier yet for that kind gets 404, not a locked card.
 - **Where a tier was crossed:** the server walks the person's counted trips in date order and finds the trip, month and place where the running count first reached the current tier. The place is a country name (countries), a continent name (continents) or a city (days abroad). Never a hotel, address or coordinate. Continents come from a table that maps every code in `countries.json` to one of seven continents.
 - **Wrapped card:** `GET /api/v1/share-cards/wrapped/{year}` returns `year`, `countries`, `cities`, `daysAway`, `trips`, `topDestinations` (up to five, each `countryCode`, `countryName`, `days`), `daysPerMonth` (12 numbers), `personality` (`name`, `line`, three `traits` with `label`, `value`, `position` 0 to 1) and `photos` (`totals`, `topDestination`, `busiestMonth`, `personality`; each a Memories photo id or null). It is 404 for the current year before 1 December, for a future year, for a year before 2000 and for a year with no counted trip. Past years are open all year.
@@ -230,10 +231,65 @@ Unknown events are rejected. Unknown property values are dropped. Each accepted 
 - `apps/api/tests/test_share_events.py` (5 tests, Step H): the allowlist is clean (no free text, titles or dates); the events endpoint needs sign-in, rejects unknown events and strips bad properties; the rate limit is per person; server events never raise and log only `object`; the overview lists countries and badges.
 - `apps/mobile/features/shareCards/altText.test.mjs` (3 tests), `entryLogic.test.mjs` (6 tests) and `analyticsLogic.test.mjs` (5 tests), all new in Step H.
 - `apps/mobile/features/shareCards/linkLogic.test.mjs` (8 tests): the link metadata, the cache key, the share message per object, the 429 toast, and the stop-sharing copy.
-- `apps/mobile/features/shareCards/shareActions.test.mjs` (7 tests, with the Copy link rule): the share row order and the buttons on a ready phone, Instagram hidden without an app id, on web or when not installed, the app id trim, the filled button per background, the Copy sticker offscreen rule and the Story payload per background. `npm test` in `apps/mobile` now runs 107 tests (93 before Step H).
-- `apps/mobile/features/shareCards/logic.test.mjs` (15 tests; the four new ones cover the cover-crop zone, the 95th-percentile pixel, the alpha from pixels with its fallback, and the cache key) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test`; 74 tests in all (`wrapped.test.mjs` adds 10: busiest month and ties, days in month, the Profile year, bar and histogram scaling, footer dashes, BigNumber and Spotlight copy, chart titles and trait tracks, export file names with no personal data, dot count scale): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
+- `apps/mobile/features/shareCards/shareActions.test.mjs` (7 tests, with the Copy link rule): the share row order and the buttons on a ready phone, Instagram hidden without an app id, on web or when not installed, the app id trim, the filled button per background, the Copy sticker offscreen rule and the Story payload per background. `npm test` in `apps/mobile` now runs 107 tests (93 before Step H), and 114 after Step I (new `photoPrivacy.test.mjs`, more cases in `countryShapes`, `milestones` and `wrapped`).
+- `apps/mobile/features/shareCards/logic.test.mjs` (15 tests; the four new ones cover the cover-crop zone, the 95th-percentile pixel, the alpha from pixels with its fallback, and the cache key) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test` (`wrapped.test.mjs` adds 10: busiest month and ties, days in month, the Profile year, bar and histogram scaling, footer dashes, BigNumber and Spotlight copy, chart titles and trait tracks, export file names with no personal data, dot count scale): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
 - Sample shades (spec 7, board 1.3), measured from the design kit's landscape and portrait photos at 9:16 with the Ledger zone and used as test inputs: landscape 95th-percentile pixel luminance about 0.62, shade 0.59; portrait about 0.12, shade 0.35 (the floor). At 4:5 they are 0.58 and 0.35, at 1:1 0.57 and 0.35.
-- Not built: image (golden) tests of the rendered cards.
+- Golden image comparison: the scripts are run by hand, not in `npm test`. See Testing and QA.
+
+## Testing and QA
+Step I (uncommitted) added the golden comparison scripts and the QA results below. Four layers cover the feature: unit tests, the golden comparison, the acceptance checklist (spec section 17) and phone checks.
+
+### Unit tests
+`npm test` in `apps/mobile` runs 114 tests. They cover the pure rules only: titles, stats, shade contrast, export names, tiers and photo privacy. The API tests are separate (`apps/api/tests/`).
+
+### Golden comparison
+Two scripts in `apps/mobile/scripts/`. They are not part of `npm test`. They need macOS (`sips` reads the JPEG design exports) and Google Chrome.
+- `share-card-capture.mjs` drives headless Chrome through the dev lab (`/share-card-lab`) and saves each card as a full-size PNG, named after the design export it matches. It captures only the combinations that exist in the export folder. Options include `--chrome` and `--only`.
+- `share-card-golden.mjs` compares each screenshot with the export of the same file name. A pixel counts as different when a colour channel differs by more than 0.1. A card fails when more than 1.5% of its pixels differ. It prints a table, writes diff images with `--diff-out`, and exits 1 if any card fails.
+
+To run, from `apps/mobile`:
+1. Start the web server: `npx expo start --web --port 8084`. Restart it before each capture. A server started with `CI=1` does not pick up changes.
+2. Capture: `npm run capture:share-cards -- --url http://localhost:8084/share-card-lab --expected <card exports dir> --out <screenshots dir>`
+3. Compare: `npm run golden:share-cards -- --actual <screenshots dir> --expected <card exports dir> [--diff-out <diff dir>]`
+
+The card exports are the design folder from the designs zip. It is not in the repo, so use your own local paths.
+
+**Latest result (Step I):** 1 of 75 comparable design exports pass the 1.5% threshold. 54 exports use photo backgrounds or map slots the lab cannot show, so they are not compared. Most of the rest differ by 2% to 8%.
+
+Main causes:
+- **Spotlight** follows the spec (year in the background, centred). The design exports do not.
+- **Ladder and Headline** sample wording differs from the designs.
+- **Japan outline** is coarser than the design's.
+- **Ledger on clear** lacks the rule lines between airport codes.
+- **Passport Stamp** names fit slightly smaller than in the design.
+
+### Acceptance checklist (spec section 17)
+| Check | Result | Note |
+|---|---|---|
+| All 15 templates render | PASS | Lab, web |
+| Golden match | FAIL | 1 of 75 (see above) |
+| Long title fits | PASS | Web |
+| Contrast | PASS | Unit test |
+| Export types | PARTIAL | Needs a phone check |
+| No private data | PASS | API tests |
+| EXIF stripped | PASS | `photoPrivacy.test.mjs` |
+| Max four stats | PASS | Unit tests |
+| Instagram Stories, Copy sticker, Save to Photos, link previews | NEED A PHONE | See phone checks |
+| Stop sharing gives 410 | PARTIAL | The public page caches for 60 s. Check on the deployed site |
+| One-city, new-user and draft cases | PARTIAL | Not fully checked. See phone checks |
+| Logo at most 8% of card width | FAIL as written | The lockup is about 18% of card width, in ours and in the designs. Spec wording question |
+| Flag off hides entry points | PASS by code reading | Check in a production build |
+
+### Phone checks
+Run these on a development build, on an iPhone and on Android 10 or later:
+- Instagram Stories: photo and colour cards go in as the background, Clear cards as a sticker. The button is hidden when Instagram is not installed.
+- Copy sticker pastes a transparent image.
+- Save to Photos: the permission prompt appears, and the saved file has the expected type and size, with no GPS.
+- Copy link: the link opens when signed out. After Stop sharing, the link shows "not shared any more" after about a minute.
+- Link previews in iMessage, WhatsApp and Slack.
+- Spotlight at 9:16: the text fits.
+- Zero-trip and one-city accounts.
+- Production build with `EXPO_PUBLIC_SHARE_CARDS` unset: no share entry points.
 
 ## Known differences from the designs
 Checked in the web lab against the design exports:
@@ -294,10 +350,11 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 - A country picker when one trip unlocks several countries.
 - A picker for when one trip crosses several milestones (the Badge entry uses the first).
 - Share button on the new-country unlock toast, and Profile › Badges › badge › Share (the hub's badge rows stand in).
-- Golden image tests.
+- Golden comparison in CI (the scripts exist and are run by hand).
 - Turning the flag on for builds.
 
 ## History
+- uncommitted (2026-12-21), Step I: golden comparison scripts and QA results; rendering fixes (country names, Vyago wordmark, Stopline, Chart, Route Poster stats, Medal progress, meta colour, Spotlight fit); `photoPrivacy.ts` for photos. `npm test` 114. No new native build.
 - bf3f2ab (2026-12-21), Step H: entry points (Profile Share hub, trip menu Share trip, after-trip prompt, hub rows), states (no trips, draft, locked badges, offline), accessibility, analytics batches and the events endpoint, the overview endpoint, the `/make` redirect, the events rate limit. Needs a website redeploy for `/make`.
 - 33023bf (2026-12-21), Share links (step G): `share_links` table and migration `a9d4e7b1c3f6`; the share, copy-link and stop endpoints; the public page `/c/{shareId}` with OG image; Worker in `workers/site/` for `/c/*`; Copy link in the share row; the Shared links screen; account and trip revoke rules; export. Needs a website deploy (the `/c/*` Worker). No new native build.
 - fd77284 (2026-12-21), Share actions: Copy sticker (expo-clipboard) and Instagram Stories (react-native-share ^12.3.1); `shareActions.ts`, `shareNative.ts`, `shareNative.web.ts`; `plugins/withInstagramQueries.js`; iOS URL schemes and the Android package query. Needs a new development build.
@@ -311,4 +368,4 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21, bf3f2ab (Step H) · Share card entry points, states, accessibility and analytics built (Step H). Previously 33023bf (share links) · Share links built (step G): public links, Copy link, Shared links screen, `/c/{shareId}` page and OG image, `share_links` table. Previously fd77284 (share actions) · Share actions built (Copy sticker, Instagram Stories). Previously 222f32f: Adaptive scrim built (Skia, per-photo shade). Previously 093eed1: Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
+*Last reviewed: 2026-12-21, uncommitted (Step I) · Golden comparison scripts and QA results, rendering fixes (country names, Vyago wordmark, Stopline, Chart, Route Poster stats, Medal progress, meta colour, Spotlight fit), photo privacy (`photoPrivacy.ts`). Previously bf3f2ab (Step H) · Share card entry points, states, accessibility and analytics built (Step H). Previously 33023bf (share links) · Share links built (step G): public links, Copy link, Shared links screen, `/c/{shareId}` page and OG image, `share_links` table. Previously fd77284 (share actions) · Share actions built (Copy sticker, Instagram Stories). Previously 222f32f: Adaptive scrim built (Skia, per-photo shade). Previously 093eed1: Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*

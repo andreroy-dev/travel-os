@@ -28,7 +28,7 @@ export function Ledger({ data, format, background, theme, toggles, showSlots, sc
       <View style={{ flex: 1 }} />
       <Slot name="title" show={showSlots}>
         <Title theme={theme} text={data.title} base={TITLE[format]} />
-        <Meta theme={theme}>{metaLine(data, toggles)}</Meta>
+        <Meta theme={theme} style={format === '1x1' ? { marginTop: 16 } : undefined}>{metaLine(data, toggles)}</Meta>
       </Slot>
       {toggles.routeStrip && data.stops.length > 1 ? (
         <Slot name="map" show={showSlots}>

@@ -34,8 +34,8 @@ test('medal copy and progress', () => {
   assert.equal(unlockedLine(countriesSilver), 'Silver · unlocked in Japan, April 2026');
   assert.equal(toGoLine(countriesSilver), '25 more for Gold');
   assert.equal(toGoLine(daysGold), 'Highest tier');
-  assert.equal(progressToNext(countriesSilver), 0);
-  assert.equal(progressToNext({ ...countriesSilver, value: 30 }), 0.2);
+  assert.equal(progressToNext(countriesSilver), 0.5);
+  assert.equal(progressToNext({ ...countriesSilver, value: 30 }), 0.6);
   assert.equal(progressToNext(daysGold), 1);
   assert.equal(shareLabel(countriesSilver), '25 countries · Silver');
 });
@@ -68,4 +68,15 @@ test('headline meta and ladder steps', () => {
   ]);
   assert.deepEqual(ladderSteps(daysGold).map((s) => s.state), ['earned', 'earned', 'new']);
   assert.deepEqual(ladderSteps({ kind: 'countries', tier: 'bronze', value: 12 }).map((s) => [s.tier, s.state]), [['bronze', 'new'], ['silver', 'locked']]);
+});
+
+test('medal progress is the value over the next target, never 0 at a tier threshold', () => {
+  // Design 5.1: 25 countries (silver) toward gold at 50 draws the bar at 50%.
+  assert.equal(progressToNext({ kind: 'countries', value: 25, nextTarget: 50, tiersEarned: ['bronze', 'silver'] }), 0.5);
+  assert.equal(progressToNext({ kind: 'countries', value: 10, nextTarget: 25, tiersEarned: ['bronze'] }), 0.4);
+  assert.equal(progressToNext({ kind: 'continents', value: 4, nextTarget: 6, tiersEarned: ['bronze', 'silver'] }), 4 / 6);
+  assert.equal(progressToNext({ kind: 'daysAbroad', value: 250, nextTarget: 500, tiersEarned: ['bronze', 'silver'] }), 0.5);
+  assert.ok(progressToNext({ kind: 'countries', value: 25, nextTarget: 50, tiersEarned: ['bronze', 'silver'] }) > 0);
+  assert.equal(progressToNext({ kind: 'countries', value: 60, nextTarget: 50, tiersEarned: [] }), 1);
+  assert.equal(progressToNext({ kind: 'daysAbroad', value: 500, nextTarget: null, tiersEarned: ['bronze', 'silver', 'gold'] }), 1);
 });

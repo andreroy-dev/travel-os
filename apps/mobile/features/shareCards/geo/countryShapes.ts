@@ -110,13 +110,30 @@ export function ordinalSuffix(n: number): string {
   return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[v % 10] ?? 'th'}`;
 }
 
-/** Rough advance width of the card title font as a share of the font size: caps, and mixed case. */
-const CHAR_W = { caps: 0.6, mixed: 0.54 };
+/**
+ * Advance widths of the card title font (Archivo SemiCondensed ExtraBold, fonts.title) in 1/1000 em, read from
+ * the font file's hmtx table. Accented letters measure as their base letter; anything else as a wide capital.
+ */
+const TITLE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,'\u2019&-#()";
+const TITLE_ADVANCE = [
+  665, 659, 671, 672, 618, 560, 722, 694, 301, 563, 682, 553, 836, 695, 722, 624, 722, 667, 617, 603, 689, 645, 888, 654, 649, 610,
+  554, 564, 543, 564, 551, 323, 555, 560, 263, 262, 550, 263, 835, 560, 564, 564, 564, 363, 512, 345, 560, 510, 772, 547, 509, 480,
+  560, 539, 557, 559, 556, 560, 560, 545, 556, 560, 165, 283, 283, 242, 252, 723, 302, 577, 371, 371,
+];
+const ADVANCE = new Map([...TITLE_CHARS].map((c, i) => [c, TITLE_ADVANCE[i] / 1000]));
+const UNKNOWN_ADVANCE = 0.75;
+/** Headroom for rendering differences between platforms (hinting, text shadow), so a fitted name never ellipsizes. */
+const FIT_SLACK = 1.04;
 
-export function textWidth(text: string, size: number, caps: boolean): number {
+function advance(ch: string): number {
+  return ADVANCE.get(ch) ?? ADVANCE.get(ch.normalize('NFD')[0]) ?? UNKNOWN_ADVANCE;
+}
+
+/** Width of `text` set in the card title font at `size`, with a little headroom. */
+export function textWidth(text: string, size: number): number {
   let units = 0;
-  for (const ch of text) units += ch === ' ' ? 0.28 : ch === '.' || ch === "'" ? 0.3 : 1;
-  return units * size * (caps ? CHAR_W.caps : CHAR_W.mixed);
+  for (const ch of text) units += advance(ch);
+  return units * size * FIT_SLACK;
 }
 
 export interface FittedName { lines: string[]; size: number }
@@ -135,16 +152,23 @@ function twoLines(text: string): string[] | null {
 
 /**
  * Long country names (spec 6.4.2): try each size step on one line, then two lines at the smallest step,
- * then the short name, then the short name at the smallest step whatever its width.
+ * then the short name on one line, then the short name on two lines at the smallest step. If even that is too
+ * wide, the short name (one or two lines, whichever allows the bigger size) shrinks below the smallest step until it fits,
+ * so templates never have to cut the name off.
  */
 export function fitName(name: string, short: string, maxWidth: number, steps: number[], caps: boolean): FittedName {
   const shown = (t: string) => (caps ? t.toUpperCase() : t);
-  for (const size of steps) if (textWidth(shown(name), size, caps) <= maxWidth) return { lines: [shown(name)], size };
+  const fits = (lines: string[], size: number) => lines.every((l) => textWidth(shown(l), size) <= maxWidth);
   const smallest = steps[steps.length - 1];
+  for (const size of steps) if (fits([name], size)) return { lines: [shown(name)], size };
   const pair = twoLines(name);
-  if (pair && pair.every((l) => textWidth(shown(l), smallest, caps) <= maxWidth)) return { lines: pair.map(shown), size: smallest };
-  for (const size of steps) if (textWidth(shown(short), size, caps) <= maxWidth) return { lines: [shown(short)], size };
-  return { lines: [shown(short)], size: smallest };
+  if (pair && fits(pair, smallest)) return { lines: pair.map(shown), size: smallest };
+  for (const size of steps) if (fits([short], size)) return { lines: [shown(short)], size };
+  const shortPair = twoLines(short);
+  if (shortPair && fits(shortPair, smallest)) return { lines: shortPair.map(shown), size: smallest };
+  const sizeFor = (lines: string[]) => Math.floor(Math.min(...lines.map((l) => maxWidth / textWidth(shown(l), 1))));
+  const options = [[short], ...(shortPair ? [shortPair] : [])].map((lines) => ({ lines: lines.map(shown), size: Math.min(smallest, sizeFor(lines)) }));
+  return options.reduce((a, b) => (b.size > a.size ? b : a));
 }
 
 export const TALLY_MAX_TILES = 25;

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import {
   barLength, bigNumberCopy, dotScale, busiestMonth, chartTitle, dashes, daysInMonth, knobX, monthHeights, shortName, splitName, spotlightCopy,
-  spotlightFactSize, traitEnds, wrappedExportId, wrappedYearFor,
+  fitNumberSize, numberTextWidth, spotlightFactSize, wrapNumberText, traitEnds, wrappedExportId, wrappedYearFor,
 } from './wrapped.ts';
 import { exportFileName } from './logic.ts';
 
@@ -68,6 +68,33 @@ test('Spotlight copy and fact size', () => {
   assert.equal(spotlightFactSize('Japan'), 320);
   assert.equal(spotlightFactSize('Portugal'), 190);
   assert.equal(shortName('The City Hopper'), 'City Hopper');
+});
+
+test('Spotlight year and fact are sized to fit their width on every format', () => {
+  // Inner widths: 1080 minus the side margins (72 at 9:16 and 4:5, 64 at 1:1).
+  const formats = [{ width: 936, k: 1, year: 520 }, { width: 936, k: 260 / 320, year: 400 }, { width: 952, k: 210 / 320, year: 330 }];
+  const facts = ['6', 'Japan', 'April', 'September', 'Slow Explorer', 'Weekend Warrior', 'Bosnia and Herzegovina', 'Saint Vincent and the Grenadines'];
+  for (const f of formats) {
+    const year = fitNumberSize('2026', f.year, f.width);
+    assert.ok(year <= f.year);
+    assert.ok(numberTextWidth('2026', year) <= f.width, `year ${year} fits ${f.width}`);
+    for (const fact of facts) {
+      const size = spotlightFactSize(fact, 320 * f.k, 190 * f.k, f.width);
+      assert.ok(size > 0 && size <= (fact.length > 6 ? 190 : 320) * f.k, `${fact} keeps the spec size as a cap`);
+      const lines = wrapNumberText(fact, size, f.width);
+      assert.ok(lines.length <= 2, `${fact} wraps to at most two lines`);
+      for (const line of lines) assert.ok(numberTextWidth(line, size) <= f.width, `${line} at ${size} fits ${f.width}`);
+    }
+  }
+  // The 9:16 year at the spec 520 is wider than the card (4 digits ≈ 0.49 em each), so it must shrink.
+  assert.ok(fitNumberSize('2026', 520, 936) < 520);
+  // Short facts keep the spec sizes.
+  assert.equal(spotlightFactSize('Japan', 320, 190, 936), 320);
+  // As in the design, "Slow Explorer" keeps 190 and wraps onto two lines.
+  assert.equal(spotlightFactSize('Slow Explorer', 320, 190, 936), 190);
+  assert.deepEqual(wrapNumberText('Slow Explorer', 190, 936), ['Slow', 'Explorer']);
+  // Real advance widths of the number font, in 1/1000 em: "2026" is 487+495+487+489.
+  assert.ok(numberTextWidth('2026', 1000) >= 1958);
 });
 
 test('chart titles and trait tracks', () => {

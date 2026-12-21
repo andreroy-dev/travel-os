@@ -51,12 +51,13 @@ export function badgeNumberSize(value: number): number {
   return n === 3 ? 17 : 14;
 }
 
-/** Fraction of the way from the current tier's target to the next one (Medal progress bar), 0..1. */
-export function progressToNext(data: Pick<MilestoneData, 'kind' | 'value' | 'nextTarget' | 'tiersEarned'>): number {
+/**
+ * Medal progress bar, 0..1: the value as a share of the next target, as the design draws it
+ * (25 of 50 countries = 50%; the bar's ends read "{value}" and "{target}"). 1 after gold.
+ */
+export function progressToNext(data: Pick<MilestoneData, 'value' | 'nextTarget'>): number {
   if (data.nextTarget == null) return 1;
-  const from = TIER_TARGETS[data.kind][Math.max(0, data.tiersEarned.length - 1)];
-  const span = data.nextTarget - from;
-  return span <= 0 ? 1 : Math.min(1, Math.max(0, (data.value - from) / span));
+  return data.nextTarget <= 0 ? 1 : Math.min(1, Math.max(0, data.value / data.nextTarget));
 }
 
 /** "Silver · unlocked in Japan, April 2026". */

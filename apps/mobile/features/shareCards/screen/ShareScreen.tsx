@@ -26,6 +26,7 @@ import { backgroundName, DEFAULT_TOGGLES, formatNumber, MAX_STATS, STAT_LABEL, S
 import { linkErrorToast, linkObject, shareMessage, templateToken, TOAST_LINK_COPIED, type LinkConfig } from '../linkLogic';
 import { createLinkCache, createShareLink, type ShareLinkResult } from '../links';
 import { Scaled } from '../parts';
+import { PHOTO_PICKER_OPTIONS } from '../photoPrivacy';
 import {
   primaryAction, SHARE_ACTION_LABEL, shareRow, type ShareAction, stickerNeedsOffscreen, storyPayload,
   TOAST_EXPORT_FAILED, TOAST_NO_IMAGE_CLIPBOARD, TOAST_STICKER_COPIED,
@@ -416,7 +417,7 @@ export function ShareScreen({ tripId = '', wrappedYear, badgeKind, countryCode, 
   };
 
   const pickPhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, exif: false });
+    const result = await ImagePicker.launchImageLibraryAsync({ ...PHOTO_PICKER_OPTIONS, mediaTypes: [...PHOTO_PICKER_OPTIONS.mediaTypes] });
     if (result.canceled || !result.assets[0]) return;
     const a = result.assets[0];
     setPhoto(await cleanPhoto(a.uri, a.width, a.height));

@@ -114,9 +114,57 @@ export function spotlightCopy(d: WrappedData, card: number): SpotlightCopy {
   return { label: 'travel personality', fact: shortName(d.personality.name), meta: d.personality.line };
 }
 
-/** Spotlight fact size: 320, or 190 when the fact is longer than 6 characters. */
-export function spotlightFactSize(fact: string, base = 320, long = 190): number {
-  return fact.length > 6 ? long : base;
+/**
+ * Advance widths of the card number font (Archivo Condensed ExtraBold) in 1/1000 em, read from the bundled
+ * font file. Used to size one-line numerals and facts without relying on adjustsFontSizeToFit, which only
+ * shrinks text on native.
+ */
+const NUMBER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,'\u2019&-#()";
+const NUMBER_ADVANCE = [
+  584, 572, 589, 589, 537, 479, 629, 601, 273, 496, 593, 484, 758, 604, 634, 550, 634, 584, 537, 532, 594, 560, 797, 572, 566, 538,
+  491, 495, 475, 495, 484, 294, 478, 490, 238, 238, 490, 238, 733, 491, 493, 495, 495, 319, 446, 305, 491, 447, 684, 482, 444, 425,
+  495, 452, 489, 493, 487, 494, 495, 464, 487, 495, 142, 248, 248, 221, 225, 630, 272, 530, 368, 368,
+];
+const NUMBER_ADVANCE_OF = new Map([...NUMBER_CHARS].map((c, i) => [c, NUMBER_ADVANCE[i] / 1000]));
+
+/** Width of `text` in the card number font at `size`, with 4% headroom for platform rendering differences. */
+export function numberTextWidth(text: string, size: number): number {
+  let units = 0;
+  for (const ch of text) units += NUMBER_ADVANCE_OF.get(ch) ?? NUMBER_ADVANCE_OF.get(ch.normalize('NFD')[0]) ?? 0.7;
+  return units * size * 1.04;
+}
+
+/** Largest size up to `size` at which `text` fits `maxWidth` on one line in the number font. */
+export function fitNumberSize(text: string, size: number, maxWidth: number): number {
+  const w = numberTextWidth(text, 1);
+  return w <= 0 ? size : Math.min(size, Math.floor(maxWidth / w));
+}
+
+/** Lines `text` wraps to at word breaks in the number font at `size` within `maxWidth` (greedy, like the renderer). */
+export function wrapNumberText(text: string, size: number, maxWidth: number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = lines[lines.length - 1];
+    if (last != null && numberTextWidth(`${last} ${word}`, size) <= maxWidth) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+/** Number of lines the Spotlight fact may take; the design wraps "Slow Explorer" onto two lines at 190. */
+export const SPOTLIGHT_FACT_LINES = 2;
+
+/**
+ * Spotlight fact size: 320, or 190 when the fact is longer than 6 characters. With `maxWidth`, shrunk further
+ * when needed so it wraps onto at most two lines with no word wider than the card.
+ */
+export function spotlightFactSize(fact: string, base = 320, long = 190, maxWidth?: number): number {
+  let size = fact.length > 6 ? long : base;
+  if (maxWidth == null) return size;
+  const words = fact.split(/\s+/).filter(Boolean);
+  for (const w of words) size = fitNumberSize(w, size, maxWidth);
+  while (size > 1 && wrapNumberText(fact, size, maxWidth).length > SPOTLIGHT_FACT_LINES) size -= 1;
+  return size;
 }
 
 export function chartTitle(d: WrappedData, card: number): string {
