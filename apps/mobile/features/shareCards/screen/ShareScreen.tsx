@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { type ComponentRef, type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View,
+  AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View,
   type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +19,11 @@ import { loadOutlines } from '../geo/countries';
 import { outlineCodes } from '../geo/countryShapes';
 import { backgroundName, DEFAULT_TOGGLES, formatNumber, MAX_STATS, STAT_LABEL, STAT_ORDER, statAvailable, statValue, toggleStat, visibleStats } from '../logic';
 import { Scaled } from '../parts';
+import {
+  primaryAction, SHARE_ACTION_LABEL, shareRow, type ShareAction, stickerNeedsOffscreen, storyPayload,
+  TOAST_EXPORT_FAILED, TOAST_NO_IMAGE_CLIPBOARD, TOAST_STICKER_COPIED,
+} from '../shareActions';
+import { copyPngToClipboard, instagramStoriesReady, META_APP_ID, shareToInstagramStories } from '../shareNative';
 import { MAP_TEMPLATES, MILESTONE_TEMPLATES, NEW_COUNTRY_TEMPLATES, TRIP_TEMPLATES, WRAPPED_TEMPLATES } from '../templates/registry';
 import type { WrappedCard } from '../templates/types';
 import { themeFor, useCardFonts } from '../theme';
@@ -31,7 +36,9 @@ const FORMATS: Format[] = ['9x16', '4x5', '1x1'];
 const FORMAT_LABEL: Record<Format, string> = { '9x16': '9:16', '4x5': '4:5', '1x1': '1:1' };
 const SWATCH: Record<SolidColor, string> = { teal: '#1D7463', night: '#0E3B35', paper: '#F5F2EA' };
 type BgKind = 'photo' | 'colour' | 'clear';
-type Busy = null | 'share' | 'save';
+type Busy = null | ShareAction;
+const CLEAR: Background = { kind: 'clear' };
+const ACTION_ICON: Record<ShareAction, string> = { share: '↑', sticker: '⧉', instagram: '◎', save: '↓' };
 /**
  * What the card is about. The Map Sticker and New Country sit behind the same SHARE_CARDS flag as this screen;
  * New Country is only offered when this trip was the person's first visit to a country, and Badge only when a
@@ -111,6 +118,12 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
   const [hint, setHint] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [toastRetry, setToastRetry] = useState<ShareAction | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [igReady, setIgReady] = useState(false);
+  // Copy sticker on a photo or colour card renders the Clear variant in a second off-screen host.
+  const [stickerHost, setStickerHost] = useState(false);
+  const stickerRef = useRef<ComponentRef<typeof View>>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   // Which object's saved choices have been read back, so switching doesn't overwrite them before they load.
@@ -118,6 +131,18 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
+  }, []);
+
+  // Instagram Stories shows only with a Meta app id, on a phone, with Instagram installed.
+  useEffect(() => {
+    let live = true;
+    instagramStoriesReady().then((ok) => live && setIgReady(ok)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
   useEffect(() => {
@@ -289,9 +314,14 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
   const pageW = screenW;
   const previewScale = Math.min(0.19 * (1920 / cardH) * (390 / 390), (screenW * 0.56) / cardW);
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, retry: ShareAction | null = null) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast(msg);
-    setTimeout(() => setToast(null), 2600);
+    setToastRetry(retry);
+    toastTimer.current = setTimeout(() => {
+      setToast(null);
+      setToastRetry(null);
+    }, retry ? 5000 : 2600);
   };
 
   const onSnap = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -310,20 +340,53 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
     setBgKind('photo');
   };
 
-  const run = async (action: Exclude<Busy, null>) => {
+  const exportFrom = (ref: typeof cardRef, bg: Background) => {
+    if (!def) throw new Error('No template');
+    return wrappedMode
+      ? exportCard(ref, 'wrapped', wrappedExportId(def.id, card), format, bg)
+      : exportCard(ref, badgeMode ? 'badge' : countryMode ? 'newCountry' : mapMode ? 'map' : 'trip', def.id, format, bg);
+  };
+
+  // Copy sticker (spec 11.5): always the Clear variant as a transparent PNG on the clipboard.
+  const copySticker = async () => {
+    let uri: string;
+    if (stickerNeedsOffscreen(background)) {
+      setStickerHost(true);
+      try {
+        await nextFrames();
+        await nextFrames();
+        uri = await exportFrom(stickerRef, CLEAR);
+      } finally {
+        setStickerHost(false);
+      }
+    } else {
+      uri = await exportFrom(cardRef, CLEAR);
+    }
+    if (await copyPngToClipboard(uri)) {
+      showToast(TOAST_STICKER_COPIED);
+      return;
+    }
+    showToast(TOAST_NO_IMAGE_CLIPBOARD);
+    await shareFile(uri, true);
+  };
+
+  const run = async (action: ShareAction) => {
     if ((!data && !wrappedMode) || !def || busy) return;
     setBusy(action);
     try {
       // Two frames so fonts, the photo and the map are drawn before capture.
       await nextFrames();
-      const uri = wrappedMode
-        ? await exportCard(cardRef, 'wrapped', wrappedExportId(def.id, card), format, background)
-        : await exportCard(cardRef, badgeMode ? 'badge' : countryMode ? 'newCountry' : mapMode ? 'map' : 'trip', def.id, format, background);
+      if (action === 'sticker') {
+        await copySticker();
+        return;
+      }
+      const uri = await exportFrom(cardRef, background);
       if (action === 'share') await shareFile(uri, background.kind === 'clear');
+      else if (action === 'instagram') await shareToInstagramStories(storyPayload(background, uri, META_APP_ID));
       else if (await saveFile(uri)) showToast('Saved to Photos');
       else showToast('Allow photo access in Settings to save cards.');
     } catch {
-      showToast("Couldn't make the image. Try again.");
+      showToast(TOAST_EXPORT_FAILED, action);
     } finally {
       setBusy(null);
     }
@@ -397,6 +460,8 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
   const available = data ? STAT_ORDER.filter((k) => statAvailable(data, k)).length : 0;
   const shown = data ? visibleStats(data, toggles).length : 0;
   const fewStats = tripStats && !!data && data.cities <= 1;
+  const actions = shareRow({ platform: Platform.OS, appId: META_APP_ID, instagramReady: igReady });
+  const primary = primaryAction(background, actions);
   const objects = [...OBJECTS, ...(unlocked.length ? [NEW_COUNTRY_OBJECT] : []), ...(milestones.length ? [BADGE_OBJECT] : [])];
 
   return (
@@ -567,29 +632,30 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
 
         {/* Share row */}
         <View style={s.shareRow}>
-          {([
-            { key: 'share', label: 'Share', icon: '↑' },
-            { key: 'save', label: 'Save to Photos', icon: '↓' },
-          ] as const).map((b, i) => (
-            <Pressable
-              key={b.key}
-              onPress={() => void run(b.key)}
-              disabled={busy !== null}
-              style={{ alignItems: 'center', width: 96, opacity: busy && busy !== b.key ? 0.4 : 1 }}
-              accessibilityRole="button"
-              accessibilityLabel={b.label}
-            >
-              <View style={[s.circle, i === 0 && { backgroundColor: C.mint }]}>
-                {busy === b.key ? <ActivityIndicator color={i === 0 ? C.mintInk : C.text} /> : <Text style={[s.icon, i === 0 && { color: C.mintInk }]}>{b.icon}</Text>}
-              </View>
-              <Text style={[s.muted, { marginTop: 6, textAlign: 'center' }]}>{b.label}</Text>
-            </Pressable>
-          ))}
+          {actions.map((key) => {
+            const filled = key === primary;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => void run(key)}
+                disabled={busy !== null}
+                style={[s.action, { opacity: busy && busy !== key ? 0.4 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel={SHARE_ACTION_LABEL[key]}
+                accessibilityState={{ disabled: busy !== null, busy: busy === key }}
+              >
+                <View style={[s.circle, filled && { backgroundColor: C.mint }]}>
+                  {busy === key ? <ActivityIndicator color={filled ? C.mintInk : C.text} /> : <Text style={[s.icon, filled && { color: C.mintInk }]}>{ACTION_ICON[key]}</Text>}
+                </View>
+                <Text style={[s.muted, { marginTop: 6, textAlign: 'center' }]}>{SHARE_ACTION_LABEL[key]}</Text>
+              </Pressable>
+            );
+          })}
           {wrappedMode ? (
             <Pressable
               onPress={() => void saveAll()}
               disabled={busy !== null}
-              style={{ alignItems: 'center', width: 96, opacity: busy ? 0.4 : 1 }}
+              style={[s.action, { opacity: busy ? 0.4 : 1 }]}
               accessibilityRole="button"
               accessibilityLabel="Save all 4 cards to Photos"
             >
@@ -604,10 +670,24 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
 
       {toast ? (
         <View style={s.toast} accessibilityLiveRegion="polite">
-          <Text style={s.text}>{toast}</Text>
+          <Text style={[s.text, { flexShrink: 1 }]}>{toast}</Text>
           {toast.startsWith('Allow photo') ? (
             <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button">
               <Text style={[s.text, { color: C.mint, marginLeft: 12 }]}>Open Settings</Text>
+            </Pressable>
+          ) : null}
+          {toastRetry ? (
+            <Pressable
+              onPress={() => {
+                const retry = toastRetry;
+                setToast(null);
+                setToastRetry(null);
+                void run(retry);
+              }}
+              accessibilityRole="button"
+              style={s.textBtn}
+            >
+              <Text style={[s.text, { color: C.mint, marginLeft: 12 }]}>Retry</Text>
             </Pressable>
           ) : null}
         </View>
@@ -618,6 +698,11 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
         <View ref={cardRef} collapsable={false} style={{ width: cardW, height: cardH, backgroundColor: background.kind === 'clear' ? 'transparent' : undefined }}>
           {def.render(background)}
         </View>
+        {stickerHost ? (
+          <View ref={stickerRef} collapsable={false} style={{ width: cardW, height: cardH, backgroundColor: 'transparent' }}>
+            {def.render(CLEAR)}
+          </View>
+        ) : null}
       </View>
       {/* background name kept for analytics when it lands (spec 16) */}
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`bg-${backgroundName(background)}`} />
@@ -655,9 +740,10 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   textBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   privacy: { minHeight: 44, justifyContent: 'center' },
-  shareRow: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 20 },
+  shareRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 20, paddingHorizontal: 8 },
   circle: { width: 50, height: 50, borderRadius: 25, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
   icon: { color: C.text, fontSize: 22, fontWeight: '700' },
+  action: { alignItems: 'center', width: 68 },
   toast: { position: 'absolute', left: 16, right: 16, bottom: 32, flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 12, backgroundColor: C.surface2 },
   offscreen: { position: 'absolute', left: -10000, top: 0, opacity: 1 },
 });

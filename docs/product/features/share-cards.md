@@ -41,7 +41,11 @@
   - **Photo:** a photo from the phone's library. Dark text sits on a shade over the photo.
   - **Clear:** a transparent sticker (PNG). A **Dark ink** switch turns the text dark for light photos.
 - Stats can be switched on and off. A fifth stat is refused, so there are never more than four. Zero values, and counts of exactly 1 for countries or cities, are never shown.
+- The share row, in this order: **Share** · **Copy sticker** · **Instagram Stories** · **Save to Photos**. The filled (mint) button is Copy sticker on Clear, Instagram Stories on photo and colour, and Share when Instagram is hidden.
 - **Share** opens the phone's share sheet. **Save to Photos** saves the image to the camera roll.
+- **Copy sticker** copies the Clear (transparent PNG) version of the current template to the clipboard, whatever the background. For a photo or colour card the Clear version is drawn offscreen first. The toast says "Sticker copied. Open your Story and paste it on any photo." If the phone can't copy images, the toast says "Your phone can't copy images. Share it instead." and the share sheet opens. Not on web.
+- **Instagram Stories** opens Instagram's Story composer. Photo and colour cards go in as the Story background. Clear cards go in as a sticker over a dark green background (top #0E3B35, bottom #0F1A18). The button shows only on a phone when the Meta app id is set, Instagram is installed and the build includes the native module. Not on web.
+- If any of the four actions fails, the toast says "Couldn't make the image. Try again." with a Retry link for 5 seconds. Only the tapped button spins.
 - A trip with one city gets a "Short trip, fewer stats" notice that suggests adding a photo. A trip without confirmed dates gets a notice and shows a small "Draft" tag on the card.
 - The app remembers the last template, format and background, and the stat choices for each trip.
 
@@ -81,7 +85,9 @@
 
 ## Screens and components
 - `apps/mobile/app/share-card/[id].tsx`: the full-screen route. Redirects to Home when the flag is off or the trip id is missing.
-- `apps/mobile/features/shareCards/screen/ShareScreen.tsx`: the builder. Trip / Map / New country / Badge switch (flag only; New country appears only when the trip unlocked a country and Badge only when it crossed a tier; Map mode loads the map data, then the outlines, and on failure offers "Back to trip cards"), template carousel, format, background (colour swatches, photo, clear), Dark ink switch, photo picker, stats sheet, privacy line and explainer, draft and short-trip notices, and the Share and Save to Photos row.
+- `apps/mobile/features/shareCards/screen/ShareScreen.tsx`: the builder. Trip / Map / New country / Badge switch (flag only; New country appears only when the trip unlocked a country and Badge only when it crossed a tier; Map mode loads the map data, then the outlines, and on failure offers "Back to trip cards"), template carousel, format, background (colour swatches, photo, clear), Dark ink switch, photo picker, stats sheet, privacy line and explainer, draft and short-trip notices, and the share row (Share, Copy sticker, Instagram Stories, Save to Photos).
+- `apps/mobile/features/shareCards/shareActions.ts`: pure rules for the share row (which buttons show, the order, the filled button), the Copy sticker offscreen rule, the Story payload and the toast copy. No React Native imports.
+- `apps/mobile/features/shareCards/shareNative.ts`: native clipboard copy (expo-clipboard) and Instagram Stories (react-native-share). Both modules load lazily and guarded, so Expo Go and older builds don't crash. `shareNative.web.ts` is the web stub.
 - `apps/mobile/features/shareCards/templates/trip/`: `Ledger.tsx`, `RoutePoster.tsx`, `Stopline.tsx` and `common.tsx` (shared stat and route-strip parts). The list is in `templates/registry.tsx`.
 - `apps/mobile/features/shareCards/parts/index.tsx`: slots, logo, kicker, title, meta, stat, shade, the card frame, and `Pill` and `RarityLine` (New Country).
 - `apps/mobile/features/shareCards/theme.ts` and `tokens.ts`: colours, sizes, safe areas and font names. Cards use only these values.
@@ -112,6 +118,9 @@
 - `GET /api/v1/share-cards/wrapped/{year}`: the Travel Wrapped data for one year. Signed-in user; 404 for the current year before 1 December, a future year, a year before 2000 or a year with no counted trip.
 - `GET /api/v1/geo/countries?codes=`: country outlines for the map and country templates.
 
+## Settings
+- `EXPO_PUBLIC_META_APP_ID`: the Meta app id for Instagram Stories. Optional. Empty hides the Instagram button. Set in the EAS environment. Name only here; see [Configuration and operations](../configuration-and-operations.md#mobile-expo_public-variables).
+
 ## Feature flag
 - `SHARE_CARDS` in `apps/mobile/lib/flags.ts`, set from `EXPO_PUBLIC_SHARE_CARDS`.
 - Unset: on in development, off in builds.
@@ -127,6 +136,7 @@
 
 ## Tests
 - `apps/api/tests/test_share_cards.py` (13 tests in all): the tier table is inclusive at each target and every code in `countries.json` has a continent; the Wrapped card has three tests (personality rules in order; year bounds and the 1 December opening; an allowlist with a forbidden-field check, drafts, home-country and undated trips excluded, and the New Year date split); the Badge cards are allowlisted (a forbidden-field test), report where each tier was crossed, and need sign-in and trip membership. the New Country card is allowlisted (a forbidden-field test), excludes the home country, drafts and future trips, hides rarity under 1,000 active travellers and returns 404 for an unvisited or malformed code; the trip new-countries endpoint is gated by membership. The Map card is allowlisted (a forbidden-field test like the trip one) and gated by membership; the outlines endpoint checks codes (422), the 60-code limit, sign-in and cache headers. The trip tests: the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
+- `apps/mobile/features/shareCards/shareActions.test.mjs` (6 tests): the share row order and the buttons on a ready phone, Instagram hidden without an app id, on web or when not installed, the app id trim, the filled button per background, the Copy sticker offscreen rule and the Story payload per background. `npm test` in `apps/mobile` now runs 84 tests.
 - `apps/mobile/features/shareCards/logic.test.mjs` (15 tests; the four new ones cover the cover-crop zone, the 95th-percentile pixel, the alpha from pixels with its fallback, and the cache key) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test`; 74 tests in all (`wrapped.test.mjs` adds 10: busiest month and ties, days in month, the Profile year, bar and histogram scaling, footer dashes, BigNumber and Spotlight copy, chart titles and trait tracks, export file names with no personal data, dot count scale): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
 - Sample shades (spec 7, board 1.3), measured from the design kit's landscape and portrait photos at 9:16 with the Ledger zone and used as test inputs: landscape 95th-percentile pixel luminance about 0.62, shade 0.59; portrait about 0.12, shade 0.35 (the floor). At 4:5 they are 0.58 and 0.35, at 1:1 0.57 and 0.35.
 - Not built: image (golden) tests of the rendered cards.
@@ -147,6 +157,9 @@ Checked in the web lab against the design exports:
 - Badge, Ladder: the meta line is the unlocked line, where the design lists continents (the list is not in the card data).
 - Badge, Headline: the meta line is "Gold · April 2026" with "Day 500 was in Kyoto.", where the design says "Across 25 countries since 2019..." (the country count and first year are not in the card data).
 - Native rendering of the Badge cards has not been checked on a phone.
+- Copy sticker: the PNG is not cropped to the content box plus 40 px (spec 10.2).
+- Instagram Stories: 4:5 and 1:1 cards go to Instagram as they are.
+- Share actions (Copy sticker, Instagram Stories) have not been tried on a phone.
 - Wrapped, trait value: Pace "Slow" at 0.25 sits nearer the Fast end of the track. The fixture is kept verbatim from the spec.
 - Wrapped, traits card: the design export has no end labels; the spec has them, so they were added.
 - Wrapped, Spotlight: the design shows "Slow Explorer" without "The" (kept) and a top-right "2026 WRAPPED", dropped in favour of the spec footer.
@@ -178,12 +191,13 @@ Checked in the web lab against the design exports:
 Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../../HANDOFF-share-cards.md), section "Left to do":
 - A country picker when one trip unlocks several countries.
 - A picker for when one trip crosses several milestones (the Badge entry uses the first).
-- Copy sticker, Instagram Stories, and Copy link with shared-link pages and a Shared links screen in Settings.
+- Copy link with shared-link pages and a Shared links screen in Settings. (Copy sticker and Instagram Stories are built, not yet committed.)
 - Analytics events (no analytics client exists in the app yet).
 - Golden image tests and the full states list from spec section 14.
 - Entry points beyond Memories, and turning the flag on for builds.
 
 ## History
+- uncommitted (2026-12-21), Share actions: Copy sticker (expo-clipboard) and Instagram Stories (react-native-share ^12.3.1); `shareActions.ts`, `shareNative.ts`, `shareNative.web.ts`; `plugins/withInstagramQueries.js`; iOS URL schemes and the Android package query. Needs a new development build.
 - 222f32f (2026-12-21), Adaptive scrim: per-photo shade from the 95th-percentile luminance of the text zone, `@shopify/react-native-skia` 2.14.0 (needs a new development build), `scrimSampler`, `useScrimAlpha`, session cache.
 - 093eed1 (2026-12-21), Travel Wrapped: BigNumber, Spotlight and Chart (four cards each), one endpoint, the Wrapped route, a flag-gated Profile row, Card 1 to 4 control and Save all 4.
 - 2f5810c (2026-12-21), Milestones and badge art: Medal, Ladder and Headline, `BadgeArt`, two endpoints, tier rules, the flag-gated Badge option on the share screen.
@@ -194,4 +208,4 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21 (222f32f) · Adaptive scrim built (Skia, per-photo shade). Previously 093eed1: Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
+*Last reviewed: 2026-12-21, uncommitted (share actions) · Share actions built (Copy sticker, Instagram Stories). Previously 222f32f: Adaptive scrim built (Skia, per-photo shade). Previously 093eed1: Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
