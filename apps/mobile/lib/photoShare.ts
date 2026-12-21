@@ -16,8 +16,8 @@ import { galleryPermission, syncWindow, type SyncSpace } from '@/lib/photoSync';
 
 export type GalleryAsset = { id: string; uri: string; filename: string; creationTime: number; width: number; height: number; isVideo?: boolean };
 export type ShareProgress = { done: number; total: number; skipped: number; failed: number };
-/** `stopped` is 'quota' when storage filled up (the rest wait); `tooLarge` is the size of the first video over the plan's limit. */
-export type ShareResult = ShareProgress & { stopped: 'quota' | null; tooLarge: number | null };
+/** `stopped` is 'quota' when storage filled up (the rest wait), 'offline' when the connection dropped part way; `tooLarge` is the size of the first video over the plan's limit. */
+export type ShareResult = ShareProgress & { stopped: 'quota' | 'offline' | null; tooLarge: number | null };
 
 const PAGE = 100;
 const MAX_ASSETS = 600;
@@ -75,6 +75,19 @@ async function apiJson(token: string, path: string, body?: unknown, method: 'GET
   }
 }
 
+/** Whether Vyago answers at all, to tell a lost connection from one file that would not upload. */
+async function reachable(): Promise<boolean> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(apiUrl('/health'), { signal: controller.signal });
+    clearTimeout(timer);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function failure(response: Response, fallback: string): Promise<ApiError> {
   const payload = await response.json().catch(() => null);
   return new ApiError(
@@ -119,9 +132,15 @@ async function shareVideoDirect(token: string, spaceId: string, asset: GalleryAs
     httpMethod: 'PUT',
     uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
     headers: { 'Content-Type': content_type },
-  }).catch(() => {
-    throw new ApiError(0, 'Could not reach Vyago. Check your connection and try again.');
+  }).catch((err) => {
+    if (__DEV__) console.warn('[share] storage upload failed', asset.filename, err);
+    // Storage, not Vyago, refused the file: the regular upload below can still take videos up to 250 MB.
+    return null;
   });
+  if (!sent) {
+    if (size <= 250 * 1024 * 1024) return 'unavailable';
+    throw new ApiError(0, 'The video could not be uploaded to storage.', 'upload_failed');
+  }
   if (sent.status < 200 || sent.status >= 300) throw new ApiError(sent.status, 'The video did not finish uploading. Try again.');
   // The preview is optional: if it fails to upload the video is still shared, just with a plain tile.
   let thumbKey: string | undefined;
@@ -176,15 +195,24 @@ async function shareOne(token: string, spaceId: string, asset: GalleryAsset): Pr
     body.append('latitude', String(info.location.latitude));
     body.append('longitude', String(info.location.longitude));
   }
+  const send = () => fetch(apiUrl('/memories/photos/upload'), {
+    method: 'POST',
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    body,
+  });
   let response: Response;
   try {
-    response = await fetch(apiUrl('/memories/photos/upload'), {
-      method: 'POST',
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-      body,
-    });
-  } catch {
-    throw new ApiError(0, 'Could not reach Vyago. Check your connection and try again.');
+    response = await send();
+  } catch (first) {
+    if (__DEV__) console.warn('[share] upload failed, retrying', asset.filename, first);
+    // One retry after a short pause covers a dropped connection or a server that was waking up.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    try {
+      response = await send();
+    } catch (err) {
+      if (__DEV__) console.warn('[share] upload failed again', asset.filename, err);
+      throw new ApiError(0, 'Could not reach Vyago. Check your connection and try again.');
+    }
   }
   if (response.status === 409) return 'skipped';
   if (!response.ok) throw withSize(await failure(response, 'Could not share that photo'), size);
@@ -218,7 +246,13 @@ export async function sharePhotos(
         onProgress({ ...progress });
         continue;
       }
-      if (err instanceof ApiError && err.status === 0) throw err;
+      if (__DEV__) console.warn('[share] could not share', asset.filename, err);
+      // A failed request only means "offline" when Vyago itself can't be reached. If it answers,
+      // the problem was this one file (unreadable, still in iCloud, refused by storage): skip it and go on.
+      if (err instanceof ApiError && err.status === 0 && !(await reachable())) {
+        if (progress.done === 0) throw err;
+        return { ...progress, stopped: 'offline', tooLarge };
+      }
       progress.failed += 1;
     }
     onProgress({ ...progress });

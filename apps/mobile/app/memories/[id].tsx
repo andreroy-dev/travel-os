@@ -189,6 +189,7 @@ export default function MemoriesScreen() {
       if (result.skipped) parts.push(`${result.skipped} already shared.`);
       if (result.failed) parts.push(`${result.failed} could not be shared.`);
       if (result.stopped === 'quota') parts.push('Your photo storage is full; the rest are waiting on your phone.');
+      if (result.stopped === 'offline') parts.push('The connection dropped, so the rest are still on your phone. Share again to finish.');
       setNotice(parts.join(' '));
       if (result.stopped === 'quota') {
         const handled = result.done + result.skipped + result.failed;

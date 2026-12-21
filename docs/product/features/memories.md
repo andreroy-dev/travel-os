@@ -108,4 +108,11 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 - Limit errors carry a `code`: photo upload and direct-upload `complete` return 413 `storage_full` when the person's quota and the trip's Trip Pass pool are both full; a video over the plan limit returns 413 `video_too_large` (the `upload-url` step checks it first); a person's own film cut returns 402 `film_locked`. See [API reference](../api-reference.md#plan-limit-codes).
 - Storage bar, storage-full sheet, video-too-large sheet, film unlock bar (with the watermark bottom-right at 60% and a "Preview" tag) and the after-trip card, all in `components/paywall/moments.tsx`. Each hands off to the paywall with its trigger.
 
-*Last reviewed: 2026-12-21 (d67e6c1) · storage and video limit moments, `storage_full`, `video_too_large`, `film_locked` codes. Previously 2026-12-17 against commit f1e46bd.*
+## 2026-12-21: sharing keeps going after one failure (uncommitted)
+
+- A photo that fails to upload is retried once after 1.5 s. If it still fails, the app checks `GET /health`: if Vyago answers, only that photo counts as "could not be shared" and the rest continue. Sharing stops only when Vyago is unreachable. If some photos were already shared, the notice says "The connection dropped, so the rest are still on your phone. Share again to finish." (`lib/photoShare.ts`, `stopped: 'offline'`).
+- A video whose direct upload to R2 fails falls back to the regular upload when it is 250 MB or less, instead of failing with "Could not reach Vyago".
+- In development builds the underlying error is logged to the Metro console with a `[share]` prefix.
+- Photo and file requests (thumbnails, uploads, place photos) have their own per-token limit of 600 a minute (`RATE_LIMIT_MEDIA_PER_MINUTE`), so browsing a photo grid or sharing a trip no longer hits the general 120-a-minute limit and shows "Too many requests". See [Configuration and operations](../configuration-and-operations.md).
+
+*Last reviewed: 2026-12-21 (uncommitted, after 111f495) · photo and file requests get their own rate window; storage and video limit moments, `storage_full`, `video_too_large`, `film_locked` codes. Previously 2026-12-17 against commit f1e46bd.*

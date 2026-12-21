@@ -433,7 +433,7 @@ Source: `routes/jobs.py`.
 ---
 
 ## Rate limits and AI ceiling
-Every route except `/health` and the payment webhooks is rate limited per client address and per token, and routes that call paid services (AI, planner, search, previews, place photos) have a tighter limit. The `/auth/email/` routes count as costly routes. Over a limit the API answers `429` with a `Retry-After: 60` header and `{"detail": ..., "code": "rate_limited"}`. When total AI spend reaches the global daily or monthly ceiling, AI routes answer `429` with `code: "ai_ceiling"`. Clients should treat both as "try later" and keep showing saved data. Settings: configuration-and-operations.md.
+Every route except `/health` and the payment webhooks is rate limited per client address and per token, and routes that call paid services (AI, planner, search, previews, place lookups) have a tighter limit. Signed-in photo and file routes (`/memories/photos`, `/wallet/documents/{id}/file`, `/places/photos`) are instead limited per token on their own, larger window (`RATE_LIMIT_MEDIA_PER_MINUTE`, default 600), so a photo grid does not use up the general limits. The `/auth/email/` routes count as costly routes. Over a limit the API answers `429` with a `Retry-After: 60` header and `{"detail": ..., "code": "rate_limited"}`. When total AI spend reaches the global daily or monthly ceiling, AI routes answer `429` with `code: "ai_ceiling"`. Clients should treat both as "try later" and keep showing saved data. Settings: configuration-and-operations.md.
 
 ### Plan limit codes
 Limit errors from the plan limits (see [Premium and costs](features/premium-and-costs.md)) carry a `code` in the JSON body alongside `detail`:
@@ -451,7 +451,7 @@ Limit errors from the plan limits (see [Premium and costs](features/premium-and-
 
 `GET /plan` also returns the fields the plan screens read: `video_limits` (largest single video in bytes for `free`, `keeper`, `premium`, and `trip_pass`), `trip_passes` (active Trip Passes on the person's trips, each with `travel_space_id`, `title`, `tier`, `storage_bytes`, `expires_at` and `people`, soonest to end first), and `use.ai` (today and this month's AI requests, `drafts_used`, `drafts_limit`, and `enabled`, from the gateway usage summary).
 
-*Last reviewed: 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
+*Last reviewed: 2026-12-21 (uncommitted, after 111f495) · rate limits: photo and file routes have their own per-token window. Previously 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
 
 ## Booking return loop
 

@@ -105,6 +105,8 @@ class Settings(BaseSettings):
     rate_limit_ip_per_minute: int = 240
     rate_limit_user_per_minute: int = 120
     rate_limit_costly_per_minute: int = 20
+    # Photo and file routes (thumbnails, uploads, place photos) per signed-in token, instead of the two above.
+    rate_limit_media_per_minute: int = 600
     sentry_dsn: str | None = None
     ai_fallback_model: str | None = None
     ai_price_input_per_m: float | None = None

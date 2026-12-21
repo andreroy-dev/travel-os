@@ -107,3 +107,17 @@ def test_preflight_requests_are_not_limited(monkeypatch):
     with TestClient(create_app()) as c:
         h = {"x-forwarded-for": "4.4.4.4", "origin": "http://x", "access-control-request-method": "GET"}
         assert all(c.options("/api/v1/ai/usage", headers=h).status_code != 429 for _ in range(4))
+
+
+def test_photo_requests_have_their_own_window(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "rate_limit_ip_per_minute", 2, raising=False)
+    monkeypatch.setattr(s, "rate_limit_user_per_minute", 2, raising=False)
+    monkeypatch.setattr(s, "rate_limit_media_per_minute", 5, raising=False)
+    with TestClient(create_app()) as c:
+        h = {"x-forwarded-for": "5.5.5.5", "authorization": "Bearer media"}
+        thumbs = [c.get(f"/api/v1/memories/photos/{uuid.uuid4()}/file?size=thumb", headers=h).status_code for _ in range(5)]
+        # A grid of thumbnails leaves the general window untouched.
+        general = [c.get("/api/v1/ai/usage", headers=h).status_code for _ in range(2)]
+        over = c.get(f"/api/v1/memories/photos/{uuid.uuid4()}/file", headers=h).status_code
+    assert 429 not in thumbs and 429 not in general and over == 429
