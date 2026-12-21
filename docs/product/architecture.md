@@ -222,10 +222,12 @@ These are visible in the code or in commit messages. None has a formal decision 
 
 **Badge tiers live on the server and are mirrored in the app** (share cards Badge, 2026-12-21, 2f5810c). The server decides the highest earned tier, where it was crossed and the next target, and returns 404 until a tier exists, so the app never draws a locked card from server data. The app keeps the same targets in `features/shareCards/milestones.ts` for progress bars, ladder steps and copy, and tests them. One drawn badge (`BadgeArt`) serves all three Badge templates.
 
+**Wrapped is one year-wide DTO, built on the server** (share cards Travel Wrapped, 2026-12-21, uncommitted). `GET /share-cards/wrapped/{year}` counts days by date across the person's dated, started trips, leaves out the home country, picks the personality in a fixed order and returns counts, days per month and Memories photo ids, so the three templates and four cards are all drawn from the same data and no city, hotel or time reaches the card. The current year opens on 1 December (404 before) so a half-finished year is never shared. The four cards of a template are one template drawn with a `card` prop, not four templates.
+
 ## Related pages
 
 - [Data model](data-model.md)
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-21 (2f5810c) · Badge tiers on the server, mirrored in the app. Previously db5a977 · rarity rule and the Country object on the generic templates. Previously 2889c6b · generic share-card templates, outline endpoint. Previously d1cc6d9 · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-21 (uncommitted) · Wrapped as one year-wide DTO. Previously 2f5810c · Badge tiers on the server, mirrored in the app. Previously db5a977 · rarity rule and the Country object on the generic templates. Previously 2889c6b · generic share-card templates, outline endpoint. Previously d1cc6d9 · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*

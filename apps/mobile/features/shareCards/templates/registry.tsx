@@ -1,6 +1,6 @@
-/** Templates per share object: trip cards, map, New Country and milestone badges so far; see docs/HANDOFF-share-cards.md for the rest. */
+/** Templates per share object: trip cards, map, New Country, milestone badges and Travel Wrapped; see docs/HANDOFF-share-cards.md for the rest. */
 import { LEDGER_ZONE } from '../logic';
-import type { Format, MapCard, MilestoneData, NewCountryCard } from '../types';
+import type { Format, MapCard, MilestoneData, NewCountryCard, WrappedData } from '../types';
 import { PassportStamp } from './country/PassportStamp';
 import { Tally } from './country/Tally';
 import { Unlock } from './country/Unlock';
@@ -14,6 +14,9 @@ import { Ledger } from './trip/Ledger';
 import { RoutePoster } from './trip/RoutePoster';
 import { Stopline } from './trip/Stopline';
 import type { TemplateDef } from './types';
+import { BigNumber } from './wrapped/BigNumber';
+import { Chart } from './wrapped/Chart';
+import { Spotlight } from './wrapped/Spotlight';
 
 export const TRIP_TEMPLATES: TemplateDef[] = [
   {
@@ -80,11 +83,21 @@ export const MILESTONE_TEMPLATES: TemplateDef<MilestoneData>[] = [
   { id: 'milestone.headline', name: 'Headline', object: 'badge', zone: { '9x16': 0.3, '4x5': 0.3, '1x1': 0.3 }, slots: ['logo', 'stat1', 'title', 'badge'], supports: always, render: (p) => <Headline {...p} /> },
 ];
 
+/** Travel Wrapped (spec 6.6): each template draws a series of 4 cards, picked with `card`. */
+const WRAPPED_ZONE: Record<Format, number> = { '9x16': 0.6, '4x5': 0.55, '1x1': 0.5 };
+
+export const WRAPPED_TEMPLATES: TemplateDef<WrappedData>[] = [
+  { id: 'wrapped.bigNumber', name: 'Big Number', object: 'wrapped', zone: { '9x16': 0.3, '4x5': 0.3, '1x1': 0.3 }, slots: ['logo', 'title', 'stat1'], supports: always, render: (p) => <BigNumber {...p} /> },
+  { id: 'wrapped.spotlight', name: 'Spotlight', object: 'wrapped', zone: WRAPPED_ZONE, slots: ['logo', 'photo', 'title', 'stat1'], supports: always, render: (p) => <Spotlight {...p} /> },
+  { id: 'wrapped.chart', name: 'Chart', object: 'wrapped', zone: { '9x16': 0.2, '4x5': 0.2, '1x1': 0.2 }, slots: ['logo', 'title', 'map'], supports: always, render: (p) => <Chart {...p} /> },
+];
+
 export interface TemplatesByObject {
   trip: TemplateDef[];
   map: TemplateDef<MapCard>[];
   newCountry: TemplateDef<NewCountryCard>[];
   milestone: TemplateDef<MilestoneData>[];
+  wrapped: TemplateDef<WrappedData>[];
 }
 
-export const TEMPLATES: TemplatesByObject = { trip: TRIP_TEMPLATES, map: MAP_TEMPLATES, newCountry: NEW_COUNTRY_TEMPLATES, milestone: MILESTONE_TEMPLATES };
+export const TEMPLATES: TemplatesByObject = { trip: TRIP_TEMPLATES, map: MAP_TEMPLATES, newCountry: NEW_COUNTRY_TEMPLATES, milestone: MILESTONE_TEMPLATES, wrapped: WRAPPED_TEMPLATES };

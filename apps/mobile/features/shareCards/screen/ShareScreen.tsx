@@ -1,4 +1,4 @@
-/** Share screen (spec 11): template carousel, format and background, stats, privacy line, share row. */
+/** Share screen (spec 11): template carousel, format and background, stats, privacy line, share row. Also Travel Wrapped (spec 11.2) when given a year. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
@@ -19,10 +19,12 @@ import { loadOutlines } from '../geo/countries';
 import { outlineCodes } from '../geo/countryShapes';
 import { backgroundName, DEFAULT_TOGGLES, formatNumber, MAX_STATS, STAT_LABEL, STAT_ORDER, statAvailable, statValue, toggleStat, visibleStats } from '../logic';
 import { Scaled } from '../parts';
-import { MAP_TEMPLATES, MILESTONE_TEMPLATES, NEW_COUNTRY_TEMPLATES, TRIP_TEMPLATES } from '../templates/registry';
+import { MAP_TEMPLATES, MILESTONE_TEMPLATES, NEW_COUNTRY_TEMPLATES, TRIP_TEMPLATES, WRAPPED_TEMPLATES } from '../templates/registry';
+import type { WrappedCard } from '../templates/types';
 import { themeFor, useCardFonts } from '../theme';
 import { SIZES } from '../tokens';
-import type { Background, BadgeKind, Format, MapCard, MapCardData, MilestoneData, NewCountryCard, NewCountryData, SolidColor, StatKey, StatToggleState, TripCardData } from '../types';
+import type { Background, BadgeKind, Format, MapCard, MapCardData, MilestoneData, NewCountryCard, NewCountryData, SolidColor, StatKey, StatToggleState, TripCardData, WrappedData } from '../types';
+import { WRAPPED_CARDS, wrappedExportId } from '../wrapped';
 
 const C = { bg: '#111716', surface: '#1A2120', surface2: '#222B29', text: '#E8EEEC', muted: '#A2B0AC', mint: '#8FD0C0', mintInk: '#0E2B25' };
 const FORMATS: Format[] = ['9x16', '4x5', '1x1'];
@@ -35,7 +37,7 @@ type Busy = null | 'share' | 'save';
  * New Country is only offered when this trip was the person's first visit to a country, and Badge only when a
  * milestone tier (countries, continents, days abroad) was crossed on this trip.
  */
-type Obj = 'trip' | 'map' | 'newCountry' | 'badge';
+type Obj = 'trip' | 'map' | 'newCountry' | 'badge' | 'wrapped';
 const OBJECTS: { key: Obj; label: string }[] = [{ key: 'trip', label: 'Trip' }, { key: 'map', label: 'Map' }];
 const NEW_COUNTRY_OBJECT: { key: Obj; label: string } = { key: 'newCountry', label: 'New country' };
 const BADGE_OBJECT: { key: Obj; label: string } = { key: 'badge', label: 'Badge' };
@@ -72,13 +74,23 @@ function Seg<T extends string>({ items, value, onChange, label }: { items: { key
   );
 }
 
-export function ShareScreen({ tripId }: { tripId: string }) {
+const nextFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+/**
+ * Pass `tripId` for a trip's cards, or `wrappedYear` for Travel Wrapped (a 4-card series per template,
+ * picked with the Card 1–4 control; "Save all 4" exports the series one card after another).
+ */
+export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wrappedYear?: number }) {
+  const wrappedMode = SHARE_CARDS && wrappedYear != null;
   const { token } = useSession();
   const fontsReady = useCardFonts();
   const { width: screenW } = useWindowDimensions();
   const [data, setData] = useState<TripCardData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [object, setObject] = useState<Obj>('trip');
+  const [object, setObject] = useState<Obj>(wrappedMode ? 'wrapped' : 'trip');
+  const [wrappedData, setWrappedData] = useState<WrappedData | null>(null);
+  const [wrappedError, setWrappedError] = useState<string | null>(null);
+  const [card, setCard] = useState<WrappedCard>(0);
   const [mapData, setMapData] = useState<MapCard | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [unlocked, setUnlocked] = useState<string[]>([]);
@@ -109,9 +121,18 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   }, []);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !tripId) return;
     api<TripCardData>(`/share-cards/trip/${tripId}`, { token }).then(setData).catch(() => setError('Could not load this trip.'));
   }, [token, tripId]);
+
+  // Travel Wrapped: one DTO for the year (404 when there is nothing to show yet).
+  useEffect(() => {
+    if (!wrappedMode || !token) return;
+    setWrappedError(null);
+    api<WrappedData>(`/share-cards/wrapped/${wrappedYear}`, { token })
+      .then(setWrappedData)
+      .catch(() => setWrappedError(`No ${wrappedYear} Wrapped yet. It needs at least one confirmed trip that year.`));
+  }, [wrappedMode, token, wrappedYear]);
 
   // The map DTO loads the first time Map is picked; country outlines follow from GET /geo/countries (cached).
   const mapFor = useRef<string | null>(null);
@@ -135,7 +156,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
 
   // Which countries this trip unlocked (first visits). Decides whether "New country" is offered at all.
   useEffect(() => {
-    if (!SHARE_CARDS || !token) return;
+    if (!SHARE_CARDS || !token || !tripId) return;
     setUnlocked([]);
     api<{ countryCodes: string[] }>(`/share-cards/trip/${tripId}/new-countries`, { token })
       .then((r) => setUnlocked(r.countryCodes))
@@ -166,7 +187,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
 
   // Which milestone tiers were crossed on this trip. Decides whether "Badge" is offered at all.
   useEffect(() => {
-    if (!SHARE_CARDS || !token) return;
+    if (!SHARE_CARDS || !token || !tripId) return;
     setMilestones([]);
     api<{ kinds: BadgeKind[] }>(`/share-cards/trip/${tripId}/milestones`, { token })
       .then((r) => setMilestones(r.kinds))
@@ -193,9 +214,10 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   }, [object, token, tripId, milestones]);
 
   // Remember toggles per trip, and template, format and background per object.
+  const togglesKey = `share:toggles:${tripId || 'wrapped'}`;
   useEffect(() => {
     restored.current = null;
-    void AsyncStorage.multiGet([`share:toggles:${tripId}`, `share:last:${object}`]).then(([[, t], [, last]]) => {
+    void AsyncStorage.multiGet([togglesKey, `share:last:${object}`]).then(([[, t], [, last]]) => {
       restored.current = object;
       if (t) setToggles({ ...DEFAULT_TOGGLES, ...JSON.parse(t) });
       if (last) {
@@ -206,10 +228,11 @@ export function ShareScreen({ tripId }: { tripId: string }) {
         setIndex(typeof v.index === 'number' ? v.index : 0);
       } else setIndex(0);
     });
-  }, [tripId, object]);
+  }, [togglesKey, object]);
   useEffect(() => {
-    void AsyncStorage.setItem(`share:toggles:${tripId}`, JSON.stringify(toggles));
-  }, [toggles, tripId]);
+    if (!tripId) return;
+    void AsyncStorage.setItem(togglesKey, JSON.stringify(toggles));
+  }, [toggles, togglesKey, tripId]);
   useEffect(() => {
     if (restored.current !== object) return;
     void AsyncStorage.setItem(`share:last:${object}`, JSON.stringify({ index, format, bgKind: bgKind === 'photo' ? 'colour' : bgKind, color }));
@@ -227,6 +250,13 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   const badgeMode = SHARE_CARDS && object === 'badge';
   const slides: Slide[] = useMemo(() => {
     const common = { format, toggles };
+    if (wrappedMode) {
+      if (!wrappedData) return [];
+      return WRAPPED_TEMPLATES.map((t) => ({
+        id: t.id, name: t.name, zone: t.zone, ok: t.supports(wrappedData), note: t.unsupportedNote,
+        render: (bg: Background) => t.render({ ...common, data: wrappedData, card, background: bg, theme: themeFor(bg, darkInk), zone: t.zone[format] }),
+      }));
+    }
     if (badgeMode) {
       if (!badgeData) return [];
       return MILESTONE_TEMPLATES.map((t) => ({
@@ -253,7 +283,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
       id: t.id, name: t.name, zone: t.zone, ok: t.supports(data), note: t.unsupportedNote,
       render: (bg: Background) => t.render({ ...common, data, background: bg, theme: themeFor(bg, darkInk), zone: t.zone[format] }),
     }));
-  }, [badgeMode, badgeData, countryMode, countryData, mapMode, mapData, data, format, toggles, darkInk]);
+  }, [wrappedMode, wrappedData, card, badgeMode, badgeData, countryMode, countryData, mapMode, mapData, data, format, toggles, darkInk]);
   const def = slides[Math.min(index, slides.length - 1)] as Slide | undefined;
   const { width: cardW, height: cardH } = SIZES[format];
   const pageW = screenW;
@@ -281,18 +311,47 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   };
 
   const run = async (action: Exclude<Busy, null>) => {
-    if (!data || !def || busy) return;
+    if ((!data && !wrappedMode) || !def || busy) return;
     setBusy(action);
     try {
       // Two frames so fonts, the photo and the map are drawn before capture.
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const uri = await exportCard(cardRef, badgeMode ? 'badge' : countryMode ? 'newCountry' : mapMode ? 'map' : 'trip', def.id, format, background);
+      await nextFrames();
+      const uri = wrappedMode
+        ? await exportCard(cardRef, 'wrapped', wrappedExportId(def.id, card), format, background)
+        : await exportCard(cardRef, badgeMode ? 'badge' : countryMode ? 'newCountry' : mapMode ? 'map' : 'trip', def.id, format, background);
       if (action === 'share') await shareFile(uri, background.kind === 'clear');
       else if (await saveFile(uri)) showToast('Saved to Photos');
       else showToast('Allow photo access in Settings to save cards.');
     } catch {
       showToast("Couldn't make the image. Try again.");
     } finally {
+      setBusy(null);
+    }
+  };
+
+  // Wrapped: save the 4 cards of the current template in order, re-drawing the off-screen card for each.
+  const saveAll = async () => {
+    if (!wrappedMode || !def || busy) return;
+    const start = card;
+    setBusy('save');
+    try {
+      let saved = 0;
+      for (const c of WRAPPED_CARDS) {
+        setCard(c);
+        await nextFrames();
+        await nextFrames();
+        const uri = await exportCard(cardRef, 'wrapped', wrappedExportId(def.id, c), format, background);
+        if (!(await saveFile(uri))) {
+          showToast('Allow photo access in Settings to save cards.');
+          return;
+        }
+        saved += 1;
+      }
+      showToast(`Saved ${saved} cards to Photos`);
+    } catch {
+      showToast("Couldn't make the images. Try again.");
+    } finally {
+      setCard(start);
       setBusy(null);
     }
   };
@@ -315,14 +374,14 @@ export function ShareScreen({ tripId }: { tripId: string }) {
       </SafeAreaView>
     );
   }
-  if (!data || !fontsReady || !def) {
-    const objectError = mapMode ? mapError : countryMode ? countryError : badgeMode ? badgeError : null;
+  if ((!data && !wrappedMode) || !fontsReady || !def) {
+    const objectError = wrappedMode ? wrappedError : mapMode ? mapError : countryMode ? countryError : badgeMode ? badgeError : null;
     if (objectError) {
       return (
         <SafeAreaView style={[s.root, s.center]}>
-          <Text style={s.muted}>{objectError}</Text>
-          <Pressable onPress={() => setObject('trip')} accessibilityRole="button" style={s.textBtn}>
-            <Text style={[s.text, { color: C.mint }]}>Back to trip cards</Text>
+          <Text style={[s.muted, { textAlign: 'center', paddingHorizontal: 24 }]}>{objectError}</Text>
+          <Pressable onPress={() => (wrappedMode ? router.back() : setObject('trip'))} accessibilityRole="button" style={s.textBtn}>
+            <Text style={[s.text, { color: C.mint }]}>{wrappedMode ? 'Close' : 'Back to trip cards'}</Text>
           </Pressable>
         </SafeAreaView>
       );
@@ -334,9 +393,10 @@ export function ShareScreen({ tripId }: { tripId: string }) {
     );
   }
 
-  const available = STAT_ORDER.filter((k) => statAvailable(data, k)).length;
-  const shown = visibleStats(data, toggles).length;
-  const fewStats = !mapMode && !countryMode && !badgeMode && data.cities <= 1;
+  const tripStats = !wrappedMode && !mapMode && !countryMode && !badgeMode;
+  const available = data ? STAT_ORDER.filter((k) => statAvailable(data, k)).length : 0;
+  const shown = data ? visibleStats(data, toggles).length : 0;
+  const fewStats = tripStats && !!data && data.cities <= 1;
   const objects = [...OBJECTS, ...(unlocked.length ? [NEW_COUNTRY_OBJECT] : []), ...(milestones.length ? [BADGE_OBJECT] : [])];
 
   return (
@@ -347,18 +407,18 @@ export function ShareScreen({ tripId }: { tripId: string }) {
           <Text style={s.closeX}>✕</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={s.h1}>{badgeMode ? 'Share badge' : countryMode ? 'Share new country' : mapMode ? 'Share map' : 'Share trip'}</Text>
-          <Text style={s.muted} numberOfLines={1}>{data.title}</Text>
+          <Text style={s.h1}>{wrappedMode ? 'Share Wrapped' : badgeMode ? 'Share badge' : countryMode ? 'Share new country' : mapMode ? 'Share map' : 'Share trip'}</Text>
+          <Text style={s.muted} numberOfLines={1}>{wrappedMode ? `Your ${wrappedYear} in travel` : data?.title}</Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        {SHARE_CARDS ? (
+        {SHARE_CARDS && !wrappedMode ? (
           <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
             <Seg label="Card" items={objects} value={object} onChange={(o: Obj) => { setStatsOpen(false); setIndex(0); setObject(o); }} />
           </View>
         ) : null}
-        {data.status === 'draft' ? (
+        {data?.status === 'draft' && !wrappedMode ? (
           <View style={s.note}>
             <Text style={s.noteText}>
               <Text style={s.bold}>Imported, not confirmed yet. </Text>Cards show a small &quot;Draft&quot; tag until you confirm the dates.
@@ -405,6 +465,14 @@ export function ShareScreen({ tripId }: { tripId: string }) {
 
         {/* Controls */}
         <View style={s.controls}>
+          {wrappedMode ? (
+            <Seg
+              label="Wrapped card"
+              items={WRAPPED_CARDS.map((c) => ({ key: String(c), label: `Card ${c + 1}` }))}
+              value={String(card)}
+              onChange={(v: string) => setCard(Number(v) as WrappedCard)}
+            />
+          ) : null}
           <Seg label="Format" items={FORMATS.map((f) => ({ key: f, label: FORMAT_LABEL[f] }))} value={format} onChange={setFormat} />
           <Seg
             label="Background"
@@ -437,7 +505,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
               <Text style={s.text}>Photo</Text>
               <Text style={s.muted}>{photo ? 'Change' : 'Choose'}</Text>
             </Pressable>
-            {!mapMode && !countryMode && !badgeMode ? (
+            {tripStats ? (
               <Pressable style={s.tile} onPress={() => setStatsOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`Stats, ${shown} of ${available} shown`}>
                 <Text style={s.text}>Stats</Text>
                 <Text style={s.muted}>{`${shown} of ${available} shown`}</Text>
@@ -445,7 +513,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
             ) : null}
           </View>
 
-          {statsOpen && !mapMode && !countryMode && !badgeMode ? (
+          {statsOpen && tripStats && data ? (
             <View style={s.sheet}>
               {STAT_ORDER.map((k) => {
                 const ok = statAvailable(data, k);
@@ -517,6 +585,20 @@ export function ShareScreen({ tripId }: { tripId: string }) {
               <Text style={[s.muted, { marginTop: 6, textAlign: 'center' }]}>{b.label}</Text>
             </Pressable>
           ))}
+          {wrappedMode ? (
+            <Pressable
+              onPress={() => void saveAll()}
+              disabled={busy !== null}
+              style={{ alignItems: 'center', width: 96, opacity: busy ? 0.4 : 1 }}
+              accessibilityRole="button"
+              accessibilityLabel="Save all 4 cards to Photos"
+            >
+              <View style={s.circle}>
+                <Text style={s.icon}>⇊</Text>
+              </View>
+              <Text style={[s.muted, { marginTop: 6, textAlign: 'center' }]}>Save all 4</Text>
+            </Pressable>
+          ) : null}
         </View>
       </ScrollView>
 

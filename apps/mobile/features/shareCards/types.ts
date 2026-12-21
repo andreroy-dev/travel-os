@@ -103,3 +103,26 @@ export interface MilestoneData {
   earnedPlace: string;
   tiersEarned: Tier[];
 }
+
+/** One trait row on the personality card: a label, the pole it leans to and where it sits on a 0–1 axis. */
+export interface WrappedTrait {
+  label: string;
+  value: string;
+  position: number;
+}
+
+/** Travel Wrapped data from GET /share-cards/wrapped/{year} (spec 5.3). Country and city counts only. */
+export interface WrappedData {
+  year: number;
+  countries: number;
+  cities: number;
+  daysAway: number;
+  trips: number;
+  /** Top countries by days in the year, most first (home country left out). */
+  topDestinations: { countryCode?: string; countryName: string; days: number }[];
+  /** Days away per month, January first; always 12 entries. */
+  daysPerMonth: number[];
+  personality: { name: string; line: string; traits: WrappedTrait[] };
+  /** Memories photo ids per card, owned by the person and from that year's trips; null when none. */
+  photos?: { totals: string | null; topDestination: string | null; busiestMonth: string | null; personality: string | null };
+}

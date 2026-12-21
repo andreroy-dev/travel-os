@@ -347,3 +347,147 @@ def test_milestone_cards_are_allowlisted_and_find_where_each_tier_was_crossed():
         assert c.get(f"{API}/share-cards/milestone/planets", headers=h).status_code == 404
         assert c.get(f"{API}/share-cards/milestone/countries", headers=stranger).status_code == 404
         assert c.get(f"{API}/share-cards/milestone/countries").status_code == 401
+
+
+def _stats(**over) -> dict:
+    base = {
+        "nightsPerCity": 2.0, "cities": 4, "countries": 2, "trips": 2, "shortTrips": 0, "avgTripKm": 1200,
+        "rail": 0, "flights": 0, "segments": 0, "earlyShare": None,
+    }
+    return {**base, **over}
+
+
+def test_wrapped_personality_rules_match_in_order():
+    from app.services.share_cards import personality
+
+    slow = personality(_stats(nightsPerCity=3.1, rail=7, flights=3, segments=10, earlyShare=0.65))
+    assert slow["name"] == "The Slow Explorer"
+    assert slow["line"] == "3.1 nights per city · trains over flights 7 to 3"
+    assert slow["traits"] == [
+        {"label": "Pace", "value": "Slow", "position": 0.7},
+        {"label": "Getting around", "value": "Rail-first", "position": 0.7},
+        {"label": "Days out", "value": "Early starts", "position": 0.65},
+    ]
+    # Slow wins over everything else that also matches.
+    assert personality(_stats(nightsPerCity=3, shortTrips=5, avgTripKm=9000, rail=9, segments=9))["name"] == "The Slow Explorer"
+    hopper = personality(_stats(nightsPerCity=1.5, cities=6))
+    assert hopper["name"] == "The City Hopper" and hopper["line"] == "6 cities · 1.5 nights per city"
+    assert personality(_stats(nightsPerCity=1.5, cities=5))["name"] == "The Curious Traveller"
+    weekender = personality(_stats(nightsPerCity=1.5, cities=5, shortTrips=3, trips=4))
+    assert weekender["name"] == "The Weekender" and weekender["line"] == "3 trips of 3 days or less · 4 trips in all"
+    hauler = personality(_stats(avgTripKm=8000, countries=3))
+    assert hauler["name"] == "The Long Hauler" and hauler["line"] == "8,000 km per trip · 3 countries"
+    assert personality(_stats(avgTripKm=7999))["name"] == "The Curious Traveller"
+    rail = personality(_stats(rail=6, flights=2, segments=10))
+    assert rail["name"] == "The Rail Romantic" and rail["line"] == "60% of journeys by rail · trains over flights 6 to 2"
+    assert personality(_stats(rail=5, flights=2, segments=10))["name"] == "The Curious Traveller"
+    curious = personality(_stats())
+    assert curious["name"] == "The Curious Traveller" and curious["line"] == "2 countries · 4 cities"
+    # No transport legs or day starts: the tracks sit in the middle.
+    assert [t["position"] for t in curious["traits"]][1:] == [0.5, 0.5]
+    assert personality(_stats(nightsPerCity=0.5))["traits"][0] == {"label": "Pace", "value": "Fast", "position": 0.0}
+    assert personality(_stats(nightsPerCity=9))["traits"][0] == {"label": "Pace", "value": "Slow", "position": 1.0}
+
+
+def test_wrapped_opens_on_the_first_of_december_and_never_for_the_future():
+    from datetime import date
+
+    from app.services.share_cards import wrapped_available
+
+    assert wrapped_available(2025, date(2026, 3, 1))
+    assert not wrapped_available(2026, date(2026, 11, 30))
+    assert wrapped_available(2026, date(2026, 12, 1))
+    assert not wrapped_available(2027, date(2026, 12, 31))
+    assert not wrapped_available(1999, date(2026, 12, 31))
+
+
+def test_wrapped_card_is_allowlisted_and_splits_the_year_by_date():
+    from datetime import date
+
+    from app.models.memories import MemoryPhoto
+    from app.services import share_cards as svc
+
+    with TestClient(create_app()) as c:
+        h = _login(c, "share-wrapped@t.test")
+        other = _login(c, "share-wrapped-other@t.test")
+        assert c.put(f"{API}/preferences", json={"home_country": "PT"}, headers=h).status_code == 200
+        japan = _trip(c, h, "New Year in Japan", "2024-12-28", "2025-01-06", [("Tokyo", "JP"), ("Kyoto", "JP")])
+        spain = _trip(c, h, "Spain by train", "2025-04-10", "2025-04-14", [("Madrid", "ES"), ("Barcelona", "ES")])
+        _trip(c, h, "Home in Porto", "2025-06-01", "2025-06-05", [("Porto", "PT")])
+        _trip(c, h, "Someday Peru", None, None, [("Lima", "PE")])
+        _trip(c, h, "Iceland next year", "2026-03-01", "2026-03-04", [("Reykjavik", "IS")])
+        other_trip = _trip(c, other, "Not mine", "2025-04-10", "2025-04-12", [("Rome", "IT")])
+        ids = {}
+        with Session(get_engine()) as s:
+            owner = s.get(TravelSpace, uuid.UUID(spain)).user_id
+            stranger = s.get(TravelSpace, uuid.UUID(other_trip)).user_id
+            s.add(Booking(
+                id=uuid.uuid4(), user_id=owner, travel_space_id=uuid.UUID(spain),
+                category=BookingCategory.train, provider="Secret Rail", source=BookingSourceKind.gmail,
+                confirmation_reference="ES7781", starts_at=datetime(2025, 4, 12, 6, 0, tzinfo=UTC), timezone="Europe/Madrid",
+                location_label="Hotel Atocha, Calle Mayor 3, Madrid", latitude=40.416775, longitude=-3.703790,
+                seats=["12A"],
+            ))
+            s.add(Booking(
+                id=uuid.uuid4(), user_id=owner, travel_space_id=uuid.UUID(japan),
+                category=BookingCategory.flight, provider="Secret Air", source=BookingSourceKind.gmail,
+                confirmation_reference="JP9001", starts_at=datetime(2025, 1, 6, 13, 0, tzinfo=UTC), timezone="Asia/Tokyo",
+                details={"segments": [{"flight_number": "NH203"}]}, seats=["40K"],
+            ))
+            for key, uid, sid, taken in (
+                ("madrid", owner, spain, date(2025, 4, 11)),
+                ("kyoto", owner, japan, date(2025, 1, 3)),
+                ("old", owner, japan, date(2024, 12, 29)),
+                ("rome", stranger, other_trip, date(2025, 4, 11)),
+            ):
+                photo = MemoryPhoto(
+                    id=uuid.uuid4(), user_id=uid, travel_space_id=uuid.UUID(sid), asset_key=f"asset-{key}",
+                    filename=f"IMG_{key}.jpg", taken_on=taken, place_label="Hotel Secret, Rua Augusta 12",
+                    latitude=40.416775, longitude=-3.703790, caption="Room 404",
+                )
+                s.add(photo)
+                ids[key] = str(photo.id)
+            s.commit()
+
+        r = c.get(f"{API}/share-cards/wrapped/2025", headers=h)
+        assert r.status_code == 200, r.text
+        card = r.json()
+        assert set(card) == {
+            "year", "countries", "cities", "daysAway", "trips", "topDestinations", "daysPerMonth", "personality", "photos",
+        }
+        # Japan counts only its 2025 days (1-6 January); home Porto, the draft and next year's trip never count.
+        assert (card["year"], card["countries"], card["trips"], card["daysAway"]) == (2025, 2, 2, 11)
+        assert card["daysPerMonth"] == [6, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0]
+        assert card["topDestinations"] == [
+            {"countryCode": "JP", "countryName": "Japan", "days": 6},
+            {"countryCode": "ES", "countryName": "Spain", "days": 5},
+        ]
+        assert set(card["personality"]) == {"name", "line", "traits"}
+        assert [t["label"] for t in card["personality"]["traits"]] == ["Pace", "Getting around", "Days out"]
+        assert card["personality"]["traits"][1]["position"] == 0.5  # one train, one flight
+        assert card["personality"]["traits"][2]["position"] == 0.5  # 08:00 in Madrid early, 22:00 in Tokyo late
+        # Photos: only this person's own photos from this year's days.
+        assert card["photos"] == {
+            "totals": ids["kyoto"], "topDestination": ids["kyoto"], "busiestMonth": ids["kyoto"], "personality": ids["madrid"],
+        }
+        assert ids["rome"] not in json.dumps(card) and ids["old"] not in json.dumps(card)
+
+        assert not [k for k in _keys(card, []) if BANNED_KEYS.search(k)]
+        raw = json.dumps(card)
+        for secret in ("ES7781", "JP9001", "Secret", "Atocha", "Calle", "Augusta", "NH203", "12A", "40K", "Room 404", "IMG_"):
+            assert secret not in raw
+        assert not COORD.search(raw)
+
+        assert c.get(f"{API}/share-cards/wrapped/2023", headers=h).status_code == 404  # nothing that year
+        assert c.get(f"{API}/share-cards/wrapped/1999", headers=h).status_code == 404
+        assert c.get(f"{API}/share-cards/wrapped/2999", headers=h).status_code == 404
+        assert c.get(f"{API}/share-cards/wrapped/twenty", headers=h).status_code == 422
+        assert c.get(f"{API}/share-cards/wrapped/2025", headers=other).json()["countries"] == 1
+        assert c.get(f"{API}/share-cards/wrapped/2025").status_code == 401
+
+        with Session(get_engine()) as s:
+            # The current year opens on 1 December.
+            assert svc.wrapped_card(s, owner, 2025, today=date(2025, 11, 30)) is None
+            december = svc.wrapped_card(s, owner, 2025, today=date(2025, 12, 1))
+            assert december is not None and december["daysAway"] == 11
+            assert december == card

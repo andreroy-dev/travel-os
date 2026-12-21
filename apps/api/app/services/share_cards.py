@@ -487,3 +487,227 @@ def trip_milestones(session: Session, user_id, space_id, today: date | None = No
         if earned and events[earned[-1] - 1]["space_id"] == space_id:
             kinds.append(kind)
     return kinds
+
+
+# ---------- Travel Wrapped (GET /share-cards/wrapped/{year}) ----------
+
+WRAPPED_FIRST_YEAR = 2000
+# The current year's Wrapped opens on this day (month, day); past years are open all year.
+WRAPPED_OPENS = (12, 1)
+TRANSPORT = (BookingCategory.flight, BookingCategory.train, BookingCategory.bus, BookingCategory.ferry)
+DAY_STARTS = (
+    BookingCategory.flight, BookingCategory.train, BookingCategory.bus, BookingCategory.ferry,
+    BookingCategory.activity, BookingCategory.transfer, BookingCategory.car_rental, BookingCategory.cruise,
+)
+EARLY_HOUR = 10
+
+
+def wrapped_available(year: int, today: date) -> bool:
+    """Past years are open all year; the current year from 1 December; never the future."""
+    if year < WRAPPED_FIRST_YEAR or year > today.year:
+        return False
+    return year < today.year or (today.month, today.day) >= WRAPPED_OPENS
+
+
+def _band(position: float, low: str, mid: str, high: str) -> str:
+    return high if position >= 0.6 else low if position <= 0.4 else mid
+
+
+def personality(stats: dict) -> dict:
+    """The first matching personality (spec 5.3), a line of two facts, and three trait positions (0-1).
+
+    `stats`: nightsPerCity (float), cities, countries, trips, shortTrips (trips of 3 days or less),
+    avgTripKm, rail, flights, segments (transport legs), earlyShare (share of day starts before 10:00, or None).
+    Nothing here reads anything finer than a city, a count or a category.
+    """
+    npc, cities, rail, flights = stats["nightsPerCity"], stats["cities"], stats["rail"], stats["flights"]
+    segments = stats["segments"]
+    rail_share = rail / segments if segments else 0.0
+    if rail and rail > flights:
+        transport = f"trains over flights {rail} to {flights}"
+    elif flights and flights > rail:
+        transport = f"{flights} flight{'s' if flights != 1 else ''}"
+    else:
+        transport = f"{cities} cit{'ies' if cities != 1 else 'y'}"
+    per_city = f"{npc:.1f} nights per city"
+    if npc >= 3:
+        name, line = "The Slow Explorer", f"{per_city} · {transport}"
+    elif npc < 1.8 and cities >= 6:
+        name, line = "The City Hopper", f"{cities} cities · {per_city}"
+    elif stats["shortTrips"] >= 3:
+        name, line = "The Weekender", f"{stats['shortTrips']} trips of 3 days or less · {stats['trips']} trips in all"
+    elif stats["avgTripKm"] >= 8000:
+        name, line = "The Long Hauler", f"{stats['avgTripKm']:,} km per trip · {stats['countries']} countries"
+    elif segments and rail_share >= 0.6:
+        name, line = "The Rail Romantic", f"{round(rail_share * 100)}% of journeys by rail · {transport}"
+    else:
+        name, line = "The Curious Traveller", f"{stats['countries']} countries · {cities} cities"
+
+    # 1 night per city reads Fast (0), 4 or more read Slow (1), so every Slow Explorer (3+) sits on the Slow side.
+    pace = round(min(max((npc - 1) / 3, 0.0), 1.0), 2)
+    around = round(rail / (rail + flights), 2) if rail + flights else 0.5
+    early = round(stats["earlyShare"], 2) if stats["earlyShare"] is not None else 0.5
+    return {
+        "name": name,
+        "line": line,
+        "traits": [
+            {"label": "Pace", "value": _band(pace, "Fast", "Steady", "Slow"), "position": pace},
+            {"label": "Getting around", "value": _band(around, "Fly-first", "Mixed", "Rail-first"), "position": around},
+            {"label": "Days out", "value": _band(early, "Late starts", "Mixed", "Early starts"), "position": early},
+        ],
+    }
+
+
+def _local_hour(when, zone: str | None) -> int:
+    from zoneinfo import ZoneInfo
+
+    if when.tzinfo is None:
+        return when.hour
+    try:
+        return when.astimezone(ZoneInfo(zone)).hour if zone else when.hour
+    except (KeyError, ValueError):
+        return when.hour
+
+
+def wrapped_card(session: Session, user_id, year: int, today: date | None = None) -> dict | None:
+    """The allowlisted Wrapped data for one calendar year, or None when it is not open or there is nothing to show.
+
+    Only verified trips (both dates set) that have started count; drafts and future trips never do. Days are
+    split by date, so a trip over New Year counts only its days in this year, and days in the home country
+    are left out. Photo ids are the person's own Memories photos from that year's trips.
+    """
+    from app.models.memories import MemoryPhoto
+
+    today = today or date.today()
+    if not wrapped_available(year, today):
+        return None
+    first, last = date(year, 1, 1), min(date(year, 12, 31), today)
+    home = _home_country(session, user_id)
+    spaces = {
+        sid: s for sid, s in _verified_spaces(session, user_id, today).items()
+        if s.start_date <= last and s.end_date >= first
+    }
+    if not spaces:
+        return None
+    by_space: dict = defaultdict(list)
+    for city in session.scalars(
+        select(TripCity).where(TripCity.travel_space_id.in_(list(spaces))).order_by(TripCity.position)
+    ):
+        by_space[city.travel_space_id].append(city)
+
+    days: dict[date, tuple] = {}  # day -> (space id, city row)
+    nights = 0
+    stays: set = set()
+    trip_days: dict = defaultdict(int)
+    trip_km: dict = {}
+    short_trips = 0
+    for space in sorted(spaces.values(), key=lambda s: (s.start_date, str(s.id))):
+        cities = [c for c in by_space.get(space.id, []) if (c.name or "").strip()]
+        if not cities:
+            continue
+        layout = lay_out(space.start_date, space.end_date, cities)
+        current = cities[0]
+        day = space.start_date
+        counted = False
+        while day <= min(space.end_date, last):
+            current = layout.get(day, current)
+            code = (current.country_code or "").upper()
+            if day >= first and code and code != home and day not in days:
+                days[day] = (space.id, current)
+                trip_days[space.id] += 1
+                stays.add(id(current))
+                counted = True
+                if day < space.end_date:
+                    nights += 1
+            day += timedelta(days=1)
+        if counted:
+            if (space.end_date - space.start_date).days + 1 <= 3:
+                short_trips += 1
+            points = [centroid(c.name.strip(), c.country_code) for c in cities]
+            trip_km[space.id] = route_km([{"lat": p[0], "lon": p[1]} if p else {"lat": None} for p in points])
+    if not days:
+        return None
+
+    per_month = [0] * 12
+    country_days: dict[str, list] = defaultdict(lambda: [0, first])
+    city_keys: set = set()
+    for day, (_, city) in days.items():
+        per_month[day.month - 1] += 1
+        code = city.country_code.upper()
+        entry = country_days[code]
+        entry[0] += 1
+        entry[1] = max(entry[1], day)
+        city_keys.add((norm(city.name), code))
+    ranked = sorted(country_days.items(), key=lambda kv: (-kv[1][0], -kv[1][1].toordinal(), kv[0]))
+    counted_ids = list(trip_days)
+
+    rail = flights = segments = early = starts = 0
+    for booking in session.scalars(
+        select(Booking).where(
+            Booking.travel_space_id.in_(counted_ids),
+            Booking.status != BookingStatus.cancelled,
+            Booking.category.in_(DAY_STARTS),
+        )
+    ):
+        if booking.starts_at is not None and booking.starts_at.year != year:
+            continue
+        if booking.category in TRANSPORT:
+            segments += 1
+            rail += booking.category == BookingCategory.train
+            flights += booking.category == BookingCategory.flight
+        if booking.starts_at is not None:
+            starts += 1
+            early += _local_hour(booking.starts_at, booking.timezone) < EARLY_HOUR
+
+    stats = {
+        "nightsPerCity": nights / len(stays) if stays else 0.0,
+        "cities": len(city_keys),
+        "countries": len(country_days),
+        "trips": len(counted_ids),
+        "shortTrips": short_trips,
+        "avgTripKm": round(sum(trip_km.values()) / len(trip_km)) if trip_km else 0,
+        "rail": rail,
+        "flights": flights,
+        "segments": segments,
+        "earlyShare": early / starts if starts else None,
+    }
+
+    # Photos: the person's own Memories photos from this year's trips, oldest first.
+    photos = [
+        p for p in session.scalars(
+            select(MemoryPhoto).where(MemoryPhoto.user_id == user_id, MemoryPhoto.travel_space_id.in_(counted_ids))
+        )
+        if p.taken_on is None or first <= p.taken_on <= last
+    ]
+    photos.sort(key=lambda p: (p.taken_on or first, str(p.id)))
+    top_trip = max(counted_ids, key=lambda sid: (trip_days[sid], spaces[sid].start_date))
+    top_code = ranked[0][0]
+    busiest = max(range(12), key=lambda m: (per_month[m], -m))
+
+    def pick(test) -> str | None:
+        return next((str(p.id) for p in photos if test(p)), None)
+
+    def in_country(p) -> bool:
+        hit = days.get(p.taken_on) if p.taken_on else None
+        return bool(hit) and hit[0] == p.travel_space_id and hit[1].country_code.upper() == top_code
+
+    latest = str(photos[-1].id) if photos else None
+    return {
+        "year": year,
+        "countries": stats["countries"],
+        "cities": stats["cities"],
+        "daysAway": len(days),
+        "trips": stats["trips"],
+        "topDestinations": [
+            {"countryCode": code, "countryName": country_name(code), "days": entry[0]} for code, entry in ranked[:5]
+        ],
+        "daysPerMonth": per_month,
+        "personality": personality(stats),
+        "photos": {
+            "totals": pick(lambda p: p.travel_space_id == top_trip),
+            "topDestination": pick(in_country),
+            "busiestMonth": pick(lambda p: p.taken_on is not None and p.taken_on.month == busiest + 1),
+            # No view counts are kept, so the personality card uses the year's latest photo.
+            "personality": latest,
+        },
+    }

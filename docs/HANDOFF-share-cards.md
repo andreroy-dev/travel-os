@@ -1,6 +1,6 @@
 # Handoff: share cards
 
-> For the next coding agent. The Trip card, the Map object, the New Country object and the Badge object are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b; New Country as db5a977; Badge as 2f5810c.
+> For the next coding agent. The Trip card, the Map object, the New Country object, the Badge object and the Wrapped object are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b; New Country as db5a977; Badge as 2f5810c; Wrapped as uncommitted.
 
 ## Spec and designs
 
@@ -16,6 +16,7 @@
 - **Map object (2889c6b):** `GET /api/v1/share-cards/map/{space_id}` and `GET /api/v1/geo/countries` (Natural Earth outlines in `apps/api/app/data/geo/`); Route Line, Country Fill and Compass Stamp (`features/shareCards/templates/map/`); d3-geo projection and outline cache (`features/shareCards/geo/`); the Trip / Map switch in the share screen; faded land under Route Poster; lab toggle. `TemplateDef` is generic over its data type. `npm test` runs 52 tests. No new native build. Known design differences are on the feature page.
 - **New Country object (db5a977):** `GET /api/v1/share-cards/new-country/{code}` and `GET /api/v1/share-cards/trip/{space_id}/new-countries`; Unlock, Passport Stamp and Tally (`features/shareCards/templates/country/`); `geo/countryShapes.ts`; `Pill` and `RarityLine` parts; a flag-gated **New country** option on the share screen; lab fixtures. Rarity is hidden below 1,000 active travellers. `npm test` runs 58 tests; API suite 435. No new native build.
 - **Badge object (2f5810c):** `GET /api/v1/share-cards/milestone/{kind}` and `GET /api/v1/share-cards/trip/{space_id}/milestones`; Medal, Ladder and Headline over one `BadgeArt` (`features/shareCards/templates/milestone/`); `milestones.ts` tier logic; a flag-gated **Badge** option on the share screen; lab fixtures. 404 until a tier is earned. `npm test` runs 64 tests; API suite 437. No new native build. Design differences (greyscale locked tiers, Ladder and Headline meta lines) are on the feature page.
+- **Wrapped object (uncommitted):** `GET /api/v1/share-cards/wrapped/{year}`; BigNumber, Spotlight and Chart, four cards each (`features/shareCards/templates/wrapped/`); `wrapped.ts` pure rules; the route `apps/mobile/app/share-card/wrapped/[year].tsx`; a flag-gated **{year} Wrapped** Profile row; Card 1 to 4 control and **Save all 4** in `ShareScreen`; lab fixture. `npm test` runs 74 tests; API suite 440. No new native build. Design differences are on the feature page.
 - **Entry point:** the Memories screen's **Make a share card** button (`apps/mobile/app/memories/[id].tsx`), and the routes in `apps/mobile/app/_layout.tsx`.
 - **Dev lab:** `apps/mobile/app/share-card-lab.tsx`, at `/share-card-lab`.
 - **Tests:** 11 logic tests in `apps/mobile/features/shareCards/logic.test.mjs`, run by `npm test`.
@@ -36,7 +37,7 @@ a. **Country picker** for when one trip unlocks several countries (the entry use
 
 b. **Badge picker** for when one trip crosses several milestones (the entry uses the first). The Badge object itself is done.
 
-c. **Wrapped object** (BigNumber, Spotlight, Chart), four cards each.
+c. **Wrapped extras:** photo backgrounds picked automatically from the returned photo ids (today the person picks a photo), and a Copy-all option. The Wrapped object itself is done.
 
 d. **Photo-aware scrim.** Sample the 95th-percentile brightest pixel in the text zone. `logic.ts` already has `scrimAlpha` and `percentileBrightest`, and both are tested. Sampling needs Skia or a native helper. Today every photo uses the 0.68 fallback (`SCRIM_FALLBACK`).
 

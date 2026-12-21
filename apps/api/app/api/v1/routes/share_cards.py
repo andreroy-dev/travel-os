@@ -61,6 +61,16 @@ def milestone_card(kind: str, user: CurrentUser, session: DbSession) -> dict:
     return card
 
 
+@router.get("/share-cards/wrapped/{year}")
+def wrapped_card(year: int, user: CurrentUser, session: DbSession) -> dict:
+    """The person's Travel Wrapped for a calendar year. 404 before 1 December for the current year,
+    for future years, and for a year without a verified trip away from home."""
+    card = share_cards.wrapped_card(session, user.id, year)
+    if card is None:
+        raise HTTPException(status_code=404, detail="Not found.")
+    return card
+
+
 @router.get("/geo/countries")
 def country_outlines(user: CurrentUser, codes: str = Query(min_length=2, max_length=400)) -> Response:
     """Simplified Natural Earth 50m outlines for the given ISO alpha-2 codes, e.g. `?codes=PT,JP`."""

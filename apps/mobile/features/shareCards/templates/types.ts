@@ -14,7 +14,11 @@ export interface TemplateProps<D = TripCardData> {
   scrim?: number;
   /** Where the text zone starts, as a share of the card height. */
   zone?: number;
+  /** Which card of a multi-card set to draw (Travel Wrapped: 0–3). */
+  card?: WrappedCard;
 }
+
+export type WrappedCard = 0 | 1 | 2 | 3;
 
 export interface TemplateDef<D = TripCardData> {
   id: string;

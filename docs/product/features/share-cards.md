@@ -1,5 +1,5 @@
 # Share cards
-> Make a 1080-pixel image of a trip to post: a Trip card (Ledger, Route Poster, Stopline) a Map sticker (Route Line, Country Fill, Compass Stamp) or a New Country card (Unlock, Passport Stamp, Tally) or a Badge for a milestone (Medal, Ladder, Headline). Trip and Map cards carry up to four stats. Behind a feature flag; Trip, Map, New Country and Badge objects built.
+> Make a 1080-pixel image of a trip to post: a Trip card (Ledger, Route Poster, Stopline) a Map sticker (Route Line, Country Fill, Compass Stamp) or a New Country card (Unlock, Passport Stamp, Tally) or a Badge for a milestone (Medal, Ladder, Headline) or a yearly Travel Wrapped (BigNumber, Spotlight, Chart; four cards each). Trip and Map cards carry up to four stats. Behind a feature flag; Trip, Map, New Country, Badge and Wrapped objects built.
 
 ## What it does (for users)
 - From a trip's Memories screen, **Make a share card** opens a full-screen builder.
@@ -27,6 +27,13 @@
   - **Tiers:** countries 10 / 25 / 50 (bronze, silver, gold), days abroad 100 / 250 / 500, continents 2 / 4 / 6. A tier counts at the exact target.
   - **What counts:** countries are the ones from the New Country rules (dated, started trips; home country excluded). Continents include the home continent, so the first new continent earns bronze (2). Days abroad counts each calendar day of a dated, started trip once, up to today; days in the home country are skipped; drafts and future trips are ignored.
   - **BadgeArt:** one drawn rosette (rings, ticks, three tier diamonds, the number and its label, a small glyph for the kind) in bronze, silver or gold metal. Locked tiers use greyed metals at low opacity.
+- **Travel Wrapped** (a year in travel, not tied to one trip). Opened from a **{year} Wrapped** row on Profile (flag only), not from a trip. The row shows this year's Wrapped from 1 December and last year's the rest of the year. The screen is titled "Share Wrapped". It has a **Wrapped card** control (Card 1 to Card 4), a template carousel and the usual format and background controls; the stats and object pickers are hidden. If the year has nothing to show the screen says "No {year} Wrapped yet. It needs at least one confirmed trip that year." with a Close link.
+  - **Four cards per template:** card 1 is countries and cities (with days away), card 2 the top destination, card 3 the busiest month, card 4 the travel personality. Every card ends with a "{YEAR} WRAPPED" footer and four dashes (the current card is lit).
+  - **BigNumber:** a huge fact in the foreground colour with accent words under it (for example "11 countries", "Japan", "April", "The Slow / Explorer").
+  - **Spotlight:** a small label over one very large fact (the fact drops from 320 to 190 px when longer than 6 characters). The personality name drops "The" here.
+  - **Chart:** card 1 a dot count (one big dot per country, small dots per city), card 2 a bar list of days per country, card 3 a 12-month histogram of days away, card 4 three trait tracks (Pace Fast to Slow, Getting around Fly-first to Rail-first, Days out Late starts to Early starts) with a knob.
+  - **Personality:** The Slow Explorer, The City Hopper, The Weekender, The Long Hauler, The Rail Romantic or the fallback The Curious Traveller, with a line of two facts.
+  - **Save all 4:** a button that saves the four cards of the current template to Photos in order. Sharing stays per card (one share sheet at a time).
 - Three formats: 9:16 (1080 × 1920, for stories), 4:5 (1080 × 1350) and 1:1 (1080 × 1080).
 - Four background kinds:
   - **Colour:** teal, night or paper.
@@ -43,7 +50,8 @@
 - The server sends only an allowlist of fields. Each field is copied one by one. No database row is passed on.
 - The map uses public city centres (rounded to 2 decimals). They are used only to draw the route and are never printed on the card.
 - Photos are re-encoded before use. The new file has no EXIF data, so GPS and camera details never reach the card.
-- Exported file names are generic, such as `vyago-trip-ledger-9x16.jpg`. They never carry the trip title, a city or a date.
+- Exported file names are generic, such as `vyago-trip-ledger-9x16.jpg`. They never carry the trip title, a city or a date. Wrapped files add the card number: `vyago-wrapped-bignumber-card1-9x16.jpg`.
+- Wrapped sends only counts, country names and codes, days per month, a personality and up to four photo ids. No city names, hotels, addresses, flight numbers, times or coordinates. The photo ids are the person's own Memories photos only, never another member's, and the app does not load them as a background by itself: the person picks a photo with the picker.
 
 ## How it works
 - **Server** (`apps/api/app/services/share_cards.py`): builds the card for one trip. Stops come from the trip's cities in order. Consecutive stops in the same city merge. Nights per city come from the trip's layout over its dates. Country names come from `apps/api/app/data/countries.json` (ISO codes to names). City centres are the mean of the city's airports in the bundled IATA list. Distance is the great-circle length of the route through the stops.
@@ -61,6 +69,11 @@
 - **Country shapes** (`geo/countryShapes.ts`): outlines come from the same endpoint as Country Fill. Countries with far islands (France, Portugal, the United States, Norway and others) are framed on their mainland with a per-country box and the projection is clipped to it; other countries use the bounds of polygons at least 5% of the largest. The file also holds short names, ordinal suffixes, name fitting, the rarity copy and the Tally layout. Name and number widths use a character-width estimate, not measured text.
 - **Badge card:** `GET /api/v1/share-cards/milestone/{kind}` (`kind` is `countries`, `continents` or `daysAbroad`) returns the person's highest earned tier, the value, the next target (null after gold), the month and place it was earned, and the tiers earned so far. The share screen first asks `GET /api/v1/share-cards/trip/{space_id}/milestones` which kinds had their highest tier crossed on this trip; **Badge** shows only if there is at least one. A person with no tier yet for that kind gets 404, not a locked card.
 - **Where a tier was crossed:** the server walks the person's counted trips in date order and finds the trip, month and place where the running count first reached the current tier. The place is a country name (countries), a continent name (continents) or a city (days abroad). Never a hotel, address or coordinate. Continents come from a table that maps every code in `countries.json` to one of seven continents.
+- **Wrapped card:** `GET /api/v1/share-cards/wrapped/{year}` returns `year`, `countries`, `cities`, `daysAway`, `trips`, `topDestinations` (up to five, each `countryCode`, `countryName`, `days`), `daysPerMonth` (12 numbers), `personality` (`name`, `line`, three `traits` with `label`, `value`, `position` 0 to 1) and `photos` (`totals`, `topDestination`, `busiestMonth`, `personality`; each a Memories photo id or null). It is 404 for the current year before 1 December, for a future year, for a year before 2000 and for a year with no counted trip. Past years are open all year.
+- **What counts in Wrapped:** only dated trips that have started; drafts, undated and future trips never count. Days are split by date, so a trip over New Year counts only its days inside the year. Days in the home country are left out (if no home country is saved, nothing is excluded). A day counts once even when trips overlap. Countries and cities are those of the counted days; cities are merged by name and country.
+- **Personality rules, in order** (first match wins; `nightsPerCity` is nights per city stay over counted days): Slow Explorer at 3 or more nights per city; City Hopper under 1.8 nights per city with 6 or more cities; Weekender with 3 or more trips of 3 days or less; Long Hauler when the average distance per trip is 8,000 km or more (great-circle length through public city centres, no home leg); Rail Romantic when rail is at least 60% of transport legs (flight, train, bus and ferry bookings that are not cancelled); otherwise Curious Traveller.
+- **Trait positions:** Pace maps 1 night per city to 0 and 4 or more to 1. Getting around is the rail share of rail plus flights (0.5 with none). Days out is the share of bookings starting before 10:00 local time (0.5 with none). A value of 0.6 or more reads the high end, 0.4 or less the low end, between is "Steady" or "Mixed".
+- **Wrapped photos:** photos come from the person's own Memories on the counted trips. `totals` is the earliest photo of the trip with the most days, `topDestination` the earliest photo taken in the top country, `busiestMonth` the earliest photo in the busiest month, and `personality` the year's latest photo (no view counts exist).
 - **Fonts** load only on the share screen (`useCardFonts`), so app start-up does not change.
 - **Photo shade:** today every photo uses a fixed shade of 0.68. The per-photo shade is not built yet (see Not built yet).
 
@@ -76,10 +89,14 @@
 - `apps/mobile/features/shareCards/templates/country/`: `Unlock.tsx`, `PassportStamp.tsx`, `Tally.tsx` and `common.tsx`. Registered as `NEW_COUNTRY_TEMPLATES` (`TEMPLATES.newCountry`) in `templates/registry.tsx`.
 - `apps/mobile/features/shareCards/templates/milestone/`: `BadgeArt.tsx` (the shared SVG badge), `common.tsx`, `Medal.tsx`, `Ladder.tsx` and `Headline.tsx`. Registered as `MILESTONE_TEMPLATES` (`TEMPLATES.milestone`, object `badge`) in `templates/registry.tsx`.
 - `apps/mobile/features/shareCards/milestones.ts` (pure tier logic and copy; no React Native imports) and `milestoneFixtures.ts` (three lab fixtures).
+- `apps/mobile/features/shareCards/templates/wrapped/`: `BigNumber.tsx`, `Spotlight.tsx`, `Chart.tsx` and `common.tsx` (footer, dashes). Registered as `WRAPPED_TEMPLATES` (`TEMPLATES.wrapped`) in `templates/registry.tsx`. Templates take an optional `card` (0 to 3) in their props (`WrappedCard`).
+- `apps/mobile/features/shareCards/wrapped.ts` (pure: card copy, chart scaling, busiest month, `wrappedYearFor`, `wrappedExportId`, trait end labels; no React Native imports), `wrapped.test.mjs` (10 tests) and `wrappedFixtures.ts` (the spec 19 sample year, 2026).
+- `apps/mobile/app/share-card/wrapped/[year].tsx`: the Wrapped route. Redirects to Home when the flag is off or the year is not a whole number from 2000 to 2100.
+- `apps/mobile/app/(tabs)/profile.tsx`: a flag-gated **{year} Wrapped** row ("Your year in travel") in its own group after "Language, time zone and details". The Subscription group is untouched.
 - `apps/mobile/features/shareCards/geo/countryShapes.ts`, `geo/fixtureVisited.json` (25 simplified outlines, about 66 KB, for the lab) and `countryFixtures.ts`: sample New Country data.
 - `apps/mobile/features/shareCards/mapFixtures.ts`: sample Map data (Lisbon to Tokyo, and Porto) for the lab.
 - `apps/mobile/features/shareCards/fixtures.ts`: three sample trips from the spec (section 19), used by the lab.
-- `apps/mobile/app/share-card-lab.tsx`: the dev-only lab at `/share-card-lab`. Has a trip / map / new country / milestone toggle (New country fixtures: Japan as country 25, and Bosnia as country 41 with a long name, a "+N more" tile and no rarity; milestone fixtures: countries silver, continents silver and days abroad gold) and shows every template of the chosen object in every format for the sample data. Needs no sign-in. Outside dev builds it redirects to the tabs.
+- `apps/mobile/app/share-card-lab.tsx`: the dev-only lab at `/share-card-lab`. Has a trip / map / new country / milestone / wrapped toggle (Wrapped shows the 2026 fixture with a Card 1 to Card 4 toggle; New country fixtures: Japan as country 25, and Bosnia as country 41 with a long name, a "+N more" tile and no rarity; milestone fixtures: countries silver, continents silver and days abroad gold) and shows every template of the chosen object in every format for the sample data. Needs no sign-in. Outside dev builds it redirects to the tabs.
 - `apps/mobile/app/memories/[id].tsx`: the **Make a share card** button, shown only when the flag is on.
 - `apps/mobile/app/_layout.tsx`: the `share-card/[id]` route (full-screen modal, no header) and the lab route inside the signed-out gate.
 
@@ -90,6 +107,7 @@
 - `GET /api/v1/share-cards/trip/{space_id}/new-countries`: country codes first visited on this trip. Any trip member.
 - `GET /api/v1/share-cards/milestone/{kind}`: the Badge card for `countries`, `continents` or `daysAbroad`. Signed-in user; 404 for an unknown kind or when no tier is earned yet.
 - `GET /api/v1/share-cards/trip/{space_id}/milestones`: the badge kinds whose highest earned tier was crossed on this trip. Any trip member.
+- `GET /api/v1/share-cards/wrapped/{year}`: the Travel Wrapped data for one year. Signed-in user; 404 for the current year before 1 December, a future year, a year before 2000 or a year with no counted trip.
 - `GET /api/v1/geo/countries?codes=`: country outlines for the map and country templates.
 
 ## Feature flag
@@ -103,11 +121,11 @@
 - No new tables and no migrations. Nothing is stored.
 - Map geography: `apps/api/app/data/geo/countries-50m.geojson` (simplified Natural Earth 1:50m country outlines, public domain, via the `world-atlas` package, ISC licence; a README beside it records how it was built). The app's bundled land layer is the 110m set from the same source. The card is built on each request from the trip, its cities and its flight bookings.
 - Fonts: five static files in `apps/mobile/assets/fonts/share/` (Archivo Condensed ExtraBold, Archivo Semi Condensed ExtraBold, Inter Medium, SemiBold and Bold).
-- Saved choices on the phone (AsyncStorage): stat choices per trip, and the last template, format and background for each object (`share:last:trip`, `share:last:map`, and the same for the other objects). Country outlines are cached under `share:geo:v1:`.
+- Saved choices on the phone (AsyncStorage): stat choices per trip (Wrapped uses the key `share:toggles:wrapped`), and the last template, format and background for each object (`share:last:trip`, `share:last:map`, and the same for the other objects). Country outlines are cached under `share:geo:v1:`.
 
 ## Tests
-- `apps/api/tests/test_share_cards.py` (10 tests in all): the tier table is inclusive at each target and every code in `countries.json` has a continent; the Badge cards are allowlisted (a forbidden-field test), report where each tier was crossed, and need sign-in and trip membership. the New Country card is allowlisted (a forbidden-field test), excludes the home country, drafts and future trips, hides rarity under 1,000 active travellers and returns 404 for an unvisited or malformed code; the trip new-countries endpoint is gated by membership. The Map card is allowlisted (a forbidden-field test like the trip one) and gated by membership; the outlines endpoint checks codes (422), the 60-code limit, sign-in and cache headers. The trip tests: the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
-- `apps/mobile/features/shareCards/logic.test.mjs` (11 tests) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test`; 64 tests in all: title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
+- `apps/api/tests/test_share_cards.py` (13 tests in all): the tier table is inclusive at each target and every code in `countries.json` has a continent; the Wrapped card has three tests (personality rules in order; year bounds and the 1 December opening; an allowlist with a forbidden-field check, drafts, home-country and undated trips excluded, and the New Year date split); the Badge cards are allowlisted (a forbidden-field test), report where each tier was crossed, and need sign-in and trip membership. the New Country card is allowlisted (a forbidden-field test), excludes the home country, drafts and future trips, hides rarity under 1,000 active travellers and returns 404 for an unvisited or malformed code; the trip new-countries endpoint is gated by membership. The Map card is allowlisted (a forbidden-field test like the trip one) and gated by membership; the outlines endpoint checks codes (422), the 60-code limit, sign-in and cache headers. The trip tests: the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
+- `apps/mobile/features/shareCards/logic.test.mjs` (11 tests) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test`; 74 tests in all (`wrapped.test.mjs` adds 10: busiest month and ties, days in month, the Profile year, bar and histogram scaling, footer dashes, BigNumber and Spotlight copy, chart titles and trait tracks, export file names with no personal data, dot count scale): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
 - Not built: image (golden) tests of the rendered cards.
 
 ## Known differences from the designs
@@ -126,8 +144,21 @@ Checked in the web lab against the design exports:
 - Badge, Ladder: the meta line is the unlocked line, where the design lists continents (the list is not in the card data).
 - Badge, Headline: the meta line is "Gold · April 2026" with "Day 500 was in Kyoto.", where the design says "Across 25 countries since 2019..." (the country count and first year are not in the card data).
 - Native rendering of the Badge cards has not been checked on a phone.
+- Wrapped, trait value: Pace "Slow" at 0.25 sits nearer the Fast end of the track. The fixture is kept verbatim from the spec.
+- Wrapped, traits card: the design export has no end labels; the spec has them, so they were added.
+- Wrapped, Spotlight: the design shows "Slow Explorer" without "The" (kept) and a top-right "2026 WRAPPED", dropped in favour of the spec footer.
+- Wrapped, BigNumber and Spotlight sizes for 4:5 and 1:1 are interpolated, because the spec gives only 9:16.
+- Wrapped, Chart: the histogram's label row has a minimum height of 100 px so "April · 14 days" fits at 1:1.
+- Native rendering of the Wrapped cards has not been checked on a phone.
 
 ## Decisions
+- **Wrapped days and exclusions:** days are split by date across New Year; home-country days, drafts and undated trips are excluded.
+- **Wrapped personality:** decided in spec order (see How it works); Long Hauler uses the average distance between public city centres with no home leg; Rail Romantic needs rail at 60% or more of transport legs. Names carry "The".
+- **Wrapped personality photo:** the latest photo, because there are no view counts.
+- **Wrapped photo ids** come from the person's own Memories only and are not auto-loaded as backgrounds.
+- **Save all 4, not Export all:** one button saves the four cards of the current template to Photos in order. Sharing stays per card, because four share sheets in a row is poor to use.
+- **Entry point:** a Profile row, visible all year: this year's Wrapped from 1 December (spec: "from 1 Dec"), otherwise last year's. This keeps the row useful outside December.
+- **Wrapped path:** `wrapped/{year}`, as in the spec 5.2.
 - **Badge path and 404:** the endpoint is `milestone/{kind}`, as in the spec 5.2, not `badge/{kind}`. A kind with no tier earned returns 404, not a locked card.
 - **Tier counting:** continents include the home continent; days abroad counts each calendar day once, up to today, skipping the home country. Both are code (`TIERS` in `services/share_cards.py`), not settings.
 - **One badge per card:** with several milestones on one trip the entry uses the first kind (countries, continents, days abroad). A picker is not built.
@@ -143,7 +174,6 @@ Checked in the web lab against the design exports:
 Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../../HANDOFF-share-cards.md), section "Left to do":
 - A country picker when one trip unlocks several countries.
 - A picker for when one trip crosses several milestones (the Badge entry uses the first).
-- The Wrapped object (BigNumber, Spotlight, Chart).
 - A per-photo shade (sampled from the photo's text area). Every photo uses 0.68 today.
 - Copy sticker, Instagram Stories, and Copy link with shared-link pages and a Shared links screen in Settings.
 - Analytics events (no analytics client exists in the app yet).
@@ -151,6 +181,7 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 - Entry points beyond Memories, and turning the flag on for builds.
 
 ## History
+- uncommitted (2026-12-21), Travel Wrapped: BigNumber, Spotlight and Chart (four cards each), one endpoint, the Wrapped route, a flag-gated Profile row, Card 1 to 4 control and Save all 4.
 - 2f5810c (2026-12-21), Milestones and badge art: Medal, Ladder and Headline, `BadgeArt`, two endpoints, tier rules, the flag-gated Badge option on the share screen.
 - db5a977 (2026-12-21), New Country: Unlock, Passport Stamp and Tally, two endpoints, rarity, the flag-gated option on the share screen, `Pill` and `RarityLine`.
 - 2889c6b (2026-12-21), Maps and Map Sticker: Route Line, Country Fill and Compass Stamp, the Trip / Map switch, faded land under Route Poster, the two new endpoints.
@@ -159,4 +190,4 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21 (2f5810c) · Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
+*Last reviewed: 2026-12-21 (uncommitted) · Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
