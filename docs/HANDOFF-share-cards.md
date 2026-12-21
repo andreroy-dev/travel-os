@@ -18,7 +18,7 @@
 - **Badge object (2f5810c):** `GET /api/v1/share-cards/milestone/{kind}` and `GET /api/v1/share-cards/trip/{space_id}/milestones`; Medal, Ladder and Headline over one `BadgeArt` (`features/shareCards/templates/milestone/`); `milestones.ts` tier logic; a flag-gated **Badge** option on the share screen; lab fixtures. 404 until a tier is earned. `npm test` runs 64 tests; API suite 437. No new native build. Design differences (greyscale locked tiers, Ladder and Headline meta lines) are on the feature page.
 - **Wrapped object (093eed1):** `GET /api/v1/share-cards/wrapped/{year}`; BigNumber, Spotlight and Chart, four cards each (`features/shareCards/templates/wrapped/`); `wrapped.ts` pure rules; the route `apps/mobile/app/share-card/wrapped/[year].tsx`; a flag-gated **{year} Wrapped** Profile row; Card 1 to 4 control and **Save all 4** in `ShareScreen`; lab fixture. `npm test` runs 74 tests; API suite 440. No new native build. Design differences are on the feature page.
 - **Adaptive scrim (222f32f):** `scrimSampler.ts` (Skia, lazy and guarded), `scrimSampler.web.ts` (stub), `useScrimAlpha.ts` and the `CardFrame` wiring; pure helpers in `logic.ts`. Needs a new development build for `@shopify/react-native-skia`; until then and on web the 0.68 fallback is used. Route Poster keeps its fixed gradient.
-- **Share actions (uncommitted):** Copy sticker (the Clear PNG on the clipboard through expo-clipboard, with a share-sheet fallback) and Instagram Stories (`react-native-share` ^12.3.1). Rules are in `features/shareCards/shareActions.ts`; native calls in `shareNative.ts` and `shareNative.web.ts`; the Android query is `apps/mobile/plugins/withInstagramQueries.js`. Needs a new development build. Instagram shows only when `EXPO_PUBLIC_META_APP_ID` is set. `npm test` runs 84 tests.
+- **Share actions (fd77284):** Copy sticker (the Clear PNG on the clipboard through expo-clipboard, with a share-sheet fallback) and Instagram Stories (`react-native-share` ^12.3.1). Rules are in `features/shareCards/shareActions.ts`; native calls in `shareNative.ts` and `shareNative.web.ts`; the Android query is `apps/mobile/plugins/withInstagramQueries.js`. Needs a new development build. Instagram shows only when `EXPO_PUBLIC_META_APP_ID` is set. `npm test` runs 84 tests.
 - **Entry point:** the Memories screen's **Make a share card** button (`apps/mobile/app/memories/[id].tsx`), and the routes in `apps/mobile/app/_layout.tsx`.
 - **Dev lab:** `apps/mobile/app/share-card-lab.tsx`, at `/share-card-lab`.
 - **Tests:** 15 logic tests in `apps/mobile/features/shareCards/logic.test.mjs`, run by `npm test`.
@@ -44,8 +44,8 @@ c. **Wrapped extras:** photo backgrounds picked automatically from the returned 
 d. **Photo-aware scrim:** done (see above). Remaining: check it on a phone once the new development build exists.
 
 e. **Share actions:**
-   - Copy sticker: done (uncommitted, see Done).
-   - Instagram Stories: done (uncommitted). Needs `EXPO_PUBLIC_META_APP_ID` to show.
+   - Copy sticker: done (fd77284, see Done).
+   - Instagram Stories: done (fd77284). Needs `EXPO_PUBLIC_META_APP_ID` to show.
    - Copy link (still to do). Needs `POST /share-links`, a public web page `/c/:id` with an OG image, and a Shared links screen in Settings where a person can revoke links.
 
 f. **Analytics events** from spec section 16. No analytics client exists in the app yet.
