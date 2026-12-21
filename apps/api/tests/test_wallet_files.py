@@ -47,3 +47,19 @@ def test_upload_view_and_delete_a_passport_scan(monkeypatch):
 
         assert client.delete(f"/api/v1/wallet/documents/{body['id']}", headers=h).status_code == 204
         assert client.get(f"/api/v1/wallet/documents/{body['id']}/file", headers=h).status_code == 404
+
+
+def test_pdf_uploads_whatever_type_the_phone_declares(monkeypatch):
+    """iOS can send a PDF as octet-stream or with no type; the file's own bytes decide."""
+    monkeypatch.setattr(get_settings(), "upload_dir", tempfile.mkdtemp())
+    with TestClient(create_app()) as client:
+        h = _auth(client, "declared@travelos.test")
+        for declared in ("application/octet-stream", "application/pdf", ""):
+            res = client.post(
+                "/api/v1/wallet/documents/upload",
+                data={"kind": "ticket"},
+                files={"file": ("My ticket (1).pdf", PDF, declared)},
+                headers=h,
+            )
+            assert res.status_code == 201, (declared, res.text)
+            assert res.json()["content_type"] == "application/pdf"

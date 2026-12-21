@@ -21,6 +21,7 @@ from app.models.entities import (
     TravelSpace,
 )
 from app.models.memories import MemoryPhoto
+from app.services import apple_maps
 
 router = APIRouter()
 
@@ -54,8 +55,33 @@ def _when(item: ItineraryItem) -> datetime:
     return datetime(day.year, day.month, day.day, tzinfo=UTC)
 
 
+# Most places geocoded on the server per map request, so a big trip can't run up calls; the rest wait for the next open.
+GEOCODE_PER_REQUEST = 8
+
+
+def _listing_spot(item: ItineraryItem) -> tuple[float | None, float | None, str | None]:
+    """Coordinates and address a Discover tile carried onto the itinerary, if any."""
+    listing = item.listing if isinstance(item.listing, dict) else {}
+    lat, lng = listing.get("latitude"), listing.get("longitude")
+    ok = isinstance(lat, int | float) and isinstance(lng, int | float)
+    address = listing.get("address")
+    return (float(lat) if ok else None, float(lng) if ok else None, address if isinstance(address, str) and address.strip() else None)
+
+
+def _day_number(space: TravelSpace, item: ItineraryItem) -> int | None:
+    when = item.starts_on or (item.starts_at.date() if item.starts_at else None)
+    if when is None or space.start_date is None:
+        return None
+    number = (when - space.start_date).days + 1
+    return number if number >= 1 else None
+
+
 def _itinerary_points(session, space: TravelSpace) -> tuple[list[dict], list[dict]]:
-    """The trip's itinerary as map pins in visiting order (flights left out), plus items still without a pin."""
+    """The trip's itinerary as map pins in visiting order (flights left out), plus items still without a pin.
+
+    Places with only an address or a name are geocoded here (Apple Maps, free, when configured) and the
+    coordinates saved on the record, so they are looked up once. Whatever can't be placed comes back in
+    `unlocated`, with `lookup: false` when there is nothing at all to search for."""
     items = session.scalars(
         select(ItineraryItem).where(
             ItineraryItem.travel_space_id == space.id,
@@ -66,29 +92,47 @@ def _itinerary_points(session, space: TravelSpace) -> tuple[list[dict], list[dic
         b.id: b
         for b in session.scalars(select(Booking).where(Booking.id.in_([i.booking_id for i in items if i.booking_id])))
     }
+    near = None
+    city_hint = space.destination.name if space.destination is not None else None
+    budget = GEOCODE_PER_REQUEST
     points: list[dict] = []
     unlocated: list[dict] = []
+    dirty = False
     for item in sorted(items, key=_when):
         booking = bookings.get(item.booking_id) if item.booking_id else None
         if booking is not None and (booking.category == BookingCategory.flight or booking.status == BookingStatus.cancelled):
             continue
-        lat = booking.latitude if booking is not None and booking.latitude is not None else item.latitude
-        lng = booking.longitude if booking is not None and booking.longitude is not None else item.longitude
+        record = booking if booking is not None else item
+        lat, lng = record.latitude, record.longitude
+        if lat is None or lng is None:
+            lat, lng = item.latitude, item.longitude
+        listing_lat, listing_lng, listing_address = _listing_spot(item)
+        if (lat is None or lng is None) and listing_lat is not None:
+            lat, lng = listing_lat, listing_lng
+            record.latitude, record.longitude = lat, lng
+            dirty = True
         title = _booking_name(booking) if booking is not None else item.title
         query = (_booking_query(booking) if booking is not None else None) or ", ".join(
-            part for part in (item.title, item.location_label, item.city) if part
+            part for part in (item.title, listing_address or item.location_label, item.city) if part
         )
+        if (lat is None or lng is None) and query and budget > 0:
+            budget -= 1
+            found = apple_maps.geocode(query if city_hint is None or city_hint.lower() in query.lower() else f"{query}, {city_hint}", near)
+            if found is not None:
+                lat, lng = found
+                record.latitude, record.longitude = lat, lng
+                dirty = True
+        kind = "booking" if booking is not None else "item"
         if lat is None or lng is None:
-            if query:
-                unlocated.append({
-                    "id": str(booking.id if booking is not None else item.id),
-                    "kind": "booking" if booking is not None else "item",
-                    "title": title, "query": query,
-                })
+            unlocated.append({
+                "id": str(record.id), "kind": kind, "title": title, "query": query or "",
+                "lookup": bool(query), "day": _day_number(space, item),
+            })
             continue
+        near = (lat, lng)
         points.append({
-            "id": str(booking.id if booking is not None else item.id),
-            "kind": "booking" if booking is not None else "item",
+            "id": str(record.id),
+            "kind": kind,
             "title": title,
             "subtitle": item.kind.value,
             "category": item.kind.value,
@@ -97,19 +141,27 @@ def _itinerary_points(session, space: TravelSpace) -> tuple[list[dict], list[dic
             "status": item.status.value,
             "starts_on": (item.starts_on or (item.starts_at.date() if item.starts_at else None)),
             "address": query or None,
+            "day": _day_number(space, item),
             "order": len(points) + 1,
         })
+    if dirty:
+        session.commit()
     return points, unlocated
 
 
 @router.get("/map/points")
-def map_points(user: CurrentUser, session: DbSession, travel_space_id: UUID | None = None) -> dict:
+def map_points(
+    user: CurrentUser, session: DbSession, travel_space_id: UUID | None = None, mode: str | None = None
+) -> dict:
+    """`mode=itinerary` (with a trip) returns only what is on that trip's itinerary: no saved places or photos."""
     trip_points: list[dict] = []
     trip_unlocated: list[dict] = []
     if travel_space_id is not None:
         # members see the whole trip's itinerary on the map, not only their own bookings
         space = require_space(session, travel_space_id, user.id, Role.viewer)
         trip_points, trip_unlocated = _itinerary_points(session, space)
+        if mode == "itinerary":
+            return {"points": trip_points, "unlocated": trip_unlocated, "routing_note": ROUTING_NOTE}
     bookings = [] if travel_space_id is not None else session.scalars(select(Booking).where(Booking.user_id == user.id)).all()
     places = session.scalars(
         select(SavedPlace).where(SavedPlace.user_id == user.id).options(selectinload(SavedPlace.location))

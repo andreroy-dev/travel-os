@@ -279,7 +279,7 @@ export function TripSpace({ id, token }: { id: string; token: string | null }) {
     money: { label: 'Money', icon: 'eurosign', onPress: () => go(isGroup ? `/ledger/${id}` : `/expenses?space=${id}`) },
     wallet: { label: 'Wallet', icon: 'lock', onPress: () => go(`/wallet?space=${id}`) },
     packing: { label: 'Packing', icon: 'bag', onPress: () => go(`/tools?space=${id}`) },
-    map: { label: 'Map', icon: 'map', onPress: () => go(view === 'during' && day ? `/map?space=${id}&day=${day}` : `/map?space=${id}`) },
+    map: { label: 'Map', icon: 'map', onPress: () => go(view === 'during' && day ? `/map?space=${id}&day=${day}` : `/map?space=${id}&mode=itinerary`) },
     memories: { label: 'Memories', icon: 'photo.on.rectangle', onPress: () => go(`/memories/${id}`) },
   } satisfies Record<string, Shortcut>;
   const shortcuts: Shortcut[] =

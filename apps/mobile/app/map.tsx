@@ -13,10 +13,11 @@ import { ApiError, api } from '@/lib/api';
 import { openDirections } from '@/lib/directions';
 import { tap } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
+import { mapMode, mapPointsPath, missedLabel, pinSubtitle } from '@/lib/tripMap';
 import type { TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
-type Unlocated = { id: string; kind: string; title: string; query: string };
+type Unlocated = { id: string; kind: string; title: string; query: string; lookup?: boolean; day?: number | null };
 
 const filters = [
   ['all', 'Everything'],
@@ -35,7 +36,8 @@ export default function MapScreen() {
 
 function TripMapScreen() {
   useScheme();
-  const { space } = useLocalSearchParams<{ space?: string }>();
+  const { space, mode: modeParam } = useLocalSearchParams<{ space?: string; mode?: string }>();
+  const itineraryOnly = mapMode(space, modeParam) === 'itinerary' && Boolean(space);
   const { token } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -54,16 +56,17 @@ function TripMapScreen() {
     if (!token) return;
     const trips = (await api<TravelSpace[]>('/travel-spaces', { token })).filter((trip) => trip.status !== 'archived');
     setSpaces(trips);
-    const chosen = spaceId && trips.some((trip) => trip.id === spaceId) ? spaceId : trips[0]?.id ?? null;
+    // Opened from a trip: that trip, nothing else. Opened on its own: the first trip with a picker.
+    const chosen = itineraryOnly ? space ?? null : spaceId && trips.some((trip) => trip.id === spaceId) ? spaceId : trips[0]?.id ?? null;
     setSpaceId(chosen);
     const data = await api<{ points: MapPoint[]; unlocated: Unlocated[] }>(
-      `/map/points${chosen ? `?travel_space_id=${chosen}` : ''}`,
+      mapPointsPath(chosen, itineraryOnly ? 'itinerary' : 'all'),
       { token },
     );
     setPoints(data.points);
     setUnlocated(data.unlocated ?? []);
     setError(null);
-  }, [spaceId, token]);
+  }, [spaceId, token, itineraryOnly, space]);
 
   useFocusEffect(
     useCallback(() => {
@@ -87,7 +90,7 @@ function TripMapScreen() {
 
   /** Look up addresses on the phone and save the coordinates, so every module gets the pin. */
   async function pinAll(auto = false) {
-    if (!token || unlocated.length === 0) return;
+    if (!token || unlocated.filter((item) => item.lookup !== false).length === 0) return;
     setError(null);
     try {
       if (Platform.OS === 'android') {
@@ -98,7 +101,7 @@ function TripMapScreen() {
         }
       }
       let found = 0;
-      for (const item of unlocated) {
+      for (const item of unlocated.filter((entry) => entry.lookup !== false)) {
         setPinning(`Finding ${item.title}…`);
         const result = await Location.geocodeAsync(item.query).catch(() => []);
         const spot = result[0];
@@ -110,8 +113,7 @@ function TripMapScreen() {
         found += 1;
       }
       await load();
-      const missed = unlocated.length - found;
-      if (missed > 0 && !auto) setError(`${missed} couldn't be found from their address. Edit the address and try again.`);
+      if (found === 0 && !auto) setError('None of those could be found from their address. Edit the address and try again.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not pin those on the map.');
     } finally {
@@ -129,7 +131,7 @@ function TripMapScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocated]);
 
-  const visible = points.filter((point) => filter === 'all' || point.kind === filter);
+  const visible = itineraryOnly ? points : points.filter((point) => filter === 'all' || point.kind === filter);
   const current = visible.find((point) => point.id === selected) ?? null;
 
   function choose(point: MapPoint) {
@@ -159,6 +161,11 @@ function TripMapScreen() {
             <PressableScale onPress={() => goBack()} style={styles.round}>
               <Text style={styles.roundLabel}>‹</Text>
             </PressableScale>
+            {itineraryOnly ? (
+              <View style={styles.chip}>
+                <Text style={styles.chipText}>{spaces.find((trip) => trip.id === spaceId)?.title ?? 'Itinerary'} · Itinerary</Text>
+              </View>
+            ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               {spaces.map((trip) => (
                 <PressableScale
@@ -172,7 +179,9 @@ function TripMapScreen() {
                 </PressableScale>
               ))}
             </ScrollView>
+            )}
           </View>
+          {itineraryOnly ? null : (
           <View style={styles.chips}>
             {filters.map(([value, label]) => (
               <PressableScale
@@ -186,6 +195,7 @@ function TripMapScreen() {
               </PressableScale>
             ))}
           </View>
+          )}
         </View>
       </View>
 
@@ -196,7 +206,7 @@ function TripMapScreen() {
           <View style={styles.selected}>
             <Text style={[styles.kind, { color: pinColor[current.kind] }]}>{kindLabel[current.kind] ?? current.kind}</Text>
             <Text style={styles.title}>{current.title}</Text>
-            <Muted>{current.subtitle}</Muted>
+            <Muted>{itineraryOnly ? pinSubtitle(current) : current.subtitle}</Muted>
             {current.address ? <Muted>{current.address}</Muted> : null}
             <View style={styles.actions}>
               <View style={{ flex: 1 }}>
@@ -211,10 +221,20 @@ function TripMapScreen() {
         {unlocated.length > 0 ? (
           <View style={styles.pinCard}>
             <Text style={styles.title}>
-              {unlocated.length} {unlocated.length === 1 ? 'item isn’t' : 'items aren’t'} on the map yet
+              {itineraryOnly ? missedLabel(unlocated.length) : `${unlocated.length} ${unlocated.length === 1 ? 'item isn’t' : 'items aren’t'} on the map yet`}
             </Text>
-            <Muted>{unlocated.slice(0, 3).map((item) => item.title).join(' · ')}{unlocated.length > 3 ? ' …' : ''}</Muted>
-            <Button label={pinning ?? 'Pin them from their addresses'} onPress={() => pinAll()} busy={pinning !== null} />
+            {itineraryOnly ? (
+              unlocated.map((item) => (
+                <Muted key={item.id}>
+                  {item.day ? `Day ${item.day} · ` : ''}{item.title}{item.lookup === false ? ' (add an address)' : ''}
+                </Muted>
+              ))
+            ) : (
+              <Muted>{unlocated.slice(0, 3).map((item) => item.title).join(' · ')}{unlocated.length > 3 ? ' …' : ''}</Muted>
+            )}
+            {unlocated.some((item) => item.lookup !== false) ? (
+              <Button label={pinning ?? 'Try finding them again'} onPress={() => pinAll()} busy={pinning !== null} />
+            ) : null}
           </View>
         ) : null}
         <Text style={styles.section}>
@@ -232,7 +252,7 @@ function TripMapScreen() {
             )}
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>{point.title}</Text>
-              <Muted>{point.subtitle}</Muted>
+              <Muted>{itineraryOnly ? pinSubtitle(point) : point.subtitle}</Muted>
             </View>
           </PressableScale>
         ))}

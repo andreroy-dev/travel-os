@@ -345,7 +345,7 @@ def test_planned_item_needs_confirmation_and_is_not_a_booking():
             headers=headers,
         ).json()
         assert ideas["proposal"] is None
-        assert "won't invent" in ideas["reply"]
+        assert "Discover" in ideas["reply"]
 
 
 def test_reminders_are_stored_as_notifications():

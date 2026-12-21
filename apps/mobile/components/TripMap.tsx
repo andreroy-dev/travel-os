@@ -16,6 +16,8 @@ export type MapPoint = {
   longitude: number;
   /** Position in the itinerary (1 = first stop). Only itinerary stops have one and get a route. */
   order?: number;
+  /** Day of the trip (1 = first day) for itinerary stops. */
+  day?: number | null;
   address?: string | null;
   starts_on?: string | null;
   /** Where the traveller is in today's plan. Colours the pin and turns the route into the dotted day route. */

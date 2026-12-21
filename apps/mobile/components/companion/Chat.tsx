@@ -486,13 +486,13 @@ export function TripSwitcherSheet({ visible, trips, current, onPick, onClose }: 
 export type ActivityCardData = {
   id: string; source: string; kind: string; title: string; day?: string | null; end_day?: string | null;
   time?: string | null; place?: string | null; status?: string | null; detail?: string | null;
+  tab?: string | null; listing?: unknown;
 };
 
 const ACTIVITY_ICON: Record<string, string> = {
   plan: 'calendar', activity: 'figure.walk', food: 'fork.knife', meal: 'fork.knife', stay: 'bed.double.fill', hotel: 'bed.double.fill',
   flight: 'airplane', train: 'tram.fill', transport: 'car.fill', booking: 'doc.text', place: 'mappin.and.ellipse', saved_place: 'mappin.and.ellipse',
 };
-const SOURCE_LABEL: Record<string, string> = { itinerary: 'On your itinerary', booking: 'Booking', place: 'Saved place' };
 
 function activityIcon(card: ActivityCardData) {
   return ACTIVITY_ICON[card.kind] ?? ACTIVITY_ICON[card.source] ?? 'sparkle';
@@ -534,48 +534,6 @@ export function ActivityCards({ cards, onOpen }: { cards: ActivityCardData[]; on
     <View style={{ marginLeft: 36, gap: 8 }}>
       {cards.map((card, index) => <ActivityTile key={`${card.source}-${card.id}`} card={card} index={index} onOpen={() => onOpen(card)} />)}
     </View>
-  );
-}
-
-export function ActivitySheet({ card, onClose, onAsk, onView }: {
-  card: ActivityCardData | null; onClose: () => void; onAsk: (card: ActivityCardData) => void; onView?: (card: ActivityCardData) => void;
-}) {
-  useScheme();
-  const rows: [string, string | null | undefined][] = card ? [
-    ['When', cardWhen(card)],
-    ['Where', card.place],
-    ['Status', card.status ? card.status.charAt(0).toUpperCase() + card.status.slice(1) : null],
-    ['Details', card.detail],
-  ] : [];
-  return (
-    <Sheet visible={!!card} title={card?.title ?? ''} onClose={onClose} size="medium"
-      footer={card ? (
-        <View style={{ gap: 8 }}>
-          <PressableScale onPress={() => onAsk(card)} style={styles.sheetAdd} accessibilityLabel={`Ask about ${card.title}`}>
-            <Text style={styles.addText}>Ask about this</Text>
-          </PressableScale>
-          {onView ? (
-            <PressableScale onPress={() => onView(card)} style={styles.sheetGhost} accessibilityLabel="Open in the trip">
-              <Text style={styles.ghostText}>Open in the trip</Text>
-            </PressableScale>
-          ) : null}
-        </View>
-      ) : undefined}>
-      {card ? (
-        <View style={{ gap: 4 }}>
-          <View style={[styles.source, { marginBottom: 8 }]}>
-            <Icon name={activityIcon(card)} color={theme.muted} size={12} />
-            <Text style={styles.sourceText}>{SOURCE_LABEL[card.source] ?? card.source}</Text>
-          </View>
-          {rows.filter(([, value]) => value).map(([label, value]) => (
-            <View key={label} style={styles.memoryRow}>
-              <Text style={styles.memoryLabel}>{label}</Text>
-              <Text style={styles.memoryValue}>{value}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-    </Sheet>
   );
 }
 

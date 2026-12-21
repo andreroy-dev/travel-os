@@ -5,7 +5,7 @@
 - The **Companion** tab is a chat. Pick a trip for context and ask things like "What's planned tomorrow?", "Which nights are open?", "Where am I staying?", "What is my next flight?" or "How much have I spent?".
 - **Draft a whole itinerary (2026-12-07).** On a trip with dates and cities, the owner can ask "Draft a whole itinerary for me" (the chip on the empty chat). The companion finds Discover tiles for the trip: a stay for each city's arrival day, then something to do and somewhere to eat for each day, and lists them by day. Nothing is saved yet. A card offers **Yes, go ahead**, and typing "okay, yes, go ahead" (or yes, sure, do it, sounds good) does the same. The tiles then go on the itinerary as decided decisions from Vyago, each marked **Not booked yet**; any of them can be swapped later. Others on the trip are told the owner can draft it; without dates or cities it asks for them first.
 - It can propose a change: a stay for an open gap ("I'm staying with Anna"), a planned item ("Add a museum on 2027-03-04", "plan dinner tomorrow") or a saved place ("Save place River market"). A card asks you to Confirm or Cancel. Nothing is saved until you confirm.
-- **Replies are plain and show as cards (2026-12-21).** Replies carry no markdown (the server strips bold, headings, bullets, code and links), and text reveals word by word (instant with Reduce Motion). Itinerary items, bookings and saved places a reply names appear as tappable activity cards under it; a card opens a sheet with its details, **Ask about this** and **Open in the trip**.
+- **Replies are plain and show as cards (2026-12-21).** Replies carry no markdown (the server strips bold, headings, bullets, code and links), and text reveals word by word (instant with Reduce Motion). Itinerary items, bookings and saved places a reply names appear as tappable activity cards under it; a card opens its Discover listing, or the itinerary when it has none (2026-12-22). The detail sheet and its **Ask about this** button were removed in 2026-12-22.
 - **Always current (2026-12-21).** The trip is read afresh on every question, so after a date change or an edit the answer follows the trip as it is now. Past chats are in [AI chat history](ai-chat-history.md).
 - It does not know the weather, live prices, availability or flight status, and says so rather than guessing. It does not estimate spending.
 - Without an AI key configured, it still answers from saved records using fixed rules. With a key it uses a language model, and falls back to the rules if the model call fails.
@@ -64,6 +64,17 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 - `apps/api/tests/test_e2e_sanity.py`: chat in the all-modules run.
 - `apps/api/tests/test_gateway.py`: kill switch and missing key, token and cost logging, daily, monthly and spend caps, fallback model, errors not counted, usage endpoint; plan routing (free on the open route with its own prices, Premium on the main vendor, free never falling back to the paid vendor, free on the main vendor until an open route is set) and the free defaults staying under $0.03. `test_companion_chat_in_a_trip_reaches_the_model`: a chat with a `travel_space_id` reaches the model and returns 200 (regression for the trip id breaking the context JSON).
 
+## 2026-12-22: travellers, Discover cards and contextual follow-ups
+
+- **Travellers.** The companion's context includes each traveller's first name and their preferences (likes, food, pace), as data only (`apps/api/app/services/travellers.py`). It never shows surnames. Recommendations are taken only from the Discover results for the trip.
+- **Discover cards.** Restaurant, stay, idea and day requests (`companion_discover.py`) return up to six Discover results as cards. Each card has `source: "discover"`, a `tab` and a `listing`. Tapping a card opens its Discover listing, or the itinerary when there is none.
+- **Rewritten system prompt** (`assistant.py`): a travel companion for the trip, answering in the traveller's language and naming a restaurant or hotel only when a Discover result supplies it.
+- **Follow-ups.** The model may end a reply with a `FOLLOWUPS` line. The server strips it, keeps at most 3 follow-ups of up to 40 characters, and falls back to state-based suggestions when the model gives none. They are sent as `follow_ups` in `POST /ai/chat` and stored with the message. The static chips are gone. Greeting chips are contextual too ("Plan a weekend away", "What can you do?"), and trip chips name the open day or tomorrow's plan.
+- **Re-draft.** Asking again ("again", "redo", "start over", "re-plan") redoes the draft. It uses the trip's current dates, spreads the cities across the new dates, skips days that already have items unless you ask to replace them, and respects diet and pace (relaxed: an activity every other day; packed: two a day).
+- **Components.** `ActivitySheet` was removed. The companion parts in `components/companion/*` and `lib/companionCards.ts` handle chips and card targets.
+
+Tests: `apps/api/tests/test_companion_rework.py`, `apps/api/tests/test_itinerary_map.py`, and `apps/mobile/lib/companionCards.test.mjs`.
+
 ## History
 - 2026-12-21 (be164ad) Current-state context on every question, history from the open same-trip chat only, plain-text replies with word-by-word reveal, activity cards and detail sheet, chat history (migration `d5e9f3a7b2c8`).
 - 904563a 2026-12-17 Fix: every Companion question asked inside a trip that went to the model failed with 500 ("Something went wrong on our side") because the trip id in the context could not be written as JSON. Since c59ab1b the app always sends the trip, so the AI stopped answering.
@@ -79,7 +90,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 
 **Global ceiling:** when all people together reach the daily or monthly AI spend ceiling, the Companion gets a 429 (`ai_ceiling`) like any other limit and answers from saved records. See premium-and-costs.md.
 
-*Last reviewed: 2026-12-21 (d67e6c1) · limit card, resting card and "N left today" counter in the chat. Previously 2026-12-21 · 0bfd87b: Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
+*Last reviewed: 2026-12-22 (commit pending) · travellers in context, Discover cards, contextual follow-ups, re-draft rules, ActivitySheet removed. Previously 2026-12-21 (d67e6c1) · limit card, resting card and "N left today" counter in the chat. Previously 2026-12-21 · 0bfd87b: Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
 
 ## 2026-12-16: redesigned companion chat (Vyago redesign v1)
 

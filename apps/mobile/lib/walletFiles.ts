@@ -37,28 +37,36 @@ export async function uploadWalletFile(
   file: { uri: string; name: string; type: string },
   fields: { kind: string; title?: string; expires_on?: string | null; travel_space_id?: string | null },
 ): Promise<WalletDocument> {
-  const body = new FormData();
-  body.append('file', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
-  body.append('kind', fields.kind);
-  if (fields.title?.trim()) body.append('title', fields.title.trim());
-  if (fields.expires_on) body.append('expires_on', fields.expires_on);
-  if (fields.travel_space_id) body.append('travel_space_id', fields.travel_space_id);
-  let response: Response;
+  const parameters: Record<string, string> = { kind: fields.kind };
+  if (fields.title?.trim()) parameters.title = fields.title.trim();
+  if (fields.expires_on) parameters.expires_on = fields.expires_on;
+  if (fields.travel_space_id) parameters.travel_space_id = fields.travel_space_id;
+  // Native multipart upload: streams the file from disk and works the same in Expo Go and real builds,
+  // unlike fetch + FormData({ uri }), which fails on some iOS file URIs.
+  let result: FileSystem.FileSystemUploadResult;
   try {
-    response = await fetch(apiUrl('/wallet/documents/upload'), {
-      method: 'POST',
+    result = await FileSystem.uploadAsync(apiUrl('/wallet/documents/upload'), file.uri, {
+      httpMethod: 'POST',
+      uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+      fieldName: 'file',
+      mimeType: file.type,
+      parameters,
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-      body,
     });
   } catch {
-    throw new ApiError(0, 'Could not reach Vyago to upload that file. Check your connection and try again.');
+    throw new ApiError(0, 'Could not read or send that file. Check your connection, then try again or pick a different file.');
   }
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    const detail = typeof payload?.detail === 'string' ? payload.detail : `Could not upload that file (error ${response.status}).`;
-    throw new ApiError(response.status, detail);
+  let payload: { detail?: unknown } | null = null;
+  try {
+    payload = JSON.parse(result.body);
+  } catch {
+    payload = null;
   }
-  return payload as WalletDocument;
+  if (result.status < 200 || result.status >= 300) {
+    const detail = typeof payload?.detail === 'string' ? payload.detail : `Could not upload that file (error ${result.status}).`;
+    throw new ApiError(result.status, detail);
+  }
+  return payload as unknown as WalletDocument;
 }
 
 function extension(doc: WalletDocument) {

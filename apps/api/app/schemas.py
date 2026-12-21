@@ -822,6 +822,10 @@ class ActivityCard(BaseModel):
     place: str | None = None
     status: str | None = None
     detail: str | None = None
+    # Discover tab (activity, food, stay, flight) and the listing as Discover shows it: the app opens the
+    # Discover detail screen from these. Itinerary cards carry them when the item came from Discover.
+    tab: str | None = None
+    listing: dict | None = None
 
 
 class ChatOut(BaseModel):
@@ -831,6 +835,7 @@ class ChatOut(BaseModel):
     used_model: bool
     proposal: ActionProposal | None = None
     cards: list[ActivityCard] = []
+    follow_ups: list[str] = []
 
 
 class ForwardSenderOut(BaseModel):

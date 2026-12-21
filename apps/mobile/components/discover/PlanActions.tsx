@@ -104,7 +104,7 @@ export function PlanActions({
     }
   }
 
-  const showMap = () => router.push(`/map?space=${plan.space}` as never);
+  const showMap = () => router.push(`/map?space=${plan.space}&mode=itinerary` as never);
 
   if (booked) {
     return (

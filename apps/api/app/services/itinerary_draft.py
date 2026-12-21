@@ -15,8 +15,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.models.entities import ItineraryItem, TravelSpace, User, UserPreference
-from app.services import tiles
+from app.models.entities import ItineraryItem, ItineraryKind, TravelSpace, TripCity, User, UserPreference
+from app.services import tiles, travellers
 from app.services.audit import record_audit
 from app.services.providers import ListingQuery, registry
 from app.services.trip_cities import day_plan
@@ -27,11 +27,21 @@ DEFAULT_TIMES = {"stay": "15:00", "activity": "10:30", "food": "19:30"}
 MAX_TILES = 60
 
 _ASK = re.compile(r"\b(draft|build|make|create|plan|put together|write)\b.*\b(itinerary|whole trip|full plan|day[- ]by[- ]day)\b", re.I)
+# "do it again", "plan it again", "redo it", "re-plan": only a draft when one was offered or pushed before.
+_REDO = re.compile(r"\b(again|redo|re-?do|re-?plan|re-?draft|re-?build|start over|from scratch|one more time|try again|fresh (plan|draft|one))\b", re.I)
+_REPLACE = re.compile(r"\b(replace|overwrite|from scratch|start over|everything|all of it|whole thing|even the days)\b", re.I)
 _YES = re.compile(r"^\s*(ok(ay)?|yes|yep|yeah|sure|go ahead|do it|sounds good|push it|looks good)\b", re.I)
 
 
-def wants_draft(message: str) -> bool:
-    return bool(_ASK.search(message or ""))
+def wants_draft(message: str, had_draft: bool = False) -> bool:
+    text = message or ""
+    if _ASK.search(text):
+        return True
+    return had_draft and bool(_REDO.search(text))
+
+
+def wants_replace(message: str) -> bool:
+    return bool(_REPLACE.search(message or ""))
 
 
 def is_yes(message: str) -> bool:
@@ -70,30 +80,105 @@ def _pick(results: list, used: set, index: int = 0):
     return item
 
 
-def build(session: Session, user: User, space: TravelSpace) -> tuple[str, dict | None]:
-    """The reply and the proposal. Owner only, and only with dates and at least one city."""
+def _spread(cities: list[TripCity], start: date, end: date) -> tuple[list[dict], list[dict]]:
+    """The trip's cities laid evenly over its current dates: (days, stops) in the shape day_plan returns.
+
+    Used when the saved stops no longer fit the trip's dates (they were moved or the dates changed).
+    """
+    seen: set[str] = set()
+    ordered = []
+    for city in cities:
+        key = city.name.strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            ordered.append(city)
+    nights = max((end - start).days, 1)
+    if not ordered:
+        return [], []
+    share, extra = divmod(nights, len(ordered))
+    days: list[dict] = []
+    stops: list[dict] = []
+    cursor = start
+    for index, city in enumerate(ordered):
+        count = share + (1 if index < extra else 0)
+        if count <= 0:
+            continue
+        leave = min(cursor + timedelta(days=count), end)
+        stops.append({"name": city.name, "country_code": city.country_code, "arrive_on": cursor, "leave_on": leave})
+        for offset in range((leave - cursor).days):
+            days.append({"date": cursor + timedelta(days=offset), "city": city.name, "country_code": city.country_code})
+        cursor = leave
+    last = ordered[min(len(ordered), len(stops)) - 1] if stops else ordered[-1]
+    days.append({"date": end, "city": last.name, "country_code": last.country_code})
+    return days, stops
+
+
+def _fits(space: TravelSpace, plan: dict, cities: list[TripCity]) -> bool:
+    """Every day has a city and no dated stop sits outside the trip's current dates."""
+    if not plan["days"] or any(not d.get("city") for d in plan["days"]):
+        return False
+    for city in cities:
+        if city.arrive_on and (city.arrive_on > space.end_date or (city.leave_on or city.arrive_on) < space.start_date):
+            return False
+    return True
+
+
+def _fmt(day: date) -> str:
+    return day.strftime("%a %-d %b")
+
+
+def build(session: Session, user: User, space: TravelSpace, replace: bool = False) -> tuple[str, dict | None]:
+    """The reply and the proposal. Owner only, and only with dates and at least one city.
+
+    Always built from the trip as it is now: its current dates and cities, never an earlier chat message.
+    Days that already have something on them are left alone unless `replace` is set.
+    """
     if space.user_id != user.id:
         return "Only the trip owner can have me draft the whole itinerary. You can suggest tiles from Discover.", None
     plan = day_plan(session, space)
-    days = plan["days"][:MAX_DAYS]
-    if not days or not space.start_date or not space.end_date:
+    if not space.start_date or not space.end_date:
         return "Add the trip's dates and cities first, then ask me again and I'll draft the itinerary.", None
+    cities = list(session.scalars(select(TripCity).where(TripCity.travel_space_id == space.id).order_by(TripCity.position)))
+    spread = False
+    if not _fits(space, plan, cities):
+        days, stops = _spread(cities, space.start_date, space.end_date)
+        if days:
+            plan = {**plan, "days": days, "stops": stops}
+            spread = True
+    days = plan["days"][:MAX_DAYS]
+    if not days:
+        return "Add the trip's dates and cities first, then ask me again and I'll draft the itinerary.", None
+    people = travellers.travellers(session, space, user)
+    pace = travellers.group_pace(people)
+    diet = " ".join(travellers.food_terms(people))
+    topics = travellers.interest_terms(people)
     prefs = session.get(UserPreference, user.id)
     currency = prefs.home_currency if prefs else None
-    guests = max(1, min(int((prefs.group_size if prefs else None) or 1), 20))
+    guests = max(1, min(int((prefs.group_size if prefs else None) or len(people) or 1), 20))
+    busy_days = {
+        d for d in session.scalars(select(ItineraryItem.starts_on).where(
+            ItineraryItem.travel_space_id == space.id, ItineraryItem.starts_on.is_not(None)
+        ))
+    }
+    has_stay = {
+        i.starts_on for i in session.scalars(select(ItineraryItem).where(
+            ItineraryItem.travel_space_id == space.id, ItineraryItem.kind == ItineraryKind.accommodation
+        ))
+    }
     cache: dict = {}
     used: set = set()
     out: list[dict] = []
+    skipped_days: list[date] = []
 
-    def add(tab: str, day: date, item, target: str | None) -> None:
+    def add(tab: str, day: date, item, target: str | None, time: str | None = None) -> None:
         row = _row(item)
         row["target"] = target
         listing = tiles.clean_listing(row, tab)
         out.append({"tab": tab, "day": day.isoformat(), "title": item.name[:160], "listing": listing,
-                    "city": target, "time": DEFAULT_TIMES.get(tab)})
+                    "city": target, "time": time or DEFAULT_TIMES.get(tab)})
 
     for stop in plan["stops"]:
-        if not stop.get("arrive_on"):
+        if not stop.get("arrive_on") or (stop["arrive_on"] in has_stay and not replace):
             continue
         place = stop["name"]
         q = ListingQuery(category="stay", query=place, destination=place, country=stop.get("country_code"),
@@ -107,23 +192,47 @@ def build(session: Session, user: User, space: TravelSpace) -> tuple[str, dict |
         if not place:
             continue
         day = d["date"]
+        if day in busy_days and not replace:
+            skipped_days.append(day)
+            continue
         country = d.get("country_code")
-        for tab, category, text in (("activity", "activity", place), ("food", "place", f"restaurants in {place}")):
+        # Slow pace: something to do every other day. Packed: two things a day.
+        activities = 0 if (pace == "relaxed" and n % 2 == 1) else 2 if pace == "packed" else 1
+        wanted = [("activity", "activity", f"{topics[n % len(topics)]} in {place}" if topics else place, DEFAULT_TIMES["activity"])
+                  for _ in range(activities)]
+        if pace == "packed" and activities == 2:
+            wanted[1] = ("activity", "activity", place, "15:00")
+        wanted.append(("food", "place", f"{diet} restaurants in {place}".strip(), DEFAULT_TIMES["food"]))
+        for tab, category, text, time in wanted:
             q = ListingQuery(category=category, query=text, destination=place, country=country,
                              start_date=day, end_date=day, guests=guests, preferences={"currency": currency})
             item = _pick(_search(cache, q), used, n)
             if item:
-                add(tab, day, item, place)
+                add(tab, day, item, place, time)
     out = out[:MAX_TILES]
+    first, last = space.start_date, space.end_date
     if not out:
+        if skipped_days and not replace:
+            return (f"Every day from {_fmt(first)} to {_fmt(last)} already has something planned, so I left them alone. "
+                    "Say “plan it again from scratch” if you want me to draft over them."), None
         return "I couldn't find listings for this trip's cities right now, so there's nothing to draft yet.", None
-    out.sort(key=lambda t: (t["day"], 0 if t["tab"] == "stay" else 1 if t["tab"] == "activity" else 2))
+    out.sort(key=lambda t: (t["day"], 0 if t["tab"] == "stay" else 1 if t["tab"] == "activity" else 2, t["time"] or ""))
     lines = []
     for t in out:
         label = {"stay": "Check in", "activity": "Do", "food": "Eat"}[t["tab"]]
         lines.append(f"{date.fromisoformat(t['day']).strftime('%a %-d %b')} {t['time']} · {label}: {t['title']}")
+    notes = [f"This uses the trip's current dates, {_fmt(first)} to {_fmt(last)}."]
+    if spread:
+        notes.append("The saved stops didn't fit those dates, so I spread your cities across them.")
+    if skipped_days:
+        notes.append("I left " + ", ".join(_fmt(d) for d in skipped_days[:4]) + (" and more" if len(skipped_days) > 4 else "")
+                     + " alone because they already have plans.")
+    if diet:
+        notes.append(f"Food picks lean {diet}.")
+    if pace == "relaxed":
+        notes.append("I kept the pace slow, with something to do only every other day.")
     text = (
-        f"Here's a draft itinerary with {len(out)} picks from Discover:\n" + "\n".join(lines)
+        f"Here's a draft itinerary with {len(out)} picks from Discover. " + " ".join(notes) + "\n" + "\n".join(lines)
         + "\n\nSay “yes, go ahead” to put it on the itinerary. Nothing gets booked; you can swap anything later."
     )
     return text, {"kind": "draft_itinerary", "travel_space_id": str(space.id), "title": "Draft itinerary", "tiles": out}

@@ -10,6 +10,8 @@
 
 ## How it works
 - **Accepted files.** PDF, JPEG, PNG, HEIC/HEIF and WebP. The server decides the type from the file's own bytes, not from the name or declared type; anything else returns 415 "Upload a PDF or a photo (JPG, PNG, HEIC)." An empty file is 422; over 15 MB is 413.
+- **Native upload and errors (2026-12-22).** The app sends the file as a native multipart upload (`FileSystem.uploadAsync` in `apps/mobile/lib/walletFiles.ts`; form field `file`, plus `kind`, `title`, `expires_on` and `travel_space_id`). A read or network failure says "Could not read or send that file. Check your connection, then try again or pick a different file."; any other failure shows the server's own message. Picker problems have their own messages: "Could not open that file. Try again or pick a different one." and, for scanning, "Allow camera access in Settings to scan a document."
+- **Opened from a trip (2026-12-22).** The trip's Documents tile opens `/wallet?space=<id>`, the trip's wallet.
 - **Document types** (`kind`): passport, visa, boarding_pass, ticket, insurance, driving_licence, international_driving_permit, permit, identification, vaccination, other. Another value returns 422. The app's picker offers all except `permit`.
 - **Storage** (`services/document_files.py`). Files get a random name under the user's folder. With Supabase storage settings present, files go to a private bucket; otherwise they go to local disk under the upload directory (development and tests). If storage fails the API returns 502 "File storage is unavailable". Deleting a document also deletes its file (a failed remote delete is ignored). Deleting an account removes all of the user's files.
 - **Serving.** `GET /wallet/documents/{id}/file` returns the file with `Cache-Control: private, no-store`; a document with no file returns 404.
@@ -100,4 +102,4 @@ Migrations: `a4c7e1f9b2d6_document_protection.py` (reference_enc, document_grant
 
 The lock is unchanged. While locked, document rows say only "Saved · Face ID to open". `/wallet` without `space` is unchanged. See [Trip phases](trip-phases.md).
 
-*Last reviewed: 2026-12-17 against commit f1e46bd.*
+*Last reviewed: 2026-12-22 (commit pending) · native multipart upload with clearer errors, picker errors, Documents tile opens `/wallet?space=`. Previously 2026-12-17 against commit f1e46bd.*

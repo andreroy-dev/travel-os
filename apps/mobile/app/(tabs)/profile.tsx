@@ -12,7 +12,7 @@ import { confirmAction } from '@/lib/confirm';
 import { currencyByCode } from '@/lib/currencies';
 import { useSession } from '@/lib/session';
 import { SHARE_CARDS } from '@/lib/flags';
-import { wrappedYearFor } from '@/features/shareCards/wrapped';
+import { wrappedAvailable } from '@/features/shareCards/wrapped';
 import type { Preferences } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
@@ -21,8 +21,8 @@ export default function ProfileScreen() {
   const [haptics, setHaptics] = useHapticsEnabled();
   const { token, user, signOut } = useSession();
   const router = useRouter();
-  // Travel Wrapped (share cards, flag-gated): this year's from 1 December, otherwise last year's.
-  const wrappedYear = wrappedYearFor(new Date());
+  // Travel Wrapped (share cards, flag-gated): only offered 1 November to 31 December.
+  const { available: wrappedOpen, year: wrappedYear } = wrappedAvailable(new Date());
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [timezone, setTimezone] = useState('UTC');
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +144,8 @@ export default function ProfileScreen() {
       </Group>
       {SHARE_CARDS ? (
         <Group>
-          <Row icon="square.and.arrow.up" label="Share" value="Trips, badges, Wrapped" onPress={() => router.push('/share-card' as never)} />
+          <Row icon="square.and.arrow.up" label="Share" value={wrappedOpen ? 'Trips, badges, Wrapped' : 'Trips and badges'} onPress={() => router.push('/share-card' as never)} last={!wrappedOpen} />
+          {wrappedOpen ? (
           <Row
             icon="sparkles"
             label={`${wrappedYear} Wrapped`}
@@ -152,6 +153,7 @@ export default function ProfileScreen() {
             onPress={() => router.push(`/share-card/wrapped/${wrappedYear}?entry=profile_wrapped` as never)}
             last
           />
+          ) : null}
         </Group>
       ) : null}
 

@@ -4,6 +4,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import { Platform } from 'react-native';
 
 import { ApiError, api } from '@/lib/api';
+import { classifyPermission, type GalleryAccess } from '@/lib/galleryAccess';
 
 /**
  * Trip photos come straight from the phone's gallery (PRD 7.1, product decision 24 Nov):
@@ -38,12 +39,16 @@ export function syncWindow(space: SyncSpace): { from: number; to: number } | nul
   return from < to ? { from, to } : null;
 }
 
+/** Current photo access; with `ask` it shows the system prompt when it can. 'blocked' means only Settings can fix it. */
+export async function galleryAccess(ask: boolean): Promise<GalleryAccess> {
+  if (Platform.OS === 'web') return 'blocked';
+  let state = classifyPermission(await MediaLibrary.getPermissionsAsync(false, ['photo']));
+  if (state === 'ask' && ask) state = classifyPermission(await MediaLibrary.requestPermissionsAsync(false, ['photo']));
+  return state;
+}
+
 export async function galleryPermission(ask: boolean): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-  const current = await MediaLibrary.getPermissionsAsync(false, ['photo']);
-  if (current.granted) return true;
-  if (!ask || !current.canAskAgain) return false;
-  return (await MediaLibrary.requestPermissionsAsync(false, ['photo'])).granted;
+  return (await galleryAccess(ask)) === 'granted';
 }
 
 export async function assetUris(): Promise<Record<string, string>> {

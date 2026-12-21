@@ -5,13 +5,14 @@
 
 ## What it does (for users)
 - **Packing** and **Documents to bring**: two tick lists per trip. Tap an item to mark it packed; add items with a name and a type.
+- **From your past trips (2026-12-22).** When Packing is locked to a trip, it suggests items you packed on other trips, leaving out anything already on this list (case-insensitive). Trips of similar length rank first. Tap **Add** to put one on this list.
 - **Trip budget**: save one amount and currency for a trip. The screen compares it to what the trip has cost so far (logged expenses plus prepaid bookings, converted to your home currency) and shows what is left and a per-day figure.
 - **Shares**: the other people's shares on split expenses that include your name, grouped by person and currency.
 - **Clocks**: the current time in your profile time zone and in any zone saved on the trip's bookings.
 - **Converter**: convert an amount between two currencies at the published rate.
 
 ## How it works
-- **Trip required.** Packing, budget and shares are per trip. The screen lists the user's non-archived trips as chips and opens the one passed in (`?space=`), else the first. With no trips the lists stay empty.
+- **Trip required.** Packing, budget and shares are per trip. The screen lists the user's non-archived trips as chips and opens the one passed in (`?space=`), else the first. With no trips the lists stay empty. **2026-12-22:** with `?space=` the screen is locked to that trip: the trip chips and trip picker are hidden (`lib/spaceLock.ts`).
 - **Packing.** Kind is `packing` or `document`; any other value returns 422 "Choose packing or a document checklist." Labels are trimmed, 1 to 200 characters. Items are shared by everyone in the trip (follows trip membership; viewers can read, editors and above can add, tick and delete, because write requests need editor). The app has no delete or rename button for items, only add and tick.
 - **Budget.** `PUT /trip-budgets` upserts the caller's budget for the trip (amount greater than 0, up to 12 digits and 2 decimals; currency 3 letters, upper-cased). `GET` returns the amount as text and the currency, or nulls. The remaining figure is shown only when the budget currency equals the home currency of the converted spend; the per-day figure divides the budget evenly across the trip's start to end dates, inclusive.
 - **Spend** comes from `GET /living/exchange?scope=trip` (see [Currency and FX](currency-and-fx.md) and [Living abroad](living-abroad.md)).
@@ -39,6 +40,7 @@ All paths are under `/api/v1`.
 | POST | `/packing` | Add an item (`travel_space_id`, `label`, `kind`) | Trip editors and owner |
 | PATCH | `/packing/{item_id}` | Set `packed` | Trip editors and owner |
 | DELETE | `/packing/{item_id}` | Delete an item (no button in the app) | Trip editors and owner |
+| GET | `/packing/suggestions?travel_space_id=&limit=` | Items packed on other trips and not yet on this list (default 12, max 30) (2026-12-22) | Trip members |
 | GET | `/trip-budgets?travel_space_id=` | Read the trip budget | Trip members |
 | PUT | `/trip-budgets` | Save the caller's budget | Trip editors and owner |
 | GET | `/fx/convert?amount=&from_currency=&to_currency=` | Convert one amount | Signed-in user |
@@ -66,4 +68,4 @@ None specific. The converter uses the FX table (see [Currency and FX](currency-a
 ## Related
 [Currency and FX](currency-and-fx.md), [Living abroad](living-abroad.md), [Shared expense ledger](shared-expense-ledger.md), [Trip members and roles](trip-members-and-roles.md), [Time zones](time-zones.md), [Travel spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-16 against commit e757d8b.*
+*Last reviewed: 2026-12-22 (commit pending) · trip-locked screen (`?space=`), packing suggestions from past trips (`GET /packing/suggestions`). Previously 2026-12-16 against commit e757d8b.*

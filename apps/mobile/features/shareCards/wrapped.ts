@@ -23,9 +23,9 @@ export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 }
 
-/** The year a Profile link points to: this year from 1 December, otherwise last year. */
-export function wrappedYearFor(today: Date): number {
-  return today.getMonth() === 11 ? today.getFullYear() : today.getFullYear() - 1;
+/** "{year} Wrapped" is only offered from 1 November to 31 December of that year (device local date). */
+export function wrappedAvailable(now: Date): { available: boolean; year: number } {
+  return { available: now.getMonth() >= 10, year: now.getFullYear() };
 }
 
 /** Bar length for a value against the largest one, never below a visible stub. */

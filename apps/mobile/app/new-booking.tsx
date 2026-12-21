@@ -286,12 +286,14 @@ export default function NewBookingScreen() {
           onChange={(value) => setStatus(value as (typeof statuses)[number])}
         />
       ) : null}
+      {params.space && !editing ? null : (
       <ChoicePicker
         label="Travel space"
         value={spaceId}
         options={[{ value: '', label: 'Unassigned' }, ...spaces.map((space) => ({ value: space.id, label: space.title }))]}
         onChange={setSpaceId}
       />
+      )}
       <ErrorNote message={error} />
       <Button label={editing ? 'Save changes' : 'Save booking'} onPress={save} busy={busy} />
     </Screen>

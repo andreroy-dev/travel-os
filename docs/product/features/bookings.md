@@ -70,6 +70,10 @@ n/a
 ## Related
 [Gmail inbox sync](gmail-inbox-sync.md), [Email forwarding](email-forwarding.md), [Pending bookings](pending-bookings.md), [Booking reviews](booking-reviews.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Journeys and stays](journeys-and-stays.md), [Activity feed](activity-feed.md), [Time zones](time-zones.md), [Wallet and documents](wallet-and-documents.md)
 
-*Last reviewed: 2026-12-16 against the itinerary-direct change.*
+## 2026-12-22: New booking locked to a trip
+
+Opened with `?space=<trip>` to add an item, New booking is locked to that trip and the trip picker is hidden. Editing an existing booking still shows the picker (`apps/mobile/app/new-booking.tsx`, `lib/spaceLock.ts`).
+
+*Last reviewed: 2026-12-22 (commit pending) · trip lock from `?space=`. Previously 2026-12-16 against the itinerary-direct change.*
 
 > **2026-12-16, itinerary-direct change:** the itinerary no longer depends on decisions. Picks (AI or Discover "Push to itinerary") are plain itinerary items carrying their provider listing and open that page to book; any member can remove them; "Make a decision" is the separate path and notifies the group ("<name> has pushed a thing to be decided"). Only stays, flights and activities are bookable; restaurants are never. One-city trips need no city to decide.

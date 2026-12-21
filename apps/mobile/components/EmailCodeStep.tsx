@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -20,6 +19,7 @@ import { createStyles, useScheme } from '@/components/theme';
 import { Ask, Rise } from '@/components/onboarding/parts';
 import { Button, ErrorNote, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { otpDigits } from '@/lib/otpCode';
 import { error as hapticError, select, success as hapticSuccess } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -114,24 +114,10 @@ export function EmailCodeStep({
 
   const change = (text: string) => {
     if (phase !== 'idle') return;
-    let digits = text.replace(/\D/g, '');
-    // A paste (from the keyboard's suggestion bar, the long-press menu or "Paste code") can arrive on top of
-    // digits already typed, or wrapped in words ("Your code is 123 456"): keep the newest six digits.
-    if (digits.length > LENGTH) digits = digits.slice(-LENGTH);
+    const digits = otpDigits(code, text);
     if (digits.length > code.length) select();
     setCode(digits);
     if (digits.length === LENGTH) void check(digits);
-  };
-
-  const pasteCode = async () => {
-    const text = await Clipboard.getStringAsync().catch(() => '');
-    const digits = text.replace(/\D/g, '');
-    if (digits.length < LENGTH) {
-      setMessage(`Copy the ${LENGTH}-digit code from the email first, then tap Paste code.`);
-      return;
-    }
-    setMessage(null);
-    change(digits.slice(0, LENGTH));
   };
 
   const resend = async () => {
@@ -172,7 +158,7 @@ export function EmailCodeStep({
           onChangeText={change}
           keyboardType="number-pad"
           textContentType="oneTimeCode"
-          autoComplete="one-time-code"
+          autoComplete="sms-otp"
           autoFocus
           caretHidden
           contextMenuHidden={false}
@@ -194,12 +180,6 @@ export function EmailCodeStep({
         <Pressable onPress={() => change(hint)}>
           <Text style={styles.hint}>Development code: {hint} (tap to fill)</Text>
         </Pressable>
-      ) : null}
-
-      {phase === 'idle' ? (
-        <Rise index={2}>
-          <Button label="Paste code" variant="secondary" size="md" icon="doc.on.clipboard" onPress={pasteCode} />
-        </Rise>
       ) : null}
 
       {Platform.OS === 'ios' && phase === 'idle' ? (

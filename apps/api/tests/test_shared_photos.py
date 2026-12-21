@@ -97,6 +97,22 @@ def test_quota_and_bad_files_are_refused(monkeypatch):
         assert bad.status_code == 415
 
 
+def test_storage_meter_follows_uploads_and_deletes():
+    with TestClient(create_app()) as client:
+        h = _login(client, "sp-meter@travelos.test")
+        space = client.post(f"{API}/travel-spaces", json={"title": "Meter"}, headers=h).json()["id"]
+        used = lambda: client.get(f"{API}/memories/storage", headers=h).json()["used_bytes"]  # noqa: E731
+        plan_used = lambda: client.get(f"{API}/plan", headers=h).json()["use"]["photo_bytes"]  # noqa: E731
+        assert used() == 0 and plan_used() == 0
+        a = _upload(client, h, space, "m1.jpg", _jpeg(3, 4000)).json()
+        b = _upload(client, h, space, "m2.jpg", _jpeg(4, 7000)).json()
+        assert used() == 4004 + 7004 == plan_used()
+        assert client.delete(f"{API}/memories/photos/{a['id']}", headers=h).status_code == 204
+        assert used() == 7004 == plan_used()
+        assert client.delete(f"{API}/memories/photos/{b['id']}", headers=h).status_code == 204
+        assert used() == 0 == plan_used()
+
+
 def test_leaving_a_trip_can_take_your_photos_with_you():
     with TestClient(create_app()) as client:
         owner = _login(client, "lv-owner@travelos.test")

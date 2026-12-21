@@ -3,8 +3,8 @@ import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button, Card, ListRow, Muted, RowGroup, Screen, ScreenState, theme } from '@/components/ui';
-import { badgeRow, isDraftTrip, loadErrorText, shareableTrips, wrappedYears, type BadgeSummary } from '@/features/shareCards/entryLogic';
-import { wrappedYearFor } from '@/features/shareCards/wrapped';
+import { badgeRow, isDraftTrip, loadErrorText, shareableTrips, type BadgeSummary } from '@/features/shareCards/entryLogic';
+import { wrappedAvailable } from '@/features/shareCards/wrapped';
 import { ApiError, api } from '@/lib/api';
 import { SHARE_CARDS } from '@/lib/flags';
 import { useSession } from '@/lib/session';
@@ -57,7 +57,8 @@ export default function ShareHubRoute() {
   };
   const go = (path: string) => router.push(path as never);
   const list = shareableTrips(trips ?? []);
-  const years = wrappedYears(wrappedYearFor(new Date()), trips ?? []);
+  const wrapped = wrappedAvailable(new Date());
+  const years = wrapped.available ? [wrapped.year] : [];
   const badges = (overview?.badges ?? []).map(badgeRow);
   const anyLocked = badges.some((b) => b.locked);
 
@@ -125,6 +126,7 @@ export default function ShareHubRoute() {
                 {anyLocked ? <Muted>Your home country doesn&apos;t count toward countries.</Muted> : null}
               </View>
             ) : null}
+            {years.length > 0 ? (
             <RowGroup title="Wrapped">
               {years.map((y) => (
                 <ListRow
@@ -136,6 +138,7 @@ export default function ShareHubRoute() {
                 />
               ))}
             </RowGroup>
+            ) : null}
           </View>
         )}
       </ScreenState>

@@ -8,7 +8,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInsta
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  ActivityCards, ActivitySheet, BotMessage, ChangeReceipt, ClosedNote, HistorySheet, ChatHeader, Composer, ContextChip, FollowUpChips, GreetingView, MemorySheet,
+  ActivityCards, BotMessage, ChangeReceipt, ClosedNote, HistorySheet, ChatHeader, Composer, ContextChip, FollowUpChips, GreetingView, MemorySheet,
   OptionCard, OptionRail, PickBar, PickReviewSheet, TripSwitcherSheet, UserBubble, WorkingSteps, tileKey,
   type ActivityCardData, type ConversationSummary, type DraftTile, type Greeting, type Prefs,
 } from '@/components/companion/Chat';
@@ -17,6 +17,8 @@ import { theme } from '@/components/tokens';
 import { ErrorNote } from '@/components/ui';
 import { AiLimitCard, AiResting } from '@/components/paywall/moments';
 import { ApiError, api } from '@/lib/api';
+import { cardTarget, serverChips } from '@/lib/companionCards';
+import { putStash, type Listing } from '@/lib/discover';
 import { limitFromError, openPaywall } from '@/lib/paywall';
 import { loadPlan } from '@/lib/plan';
 import { useSession } from '@/lib/session';
@@ -41,7 +43,7 @@ type Turn =
       receipt?: Receipt; chips?: string[]; cards?: ActivityCardData[]; animate?: boolean; revealed?: boolean;
     };
 
-type ChatReply = { conversation_id: string; reply: string; proposal: Proposal | null; title?: string | null; cards?: ActivityCardData[] };
+type ChatReply = { conversation_id: string; reply: string; proposal: Proposal | null; title?: string | null; cards?: ActivityCardData[]; follow_ups?: string[] };
 type ChatDetail = ConversationSummary & {
   messages: { id: string; role: string; content: string; cards: ActivityCardData[]; proposal: Proposal | null }[];
 };
@@ -49,7 +51,6 @@ type ChatDetail = ConversationSummary & {
 // Same words the API listens for: a typed "okay, go ahead" confirms an open draft.
 const YES = /^\s*(ok(ay)?|yes|yep|yeah|sure|go ahead|do it|sounds good|push it|looks good)\b/i;
 
-const FOLLOW_UPS = ["What's on tomorrow?", 'Rainy-day backups', 'Which nights are open?'];
 
 let nextId = 1;
 
@@ -84,7 +85,6 @@ export default function CompanionChat() {
   const [chatsLoading, setChatsLoading] = useState(false);
   // Set when an old chat is open that the API closed (for example after the trip dates changed): read-only.
   const [closedReason, setClosedReason] = useState<string | null | undefined>(undefined);
-  const [card, setCard] = useState<ActivityCardData | null>(null);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   // A limit reached while chatting: the paywall card (D1) or the calm "resting" note (G) replaces the composer.
   const [limit, setLimit] = useState<'ai_daily' | 'ai_monthly' | 'rest_day' | 'rest_month' | null>(null);
@@ -171,7 +171,6 @@ export default function CompanionChat() {
         add({
           content: `Done. ${result.placed === 1 ? 'It is' : 'They are'} ${where} as planned. Nothing is booked; open a day to move or swap anything.${skipped}`,
           receipt: { changeId: result.change_id ?? null, label: `Added ${result.placed} ${where} · planned`, spaceId: proposal.travel_space_id },
-          chips: ['Plan the rest of the day', 'Something for the evening?', 'Rainy-day backups'],
         });
         return;
       }
@@ -238,7 +237,7 @@ export default function CompanionChat() {
         cards: result.cards ?? [],
         animate: true,
         seconds: (Date.now() - t0) / 1000,
-        chips: result.proposal?.kind === 'draft_itinerary' ? ['Something cheaper', 'More outdoors', 'Keep the mornings free'] : FOLLOW_UPS,
+        chips: serverChips(result.follow_ups),
       });
     } catch (err) {
       const hit = limitFromError(err);
@@ -257,6 +256,18 @@ export default function CompanionChat() {
     } finally {
       setBusy(false);
       setStarted(null);
+    }
+  }
+
+  /** Every card and draft pick opens in Discover; an itinerary card without a listing opens the trip. */
+  function openCard(card: { listing?: unknown }) {
+    const target = cardTarget(card, !!spaceId);
+    if (target.type === 'discover') {
+      const listing = target.listing as Listing;
+      const id = putStash({ listing, listings: [listing], query: null });
+      router.push({ pathname: target.pathname, params: { id } });
+    } else if (target.type === 'itinerary') {
+      router.push(`/spaces/${spaceId}/itinerary` as never);
     }
   }
 
@@ -360,7 +371,7 @@ export default function CompanionChat() {
               {turn.seconds != null ? <WorkingSteps busy={false} seconds={turn.seconds} /> : null}
               <BotMessage avatar={turn.seconds == null} animate={turn.animate && !turn.revealed}
                 onRevealed={() => !turn.revealed && patch(turn.id, { revealed: true })}>{turn.content}</BotMessage>
-              {turn.revealed && turn.cards?.length ? <ActivityCards cards={turn.cards} onOpen={setCard} /> : null}
+              {turn.revealed && turn.cards?.length ? <ActivityCards cards={turn.cards} onOpen={openCard} /> : null}
               {turn.proposal && tiles.length ? (
                 <OptionRail>
                   {tiles.map((tile) => (
@@ -368,6 +379,7 @@ export default function CompanionChat() {
                       added={turn.added?.includes(tileKey(tile))}
                       selected={turn.added?.includes(tileKey(tile)) || !off.has(tileKey(tile))}
                       onToggle={() => toggle(tile)}
+                      onDetails={cardTarget(tile, false).type === 'discover' ? () => openCard(tile) : undefined}
                       onAskMore={() => send(`Tell me more about ${tile.title}`)}
                       onNotForMe={() => turn.proposal && notForMe(tile, turn.id, turn.proposal)} />
                   ))}
@@ -408,9 +420,7 @@ export default function CompanionChat() {
         onPick={(id) => { setSpaceId(id); setConversationId(null); setClosedReason(undefined); setTurns([]); setAbout(null); setSheet(null); }} />
       <HistorySheet visible={sheet === 'history'} trip={space?.title ?? null} chats={chats} loading={chatsLoading}
         current={conversationId} onPick={openChat} onNew={newChat} onDelete={deleteChat} onClose={() => setSheet(null)} />
-      <ActivitySheet card={card} onClose={() => setCard(null)}
-        onAsk={(c) => { setCard(null); if (closedReason === undefined) send(`Tell me more about ${c.title}`); }}
-        onView={spaceId ? () => { setCard(null); router.push(`/spaces/${spaceId}/itinerary` as never); } : undefined} />
+
       <MemorySheet visible={sheet === 'memory'} prefs={prefs} onClose={() => setSheet(null)}
         onEdit={() => { setSheet(null); router.push('/details' as never); }} />
       {openDraft ? (

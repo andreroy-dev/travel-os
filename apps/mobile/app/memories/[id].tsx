@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Image } from 'expo-image';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTrip } from '@/components/itinerary/useTrip';
@@ -15,7 +15,8 @@ import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { prettyDay, weekday } from '@/lib/dates';
 import { success, tap } from '@/lib/haptics';
-import { assetUris, galleryPermission, syncWindow } from '@/lib/photoSync';
+import { BLOCKED_MESSAGE } from '@/lib/galleryAccess';
+import { assetUris, galleryAccess, galleryPermission, syncWindow } from '@/lib/photoSync';
 import { type GalleryAsset, type ShareProgress, photoSource, saveToPhone, sharePhotos, tripGalleryAssets } from '@/lib/photoShare';
 import { useSession } from '@/lib/session';
 import { AfterTripCard, StorageBar, StorageFullSheet, VideoTooLargeSheet } from '@/components/paywall/moments';
@@ -114,6 +115,13 @@ export default function MemoriesScreen() {
   const [plan, setPlan] = useState<PlanInfo | null>(null);
   const [afterDismissed, setAfterDismissed] = useState(true);
 
+  /** The storage meter on its own, so a failing trip request can never leave it stale. */
+  const refreshStorage = useCallback(async () => {
+    if (!token) return;
+    const usage = await api<Storage>('/memories/storage', { token }).catch(() => null);
+    if (usage) setStorage(usage);
+  }, [token]);
+
   const load = useCallback(async () => {
     if (!token || !id) return;
     const [trip, next, gallery, legacy, members, usage] = await Promise.all([
@@ -127,7 +135,7 @@ export default function MemoriesScreen() {
     setIsOwner(members.find((m) => m.is_you)?.role === 'owner');
     loadPlan(token).then(setPlan).catch(() => undefined);
     AsyncStorage.getItem(`after-trip:${id}`).then((v) => setAfterDismissed(v === '1')).catch(() => undefined);
-    setStorage(usage);
+    if (usage) setStorage(usage);
     // Older photos were copied into the app; keep showing them by their saved id.
     const copied = legacy ? (JSON.parse(legacy) as Record<string, string>) : {};
     setSpace(trip);
@@ -148,15 +156,27 @@ export default function MemoriesScreen() {
   const showAfterTrip = plan?.plan === 'free' && !afterDismissed && endedDays >= 2 && (bundle?.photos.length ?? 0) > 0;
 
   async function startShare(mode: 'all' | 'choose') {
-    if (!space) return;
     setShareOpen(false);
     setError(null);
     setNotice(null);
+    if (!space) {
+      // The trip has not loaded (a request failed): never swallow the tap, retry and say so.
+      setError('Still loading this trip. Pull down to retry, then tap Share photos again.');
+      load().catch(() => undefined);
+      return;
+    }
     try {
-      const assets = await tripGalleryAssets(space, true);
+      const assets = await tripGalleryAssets(space, true, mode === 'choose');
       if (assets === 'needs_permission') {
         setAllowed(false);
-        setError('Allow photo access in Settings so you can share trip photos.');
+        const blocked = (await galleryAccess(false)) !== 'granted';
+        setError(BLOCKED_MESSAGE);
+        if (blocked) {
+          Alert.alert('Allow photo access', BLOCKED_MESSAGE, [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+          ]);
+        }
         return;
       }
       if (assets === 'outside_trip') {
@@ -165,7 +185,7 @@ export default function MemoriesScreen() {
       }
       setAllowed(true);
       if (assets.length === 0) {
-        setNotice('No photos on this phone from the trip dates.');
+        setNotice(mode === 'choose' ? 'No photos found on this phone.' : 'No photos on this phone from the trip dates.');
         return;
       }
       if (mode === 'choose') {
@@ -198,8 +218,10 @@ export default function MemoriesScreen() {
       } else if (result.tooLarge != null) {
         setBigVideo(result.tooLarge);
       }
-      await load();
+      await load().catch(() => undefined);
+      await refreshStorage();
     } catch (err) {
+      await refreshStorage();
       setError(err instanceof ApiError ? err.message : 'Sharing stopped. Try again.');
     } finally {
       setProgress(null);
@@ -245,7 +267,8 @@ export default function MemoriesScreen() {
     try {
       await api(`/memories/photos/${photo.id}`, { method: 'DELETE', token });
       setOpen(null);
-      await load();
+      await load().catch(() => undefined);
+      await refreshStorage();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not remove that photo.');
     }
@@ -419,7 +442,7 @@ export default function MemoriesScreen() {
       ))}
 
       {photos.some((p) => p.latitude != null) ? (
-        <PressableScale onPress={() => router.push(`/map?space=${id}`)} style={styles.mapLink}>
+        <PressableScale onPress={() => router.push(`/map?space=${id}&mode=all`)} style={styles.mapLink}>
           <Text style={styles.title}>See them on the map</Text>
           <Muted>Every photo with a location, pinned where you took it.</Muted>
         </PressableScale>

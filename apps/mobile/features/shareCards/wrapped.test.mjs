@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import {
   barLength, bigNumberCopy, dotScale, busiestMonth, chartTitle, dashes, daysInMonth, knobX, monthHeights, shortName, splitName, spotlightCopy,
-  fitNumberSize, numberTextWidth, spotlightFactSize, wrapNumberText, traitEnds, wrappedExportId, wrappedYearFor,
+  fitNumberSize, numberTextWidth, spotlightFactSize, wrapNumberText, traitEnds, wrappedExportId, wrappedAvailable,
 } from './wrapped.ts';
 import { exportFileName } from './logic.ts';
 
@@ -26,10 +26,11 @@ test('days in month handles leap years', () => {
   assert.equal(daysInMonth(2026, 1), 28);
 });
 
-test('the Profile link points at this year from 1 December, otherwise last year', () => {
-  assert.equal(wrappedYearFor(new Date(2026, 11, 1)), 2026);
-  assert.equal(wrappedYearFor(new Date(2026, 10, 30)), 2025);
-  assert.equal(wrappedYearFor(new Date(2027, 0, 5)), 2026);
+test('Wrapped is only available 1 November to 31 December', () => {
+  assert.deepEqual(wrappedAvailable(new Date(2026, 9, 31)), { available: false, year: 2026 });
+  assert.deepEqual(wrappedAvailable(new Date(2026, 10, 1)), { available: true, year: 2026 });
+  assert.deepEqual(wrappedAvailable(new Date(2026, 11, 31, 23, 59)), { available: true, year: 2026 });
+  assert.deepEqual(wrappedAvailable(new Date(2027, 0, 1)), { available: false, year: 2027 });
 });
 
 test('bar and histogram scaling', () => {

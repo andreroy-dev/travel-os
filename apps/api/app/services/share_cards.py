@@ -505,7 +505,7 @@ def share_overview(session: Session, user_id, today: date | None = None) -> dict
 
 WRAPPED_FIRST_YEAR = 2000
 # The current year's Wrapped opens on this day (month, day); past years are open all year.
-WRAPPED_OPENS = (12, 1)
+WRAPPED_OPENS = (11, 1)
 TRANSPORT = (BookingCategory.flight, BookingCategory.train, BookingCategory.bus, BookingCategory.ferry)
 DAY_STARTS = (
     BookingCategory.flight, BookingCategory.train, BookingCategory.bus, BookingCategory.ferry,

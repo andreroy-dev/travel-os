@@ -15,6 +15,7 @@ import { CATEGORIES, tripCategories } from '@/lib/categories';
 import { currencyByCode } from '@/lib/currencies';
 import { addAmounts, categoryLabel, inMonth, money, monthName } from '@/lib/display';
 import { useSession } from '@/lib/session';
+import { lockedSpace, pickSpace } from '@/lib/spaceLock';
 import type { TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
@@ -65,7 +66,9 @@ export default function ExpensesScreen() {
   const { token, user } = useSession();
   const router = useRouter();
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
-  const [spaceId, setSpaceId] = useState<string | null>(space ?? null);
+  // Opened from a trip (?space=): only that trip, no trip picker.
+  const locked = lockedSpace(space);
+  const [spaceId, setSpaceId] = useState<string | null>(locked);
   const [scope, setScope] = useState<'trip' | 'month'>('trip');
   const [rows, setRows] = useState<MoneyData[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -108,7 +111,7 @@ export default function ExpensesScreen() {
     const trips = await api<TravelSpace[]>('/travel-spaces', { token });
     const open = trips.filter((trip) => trip.status !== 'archived');
     setSpaces(open);
-    const chosen = spaceId && open.some((trip) => trip.id === spaceId) ? spaceId : open[0]?.id ?? null;
+    const chosen = pickSpace(locked, spaceId, open.map((trip) => trip.id));
     setSpaceId(chosen);
     if (!chosen) {
       setRows([]);
@@ -138,7 +141,7 @@ export default function ExpensesScreen() {
     setExpenses(history);
     setQuote(exchange);
     setCurrency(preferences.home_currency || 'EUR');
-  }, [scope, spaceId, token]);
+  }, [scope, spaceId, token, locked]);
 
   useFocusEffect(
     useCallback(() => {
@@ -231,6 +234,7 @@ export default function ExpensesScreen() {
         ))}
       </View>
       <ErrorNote message={error} />
+      {locked ? null : (
       <View style={styles.chips}>
         {spaces.map((item) => (
           <Pressable key={item.id} onPress={() => setSpaceId(item.id)} style={[styles.chip, spaceId === item.id && styles.chipOn]}>
@@ -238,6 +242,7 @@ export default function ExpensesScreen() {
           </Pressable>
         ))}
       </View>
+      )}
       <Pressable onPress={() => setQuoteOpen(true)} style={styles.hero}>
         <Text style={styles.heroKicker}>
           {trip?.title ?? 'Trip'} · {scope === 'month' ? monthName() : trip?.is_group ? 'your spending so far' : 'spent so far'}

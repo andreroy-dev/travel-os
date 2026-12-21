@@ -99,7 +99,7 @@ export function HomeTrip({
   const openLabel = open.map(shortDay).join(' and ');
 
   const links = {
-    map: { label: 'Map', icon: 'map', onPress: () => go(state.name === 'during' ? `/map?space=${id}&day=${state.today}` : `/map?space=${id}`) },
+    map: { label: 'Map', icon: 'map', onPress: () => go(state.name === 'during' ? `/map?space=${id}&day=${state.today}` : `/map?space=${id}&mode=itinerary`) },
     itinerary: { label: 'Itinerary', icon: 'calendar', onPress: () => go(`/spaces/${id}/itinerary`) },
     bookings: { label: 'Bookings', icon: 'doc', onPress: () => go(`/spaces/${id}/bookings`) },
     money: { label: 'Money', icon: 'eurosign', onPress: () => go(space.is_group || trip.memberCount > 1 ? `/ledger/${id}` : `/expenses?space=${id}`) },

@@ -133,9 +133,9 @@ export function SpaceHub({
       value: s.documents ? `${s.documents} saved` : 'Passport, visas, tickets',
       icon: 'doc.text.fill',
       tint: 'plum',
-      onPress: () => go('/wallet'),
+      onPress: () => go(`/wallet?space=${id}`),
     },
-    { key: 'map', label: 'Map', value: 'Bookings and places', icon: 'map.fill', tint: 'sky', onPress: () => go(`/map?space=${id}`) },
+    { key: 'map', label: 'Map', value: 'Your itinerary', icon: 'map.fill', tint: 'sky', onPress: () => go(`/map?space=${id}&mode=itinerary`) },
     {
       key: 'packing',
       label: 'Packing',

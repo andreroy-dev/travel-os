@@ -116,7 +116,7 @@ export function useRowActions({
     } as never);
   }
 
-  const map = () => router.push(`/map?space=${spaceId}` as never);
+  const map = () => router.push(`/map?space=${spaceId}&mode=itinerary` as never);
 
   return { setConfirmed, setTime, attach, remove, ask, swap, map, router };
 }

@@ -543,7 +543,7 @@ function LegacySpaceScreen() {
               <PressableScale onPress={() => setAddOpen(true)} style={styles.addItem}>
                 <Text style={styles.addItemLabel}>Add to itinerary</Text>
               </PressableScale>
-              <PressableScale onPress={() => router.push(`/map?space=${id}` as never)} style={styles.viewMap}>
+              <PressableScale onPress={() => router.push(`/map?space=${id}&mode=itinerary` as never)} style={styles.viewMap}>
                 <Text style={styles.viewMapLabel}>View on map</Text>
               </PressableScale>
             </View>
@@ -713,7 +713,7 @@ function LegacySpaceScreen() {
             {openItem.location_label ? (
               <Button label="Show on map" tone="quiet" onPress={() => {
                 setOpenItem(null);
-                router.push(`/map?space=${id}` as '/map');
+                router.push(`/map?space=${id}&mode=itinerary` as '/map');
               }} />
             ) : null}
             <DangerButton

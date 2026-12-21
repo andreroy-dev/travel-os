@@ -78,6 +78,34 @@ def normalize(place: dict) -> NormalizedListing | None:
     )
 
 
+def geocode(text: str, near: tuple[float, float] | None = None) -> tuple[float, float] | None:
+    """Coordinates for an address or place name from Apple's free Server API search, or None.
+
+    Returns None (never raises) when Apple Maps isn't configured, the call fails or nothing matches.
+    """
+    text = (text or "").strip()
+    if not text or not configured():
+        return None
+    params: dict = {"q": text, "limit": "1"}
+    if near is not None:
+        params["searchLocation"] = f"{near[0]},{near[1]}"
+    try:
+        resp = httpx.get(f"{BASE}/search", params=params, timeout=6,
+                         headers={"Authorization": f"Bearer {access_token()}"})
+        if resp.status_code == 401:
+            reset_token()
+            resp = httpx.get(f"{BASE}/search", params=params, timeout=6,
+                             headers={"Authorization": f"Bearer {access_token()}"})
+        resp.raise_for_status()
+        for place in resp.json().get("results") or []:
+            coord = place.get("coordinate") or {}
+            if coord.get("latitude") is not None and coord.get("longitude") is not None:
+                return float(coord["latitude"]), float(coord["longitude"])
+    except (httpx.HTTPError, ValueError, KeyError, jwt.PyJWTError):
+        return None
+    return None
+
+
 class AppleMapsLive:
     record = ProviderRecord(
         id="apple_maps", name="Apple Maps", category="place", kind="live", needs_key="apple_maps_private_key",

@@ -5,7 +5,7 @@ import { createVideoPlayer } from 'expo-video';
 import { Platform } from 'react-native';
 
 import { ApiError, apiUrl } from '@/lib/api';
-import { galleryPermission, syncWindow, type SyncSpace } from '@/lib/photoSync';
+import { galleryAccess, syncWindow, type SyncSpace } from '@/lib/photoSync';
 
 /**
  * Sharing trip photos. Nothing leaves the phone until the person chooses: either everything
@@ -38,18 +38,23 @@ function mimeOf(name: string): string {
 }
 
 /** Photos on this phone taken from the day before the trip to the day after it, newest first. */
-export async function tripGalleryAssets(space: SyncSpace, includeVideos = false): Promise<GalleryAsset[] | 'needs_permission' | 'outside_trip'> {
+export async function tripGalleryAssets(
+  space: SyncSpace,
+  includeVideos = false,
+  /** Without usable trip dates, list the most recent photos instead of refusing (used by "Choose photos"). */
+  fallbackToRecent = false,
+): Promise<GalleryAsset[] | 'needs_permission' | 'outside_trip'> {
   if (Platform.OS === 'web') return [];
   const window = syncWindow(space);
-  if (!window) return 'outside_trip';
-  if (!(await galleryPermission(true))) return 'needs_permission';
+  if (!window && !fallbackToRecent) return 'outside_trip';
+  if ((await galleryAccess(true)) !== 'granted') return 'needs_permission';
   const out: GalleryAsset[] = [];
   let after: string | undefined;
-  while (out.length < MAX_ASSETS) {
+  const cap = window ? MAX_ASSETS : 300;
+  while (out.length < cap) {
     const page = await MediaLibrary.getAssetsAsync({
       mediaType: includeVideos ? [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video] : MediaLibrary.MediaType.photo,
-      createdAfter: window.from,
-      createdBefore: window.to,
+      ...(window ? { createdAfter: window.from, createdBefore: window.to } : {}),
       sortBy: [[MediaLibrary.SortBy.creationTime, false]],
       first: PAGE,
       after,

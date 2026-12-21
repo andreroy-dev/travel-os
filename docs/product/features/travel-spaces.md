@@ -38,6 +38,7 @@
 - `apps/mobile/app/new-space.tsx`: the name-first create form ("Just me" / "With others" toggle at creation only, one Trip dates calendar (first tap the start, second tap the end) with "Not decided yet", month pills when there is no start date). It shows Gmail-based trip suggestions on create, and is reused in edit mode (PATCH).
 - `apps/mobile/app/merge-space.tsx`: pick a trip to bring into the current one (archived trips included).
 - `apps/mobile/app/spaces/[id].tsx` and `apps/mobile/components/SpaceHub.tsx`: the hub. Tiles are Expenses, Trip expenses, People, Decisions, Activity, Map, Packing, Documents, Memories and Local life / Visa and costs. The last uses "Local life" for long_stay, relocation, open_ended trips or any trip longer than 21 days. An archived trip shows "Hidden from your trips. Everything inside it is kept."
+- **Trip-scoped tiles (2026-12-22).** Map opens the trip's itinerary (`/map?space=<id>&mode=itinerary`). Documents opens `/wallet?space=<id>`. Packing, Expenses and New booking opened with `?space=` are locked to that trip (`lib/spaceLock.ts`): the trip picker is hidden.
 
 ## API
 All paths are prefixed with `/api/v1`.
@@ -106,7 +107,7 @@ n/a. No environment variables are specific to this feature.
 
 **2026-12-08:** `TravelSpaceOut.travellers` reports how many people are going (members including the owner, plus unused personal invites).
 
-*Last reviewed: 2026-12-21 · be164ad.*
+*Last reviewed: 2026-12-22 (commit pending) · trip-scoped tiles and locks. Previously 2026-12-21 · be164ad.*
 
 ## 2026-12-17: trip phases
 

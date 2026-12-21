@@ -60,6 +60,53 @@ def list_packing(user: CurrentUser, session: DbSession, travel_space_id: UUID) -
     )
 
 
+class PackingSuggestion(BaseModel):
+    label: str
+    kind: str
+    trips: int  # how many of your past trips had it packed
+    from_trip: str  # the most similar past trip that had it
+
+
+def _trip_days(space: TravelSpace) -> int | None:
+    if space.start_date and space.end_date:
+        return (space.end_date - space.start_date).days + 1
+    return None
+
+
+@router.get("/packing/suggestions", response_model=list[PackingSuggestion])
+def packing_suggestions(user: CurrentUser, session: DbSession, travel_space_id: UUID, limit: int = 12) -> list[PackingSuggestion]:
+    """Things packed on the user's other trips that this trip's list doesn't have yet.
+
+    Items from trips of a similar length rank first, then the ones packed on the most trips."""
+    space = _space(session, travel_space_id, user.id)
+    have = {
+        (label or "").strip().lower()
+        for label in session.scalars(select(PackingItem.label).where(PackingItem.travel_space_id == travel_space_id))
+    }
+    rows = session.execute(
+        select(PackingItem, TravelSpace)
+        .join(TravelSpace, TravelSpace.id == PackingItem.travel_space_id)
+        .where(PackingItem.user_id == user.id, PackingItem.travel_space_id != travel_space_id, PackingItem.packed.is_(True))
+    ).all()
+    here = _trip_days(space)
+    found: dict[str, dict] = {}
+    for item, trip in rows:
+        key = item.label.strip().lower()
+        if not key or key in have:
+            continue
+        there = _trip_days(trip)
+        gap = abs(here - there) if here is not None and there is not None else 30
+        entry = found.setdefault(key, {"label": item.label.strip(), "kind": item.kind, "trips": set(), "gap": gap, "from": trip.title})
+        entry["trips"].add(trip.id)
+        if gap < entry["gap"]:
+            entry["gap"], entry["from"] = gap, trip.title
+    ranked = sorted(found.values(), key=lambda e: (e["gap"] > 3, -len(e["trips"]), e["gap"], e["label"].lower()))
+    return [
+        PackingSuggestion(label=e["label"], kind=e["kind"], trips=len(e["trips"]), from_trip=e["from"])
+        for e in ranked[: max(1, min(limit, 30))]
+    ]
+
+
 @router.post("/packing", response_model=PackingOut, status_code=201)
 def create_packing(payload: PackingIn, user: CurrentUser, session: DbSession) -> PackingItem:
     _space(session, payload.travel_space_id, user.id)

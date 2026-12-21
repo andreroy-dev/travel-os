@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from
 import { Button, Empty, ErrorNote, Muted, Screen, theme } from '@/components/ui';
 import { useAiEnabled } from '@/lib/aiEnabled';
 import { ApiError, api } from '@/lib/api';
+import { serverChips } from '@/lib/companionCards';
 import CompanionChat from '@/components/companion/CompanionChat';
 import { REDESIGN_V1 } from '@/lib/flags';
 import { useSession } from '@/lib/session';
@@ -26,7 +27,7 @@ type Proposal = {
 // Same words the API listens for: a typed "okay, go ahead" confirms an open draft.
 const YES = /^\s*(ok(ay)?|yes|yep|yeah|sure|go ahead|do it|sounds good|push it|looks good)\b/i;
 
-type Turn = { role: 'user' | 'assistant'; content: string; proposal?: Proposal | null };
+type Turn = { role: 'user' | 'assistant'; content: string; proposal?: Proposal | null; chips?: string[] };
 
 export default function CompanionTab() {
   const aiOn = useAiEnabled();
@@ -137,6 +138,7 @@ function CompanionScreen() {
         reply: string;
         used_model: boolean;
         proposal: Proposal | null;
+        follow_ups?: string[];
       }>('/ai/chat', {
         token,
         body: {
@@ -146,7 +148,7 @@ function CompanionScreen() {
         },
       });
       setConversationId(result.conversation_id);
-      setTurns((current) => [...current, { role: 'assistant', content: result.reply, proposal: result.proposal }]);
+      setTurns((current) => [...current, { role: 'assistant', content: result.reply, proposal: result.proposal, chips: serverChips(result.follow_ups) }]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The companion could not answer.');
     } finally {
@@ -185,19 +187,21 @@ function CompanionScreen() {
             ))}
           </View>
         ) : null}
-        <View style={styles.chips}>
-          {["What's planned tomorrow?", 'Which nights are open?', 'Draft a whole itinerary for me'].map((prompt) => (
-            <Pressable key={prompt} onPress={() => setDraft(prompt)} style={styles.chip} accessibilityRole="button">
-              <Text style={styles.chipText}>{prompt}</Text>
-            </Pressable>
-          ))}
-        </View>
         {turns.length === 0 ? (
-          <Empty icon="sparkles" title="Ask me anything about your trip" body="Pick a question above, or say “Add a museum tomorrow”." />
+          <Empty icon="sparkles" title="Ask me anything about your trip" body="Ask about your plans, or say “Add a museum tomorrow”." />
         ) : (
           turns.map((turn, index) => (
             <View key={`${turn.role}-${index}`} style={turn.role === 'user' ? styles.user : styles.assistant}>
               <Text style={[styles.copy, turn.role === 'user' && styles.userCopy]}>{turn.content}</Text>
+              {index === turns.length - 1 && turn.chips?.length ? (
+                <View style={styles.chips}>
+                  {turn.chips.map((prompt) => (
+                    <Pressable key={prompt} onPress={() => setDraft(prompt)} style={styles.chip} accessibilityRole="button">
+                      <Text style={styles.chipText}>{prompt}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               {turn.proposal ? (
                 <View style={styles.confirm}>
                   <Text style={styles.confirmTitle}>Confirm action</Text>

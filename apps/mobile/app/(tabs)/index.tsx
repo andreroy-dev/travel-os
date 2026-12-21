@@ -259,7 +259,7 @@ export default function HomeScreen() {
         <View style={styles.shortcuts}>
           {(
             [
-              ['Map', 'map', space ? `/map?space=${space.id}` : '/map'],
+              ['Map', 'map', space ? `/map?space=${space.id}&mode=itinerary` : '/map'],
               ['Expenses', 'creditcard', space ? `/expenses?space=${space.id}` : '/expenses'],
               ['Docs', 'doc.text', '/wallet'],
               ['Memories', 'photo', space ? `/memories/${space.id}` : '/(tabs)/trips'],

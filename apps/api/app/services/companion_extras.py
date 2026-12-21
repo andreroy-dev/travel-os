@@ -63,7 +63,7 @@ def greeting(session: Session, user: User, space: TravelSpace | None, today: dat
             "line": "Tell me where you're going and I'll help you plan it.",
             "open_days": [],
             "cards": [],
-            "chips": ["Plan a weekend away", "What can you do?", "Draft a whole itinerary for me"],
+            "chips": ["Plan a weekend away", "What can you do?"],
         }
     end = space.end_date or space.start_date
     days_until = (space.start_date - today).days
@@ -91,10 +91,14 @@ def greeting(session: Session, user: User, space: TravelSpace | None, today: dat
          "prompt": f"Ideas for {d.isoformat()}", "day": d.isoformat()}
         for d in open_days[:3]
     ]
-    chips = ["What's on tomorrow?"]
+    # Only things that fit the trip as it is: nothing is offered for a day that is already planned.
+    chips: list[str] = []
     if open_days:
-        chips.append(f"Draft {_short(open_days[0])}")
-    chips.append("Rainy-day backups")
+        chips.append(f"Ideas for {_short(open_days[0])}")
+    if len(open_days) >= 2:
+        chips.append("Draft the open days as an itinerary")
+    if today + timedelta(days=1) in taken:
+        chips.append("What's on tomorrow?")
     return {
         "name": first,
         "days_until": days_until if days_until > 0 else None,

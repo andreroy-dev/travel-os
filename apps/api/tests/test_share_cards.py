@@ -395,8 +395,8 @@ def test_wrapped_opens_on_the_first_of_december_and_never_for_the_future():
     from app.services.share_cards import wrapped_available
 
     assert wrapped_available(2025, date(2026, 3, 1))
-    assert not wrapped_available(2026, date(2026, 11, 30))
-    assert wrapped_available(2026, date(2026, 12, 1))
+    assert not wrapped_available(2026, date(2026, 10, 31))
+    assert wrapped_available(2026, date(2026, 11, 1))
     assert not wrapped_available(2027, date(2026, 12, 31))
     assert not wrapped_available(1999, date(2026, 12, 31))
 
@@ -486,8 +486,8 @@ def test_wrapped_card_is_allowlisted_and_splits_the_year_by_date():
         assert c.get(f"{API}/share-cards/wrapped/2025").status_code == 401
 
         with Session(get_engine()) as s:
-            # The current year opens on 1 December.
-            assert svc.wrapped_card(s, owner, 2025, today=date(2025, 11, 30)) is None
-            december = svc.wrapped_card(s, owner, 2025, today=date(2025, 12, 1))
+            # The current year opens on 1 November.
+            assert svc.wrapped_card(s, owner, 2025, today=date(2025, 10, 31)) is None
+            december = svc.wrapped_card(s, owner, 2025, today=date(2025, 11, 1))
             assert december is not None and december["daysAway"] == 11
             assert december == card

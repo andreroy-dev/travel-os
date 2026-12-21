@@ -9,6 +9,7 @@ import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/compone
 import { ApiError, api } from '@/lib/api';
 import { loadCached } from '@/lib/cache';
 import { useSession } from '@/lib/session';
+import { lockedSpace, pickSpace, type Suggestion, withoutListed } from '@/lib/spaceLock';
 import type { Booking, TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
@@ -41,7 +42,10 @@ export default function ToolsScreen() {
   const view = part === 'clocks' || part === 'converter' ? part : 'packing';
   const { token } = useSession();
   const [spaces, setSpaces] = useState<TravelSpace[]>([]);
-  const [spaceId, setSpaceId] = useState<string | null>(space ?? null);
+  // Opened from a trip (?space=): only that trip's list, no trip picker.
+  const locked = lockedSpace(space);
+  const [spaceId, setSpaceId] = useState<string | null>(locked);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [homeZone, setHomeZone] = useState('UTC');
   const [zones, setZones] = useState<string[]>([]);
@@ -60,7 +64,7 @@ export default function ToolsScreen() {
     const trips = await loadCached(`tools-trips:${token}`, () => api<TravelSpace[]>('/travel-spaces', { token }));
     const open = trips.filter((trip) => trip.status !== 'archived');
     setSpaces(open);
-    const chosen = spaceId && open.some((trip) => trip.id === spaceId) ? spaceId : open[0]?.id ?? null;
+    const chosen = pickSpace(locked, spaceId, open.map((trip) => trip.id));
     setSpaceId(chosen);
     const preferences = await api<{ home_currency: string; timezone: string }>('/preferences', { token });
     setHomeZone(preferences.timezone);
@@ -73,8 +77,13 @@ export default function ToolsScreen() {
       ]),
     );
     setItems(list);
+    setSuggestions(
+      locked
+        ? await api<Suggestion[]>(`/packing/suggestions?travel_space_id=${chosen}`, { token }).catch(() => [])
+        : [],
+    );
     setZones([...new Set(bookings.map((booking) => booking.timezone).filter((zone): zone is string => Boolean(zone)))]);
-  }, [spaceId, token]);
+  }, [spaceId, token, locked]);
 
   useFocusEffect(
     useCallback(() => {
@@ -121,14 +130,29 @@ export default function ToolsScreen() {
     }
   }
 
+  const shown = withoutListed(suggestions, items.map((item) => item.label));
+
+  async function addSuggestion(suggestion: Suggestion) {
+    if (!token || !spaceId) return;
+    setSuggestions((list) => list.filter((entry) => entry.label !== suggestion.label));
+    try {
+      await api('/packing', { token, body: { travel_space_id: spaceId, label: suggestion.label, kind: suggestion.kind } });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not add that.');
+      await load().catch(() => undefined);
+    }
+  }
+
   const clocks = [...new Set([homeZone, ...zones])];
 
   return (
     <Screen onRefresh={load}>
       <Text style={styles.heading}>{view === 'clocks' ? 'Clocks' : view === 'converter' ? 'Converter' : 'Packing'}</Text>
+      {locked ? <Text style={styles.tripName}>{spaces.find((trip) => trip.id === locked)?.title}</Text> : null}
       <Muted>{view === 'clocks' ? 'Times use the zone on your profile and any zone saved on a booking.' : view === 'converter' ? 'Convert an amount using the published rate.' : 'What to pack and which documents to bring, per trip.'}</Muted>
       <ErrorNote message={error} />
-      {view !== 'converter' ? (
+      {view !== 'converter' && !locked ? (
         <View style={styles.chips}>
           {spaces.map((item) => (
             <Pressable key={item.id} onPress={() => setSpaceId(item.id)} style={[styles.chip, spaceId === item.id && styles.chipOn]}>
@@ -158,6 +182,23 @@ export default function ToolsScreen() {
             </Pressable>
           ))}
           <Button label="Add an item" onPress={() => setSheet('item')} />
+          {locked && shown.length > 0 ? (
+            <>
+              <Text style={styles.section}>From your past trips</Text>
+              <Muted>Things you packed before that aren’t on this list yet.</Muted>
+              {shown.map((suggestion) => (
+                <View key={suggestion.label.toLowerCase()} style={styles.lineRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.line}>{suggestion.label}</Text>
+                    <Muted>{suggestion.trips > 1 ? `Packed on ${suggestion.trips} trips` : `Packed for ${suggestion.from_trip}`}</Muted>
+                  </View>
+                  <Pressable onPress={() => void addSuggestion(suggestion)} accessibilityRole="button" accessibilityLabel={`Add ${suggestion.label}`} style={styles.chip}>
+                    <Text style={styles.chipText}>Add</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </>
+          ) : null}
         </>
       ) : null}
 
@@ -202,6 +243,7 @@ export default function ToolsScreen() {
 
 const styles = createStyles(() => ({
   heading: { fontSize: 32, fontWeight: '800', color: theme.ink, letterSpacing: -0.4 },
+  tripName: { color: theme.muted, fontSize: 16, fontWeight: '700' },
   section: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 8 },
   card: { backgroundColor: theme.card, borderRadius: 18, padding: 14, gap: 6, borderWidth: 1, borderColor: theme.line },
   amount: { color: theme.ink, fontSize: 24, fontWeight: '700' },
