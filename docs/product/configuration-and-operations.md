@@ -439,4 +439,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-21 · uncommitted (after 769761a): Anthropic route and cost settings, free draft limit, Google places off by default behind `GOOGLE_PLACES_ENABLED`, Apple Maps settings, city guides and place photos (migration `f8a2c6e0b4d9`, R2 required for place photos). Earlier: 912adf5 email sign-in codes (migration `c4d8e2f6a1b7`).*
+*Last reviewed: 2026-12-21 · 0bfd87b: Anthropic route and cost settings, free draft limit, Google places off by default behind `GOOGLE_PLACES_ENABLED`, Apple Maps settings, city guides and place photos (migration `f8a2c6e0b4d9`, R2 required for place photos). Earlier: 912adf5 email sign-in codes (migration `c4d8e2f6a1b7`).*

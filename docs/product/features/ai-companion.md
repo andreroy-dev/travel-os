@@ -77,7 +77,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 
 **Global ceiling:** when all people together reach the daily or monthly AI spend ceiling, the Companion gets a 429 (`ai_ceiling`) like any other limit and answers from saved records. See premium-and-costs.md.
 
-*Last reviewed: 2026-12-21 · uncommitted (after 769761a): Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
+*Last reviewed: 2026-12-21 · 0bfd87b: Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
 
 ## 2026-12-16: redesigned companion chat (Vyago redesign v1)
 

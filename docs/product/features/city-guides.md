@@ -29,4 +29,4 @@ Uses the model gateway settings (`ANTHROPIC_*` when set, otherwise the free and 
 ## Related
 [AI planner](ai-planner.md), [AI companion](ai-companion.md), [Premium and costs](premium-and-costs.md)
 
-*Last reviewed: 2026-12-21 · uncommitted (after 769761a): new page.*
+*Last reviewed: 2026-12-21 · 0bfd87b: new page.*

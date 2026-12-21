@@ -41,7 +41,7 @@ The `AI_*`, `ANTHROPIC_*` and `OPENAI_API_KEY` settings, see [AI companion](ai-c
 ## Related
 [Decisions and voting](decisions-and-voting.md), [Trip cities](trip-cities.md), [Discover and providers](discover-and-providers.md), [AI companion](ai-companion.md)
 
-*Last reviewed: 2026-12-21 · uncommitted (after 769761a): free draft limit (3 a month, 429 `draft_limit`), city guides read by the draft, `city_guides` table. Earlier: 2026-12-16 against the confirm/booked itinerary change.*
+*Last reviewed: 2026-12-21 · 0bfd87b: free draft limit (3 a month, 429 `draft_limit`), city guides read by the draft, `city_guides` table. Earlier: 2026-12-16 against the confirm/booked itinerary change.*
 
 > **2026-12-16, itinerary-direct change:** the itinerary no longer depends on decisions. Picks (AI or Discover "Push to itinerary") are plain itinerary items carrying their provider listing and open that page to book; any member can remove them; "Make a decision" is the separate path and notifies the group ("<name> has pushed a thing to be decided"). Only stays, flights and activities are bookable; restaurants are never. One-city trips need no city to decide.
 
