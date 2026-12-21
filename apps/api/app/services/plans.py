@@ -30,6 +30,7 @@ class Limits:
     photo_quota_bytes: int
     max_video_bytes: int
     max_spaces: int | None  # None means unlimited
+    ai_monthly_drafts: int | None = None  # itinerary drafts a month; None means unlimited
 
 
 def _plan_active(user: User, plan: str) -> bool:
@@ -71,7 +72,7 @@ def limits_for(plan: bool | str) -> Limits:
     quota = s.keeper_photo_quota_bytes if name == "keeper" else s.photo_quota_bytes
     video = s.video_max_keeper_bytes if name == "keeper" else s.video_max_free_bytes
     return Limits(name, s.ai_daily_request_limit, s.ai_monthly_request_limit,
-                  s.ai_monthly_spend_cap_usd, quota, video, s.free_max_spaces)
+                  s.ai_monthly_spend_cap_usd, quota, video, s.free_max_spaces, s.free_monthly_drafts)
 
 
 def limits(session: Session, user_id: uuid.UUID) -> Limits:

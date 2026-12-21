@@ -8,7 +8,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.entities import OnboardingEvent
-from app.services import aviasales, google_places, liteapi, provider_links, viator  # noqa: F401  (register adapters)
+from app.services import apple_maps, aviasales, google_places, liteapi, provider_links, viator  # noqa: F401  (register adapters)
 from app.services import onboarding_preview
 from app.services.providers import registry
 

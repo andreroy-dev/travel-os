@@ -16,6 +16,7 @@ import {
   seenOn,
   unitPrice,
   money,
+  photoCredit,
   type Listing,
 } from '@/lib/discover';
 
@@ -46,11 +47,14 @@ export function PhotoCarousel({
   radius = 18,
   saved,
   onSave,
+  credit,
   children,
 }: {
   images: string[];
   height?: number;
   radius?: number;
+  /** Credit line for a licensed photo, shown small on the image. */
+  credit?: string | null;
   saved?: boolean;
   onSave?: () => void;
   children?: React.ReactNode;
@@ -88,6 +92,13 @@ export function PhotoCarousel({
           style={styles.saveButton}>
           <SymbolView name={saved ? 'bookmark.fill' : 'bookmark'} size={17} tintColor={theme.clayDeep} />
         </PressableScale>
+      ) : null}
+      {credit && images.length ? (
+        <View style={styles.credit} pointerEvents="none">
+          <Text style={styles.creditText} numberOfLines={1}>
+            {credit}
+          </Text>
+        </View>
       ) : null}
       {images.length > 1 ? (
         <View style={styles.counter}>
@@ -151,7 +162,12 @@ export function ResultCard({
   const meta = item.kind === 'activity' ? activityMeta(item) : null;
   return (
     <PressableScale onPress={onOpen} style={[styles.card, dimmed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${item.name}. Open details`}>
-      <PhotoCarousel images={item.images ?? []} saved={saved} onSave={onSave} />
+      <PhotoCarousel
+        images={item.images?.length ? item.images : item.photo ? [item.photo.url_small] : []}
+        credit={item.images?.length ? null : photoCredit(item.photo)}
+        saved={saved}
+        onSave={onSave}
+      />
       <View style={styles.titleRow}>
         <Text style={styles.name} numberOfLines={2}>
           {item.name}
@@ -374,6 +390,8 @@ const styles = createStyles(() => ({
   },
   counter: { position: 'absolute', right: 10, bottom: 10, backgroundColor: 'rgba(28,52,47,0.85)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   counterText: { color: '#FFFDF8', fontSize: 12, fontWeight: '700' },
+  credit: { position: 'absolute', left: 10, bottom: 10, maxWidth: '70%', backgroundColor: 'rgba(28,52,47,0.7)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  creditText: { color: '#FFFDF8', fontSize: 10 },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   starValue: { color: theme.ink, fontWeight: '800', fontSize: 14 },
   starCount: { color: theme.muted, fontSize: 13 },

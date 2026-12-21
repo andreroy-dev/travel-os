@@ -50,7 +50,9 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `TRAVELPAYOUTS_TOKEN` | Travelpayouts Data API token. Turns on Aviasales flight fares (cached, labelled "Recent price"). | Optional | Render dashboard |
 | `TRAVELPAYOUTS_MARKER`, `TRAVELPAYOUTS_TRS` | Travelpayouts partner marker and project id, used to tag affiliate links. | Optional | Render dashboard |
 | `TP_PROGRAM_BOOKING`, `TP_PROGRAM_AGODA`, `TP_PROGRAM_TRIP_COM`, `TP_PROGRAM_HOSTELWORLD`, `TP_PROGRAM_OMIO`, `TP_PROGRAM_12GO`, `TP_PROGRAM_GETYOURGUIDE`, `TP_PROGRAM_KLOOK` | Travelpayouts programme id per partner. A link card is affiliate-tagged only when its id and the marker are set. | Optional | Environment only |
-| `GOOGLE_PLACES_API_KEY` | Google Places API (New) key. Turns on place search. | Optional | Render dashboard |
+| `GOOGLE_PLACES_API_KEY` | Google Places API (New) key. Turns on place search only together with `GOOGLE_PLACES_ENABLED=true`. | Optional | Render dashboard |
+| `GOOGLE_PLACES_ENABLED` | Master switch for Google place search and Google place photos. Default `false`, so Google is off until this is set to `true`. | Optional | Environment only |
+| `APPLE_MAPS_TEAM_ID`, `APPLE_MAPS_KEY_ID`, `APPLE_MAPS_PRIVATE_KEY` | Apple Maps Server API credentials (team id, key id, and the ES256 private key). Turns on the `apple_maps` place provider only when all three are set. It returns no photos. | Optional | Render dashboard |
 | `GOOGLE_PHOTOS_MONTHLY_CAP` | Google place photos fetched per month before the server stops. Default 900 (Google's free allowance is 1,000). Uses `GOOGLE_PLACES_API_KEY`. | Optional | Environment only |
 | `GOOGLE_PHOTO_LOOKUPS_MONTHLY_CAP` | Google Text Search (Pro) lookups per month for place photos. Default 4500 (free allowance 5,000). | Optional | Environment only |
 | `GOOGLE_PHOTOS_PER_PLACE` | Photos returned per place. Default 4. | Optional | Environment only |
@@ -60,7 +62,11 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `PRICE_WATCH_MIN_CHANGE_PCT` | Smallest price move, in percent, that updates an option and alerts the trip. Default 1.0. | Optional | Environment only |
 | `OPENAI_MODEL` | Model name. Default `gpt-4o-mini`. | Optional | Environment only |
 | `AI_DAILY_REQUEST_LIMIT` | Free-plan model calls allowed per user per day. Default 8. | Optional | Environment only |
-| `AI_MONTHLY_REQUEST_LIMIT` | Free-plan model calls per user per calendar month (UTC). Default 60. | Optional | Environment only |
+| `AI_MONTHLY_REQUEST_LIMIT` | Free-plan model calls per user per calendar month (UTC). Default 40. | Optional | Environment only |
+| `FREE_MONTHLY_DRAFTS` | Model-written itinerary drafts a free (or keeper) user may make per calendar month. Default 3. Over the limit the planner returns 429 `draft_limit`. Premium is unlimited. | Optional | Environment only |
+| `ANTHROPIC_API_KEY` | Key for the Anthropic route (Claude Haiku 5.5). When set, it is the first model route for every plan. Unset, the OpenAI and open-model routes are used as before. | Optional (turns the route on) | Render dashboard; `.env` locally |
+| `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`, `ANTHROPIC_MAX_TOKENS` | Model name (default `claude-haiku-5-5`), effort level sent with each call (default `low`), and the output token cap (default 1500). | Defaults set | Environment only |
+| `ANTHROPIC_PRICE_INPUT_PER_M`, `ANTHROPIC_PRICE_OUTPUT_PER_M` | Dollar price per million tokens for the Anthropic model. Defaults 0.10 and 0.50. Change them with `ANTHROPIC_MODEL`, or the spend cap counts the wrong cost. | Defaults set | Environment only |
 | `AI_MONTHLY_SPEND_CAP_USD` | Free-plan hard monthly spend cap per user, in US dollars, from logged token cost. Default 0.015. | Optional | Environment only |
 | `OPENAI_BASE_URL` | Base URL of the main model vendor. Default `https://api.openai.com/v1`. | Optional | Environment only |
 | `FREE_AI_API_KEY`, `FREE_AI_BASE_URL`, `FREE_AI_MODEL`, `FREE_AI_FALLBACK_MODEL` | Open-weights model route for free people (any OpenAI-compatible host such as Groq, Together, Fireworks, DeepInfra or OpenRouter). Needs the key and the model; free people never fall back to the paid vendor. Base URL defaults to Groq's endpoint and the model defaults to `openai/gpt-oss-20b` (no fallback by default). | Optional | Render dashboard (key) |
@@ -69,7 +75,7 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `FREE_AI_PRICE_INPUT_PER_M`, `FREE_AI_PRICE_OUTPUT_PER_M` | Dollar price per million tokens for the free route's model. Default to 0.17 and 0.36 (Groq's price for `openai/gpt-oss-20b`); change them whenever `FREE_AI_MODEL` changes, or the spend cap counts the wrong cost. | Defaults set | Environment only |
 | `SENTRY_DSN` | Turns on error tracking in Sentry (no personal data sent, request bodies and headers dropped). Empty means errors are only logged. | Optional | Render dashboard |
 | `AI_KILL_SWITCH` | `true` stops every model call; the companion answers from saved records. Change in Render and redeploy. | Optional | Render dashboard |
-| `AI_GLOBAL_DAILY_SPEND_CAP_USD`, `AI_GLOBAL_MONTHLY_SPEND_CAP_USD` | Ceilings on model spend across all people together, in US dollars, counted from logged cost since the start of today or the month (UTC). At the ceiling every AI call stops with a 429 (`code: ai_ceiling`) until the window rolls over: an automatic kill switch. Defaults 5.0 and 60.0; `0` turns one off. Raise as usage grows. | Defaults set | Environment only |
+| `AI_GLOBAL_DAILY_SPEND_CAP_USD`, `AI_GLOBAL_MONTHLY_SPEND_CAP_USD` | Ceilings on model spend across all people together, in US dollars, counted from logged cost since the start of today or the month (UTC). At the ceiling every AI call stops with a 429 (`code: ai_ceiling`) until the window rolls over: an automatic kill switch. Defaults 5.0 and 15.0; `0` turns one off. Shared city-guide calls count here too. Raise as usage grows. | Defaults set | Environment only |
 | `RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_USER_PER_MINUTE`, `RATE_LIMIT_COSTLY_PER_MINUTE` | HTTP requests allowed per minute per client address (default 240), per signed-in token (120), and per token or address on routes that call paid services (default 20: AI, planner, search, previews, place photos). Over a limit: 429 with `Retry-After: 60` and `code: rate_limited`. `0` turns one off. Counts are kept in memory per server process. | Defaults set | Environment only |
 | `AI_FALLBACK_MODEL` | Model tried when the main one errors. | Optional | Environment only |
 | `AI_PRICE_INPUT_PER_M`, `AI_PRICE_OUTPUT_PER_M` | Dollar price per million tokens for a model not in the built-in table (unknown models are costed high). | Optional | Environment only |
@@ -250,7 +256,7 @@ The suite has one file per area (for example `test_daily_sync`, `test_forwarding
 3. Open the new file in `migrations/versions` and check it. Autogenerate misses some changes, and a change that adds a required column to a table with data needs a default.
 4. Apply it locally: `uv run alembic upgrade head`.
 5. Run the tests.
-6. Commit the model change and the migration together. The Docker start command applies it on deploy. See [Data model](data-model.md) for the current chain; the head is `f3b8d2a6c9e1`.
+6. Commit the model change and the migration together. The Docker start command applies it on deploy. See [Data model](data-model.md) for the current chain; the head is `f8a2c6e0b4d9` (city guides and place photos tables).
 
 Never edit a migration that has already been deployed. Add a new one.
 
@@ -433,4 +439,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-21 against commit 912adf5 plus uncommitted changes (email sign-in codes added).*
+*Last reviewed: 2026-12-21 · uncommitted (after 769761a): Anthropic route and cost settings, free draft limit, Google places off by default behind `GOOGLE_PLACES_ENABLED`, Apple Maps settings, city guides and place photos (migration `f8a2c6e0b4d9`, R2 required for place photos). Earlier: 912adf5 email sign-in codes (migration `c4d8e2f6a1b7`).*

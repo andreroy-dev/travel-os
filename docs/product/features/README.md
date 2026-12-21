@@ -10,6 +10,7 @@ One page per feature. Copy an existing page for the template (summary, What it d
 | [AI Companion](ai-companion.md) | Ask about your trips in plain words and get answers taken only from what you saved, with changes made only after you confirm. |
 | [Booking reviews](booking-reviews.md) | When an email says a booking was cancelled or changed, the app asks you before touching anything. |
 | [Bookings](bookings.md) | Every flight, stay, activity and ride in one place, whether it came from email, a file or your own typing. |
+| [City guides](city-guides.md) | One guide per city, written once by the model and shared by everyone, that shapes the planner's day themes and the companion's answers. |
 | [Currency and FX](currency-and-fx.md) | Amounts keep their own currency. A converted total is shown only as an extra, from published rates. |
 | [Booking Return Loop](booking-return-loop.md) | "Did you book?" after following a provider link, and one-tap matching of a confirmation to the decision option. |
 | [Dark mode and appearance](dark-mode-and-appearance.md) | The whole app in light or dark, following the phone, with a Light, Dark or System choice on Android. |

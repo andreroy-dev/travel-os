@@ -19,6 +19,7 @@ import { theme } from '@/components/ui';
 import { deviceZone, prettyDay, weekday } from '@/lib/dates';
 import { tap } from '@/lib/haptics';
 import { countByFilter } from '@/lib/rowStatus';
+import { photoCredit, type StoredPhoto } from '@/lib/discover';
 import { phaseAt } from '@/lib/tripPhase';
 
 /** "Thu 31" */
@@ -26,7 +27,18 @@ function shortDay(date: string) {
   return `${weekday(date).slice(0, 3)} ${Number(date.slice(8, 10))}`;
 }
 
-export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null; aiOn: boolean }) {
+export function HomeTrip({
+  id,
+  token,
+  aiOn,
+  placePhoto,
+}: {
+  id: string;
+  token: string | null;
+  aiOn: boolean;
+  /** The server's free photo of the trip's place, used when nothing on the trip has a photo. */
+  placePhoto?: StoredPhoto | null;
+}) {
   useScheme();
   const router = useRouter();
   const trip = useTrip(id, token);
@@ -60,9 +72,11 @@ export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null
   const sub = [dates, cities.length > 1 ? `${cities.length} cities` : cities[0] ?? space.destination_name].filter(Boolean).join(' · ');
 
   // The hero photo: the first stay or place on the trip that has one.
-  const hero = items
+  const own = items
     .map((item) => photoFor(item, item.slot_id ? slotById.get(item.slot_id) : undefined))
     .find((p): p is string => Boolean(p));
+  const hero = own ?? placePhoto?.url_large;
+  const heroCredit = own ? null : photoCredit(placePhoto);
 
   const nights = trip.coverage && trip.coverage.total_nights > 0 ? `${trip.coverage.covered_nights}/${trip.coverage.total_nights} nights` : null;
   const stats = [nights, `${booked} booked`, counts.open + trip.openSlots.length > 0 ? `${counts.open + trip.openSlots.length} open slots` : null].filter(
@@ -104,6 +118,11 @@ export function HomeTrip({ id, token, aiOn }: { id: string; token: string | null
       <PressableScale onPress={() => go(`/spaces/${id}`)} accessibilityRole="button" accessibilityLabel={`Open ${space.title}`} style={styles.hero}>
         <View style={[styles.photo, hero ? styles.photoTall : null]}>
           {hero ? <Image source={{ uri: hero }} style={styles.photoImg} contentFit="cover" transition={200} /> : null}
+          {heroCredit ? (
+            <Text style={styles.heroCredit} numberOfLines={1}>
+              {heroCredit}
+            </Text>
+          ) : null}
           <View style={styles.phase}>
             <SymbolView name={archived ? 'archivebox' : PHASE_ICON[state.name]} size={13} tintColor={theme.onHeroMuted} fallback={<View />} />
             <Text style={styles.phaseText}>{archived ? 'Archived' : PHASE_LABEL[state.name]}</Text>
@@ -191,6 +210,7 @@ const styles = createStyles(() => ({
     paddingVertical: 5,
   },
   phaseText: { ...text.label, color: theme.onHeroMuted },
+  heroCredit: { position: 'absolute', right: 10, bottom: 8, maxWidth: '60%', fontSize: 10, color: '#FFFDF8', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 3 },
   heroBody: { padding: 16, gap: 12 },
   heroTitle: { fontSize: 24, lineHeight: 29, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3 },
   heroSub: { ...text.detail, color: theme.onHeroSoft, opacity: 0.85 },

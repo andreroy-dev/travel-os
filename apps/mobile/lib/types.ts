@@ -185,6 +185,8 @@ export type Dashboard = {
   focus: { key: string; label: string; available: boolean }[];
   today: ItineraryItem[];
   situation?: Situation;
+  /** Free, credited photo of where the trip is (see lib/discover StoredPhoto). */
+  photo?: import('@/lib/discover').StoredPhoto | null;
 };
 
 /** Counted facts for the adaptive home. Every field is optional; the mode decides which are shown. */

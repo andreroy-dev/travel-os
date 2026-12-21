@@ -73,3 +73,30 @@ def test_firewall_prompt_has_no_identity_or_private_data(monkeypatch):
     assert "firewall-user" not in blob and "Secret Name" not in blob and "@" not in blob
     for forbidden in ("passport", "document", "user_id", "expense"):
         assert forbidden not in blob.lower()
+
+
+def test_free_plan_gets_three_model_drafts_a_month(monkeypatch):
+    from sqlalchemy.orm import Session
+
+    from app.core.database import get_engine
+    from app.models.entities import AiUsage, User
+
+    s = get_settings()
+    monkeypatch.setattr(s, "openai_api_key", "k", raising=False)
+    monkeypatch.setattr(s, "ai_kill_switch", False, raising=False)
+    monkeypatch.setattr(s, "free_monthly_drafts", 3, raising=False)
+    with TestClient(create_app()) as client:
+        h = _login(client, "drafts-cap@travelos.test")
+        space = client.post(f"{API}/travel-spaces", json={"title": "Porto", "kind": "holiday"}, headers=h).json()["id"]
+        with Session(get_engine()) as db:
+            uid = db.query(User).filter_by(email="drafts-cap@travelos.test").one().id
+            for _ in range(3):
+                db.add(AiUsage(user_id=uid, model="m", task="planner_draft"))
+            db.commit()
+        usage = client.get(f"{API}/ai/usage", headers=h).json()
+        assert (usage["drafts_used"], usage["drafts_limit"]) == (3, 3)
+        brief = {"destination": "Porto", "start_date": "2027-05-10", "end_date": "2027-05-11"}
+        r = client.post(f"{API}/travel-spaces/{space}/planner/draft", headers=h, json={"brief": brief})
+        assert r.status_code == 429 and "3 free itinerary drafts" in r.text
+        monkeypatch.setattr(s, "ai_kill_switch", True, raising=False)  # model off: rules-based drafts stay open
+        assert client.post(f"{API}/travel-spaces/{space}/planner/draft", headers=h, json={"brief": brief}).status_code == 201

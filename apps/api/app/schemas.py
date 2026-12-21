@@ -678,6 +678,8 @@ class DashboardOut(BaseModel):
     today: list[ItineraryOut]
     # Counted facts for the adaptive home (see services/dashboard_situation.py).
     situation: dict = {}
+    # A free, credited photo of the place shown on the trip card (services/place_media.py), once stored.
+    photo: dict | None = None
 
 
 class EmailIn(BaseModel):

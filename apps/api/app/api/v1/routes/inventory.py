@@ -5,7 +5,7 @@ from uuid import UUID
 from dataclasses import asdict
 
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
@@ -14,8 +14,8 @@ from app.core.errors import AppError
 from app.models.entities import ListingClick, SavedListing, TravelSpace, UserPreference
 from app.schemas import InventoryOut, ListingOpenOut, SavedListingIn, SavedListingOut
 from app.core.config import get_settings
-from app.services import aviasales, google_places, liteapi, provider_links, viator  # noqa: F401  (register adapters)
-from app.services import fx
+from app.services import apple_maps, aviasales, google_places, liteapi, provider_links, viator  # noqa: F401  (register adapters)
+from app.services import fx, place_media
 from app.services import stay_details as stay_details_service
 from app.services.price_watch import query_to_json
 from app.services.providers import CATEGORIES, SORTS, ListingQuery, registry
@@ -34,6 +34,7 @@ def _check_url(url: str) -> str:
 def search_inventory(
     user: CurrentUser,
     session: DbSession,
+    background: BackgroundTasks,
     q: str = "",
     category: str = "stay",
     country: str | None = None,
@@ -67,6 +68,7 @@ def search_inventory(
     registry.timeout = get_settings().provider_timeout_seconds
     to_home = fx.converter(session, query.preferences["currency"])
     listings = [listing_row(item) for item in registry.search(query, sort, convert=to_home)]
+    _add_photos(session, background, listings, q)
     return InventoryOut(
         providers=registry.names(), listings=listings, cards=registry.cards(query),
         errors=dict(registry.last_errors), searched=list(registry.last_searched),
@@ -129,6 +131,24 @@ def _preferences(session, user_id, currency: str | None) -> dict:
     if nationality:
         out["nationality"] = nationality.upper()
     return out
+
+
+PHOTO_CATEGORIES = {"place", "activity", "restaurant", "event"}
+
+
+def _add_photos(session, background, listings: list[dict], city: str) -> None:
+    """Give places without provider images a stored free photo; look up missing ones after responding."""
+    if not place_media.enabled():
+        return
+    wanted = [row for row in listings if row.get("category") in PHOTO_CATEGORIES and not row.get("images")]
+    keys = {id(row): place_media.place_key(row["name"], city) for row in wanted}
+    stored = place_media.photos_for(session, list(set(keys.values())))
+    missing = []
+    for row in wanted:
+        row["photo"] = stored.get(keys[id(row)])
+        if row["photo"] is None:
+            missing.append({"name": row["name"], "city": city, "lat": row.get("latitude"), "lng": row.get("longitude")})
+    place_media.schedule(session, background, missing)
 
 
 def listing_row(item) -> dict:

@@ -1,6 +1,7 @@
 """Google Places (New) text search for places to see and eat (PRD v4 6.6).
 
-Off while `google_places_api_key` is empty. Photos are not fetched: a photo URL needs the
+Off unless `google_places_enabled` is true and `google_places_api_key` is set (no Google bill by
+default; Apple Maps is the place search, see apple_maps.py). Photos are not fetched: a photo URL needs the
 key, which must never reach the phone (image_policy "none"). Results link to Google Maps.
 """
 
@@ -43,7 +44,7 @@ def normalize(place: dict) -> NormalizedListing | None:
 class GooglePlacesLive:
     record = ProviderRecord(
         id="google_places", name="Google Maps", category="place", kind="live", needs_key="google_places_api_key",
-        cache_ttl=86400, attribution=ATTRIBUTION, image_policy="none",
+        needs_flag="google_places_enabled", cache_ttl=86400, attribution=ATTRIBUTION, image_policy="none",
     )
 
     def search(self, query: ListingQuery) -> list[NormalizedListing]:

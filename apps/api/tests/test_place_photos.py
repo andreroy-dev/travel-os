@@ -48,6 +48,7 @@ def db(monkeypatch):
     with TestClient(create_app()):
         pass  # runs the app's startup, which creates the tables
     monkeypatch.setattr(get_settings(), "google_places_api_key", "test-key")
+    monkeypatch.setattr(get_settings(), "google_places_enabled", True)
     monkeypatch.setattr(get_settings(), "google_maps_embed_key", None)
     with Session(get_engine()) as session:
         session.query(ProviderUsage).delete()

@@ -68,7 +68,10 @@ The inbound email provider is not named in the code I read. The API has a forwar
 | Supabase Storage | Older file store (bucket `documents`). Still read as a fallback for files not yet copied to R2; copy with `python -m app.jobs.migrate_storage_to_r2`. Locally, files go to an upload folder instead. | Supabase project, `UPLOAD_DIR` |
 | Gmail | Read access to booking emails, through Google OAuth. Tokens are stored encrypted. | `app/services/gmail.py` |
 | Push | Expo push notifications to registered devices. | `app/services/push.py`, `push_tokens` table |
-| OpenAI | Powers the assistant and email extraction (default model `gpt-4o-mini`, capped at 30 requests per user per day). | `app/services/assistant.py`, `extraction.py` |
+| OpenAI | Powers the assistant and email extraction (default model `gpt-4o-mini`, capped at 30 requests per user per day). Paid plans' fallback route in the model gateway. | `app/services/assistant.py`, `extraction.py` |
+| Anthropic | Claude Haiku 5.5 through the Anthropic SDK, the first model-gateway route when `ANTHROPIC_API_KEY` is set (uncommitted, after 769761a). The system block is prompt-cached; cache read and write tokens are counted in cost. | `app/services/gateway.py` |
+| Apple Maps Server API | Place search (uncommitted, after 769761a). Signs an ES256 token from the team, key and private-key settings, exchanges it for an access token (cached in memory), and returns no photos. Off until all three settings are set. | `app/services/apple_maps.py` |
+| Wikimedia (Wikidata, Wikipedia, Commons) | Free place photos, looked up in the background; only CC or public-domain files are kept, then stored in R2 as WebP. Misses are remembered 30 days (uncommitted, after 769761a). | `app/services/place_media.py` |
 | Nightly sync | A GitHub Actions workflow that calls the API on a schedule. | `.github/workflows/daily-sync.yml` |
 | Hosting | Render web service built from the Dockerfile. | `render.yaml`, `apps/api/Dockerfile` |
 | Website | Static HTML, CSS and three scripts (`assets/motion.js` for scroll and pointer animation, `assets/theme.js` for the light/dark toggle) served as Cloudflare Workers static assets at vyago.app; no build step. | `apps/web`, `wrangler.jsonc` |
@@ -216,4 +219,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-21 · uncommitted (after 769761a): model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*

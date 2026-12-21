@@ -17,10 +17,11 @@ from app.models.entities import (
     SavedPlace,
     Stay,
     TravelSpace,
+    TripCity,
     User,
     UserPreference,
 )
-from app.services import gateway, itinerary_draft
+from app.services import city_guides, gateway, itinerary_draft
 from app.services.dashboard import determine_dashboard
 from app.services.living_summary import assistant_context
 from app.api.permissions import role_in_space
@@ -591,6 +592,24 @@ def _iso(value) -> str | None:
     return value.isoformat() if value is not None else None
 
 
+def _current_guide(session: Session, context: dict):
+    """The stored guide for the city the trip is in today (else its first city). Read only: the
+    assistant never waits for a guide to be written; the planner writes them."""
+    space_id = context.get("travel_space_id")
+    if not space_id:
+        return None
+    try:
+        sid = uuid.UUID(str(space_id))
+    except ValueError:
+        return None
+    cities = session.scalars(select(TripCity).where(TripCity.travel_space_id == sid).order_by(TripCity.position)).all()
+    if not cities:
+        return None
+    today = datetime.now(UTC).date()
+    here = next((c for c in cities if c.arrive_on and c.leave_on and c.arrive_on <= today <= c.leave_on), cities[0])
+    return city_guides.get(session, here.name, here.country_code)
+
+
 def _model_reply(
     session: Session, user_id: uuid.UUID, message: str, context: dict, history: list[dict] | None = None
 ) -> str | None:
@@ -608,7 +627,8 @@ def _model_reply(
         "Reply in the traveller's preferences.language unless they write in another "
         "language, and respect their food and accessibility needs in any suggestion."
     )
-    messages = [{"role": "system", "content": system}]
+    guide = city_guides.as_prompt(_current_guide(session, context))
+    messages = [{"role": "system", "content": system + ("\n\n" + guide if guide else "")}]
     messages.extend(history or [])
     messages.append(
         {"role": "user", "content": "Context JSON (current):\n" + json.dumps(context, default=str) + "\n\nQuestion:\n" + message}

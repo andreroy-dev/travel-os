@@ -89,7 +89,7 @@ def find(session: Session, name: str, lat: float, lng: float, client: httpx.Clie
     maps, pano = maps_links(name, lat, lng, None)
     out = PlacePhotos(name=name, google_maps_url=maps, street_view_url=pano, street_view_embed_url=embed_url(lat, lng))
     key = settings.google_places_api_key
-    if not key:
+    if not key or not settings.google_places_enabled:
         out.limited = "no_key"
         return out
     if reserve(session, LOOKUP_METER, 1, settings.google_photo_lookups_monthly_cap) == 0:

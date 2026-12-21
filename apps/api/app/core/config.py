@@ -56,8 +56,15 @@ class Settings(BaseSettings):
     tp_program_12go: str | None = None
     tp_program_getyourguide: str | None = None
     tp_program_klook: str | None = None
-    # Google Places API (New) for places and restaurants. Off while empty.
+    # Google Places API (New) for places and restaurants, and Google place photos. Off unless
+    # google_places_enabled is true AND the key is set, so a stray key never runs up a Google bill.
     google_places_api_key: str | None = None
+    google_places_enabled: bool = False
+    # Apple Maps Server API place search (free up to 25k calls a day). Off until all three are set.
+    # The private key is the .p8 file's contents; set it only in the host's environment.
+    apple_maps_team_id: str | None = None
+    apple_maps_key_id: str | None = None
+    apple_maps_private_key: str | None = None
     # Place photos at $0 (docs/DISCOVER_COSTS.md 4.3): monthly caps kept 10% under Google's
     # free allowance (Place Photos 1,000, Text Search Pro 5,000). The server stops calling
     # Google once a cap is reached.

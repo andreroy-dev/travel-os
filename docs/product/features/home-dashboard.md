@@ -92,7 +92,7 @@ When the phone is offline, or changes are waiting to sync, Home shows a banner (
 
 With the redesign flag on and a current trip, Home follows the simplified board:
 - Greeting "Good morning/afternoon/evening, {first name}" as one muted line above the trip name. With several trips the trip name is the title and the trip switcher; with one trip the greeting is the heading (title size) and the trip name stays on the hero card.
-- One hero card (`components/itinerary/HomeTrip.tsx`): photo (first stay or place with a photo; the photo area collapses when there is none), phase pill, trip name, dates and city count, a countdown ("N days to go", or "of N days" during the trip), a progress bar (booked in mint, to decide in clay) and stats (covered/total nights, bookings, open slots). Tapping it opens the trip space. The phase label, first stat and booked progress use the pale `theme.onHeroMuted` mint (readable on the green card in light mode), and the phase pill is darker so it reads over bright photos.
+- One hero card (`components/itinerary/HomeTrip.tsx`): photo (first stay or place with a photo; if none, the dashboard's stored place photo with its credit line (uncommitted, after 769761a); the photo area collapses when there is none), phase pill, trip name, dates and city count, a countdown ("N days to go", or "of N days" during the trip), a progress bar (booked in mint, to decide in clay) and stats (covered/total nights, bookings, open slots). Tapping it opens the trip space. The phase label, first stat and booked progress use the pale `theme.onHeroMuted` mint (readable on the green card in light mode), and the phase pill is darker so it reads over bright photos.
 - One "Needs attention" row with the alert count. It opens `/spaces/{id}?attention=1`, which opens the trip with the alerts sheet up.
 - "Today on your trips" (AI on only): when one or two free days in one city are coming up, a Vyago card offers **Draft**, which opens the companion with the trip and a prompt filled in.
 - Shortcuts: Map, Money (shared ledger for group trips, otherwise personal expenses), Docs (wallet), Packing (tools).
@@ -107,4 +107,4 @@ With the redesign flag on and a current trip, Home follows the simplified board:
 - After the trip, the Needs attention row and the AI idea card are hidden.
 - `GET /dashboard` returns `travel_space.trip_phase`. See [Trip phases](trip-phases.md).
 
-*Last reviewed: 2026-12-17 against commit f1e46bd.*
+*Last reviewed: 2026-12-21 · uncommitted (after 769761a): hero photo falls back to the dashboard's `photo` (current place) with a credit line; `/dashboard` returns `photo`. Earlier: 2026-12-17 against commit f1e46bd.*

@@ -242,7 +242,7 @@ export default function HomeScreen() {
           </View>
       ) : null}
 
-      {loaded && redesign && space ? <HomeTrip id={space.id} token={token} aiOn={aiOn} /> : null}
+      {loaded && redesign && space ? <HomeTrip id={space.id} token={token} aiOn={aiOn} placePhoto={dashboard?.photo} /> : null}
 
       {loaded ? <BookingReviews token={token} onChanged={load} /> : null}
       {loaded ? <PendingBookings token={token} onChanged={load} /> : null}

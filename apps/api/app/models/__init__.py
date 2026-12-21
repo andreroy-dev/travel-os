@@ -46,10 +46,13 @@ from app.models.living import (
     VisaSpan,
 )
 from app.models.memories import JournalNote, MemoryPhoto, TripPass
+from app.models.places import CityGuide, PlacePhoto
 from app.models.usage import ProviderUsage
 from app.models.wallet import DocumentGrant, EmergencyContact, TravelDocument
 
 __all__ = [
+    "CityGuide",
+    "PlacePhoto",
     "ProviderUsage",
     "AiUsage",
     "Base",

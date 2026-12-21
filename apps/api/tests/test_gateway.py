@@ -49,7 +49,7 @@ def _fake(monkeypatch, usage=None, fail_models=()):
 
 def _settings(monkeypatch, **kw):
     s = get_settings()
-    for k, v in {"openai_api_key": "k", "ai_kill_switch": False, **kw}.items():
+    for k, v in {"openai_api_key": "k", "anthropic_api_key": None, "ai_kill_switch": False, **kw}.items():
         monkeypatch.setattr(s, k, v, raising=False)
 
 
@@ -68,7 +68,7 @@ def test_logs_tokens_and_cost(db, monkeypatch):
     u = _user(db)
     out = gateway.complete(db, u.id, "planner", [])
     assert out.text == "hi" and out.cost_micro_usd == 450  # 1000*0.15 + 500*0.60
-    row = db.query(AiUsage).one()
+    row = db.query(AiUsage).filter_by(user_id=u.id).one()
     assert (row.task, row.status, row.cost_micro_usd) == ("planner", "ok", 450)
 
 

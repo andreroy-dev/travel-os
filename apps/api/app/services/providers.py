@@ -57,6 +57,7 @@ class ProviderRecord:
     kind: str = "link"  # link or live
     regions: tuple[str, ...] = ()  # ISO country codes; empty means global
     needs_key: str | None = None  # settings attribute that must be set
+    needs_flag: str | None = None  # settings boolean that must be true (an explicit opt-in)
     cache_ttl: int = 900  # seconds
     attribution: str | None = None
     bookable_in_app: bool = False
@@ -220,6 +221,8 @@ class ProviderRegistry:
     @staticmethod
     def enabled(record: ProviderRecord) -> bool:
         if record.needs_key and not getattr(get_settings(), record.needs_key, None):
+            return False
+        if record.needs_flag and not getattr(get_settings(), record.needs_flag, False):
             return False
         return True
 

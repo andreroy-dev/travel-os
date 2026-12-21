@@ -9,6 +9,25 @@ export type ProviderCard = { provider: string; provider_id: string; kind: string
 
 export type RoomOffer = { name: string; amount: string; currency: string | null; refundable: boolean | null; board?: string | null };
 
+/** A free, credited place photo the server copied from Wikimedia into its own storage. */
+export type StoredPhoto = {
+  url_small: string;
+  url_large: string;
+  author: string | null;
+  license: string | null;
+  license_url?: string | null;
+  source_url: string | null;
+  width?: number | null;
+  height?: number | null;
+};
+
+/** "Photo: Ana Lopes, CC BY-SA 4.0" */
+export function photoCredit(photo: StoredPhoto | null | undefined): string | null {
+  if (!photo) return null;
+  const parts = [photo.author, photo.license].filter(Boolean);
+  return parts.length ? `Photo: ${parts.join(', ')}` : null;
+}
+
 export type Listing = {
   provider: string;
   external_id: string;
@@ -24,6 +43,7 @@ export type Listing = {
   review_count?: number | null;
   rating_source?: string | null;
   images?: string[];
+  photo?: StoredPhoto | null;
   attribution?: string | null;
   refundable?: boolean | null;
   address?: string | null;

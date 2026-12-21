@@ -16,7 +16,7 @@ import { createStyles, useScheme } from '@/components/theme';
 import { Button, Empty, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { duration } from '@/lib/dates';
-import { getStash, money, priceLine, putStash, rooms, savedCategory, seenOn, sourceLabel, stayQuery, type StayDetail } from '@/lib/discover';
+import { getStash, money, photoCredit, priceLine, putStash, rooms, savedCategory, seenOn, sourceLabel, stayQuery, type StayDetail } from '@/lib/discover';
 import { openOutside } from '@/lib/openOutside';
 import { REDESIGN_V1 } from '@/lib/flags';
 import { useSession } from '@/lib/session';
@@ -51,9 +51,11 @@ export default function ListingScreen() {
   const isPlace = item?.kind === 'place';
   const lat = item?.latitude;
   const lng = item?.longitude;
-  // Places have no provider photos: Google's are fetched under a monthly cap the server keeps.
+  // Places have no provider photos. The server's free Wikimedia photo comes with the result; Google's
+  // (off unless the server opts in) are only asked for when there is none.
+  const stored = item?.photo ?? null;
   useEffect(() => {
-    if (!token || !item || !isPlace || lat == null || lng == null) return;
+    if (!token || !item || !isPlace || stored || lat == null || lng == null) return;
     let live = true;
     const qs = new URLSearchParams({ name: item.name, lat: String(lat), lng: String(lng) });
     api<PlacePhotos>(`/places/photos?${qs}`, { token })
@@ -62,7 +64,7 @@ export default function ListingScreen() {
     return () => {
       live = false;
     };
-  }, [token, item, isPlace, lat, lng]);
+  }, [token, item, isPlace, stored, lat, lng]);
 
   const isHotel = item?.provider === 'liteapi';
   const hotelId = item?.external_id;
@@ -99,7 +101,13 @@ export default function ListingScreen() {
   const bookLabel = isHotel && firstBook ? `Book on ${firstBook.provider} ↗` : 'View on provider ↗';
   const price = isHotel && stay?.cheapest ? money(Number(stay.cheapest.amount), stay.cheapest.currency) : priceLine(item);
   const seen = seenOn(item.last_updated);
-  const images = isPlace ? (place?.photos.map((p) => p.url) ?? []) : stay?.photos.length ? stay.photos : (item.images ?? []);
+  const images = isPlace
+    ? stored
+      ? [stored.url_large]
+      : (place?.photos.map((p) => p.url) ?? [])
+    : stay?.photos.length
+      ? stay.photos
+      : (item.images ?? []);
   const mappable = item.latitude != null && item.longitude != null;
   const others = (data?.listings ?? []).filter((l) => l.external_id !== item.external_id || l.provider !== item.provider);
 
@@ -231,7 +239,15 @@ export default function ListingScreen() {
 
           {isPlace ? (
             <View style={{ gap: 6 }}>
-              {place?.photos.length ? <Text style={styles.credit}>{place.attribution}</Text> : null}
+              {stored ? (
+                <Text
+                  style={styles.credit}
+                  onPress={stored.source_url ? () => void WebBrowser.openBrowserAsync(stored.source_url as string) : undefined}>
+                  {photoCredit(stored) ?? 'Photo from Wikimedia Commons'}
+                </Text>
+              ) : place?.photos.length ? (
+                <Text style={styles.credit}>{place.attribution}</Text>
+              ) : null}
               {place?.google_maps_url ? (
                 <Button
                   label={place.photos_total > images.length || !images.length ? 'See photos on Google' : 'Open on Google Maps'}

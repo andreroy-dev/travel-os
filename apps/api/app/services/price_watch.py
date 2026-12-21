@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models.entities import Slot, SlotOption, SlotStatus, TravelSpace
-from app.services import aviasales, google_places, liteapi, provider_links, viator  # noqa: F401  (register adapters)
+from app.services import apple_maps, aviasales, google_places, liteapi, provider_links, viator  # noqa: F401  (register adapters)
 from app.services.providers import ListingQuery, NormalizedListing, registry
 from app.services.slots import notify_members
 

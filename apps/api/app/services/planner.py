@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.models.entities import Slot, SlotKind, SlotOption, TravelSpace, TripCity, User, UserPreference
-from app.services import gateway
+from app.services import city_guides, gateway
 from app.services.audit import record_audit
 from app.services.providers import ListingQuery, registry
 from app.services.trip_cities import clean_name, day_plan, norm, replace_plan
@@ -172,12 +172,23 @@ def make_brief(session: Session, user: User, text: str, space: TravelSpace | Non
     return {"brief": validate_brief(raw, prefs), "used_model": used_model}
 
 
-def _themes(session: Session, user_id: uuid.UUID, brief: dict, days: int, cities: list[str | None] | None = None) -> list[str]:
+THEMES_SYSTEM = (
+    "Reply with a JSON list of short day themes (2 to 6 words each), one per day. JSON only. "
+    "When a city guide is given, ground each day in it: name a real neighbourhood, sight or food area from the "
+    "guide for that day's city (for example \"Ribeira and the port lodges\"), match the traveller's interests and "
+    "pace, and do not repeat the same place on two days. Never name a business, price or opening time."
+)
+
+
+def _themes(session: Session, user_id: uuid.UUID, brief: dict, days: int, cities: list[str | None] | None = None,
+            guides: list | None = None) -> list[str]:
     fallback = (brief["interests"] or ["highlights"])
     themes = [fallback[i % len(fallback)].capitalize() for i in range(days)]
     if gateway.enabled():
+        # Stable text first (instructions, then the shared guides) so the system prompt caches.
+        system = "\n\n".join([THEMES_SYSTEM, *(city_guides.as_prompt(g) for g in guides or [] if g is not None)])
         messages = [
-            {"role": "system", "content": "Reply with a JSON list of short day themes (2 to 4 words each), one per day. JSON only."},
+            {"role": "system", "content": system},
             {"role": "user", "content": json.dumps({"destination": brief["destination"], "days": days,
                                                     "city_each_day": cities or [],
                                                     "interests": brief["interests"], "pace": brief["pace"]})},
@@ -243,6 +254,7 @@ def destination_country(session: Session, name: str) -> str | None:
 
 
 def build_draft(session: Session, user: User, space: TravelSpace, brief_in: dict) -> dict:
+    gateway.check_draft_quota(session, user.id)
     prefs = _prefs(session, user.id)
     brief = validate_brief(brief_in, prefs)
     start, end = _date(brief["start_date"]), _date(brief["end_date"])
@@ -275,7 +287,12 @@ def build_draft(session: Session, user: User, space: TravelSpace, brief_in: dict
         else:
             skipped += 1
     day_cities = [city_on.get(start + timedelta(days=i)) or brief["destination"] for i in range(days)]
-    for i, theme in enumerate(_themes(session, user.id, brief, days, day_cities)):
+    guides = []
+    if gateway.enabled():
+        for stop in stops[:3]:  # one shared guide per city, written once for everyone
+            country = stop.get("country_code") or destination_country(session, stop["name"])
+            guides.append(city_guides.get_or_create(session, user.id, stop["name"], country))
+    for i, theme in enumerate(_themes(session, user.id, brief, days, day_cities, guides)):
         day = start + timedelta(days=i)
         place = day_cities[i]
         country = destination_country(session, place)

@@ -374,6 +374,7 @@ def test_activities_include_google_places(monkeypatch):
 
     monkeypatch.setattr(google_places.httpx, "post", fake_post)
     monkeypatch.setattr(get_settings(), "google_places_api_key", "k", raising=False)
+    monkeypatch.setattr(get_settings(), "google_places_enabled", True, raising=False)
     q = ListingQuery(category="activity", query="Lisbon", destination="Lisbon")
     assert "google_places" in [a.record.id for a in registry._active(registry._live, q)]
     adapter = registry.live_adapter("google_places")
