@@ -1,0 +1,415 @@
+/** Share screen (spec 11): template carousel, format and background, stats, privacy line, share row. */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo, ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View,
+  type NativeScrollEvent, type NativeSyntheticEvent,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { api } from '@/lib/api';
+import { useSession } from '@/lib/session';
+
+import { cleanPhoto, exportCard, saveFile, shareFile } from '../capture';
+import { backgroundName, DEFAULT_TOGGLES, formatNumber, MAX_STATS, STAT_LABEL, STAT_ORDER, statAvailable, statValue, toggleStat, visibleStats } from '../logic';
+import { Scaled } from '../parts';
+import { TRIP_TEMPLATES } from '../templates/registry';
+import { themeFor, useCardFonts } from '../theme';
+import { SIZES } from '../tokens';
+import type { Background, Format, SolidColor, StatKey, StatToggleState, TripCardData } from '../types';
+
+const C = { bg: '#111716', surface: '#1A2120', surface2: '#222B29', text: '#E8EEEC', muted: '#A2B0AC', mint: '#8FD0C0', mintInk: '#0E2B25' };
+const FORMATS: Format[] = ['9x16', '4x5', '1x1'];
+const FORMAT_LABEL: Record<Format, string> = { '9x16': '9:16', '4x5': '4:5', '1x1': '1:1' };
+const SWATCH: Record<SolidColor, string> = { teal: '#1D7463', night: '#0E3B35', paper: '#F5F2EA' };
+type BgKind = 'photo' | 'colour' | 'clear';
+type Busy = null | 'share' | 'save';
+
+function Seg<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <View style={s.seg} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {items.map((it) => {
+        const on = it.key === value;
+        return (
+          <Pressable
+            key={it.key}
+            onPress={() => onChange(it.key)}
+            style={[s.segItem, on && s.segOn]}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${it.label}${on ? ', selected' : ''}`}
+          >
+            <Text style={[s.segText, on && { color: C.mintInk }]}>{it.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function ShareScreen({ tripId }: { tripId: string }) {
+  const { token } = useSession();
+  const fontsReady = useCardFonts();
+  const { width: screenW } = useWindowDimensions();
+  const [data, setData] = useState<TripCardData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [index, setIndex] = useState(0);
+  const [format, setFormat] = useState<Format>('9x16');
+  const [bgKind, setBgKind] = useState<BgKind>('colour');
+  const [color, setColor] = useState<SolidColor>('teal');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [darkInk, setDarkInk] = useState(false);
+  const [toggles, setToggles] = useState<StatToggleState>(DEFAULT_TOGGLES);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const cardRef = useRef<ComponentRef<typeof View>>(null);
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    api<TripCardData>(`/share-cards/trip/${tripId}`, { token }).then(setData).catch(() => setError('Could not load this trip.'));
+  }, [token, tripId]);
+
+  // Remember toggles per trip, and template, format and background per object.
+  useEffect(() => {
+    void AsyncStorage.multiGet([`share:toggles:${tripId}`, 'share:last:trip']).then(([[, t], [, last]]) => {
+      if (t) setToggles({ ...DEFAULT_TOGGLES, ...JSON.parse(t) });
+      if (last) {
+        const v = JSON.parse(last) as { index?: number; format?: Format; bgKind?: BgKind; color?: SolidColor };
+        if (v.format) setFormat(v.format);
+        if (v.bgKind && v.bgKind !== 'photo') setBgKind(v.bgKind);
+        if (v.color) setColor(v.color);
+        if (typeof v.index === 'number') setIndex(v.index);
+      }
+    });
+  }, [tripId]);
+  useEffect(() => {
+    void AsyncStorage.setItem(`share:toggles:${tripId}`, JSON.stringify(toggles));
+  }, [toggles, tripId]);
+  useEffect(() => {
+    void AsyncStorage.setItem('share:last:trip', JSON.stringify({ index, format, bgKind: bgKind === 'photo' ? 'colour' : bgKind, color }));
+  }, [index, format, bgKind, color]);
+
+  const background: Background = useMemo(() => {
+    if (bgKind === 'photo' && photo) return { kind: 'photo', uri: photo };
+    if (bgKind === 'clear') return { kind: 'clear' };
+    return { kind: 'solid', color };
+  }, [bgKind, photo, color]);
+
+  const theme = themeFor(background, darkInk);
+  const def = TRIP_TEMPLATES[Math.min(index, TRIP_TEMPLATES.length - 1)];
+  const { width: cardW, height: cardH } = SIZES[format];
+  const pageW = screenW;
+  const previewScale = Math.min(0.19 * (1920 / cardH) * (390 / 390), (screenW * 0.56) / cardW);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  };
+
+  const onSnap = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = Math.round(e.nativeEvent.contentOffset.x / pageW);
+    if (next !== index) {
+      setIndex(next);
+      void Haptics.selectionAsync();
+    }
+  };
+
+  const pickPhoto = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, exif: false });
+    if (result.canceled || !result.assets[0]) return;
+    const a = result.assets[0];
+    setPhoto(await cleanPhoto(a.uri, a.width, a.height));
+    setBgKind('photo');
+  };
+
+  const run = async (action: Exclude<Busy, null>) => {
+    if (!data || busy) return;
+    setBusy(action);
+    try {
+      // Two frames so fonts, the photo and the map are drawn before capture.
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const uri = await exportCard(cardRef, 'trip', def.id, format, background);
+      if (action === 'share') await shareFile(uri, background.kind === 'clear');
+      else if (await saveFile(uri)) showToast('Saved to Photos');
+      else showToast('Allow photo access in Settings to save cards.');
+    } catch {
+      showToast("Couldn't make the image. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const flip = (key: StatKey) => {
+    if (!data) return;
+    const next = toggleStat(data, toggles, key);
+    if (!next) {
+      setHint(`${MAX_STATS} of ${MAX_STATS} stats shown. Turn one off to add another.`);
+      return;
+    }
+    setHint(null);
+    setToggles(next);
+  };
+
+  if (error) {
+    return (
+      <SafeAreaView style={[s.root, s.center]}>
+        <Text style={s.muted}>{error}</Text>
+      </SafeAreaView>
+    );
+  }
+  if (!data || !fontsReady) {
+    return (
+      <SafeAreaView style={[s.root, s.center]}>
+        <ActivityIndicator color={C.mint} />
+      </SafeAreaView>
+    );
+  }
+
+  const available = STAT_ORDER.filter((k) => statAvailable(data, k)).length;
+  const shown = visibleStats(data, toggles).length;
+  const fewStats = data.cities <= 1;
+  const renderProps = (bg: Background) => ({ data, format, background: bg, theme: themeFor(bg, darkInk), toggles, zone: def.zone[format] });
+
+  return (
+    <SafeAreaView style={s.root} edges={['top', 'bottom']}>
+      {/* Header */}
+      <View style={s.header}>
+        <Pressable onPress={() => router.back()} style={s.close} accessibilityRole="button" accessibilityLabel="Close">
+          <Text style={s.closeX}>✕</Text>
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text style={s.h1}>Share trip</Text>
+          <Text style={s.muted} numberOfLines={1}>{data.title}</Text>
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+        {data.status === 'draft' ? (
+          <View style={s.note}>
+            <Text style={s.noteText}>
+              <Text style={s.bold}>Imported, not confirmed yet. </Text>Cards show a small &quot;Draft&quot; tag until you confirm the dates.
+            </Text>
+          </View>
+        ) : null}
+        {fewStats ? (
+          <View style={s.note}>
+            <Text style={s.noteText}>
+              <Text style={s.bold}>Short trip, fewer stats. </Text>We hide counts of 1 and anything that&apos;s zero. Add a photo to make it yours.
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Carousel */}
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={onSnap}
+          contentOffset={{ x: index * pageW, y: 0 }}
+          accessibilityLabel={`Template, ${def.name}, ${index + 1} of ${TRIP_TEMPLATES.length}, swipe left or right for more`}
+        >
+          {TRIP_TEMPLATES.map((t, i) => {
+            const ok = t.supports(data);
+            return (
+              <View key={t.id} style={{ width: pageW, alignItems: 'center', paddingVertical: 12 }}>
+                <View style={[s.cardShadow, { opacity: ok ? 1 : 0.4, transform: reduceMotion || i === index ? [] : [{ scale: 0.8 }] }]}>
+                  <Scaled format={format} scale={previewScale}>{t.render(renderProps(background))}</Scaled>
+                </View>
+                {!ok ? <Text style={[s.muted, { marginTop: 8 }]}>{t.unsupportedNote}</Text> : null}
+              </View>
+            );
+          })}
+        </ScrollView>
+        <Text style={s.templateName}>{def.name}</Text>
+        <View style={s.dots}>
+          {TRIP_TEMPLATES.map((t, i) => (
+            <View key={t.id} style={[s.dot, i === index && s.dotOn]} />
+          ))}
+          <Text style={[s.muted, { marginLeft: 8 }]}>{`${index + 1} of ${TRIP_TEMPLATES.length}`}</Text>
+        </View>
+
+        {/* Controls */}
+        <View style={s.controls}>
+          <Seg label="Format" items={FORMATS.map((f) => ({ key: f, label: FORMAT_LABEL[f] }))} value={format} onChange={setFormat} />
+          <Seg
+            label="Background"
+            items={[{ key: 'photo', label: 'Photo' }, { key: 'colour', label: 'Colour' }, { key: 'clear', label: 'Clear' }]}
+            value={bgKind}
+            onChange={(k: BgKind) => (k === 'photo' && !photo ? void pickPhoto() : setBgKind(k))}
+          />
+          {bgKind === 'colour' ? (
+            <View style={s.swatches}>
+              {(Object.keys(SWATCH) as SolidColor[]).map((c) => (
+                <Pressable
+                  key={c}
+                  onPress={() => setColor(c)}
+                  style={[s.swatch, { backgroundColor: SWATCH[c] }, color === c && s.swatchOn]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: color === c }}
+                  accessibilityLabel={`${c}${color === c ? ', selected' : ''}`}
+                />
+              ))}
+            </View>
+          ) : null}
+          {bgKind === 'clear' ? (
+            <View style={s.row}>
+              <Text style={s.text}>Dark ink</Text>
+              <Switch value={darkInk} onValueChange={setDarkInk} accessibilityLabel="Dark ink" />
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Pressable style={s.tile} onPress={() => void pickPhoto()} accessibilityRole="button" accessibilityLabel="Photo, change">
+              <Text style={s.text}>Photo</Text>
+              <Text style={s.muted}>{photo ? 'Change' : 'Choose'}</Text>
+            </Pressable>
+            <Pressable style={s.tile} onPress={() => setStatsOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`Stats, ${shown} of ${available} shown`}>
+              <Text style={s.text}>Stats</Text>
+              <Text style={s.muted}>{`${shown} of ${available} shown`}</Text>
+            </Pressable>
+          </View>
+
+          {statsOpen ? (
+            <View style={s.sheet}>
+              {STAT_ORDER.map((k) => {
+                const ok = statAvailable(data, k);
+                const v = k === 'distance' ? `${formatNumber(statValue(data, k))} km` : formatNumber(statValue(data, k));
+                return (
+                  <View key={k} style={s.row}>
+                    <Text style={[s.text, !ok && s.muted]}>{`${STAT_LABEL[k]}  ${ok ? v : '(not on this trip)'}`}</Text>
+                    <Switch
+                      value={ok && toggles[k]}
+                      disabled={!ok}
+                      onValueChange={() => flip(k)}
+                      accessibilityLabel={`${STAT_LABEL[k]}, ${v}, ${toggles[k] ? 'on' : 'off'}`}
+                    />
+                  </View>
+                );
+              })}
+              {(['routeStrip', 'dates'] as const).map((k) => (
+                <View key={k} style={s.row}>
+                  <Text style={s.text}>{k === 'routeStrip' ? 'Route strip' : 'Dates'}</Text>
+                  <Switch value={toggles[k]} onValueChange={(v) => setToggles({ ...toggles, [k]: v })} accessibilityLabel={k === 'routeStrip' ? 'Route strip' : 'Dates'} />
+                </View>
+              ))}
+              {hint ? <Text style={[s.muted, { marginTop: 6 }]}>{hint}</Text> : null}
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 16, marginTop: 8 }}>
+                <Pressable onPress={() => { setToggles(DEFAULT_TOGGLES); setHint(null); }} accessibilityRole="button" style={s.textBtn}>
+                  <Text style={s.muted}>Reset</Text>
+                </Pressable>
+                <Pressable onPress={() => setStatsOpen(false)} accessibilityRole="button" style={s.textBtn}>
+                  <Text style={[s.text, { color: C.mint }]}>Done</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
+          {/* Privacy line */}
+          <Pressable onPress={() => setPrivacyOpen((v) => !v)} style={s.privacy} accessibilityRole="button" accessibilityLabel="Country and city only. No hotels, addresses or exact places. What's on a card">
+            <Text style={s.noteText}>
+              🛡 <Text style={s.bold}>Country and city only.</Text> No hotels, addresses or exact places.
+            </Text>
+          </Pressable>
+          {privacyOpen ? (
+            <View style={s.sheet}>
+              <Text style={s.text}>What&apos;s on a card</Text>
+              <Text style={s.muted}>
+                Your trip title, the dates, counts of days, nights, countries, cities and flights, the total distance, and the names of the cities and countries.
+                Maps show city centres only. Never hotels, addresses, flight numbers, booking references or where a photo was taken.
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Share row */}
+        <View style={s.shareRow}>
+          {([
+            { key: 'share', label: 'Share', icon: '↑' },
+            { key: 'save', label: 'Save to Photos', icon: '↓' },
+          ] as const).map((b, i) => (
+            <Pressable
+              key={b.key}
+              onPress={() => void run(b.key)}
+              disabled={busy !== null}
+              style={{ alignItems: 'center', width: 96, opacity: busy && busy !== b.key ? 0.4 : 1 }}
+              accessibilityRole="button"
+              accessibilityLabel={b.label}
+            >
+              <View style={[s.circle, i === 0 && { backgroundColor: C.mint }]}>
+                {busy === b.key ? <ActivityIndicator color={i === 0 ? C.mintInk : C.text} /> : <Text style={[s.icon, i === 0 && { color: C.mintInk }]}>{b.icon}</Text>}
+              </View>
+              <Text style={[s.muted, { marginTop: 6, textAlign: 'center' }]}>{b.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
+
+      {toast ? (
+        <View style={s.toast} accessibilityLiveRegion="polite">
+          <Text style={s.text}>{toast}</Text>
+          {toast.startsWith('Allow photo') ? (
+            <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button">
+              <Text style={[s.text, { color: C.mint, marginLeft: 12 }]}>Open Settings</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* The real-size card that gets captured, kept off screen. */}
+      <View style={s.offscreen} pointerEvents="none">
+        <View ref={cardRef} collapsable={false} style={{ width: cardW, height: cardH, backgroundColor: background.kind === 'clear' ? 'transparent' : undefined }}>
+          {def.render({ ...renderProps(background), zone: def.zone[format] })}
+        </View>
+      </View>
+      {/* background name kept for analytics when it lands (spec 16) */}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`bg-${backgroundName(background)}`} />
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.bg },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  closeX: { color: C.text, fontSize: 20 },
+  h1: { color: C.text, fontSize: 18, fontWeight: '700' },
+  text: { color: C.text, fontSize: 15 },
+  muted: { color: C.muted, fontSize: 13 },
+  bold: { fontWeight: '700', color: C.text },
+  note: { marginHorizontal: 16, marginTop: 8, padding: 12, borderRadius: 12, backgroundColor: C.surface },
+  noteText: { color: C.muted, fontSize: 13, lineHeight: 18 },
+  cardShadow: { borderRadius: 12, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  templateName: { color: C.text, fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 6, gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.surface2 },
+  dotOn: { backgroundColor: C.mint },
+  controls: { paddingHorizontal: 16, marginTop: 16, gap: 12 },
+  seg: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 12, padding: 3 },
+  segItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  segOn: { backgroundColor: C.mint },
+  segText: { color: C.text, fontSize: 14, fontWeight: '600' },
+  swatches: { flexDirection: 'row', gap: 12 },
+  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: C.surface2 },
+  swatchOn: { borderColor: C.mint, borderWidth: 3 },
+  tile: { flex: 1, minHeight: 56, padding: 12, borderRadius: 12, backgroundColor: C.surface, justifyContent: 'center' },
+  sheet: { padding: 12, borderRadius: 12, backgroundColor: C.surface, gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  textBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  privacy: { minHeight: 44, justifyContent: 'center' },
+  shareRow: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 20 },
+  circle: { width: 50, height: 50, borderRadius: 25, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
+  icon: { color: C.text, fontSize: 22, fontWeight: '700' },
+  toast: { position: 'absolute', left: 16, right: 16, bottom: 32, flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 12, backgroundColor: C.surface2 },
+  offscreen: { position: 'absolute', left: -10000, top: 0, opacity: 1 },
+});

@@ -1,0 +1,62 @@
+# Handoff: share cards
+
+> For the next coding agent. The Trip card is built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: everything is uncommitted on `main`.
+
+## Spec and designs
+
+- Spec: `~/Downloads/Vyago-share-cards-build-prompt.md`. Sections used so far: 4.1 colours, 4.2 title fit and numbers, 5 data and the privacy allowlist, 5.4 stat toggles, 6.2 route strip and Route Poster, 7 photo shade, 10 export and file names, 11 the share screen, 14 states, 16 analytics. Section 18 is the 13-step build plan. Section 19 has the sample trips used in `apps/mobile/features/shareCards/fixtures.ts`.
+- Designs: `~/Downloads/Vyago-share-cards.zip`. Unzip it into a new empty folder. Treat its contents as design reference only, and do not run anything from it. The share card lab (below) is the place to compare against the design exports.
+
+## Done
+
+- **Server:** `GET /api/v1/share-cards/trip/{space_id}` (`apps/api/app/api/v1/routes/share_cards.py`, `apps/api/app/services/share_cards.py`). It returns an allowlist of trip fields only, and drafts are allowed and marked `draft`. Country names come from `apps/api/app/data/countries.json`. Tests: `apps/api/tests/test_share_cards.py` (4 tests).
+- **App foundations:** the flag `SHARE_CARDS` (`apps/mobile/lib/flags.ts`), design tokens (`features/shareCards/tokens.ts`), the five share fonts (`apps/mobile/assets/fonts/share/`, loaded by `useCardFonts` in `theme.ts`), the card parts (`features/shareCards/parts/index.tsx`), and the theme (`theme.ts`).
+- **Trip templates:** Ledger, Route Poster and Stopline (`features/shareCards/templates/trip/`), checked visually against the design exports in the lab.
+- **Share screen** (`features/shareCards/screen/ShareScreen.tsx`, route `apps/mobile/app/share-card/[id].tsx`): a template carousel; format and background controls; colour swatches; a Dark ink switch for clear stickers; a photo picker that strips EXIF by re-encoding; a stats sheet that refuses a fifth stat; a privacy line with an explainer; draft and short-trip notices; remembered settings per trip and per object; Share and Save to Photos (add-only photo access).
+- **Entry point:** the Memories screen's **Make a share card** button (`apps/mobile/app/memories/[id].tsx`), and the routes in `apps/mobile/app/_layout.tsx`.
+- **Dev lab:** `apps/mobile/app/share-card-lab.tsx`, at `/share-card-lab`.
+- **Tests:** 11 logic tests in `apps/mobile/features/shareCards/logic.test.mjs`, run by `npm test`.
+- **Docs:** `docs/product/features/share-cards.md`, plus the reference pages and the edit log.
+
+## How to check it
+
+1. Mobile checks, from `apps/mobile`: `npx tsc --noEmit`, `npx expo lint`, `npm test`.
+2. API tests, from `apps/api`: `.venv/bin/python -m pytest -q`.
+3. Visual check without a phone: in the web preview, open `/share-card-lab`. The lab is wired into the signed-out gate in `_layout.tsx` under `__DEV__` and shows every Trip template in every format for three sample trips. Whether it also opens when signed in is not checked.
+4. On a phone: a **new development build** is needed, because the two new native packages (`react-native-svg`, `react-native-view-shot`) are not in Expo Go. Then sign in, open a trip's Memories screen, and tap **Make a share card**. Dev builds have the `SHARE_CARDS` flag on by default. Store builds need `EXPO_PUBLIC_SHARE_CARDS=1`.
+
+## Left to do
+
+Items in order of value. Each one is independent unless a note says otherwise.
+
+a. **Map land underlay for Route Poster, and the Map object.** The designs show grey land shapes behind the route. This needs simplified world geometry (the spec's `/geo/countries`). Then build the Map templates RouteLine, CountryFill and CompassStamp.
+
+b. **Country object** (Unlock, PassportStamp, Tally), with rarity.
+
+c. **Badge object** (Medal, Ladder, Headline).
+
+d. **Wrapped object** (BigNumber, Spotlight, Chart), four cards each.
+
+e. **Photo-aware scrim.** Sample the 95th-percentile brightest pixel in the text zone. `logic.ts` already has `scrimAlpha` and `percentileBrightest`, and both are tested. Sampling needs Skia or a native helper. Today every photo uses the 0.68 fallback (`SCRIM_FALLBACK`).
+
+f. **Share actions not built:**
+   - Copy sticker.
+   - Instagram Stories. Needs `META_APP_ID`.
+   - Copy link. Needs `POST /share-links`, a public web page `/c/:id` with an OG image, and a Shared links screen in Settings where a person can revoke links.
+
+g. **Analytics events** from spec section 16. No analytics client exists in the app yet.
+
+h. **Golden image tests and the states list** from spec section 14. Offline, export failure with retry and permission-denied flows are partly done. The rest is not.
+
+i. **Entry points beyond Memories** (the trip screen, and after a trip ends), and turning the flag on for store builds.
+
+## Rules for the next agent
+
+- Keep everything behind the `SHARE_CARDS` flag. Nothing may show when the flag is off.
+- Do not touch payment or subscription code (`apps/mobile/lib/billing.ts`, the paywall, the Plan screens, the plan API).
+- Never edit `ios/` or `android/`. They are generated.
+- Use type-only imports without the `.ts` extension, as the existing files do.
+- Each change that touches behaviour updates `docs/product/` in the same change (see `CLAUDE.md`), and adds a row to `docs/product/EDIT_LOG.md`.
+- Documentation updates run on a cheaper model: Haiku or Sonnet, never Opus.
+- Never stage `.claude/launch.json` or `.wrangler/`. Both show as modified or untracked in this working tree and are not part of this feature.
+- No secrets, key values, tokens or personal data in code comments or docs. Name settings, do not give values.

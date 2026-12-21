@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import PlaceCardLab from '@/app/place-card-lab';
+import ShareCardLab from '@/app/share-card-lab';
 import SignInScreen from '@/app/sign-in';
 import { AccountDetails } from '@/components/AccountDetails';
 import { theme } from '@/components/ui';
@@ -153,6 +154,7 @@ function RootNavigator() {
   // Development builds can open the place card prototype without signing in.
   if (!token) {
     if (__DEV__ && pathname === '/place-card-lab') return <PlaceCardLab />;
+    if (__DEV__ && pathname === '/share-card-lab') return <ShareCardLab />;
     return <SignInScreen />;
   }
   if (unfinished) return <AccountDetails key={user.id} token={token} user={user} />;
@@ -193,6 +195,7 @@ function RootNavigator() {
         <Stack.Screen name="add-stay" options={{ title: 'Where are you staying?', presentation: 'modal' }} />
         <Stack.Screen name="living/[id]" options={{ title: 'Living' }} />
         <Stack.Screen name="memories/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="share-card/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="memories/story/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="expenses" options={{ title: 'Expenses' }} />
         <Stack.Screen name="ledger/[id]" options={{ title: 'Money', headerBackTitle: 'Back' }} />

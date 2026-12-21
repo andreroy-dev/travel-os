@@ -10,6 +10,7 @@ import { Appear, PressableScale } from '@/components/motion';
 import { Sheet } from '@/components/Sheet';
 import { TripVideo } from '@/components/VideoPlayer';
 import { Button, Empty, ErrorNote, Field, Muted, Screen, theme } from '@/components/ui';
+import { SHARE_CARDS } from '@/lib/flags';
 import { ApiError, api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { prettyDay, weekday } from '@/lib/dates';
@@ -281,6 +282,7 @@ export default function MemoriesScreen() {
 
       <Button label="Share photos" onPress={() => setShareOpen(true)} busy={progress !== null} />
       {photos.length > 0 ? <Button label="Moments and film" tone="quiet" onPress={() => router.push(`/memories/story/${id}` as never)} /> : null}
+      {SHARE_CARDS ? <Button label="Make a share card" tone="quiet" onPress={() => router.push(`/share-card/${id}` as never)} /> : null}
       {progress ? (
         <View style={styles.progress}>
           <ActivityIndicator />

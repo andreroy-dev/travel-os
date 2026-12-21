@@ -15,6 +15,7 @@ The Memories screen has a Moments and film button that opens `/memories/story/[i
 - Each person has a storage allowance for what they share (default 1 GB on the free plan, 50 GB on Premium); the screen shows used and total. Over it, sharing stops with a message.
 - Members can **leave** a trip (button on the trip page and on People) and choose whether to take the photos they shared with them.
 - You can write a dated journal note ("Today's note"). Nothing is analysed; the AI companion can use captions and notes, not the pictures.
+- **Make a share card** (behind the share-cards flag) opens a builder for an image of the trip, showing country and city only. See [Share cards](share-cards.md).
 - See [Storage and costs](../../STORAGE_AND_COSTS.md) for how files are stored and what they cost.
 
 ## How it works
@@ -115,4 +116,4 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 - In development builds the underlying error is logged to the Metro console with a `[share]` prefix.
 - Photo and file requests (thumbnails, uploads, place photos) have their own per-token limit of 600 a minute (`RATE_LIMIT_MEDIA_PER_MINUTE`), so browsing a photo grid or sharing a trip no longer hits the general 120-a-minute limit and shows "Too many requests". See [Configuration and operations](../configuration-and-operations.md).
 
-*Last reviewed: 2026-12-21 (8352888) · photo and file requests get their own rate window; storage and video limit moments, `storage_full`, `video_too_large`, `film_locked` codes. Previously 2026-12-17 against commit f1e46bd.*
+*Last reviewed: 2026-12-21 (uncommitted) · **Make a share card** button (flag `SHARE_CARDS`, `app/memories/[id].tsx`). Previously 2026-12-21 (8352888) · photo and file requests get their own rate window; storage and video limit moments, `storage_full`, `video_too_large`, `film_locked` codes. Previously 2026-12-17 against commit f1e46bd.*

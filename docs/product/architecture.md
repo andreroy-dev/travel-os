@@ -176,6 +176,9 @@ apps/mobile/
   lib/             api.ts (HTTP client), supabase.ts, cache.ts, dates.ts,
                    currencies.ts, countries.ts, free-place-photos.ts
                    (Wikimedia Commons and website images; prototype), ...
+  features/        self-contained feature code: shareCards/ (share cards:
+                   pure rules, card parts, templates, builder screen and
+                   tests; 2026-12-21, uncommitted)
   constants/       theme constants
   modules/         local Expo native modules, autolinked into development
                    builds: apple-place-card (Swift, MapKit search,
@@ -219,4 +222,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-21 (uncommitted) · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*

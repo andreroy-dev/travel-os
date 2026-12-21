@@ -30,6 +30,7 @@ One page per feature. Copy an existing page for the template (summary, What it d
 | [Onboarding and travel profile](onboarding-and-travel-profile.md) | Tell the app how you like to travel once, and it uses that for suggestions, the home screen and time zones. |
 | [Pending bookings](pending-bookings.md) | Bookings found in your email that are not on a trip yet wait in one list until you file them. |
 | [Personal Expenses](personal-expenses.md) | Log your own spending by trip or by month, keep every currency separate, and see a converted total only when you ask for one. |
+| [Share cards](share-cards.md) | Make a 1080-pixel image of a trip to post, in three formats and three templates, showing only country and city. Behind a feature flag. |
 | [Shared Expense Ledger](shared-expense-ledger.md) | Split trip costs with your group Splitwise-style, see only your own balance in each currency, and settle up in part or in full. |
 | [Sign-in and account](sign-in-and-account.md) | Sign in with an email code, Apple or Google, then export or delete your data whenever you like. |
 | [Settings and calendar export](settings-and-calendar-export.md) | Units, look, language, currency and time zone in one place, plus a calendar file for any trip. |

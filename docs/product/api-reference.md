@@ -61,9 +61,10 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | reviews | 4 |
 | forwarding | 5 |
 | jobs | 1 |
-| **Total** | **147** |
+| share-cards | 1 |
+| **Total** | **148** |
 
-The 147 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
+The 148 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
 
 ---
 
@@ -432,6 +433,16 @@ Source: `routes/jobs.py`.
 
 ---
 
+## share-cards
+
+Trip card data for the share-card builder. Source: `routes/share_cards.py`, built by `services/share_cards.py`. See [Share cards](features/share-cards.md). Read only: nothing is stored.
+
+| Method | Path | Purpose | Who may call | Request | Response |
+|---|---|---|---|---|---|
+| GET | `/api/v1/share-cards/trip/{space_id}` | The trip card: an allowlist of fields only. Title (up to 120 characters), `startDate`, `endDate`, `days`, `nights`, `countries`, `cities`, `flights` (not cancelled), `distanceKm` (route through the stops), `stops` (`city`, `countryCode`, `countryName`, `lat`, `lon` as public city centres rounded to 2 decimals, `nights`), `status`. No hotels, addresses, flight numbers, booking references, seats or times. | Any trip member (checked with `require_space`). A non-member and an unknown trip both get 404. | none | JSON trip card |
+
+**Draft trips (2026-12-21):** a trip without start and end dates is still returned, with `status: "draft"`, `days` 0, `nights` 0 and `distanceKm` 0. A trip with dates returns `status: "verified"`.
+
 ## Rate limits and AI ceiling
 Every route except `/health` and the payment webhooks is rate limited per client address and per token, and routes that call paid services (AI, planner, search, previews, place lookups) have a tighter limit. Signed-in photo and file routes (`/memories/photos`, `/wallet/documents/{id}/file`, `/places/photos`) are instead limited per token on their own, larger window (`RATE_LIMIT_MEDIA_PER_MINUTE`, default 600), so a photo grid does not use up the general limits. The `/auth/email/` routes count as costly routes. Over a limit the API answers `429` with a `Retry-After: 60` header and `{"detail": ..., "code": "rate_limited"}`. When total AI spend reaches the global daily or monthly ceiling, AI routes answer `429` with `code: "ai_ceiling"`. Clients should treat both as "try later" and keep showing saved data. Settings: configuration-and-operations.md.
 
@@ -451,7 +462,7 @@ Limit errors from the plan limits (see [Premium and costs](features/premium-and-
 
 `GET /plan` also returns the fields the plan screens read: `video_limits` (largest single video in bytes for `free`, `keeper`, `premium`, and `trip_pass`), `trip_passes` (active Trip Passes on the person's trips, each with `travel_space_id`, `title`, `tier`, `storage_bytes`, `expires_at` and `people`, soonest to end first), and `use.ai` (today and this month's AI requests, `drafts_used`, `drafts_limit`, and `enabled`, from the gateway usage summary).
 
-*Last reviewed: 2026-12-21 (8352888) · rate limits: photo and file routes have their own per-token window. Previously 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
+*Last reviewed: 2026-12-21 (uncommitted) · share-cards endpoint (new, `GET /share-cards/trip/{space_id}`), endpoint count 148. Previously 2026-12-21 (8352888) · rate limits: photo and file routes have their own per-token window. Previously 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
 
 ## Booking return loop
 
