@@ -129,3 +129,71 @@ def trip_card(session: Session, space: TravelSpace) -> dict:
         # Draft until the trip has confirmed dates (imported trips can be shared before that).
         "status": "verified" if space.start_date and space.end_date else "draft",
     }
+
+
+def map_card(session: Session, space: TravelSpace) -> dict:
+    """The allowlisted Map Sticker data for one trip. Cities carry public centres for drawing only."""
+    trip = trip_card(session, space)
+    cities = [
+        {"name": s["city"], "countryCode": s["countryCode"], "lat": s["lat"], "lon": s["lon"]}
+        for s in trip["stops"]
+    ]
+    countries: list[dict] = []
+    for s in trip["stops"]:
+        code = s["countryCode"]
+        if code and code not in {c["code"] for c in countries}:
+            countries.append({"code": code, "name": s["countryName"]})
+    return {
+        "tripId": trip["tripId"],
+        "title": trip["title"],
+        "startDate": trip["startDate"],
+        "endDate": trip["endDate"],
+        "days": trip["days"],
+        "distanceKm": trip["distanceKm"],
+        "cities": cities,
+        "countries": countries,
+        "status": trip["status"],
+    }
+
+
+# ---------- country outlines (GET /geo/countries) ----------
+
+MAX_GEO_CODES = 60
+_GEO_FILE = Path(__file__).resolve().parent.parent / "data" / "geo" / "countries-50m.geojson"
+
+
+@lru_cache(maxsize=1)
+def _outlines() -> dict[str, dict]:
+    data = json.loads(_GEO_FILE.read_text("utf-8"))
+    return {f["id"]: f for f in data["features"]}
+
+
+def parse_country_codes(raw: str) -> list[str]:
+    """Split, upper-case, de-duplicate and sort. Raises ValueError on anything not in countries.json."""
+    codes = sorted({part.strip().upper() for part in raw.split(",") if part.strip()})
+    if not codes:
+        raise ValueError("Give at least one country code.")
+    if len(codes) > MAX_GEO_CODES:
+        raise ValueError(f"At most {MAX_GEO_CODES} country codes.")
+    known = country_names()
+    bad = [c for c in codes if len(c) != 2 or c not in known]
+    if bad:
+        raise ValueError(f"Unknown country codes: {', '.join(bad[:10])}")
+    return codes
+
+
+@lru_cache(maxsize=512)
+def country_outlines_json(codes: tuple[str, ...]) -> bytes:
+    """Serialised FeatureCollection for a sorted code set. Codes without an outline are left out."""
+    table = _outlines()
+    features = [
+        {
+            "type": "Feature",
+            "id": code,
+            "properties": {"code": code, "name": country_name(code)},
+            "geometry": table[code]["geometry"],
+        }
+        for code in codes
+        if code in table
+    ]
+    return json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":")).encode()

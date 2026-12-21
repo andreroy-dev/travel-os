@@ -61,10 +61,10 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | reviews | 4 |
 | forwarding | 5 |
 | jobs | 1 |
-| share-cards | 1 |
-| **Total** | **148** |
+| share-cards | 3 |
+| **Total** | **150** |
 
-The 148 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
+The 150 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
 
 ---
 
@@ -435,11 +435,13 @@ Source: `routes/jobs.py`.
 
 ## share-cards
 
-Trip card data for the share-card builder. Source: `routes/share_cards.py`, built by `services/share_cards.py`. See [Share cards](features/share-cards.md). Read only: nothing is stored.
+Trip and map card data and country outlines for the share-card builder. Source: `routes/share_cards.py`, built by `services/share_cards.py`. See [Share cards](features/share-cards.md). Read only: nothing is stored.
 
 | Method | Path | Purpose | Who may call | Request | Response |
 |---|---|---|---|---|---|
 | GET | `/api/v1/share-cards/trip/{space_id}` | The trip card: an allowlist of fields only. Title (up to 120 characters), `startDate`, `endDate`, `days`, `nights`, `countries`, `cities`, `flights` (not cancelled), `distanceKm` (route through the stops), `stops` (`city`, `countryCode`, `countryName`, `lat`, `lon` as public city centres rounded to 2 decimals, `nights`), `status`. No hotels, addresses, flight numbers, booking references, seats or times. | Any trip member (checked with `require_space`). A non-member and an unknown trip both get 404. | none | JSON trip card |
+| GET | `/api/v1/share-cards/map/{space_id}` | The map card: an allowlist of fields only. `tripId`, title, `startDate`, `endDate`, `days`, `distanceKm`, `cities` (`name`, `countryCode`, `lat`, `lon` as public city centres rounded to 2 decimals, used only for drawing), `countries` (`code`, `name`) and `status`. No hotels, addresses, flights, booking references, seats or times. | Any trip member (`require_space`). A non-member and an unknown trip both get 404. | none | JSON map card |
+| GET | `/api/v1/geo/countries` | Simplified country outlines (Natural Earth 1:50m) as a GeoJSON FeatureCollection, one feature per code (`id`, `code`, `name`). Codes without an outline are left out. Cached with long immutable headers. | Signed-in user | query `codes`: comma-separated ISO country codes, at most 60 (422 on an unknown code, an empty list or more than 60) | GeoJSON |
 
 **Draft trips (2026-12-21):** a trip without start and end dates is still returned, with `status: "draft"`, `days` 0, `nights` 0 and `distanceKm` 0. A trip with dates returns `status: "verified"`.
 
@@ -462,7 +464,7 @@ Limit errors from the plan limits (see [Premium and costs](features/premium-and-
 
 `GET /plan` also returns the fields the plan screens read: `video_limits` (largest single video in bytes for `free`, `keeper`, `premium`, and `trip_pass`), `trip_passes` (active Trip Passes on the person's trips, each with `travel_space_id`, `title`, `tier`, `storage_bytes`, `expires_at` and `people`, soonest to end first), and `use.ai` (today and this month's AI requests, `drafts_used`, `drafts_limit`, and `enabled`, from the gateway usage summary).
 
-*Last reviewed: 2026-12-21 (d1cc6d9) · share-cards endpoint (new, `GET /share-cards/trip/{space_id}`), endpoint count 148. Previously 2026-12-21 (8352888) · rate limits: photo and file routes have their own per-token window. Previously 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
+*Last reviewed: 2026-12-21 (uncommitted) · share-cards: map card and country outlines (two new endpoints), endpoint count 150. Previously d1cc6d9: trip card, count 148. Previously 2026-12-21 (8352888) · rate limits: photo and file routes have their own per-token window. Previously 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
 
 ## Booking return loop
 

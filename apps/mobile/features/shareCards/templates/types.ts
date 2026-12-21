@@ -3,8 +3,8 @@ import type { ReactElement } from 'react';
 import type { CardTheme } from '../theme';
 import type { Background, Format, ShareObject, SlotName, StatToggleState, TripCardData } from '../types';
 
-export interface TemplateProps {
-  data: TripCardData;
+export interface TemplateProps<D = TripCardData> {
+  data: D;
   format: Format;
   background: Background;
   theme: CardTheme;
@@ -16,15 +16,15 @@ export interface TemplateProps {
   zone?: number;
 }
 
-export interface TemplateDef {
+export interface TemplateDef<D = TripCardData> {
   id: string;
   name: string;
   object: ShareObject;
   slots: SlotName[];
   /** Text zone start per format, used to size the scrim. */
   zone: Record<Format, number>;
-  supports: (data: TripCardData) => boolean;
+  supports: (data: D) => boolean;
   /** Shown under a greyed-out template when `supports` is false. */
   unsupportedNote?: string;
-  render: (p: TemplateProps) => ReactElement;
+  render: (p: TemplateProps<D>) => ReactElement;
 }

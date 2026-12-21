@@ -1,5 +1,5 @@
 # Share cards
-> Make a 1080-pixel image of a trip to post: a Ledger, Route Poster or Stopline card, with up to four stats. Behind a feature flag; first build (Trip card only).
+> Make a 1080-pixel image of a trip to post: a Trip card (Ledger, Route Poster, Stopline) or a Map sticker (Route Line, Country Fill, Compass Stamp), with up to four stats. Behind a feature flag; Trip and Map objects built.
 
 ## What it does (for users)
 - From a trip's Memories screen, **Make a share card** opens a full-screen builder.
@@ -8,6 +8,13 @@
   - **Ledger:** logo and kicker at the top; title, meta line, route strip and stats stacked at the bottom. Works for any trip.
   - **Route Poster:** photo or colour at the top with the title; a paper panel below with a map of the stops joined by arcs, and the stats. Needs two or more stops with known places.
   - **Stopline:** a big day count on the left and a vertical list of stops on the right. Needs two or more stops.
+- A **Trip / Map** switch (the "Card" control, shown only when the flag is on) chooses what the card is about. The app remembers the last template for each.
+- Map templates (same formats and backgrounds as the Trip cards):
+  - **Route Line:** the route drawn over faded land, with city dots and labels, and a stats row.
+  - **Country Fill:** the visited countries filled in, with callouts for the cities.
+  - **Compass Stamp:** a round stamp with the route inside and the title on the rim.
+- A trip with one city frames the whole country. Route Line draws the country outline and drops the distance stat.
+- Route Poster now shows faded land under its route.
 - Three formats: 9:16 (1080 × 1920, for stories), 4:5 (1080 × 1350) and 1:1 (1080 × 1080).
 - Four background kinds:
   - **Colour:** teal, night or paper.
@@ -34,23 +41,30 @@
 - **Pure rules** (`logic.ts`): title size steps down with length, number and date formats, the stat rules, the route strip (at most six codes, with a "+N" for the shortest stays), the photo shade, and export file names. No React Native imports, so Node can test them.
 - **Export** (`capture.ts`): captures the card at 1080 pixels wide. JPEG at quality 0.92 for photo and colour, PNG with transparency for clear. The file is moved to the cache under its generic name.
 - **Save** asks for add-only photo access on iOS. If the person refuses, nothing is saved.
+- **Map data:** `GET /api/v1/share-cards/map/{space_id}` gives the cities (name, country code, public centre) and countries. The app then fetches the outlines of those countries from `GET /api/v1/geo/countries` and caches them (memory and AsyncStorage, key prefix `share:geo:v1:`). The world land layer (110m, 76 KB) is bundled in the app.
+- **Projection:** `d3-geo` (pure JavaScript) fits the route into the card (`geo/projection.ts`). Framing and callout placement use each country's mainland (polygons at least 5% of its largest part), so far islands such as the Azores or Madeira do not push a one-city map off to the edge. Drawing still uses the full outline.
 - **Fonts** load only on the share screen (`useCardFonts`), so app start-up does not change.
 - **Photo shade:** today every photo uses a fixed shade of 0.68. The per-photo shade is not built yet (see Not built yet).
 
 ## Screens and components
 - `apps/mobile/app/share-card/[id].tsx`: the full-screen route. Redirects to Home when the flag is off or the trip id is missing.
-- `apps/mobile/features/shareCards/screen/ShareScreen.tsx`: the builder. Template carousel, format, background (colour swatches, photo, clear), Dark ink switch, photo picker, stats sheet, privacy line and explainer, draft and short-trip notices, and the Share and Save to Photos row.
+- `apps/mobile/features/shareCards/screen/ShareScreen.tsx`: the builder. Trip / Map switch (flag only; Map mode loads the map data, then the outlines, and on failure offers "Back to trip cards"), template carousel, format, background (colour swatches, photo, clear), Dark ink switch, photo picker, stats sheet, privacy line and explainer, draft and short-trip notices, and the Share and Save to Photos row.
 - `apps/mobile/features/shareCards/templates/trip/`: `Ledger.tsx`, `RoutePoster.tsx`, `Stopline.tsx` and `common.tsx` (shared stat and route-strip parts). The list is in `templates/registry.tsx`.
 - `apps/mobile/features/shareCards/parts/index.tsx`: slots, logo, kicker, title, meta, stat, shade and the card frame.
 - `apps/mobile/features/shareCards/theme.ts` and `tokens.ts`: colours, sizes, safe areas and font names. Cards use only these values.
-- `apps/mobile/features/shareCards/maps.ts`: Mercator projection of the stops and the arc path for Route Poster.
+- `apps/mobile/features/shareCards/maps.ts`: Mercator projection of the stops and the arc path for Route Poster (and `stopsTransform` for the faded land under it).
+- `apps/mobile/features/shareCards/geo/`: `projection.ts` (d3-geo fit and mainland framing), `useMapGeometry.ts` (outline loading and caching), `FadedLand.tsx` (land layer), `countries.ts`, `fixtureCountries.json` (lab outlines) and `land-110m.json`.
+- `apps/mobile/features/shareCards/templates/map/`: `RouteLine.tsx`, `CountryFill.tsx`, `CompassStamp.tsx` and `common.tsx`. Registered as `MAP_TEMPLATES` in `templates/registry.tsx`.
+- `apps/mobile/features/shareCards/mapFixtures.ts`: sample Map data (Lisbon to Tokyo, and Porto) for the lab.
 - `apps/mobile/features/shareCards/fixtures.ts`: three sample trips from the spec (section 19), used by the lab.
-- `apps/mobile/app/share-card-lab.tsx`: the dev-only lab at `/share-card-lab`. Shows every Trip template in every format for the sample trips. Needs no sign-in. Outside dev builds it redirects to the tabs.
+- `apps/mobile/app/share-card-lab.tsx`: the dev-only lab at `/share-card-lab`. Has a trip / map toggle and shows every template of the chosen object in every format for the sample data. Needs no sign-in. Outside dev builds it redirects to the tabs.
 - `apps/mobile/app/memories/[id].tsx`: the **Make a share card** button, shown only when the flag is on.
 - `apps/mobile/app/_layout.tsx`: the `share-card/[id]` route (full-screen modal, no header) and the lab route inside the signed-out gate.
 
 ## API
 - `GET /api/v1/share-cards/trip/{space_id}`: the trip card. Any trip member. A stranger and an unknown trip both get 404. Full details in [API reference](../api-reference.md#share-cards).
+- `GET /api/v1/share-cards/map/{space_id}`: the map card, same access rules.
+- `GET /api/v1/geo/countries?codes=`: country outlines for the map templates.
 
 ## Feature flag
 - `SHARE_CARDS` in `apps/mobile/lib/flags.ts`, set from `EXPO_PUBLIC_SHARE_CARDS`.
@@ -60,18 +74,31 @@
 - Setup: [Configuration and operations](../configuration-and-operations.md#mobile-expo_public-variables).
 
 ## Data
-- No new tables and no migrations. Nothing is stored. The card is built on each request from the trip, its cities and its flight bookings.
+- No new tables and no migrations. Nothing is stored.
+- Map geography: `apps/api/app/data/geo/countries-50m.geojson` (simplified Natural Earth 1:50m country outlines, public domain, via the `world-atlas` package, ISC licence; a README beside it records how it was built). The app's bundled land layer is the 110m set from the same source. The card is built on each request from the trip, its cities and its flight bookings.
 - Fonts: five static files in `apps/mobile/assets/fonts/share/` (Archivo Condensed ExtraBold, Archivo Semi Condensed ExtraBold, Inter Medium, SemiBold and Bold).
-- Saved choices on the phone (AsyncStorage): stat choices per trip, and the last template, format and background.
+- Saved choices on the phone (AsyncStorage): stat choices per trip, and the last template, format and background for each object (`share:last:trip`, `share:last:map`). Country outlines are cached under `share:geo:v1:`.
 
 ## Tests
-- `apps/api/tests/test_share_cards.py` (4 tests): the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
-- `apps/mobile/features/shareCards/logic.test.mjs` (11 tests, run by `npm test` in `apps/mobile` with `node --test`): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
+- `apps/api/tests/test_share_cards.py`: the Map card is allowlisted (a forbidden-field test like the trip one) and gated by membership; the outlines endpoint checks codes (422), the 60-code limit, sign-in and cache headers. The trip tests: the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
+- `apps/mobile/features/shareCards/logic.test.mjs` (11 tests) and `projection.test.mjs` (run by `npm test` in `apps/mobile` with `node --test`; 52 tests in all): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
 - Not built: image (golden) tests of the rendered cards.
+
+## Known differences from the designs
+Checked in the web lab against the design exports:
+- Route Line's stats row has no dot separators.
+- City label positions are approximate. A merged Kyoto, Osaka and Nara dot is labelled "Kyoto" and overlaps the dot slightly.
+- Country Fill's leader line direction is chosen by a rule, not placed by hand.
+- Compass Stamp's rim separators are dots, where the design uses small marks; rim font and spacing are approximate.
+- Native rendering of the rim text (`TextPath`) has not been checked on a phone.
+
+## Decisions
+- `TemplateDef` and `TemplateProps` are generic over the data type (`TemplateDef<D>`), so Trip and Map templates share one registry, carousel and export path. `TEMPLATES` is keyed by object (`trip`, `map`).
+- Land is bundled in the app; country outlines are fetched per trip and cached, not bundled (the 50m set is too large).
+- No new setting and no new native package: `d3-geo` is plain JavaScript and `react-native-svg` is already in the build.
 
 ## Not built yet
 Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../../HANDOFF-share-cards.md), section "Left to do":
-- Map land shapes behind Route Poster, and the Map templates (RouteLine, CountryFill, CompassStamp).
 - The Country object (Unlock, PassportStamp, Tally).
 - The Badge object (Medal, Ladder, Headline).
 - The Wrapped object (BigNumber, Spotlight, Chart).
@@ -82,9 +109,10 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 - Entry points beyond Memories, and turning the flag on for builds.
 
 ## History
-- Uncommitted (2026-12-21): first build. Trip card: Ledger, Route Poster and Stopline; the share screen; the API endpoint; the dev lab.
+- Uncommitted (2026-12-21), Maps and Map Sticker: Route Line, Country Fill and Compass Stamp, the Trip / Map switch, faded land under Route Poster, the two new endpoints.
+- d1cc6d9 (2026-12-21): first build. Trip card: Ledger, Route Poster and Stopline; the share screen; the API endpoint; the dev lab.
 
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21 (d1cc6d9) · first build of share cards (Trip card only).*
+*Last reviewed: 2026-12-21 (uncommitted) · Map object built (three Map templates, two endpoints, faded land). Previously d1cc6d9: first build, Trip card only.*

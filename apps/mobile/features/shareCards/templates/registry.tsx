@@ -1,6 +1,9 @@
-/** Templates per share object. Only the Trip card is built so far; see docs/HANDOFF-share-cards.md for the rest. */
+/** Templates per share object. Trip cards and the Map Sticker so far; see docs/HANDOFF-share-cards.md for the rest. */
 import { LEDGER_ZONE } from '../logic';
-import type { ShareObject } from '../types';
+import type { MapCard } from '../types';
+import { CompassStamp } from './map/CompassStamp';
+import { CountryFill } from './map/CountryFill';
+import { RouteLine } from './map/RouteLine';
 import { Ledger } from './trip/Ledger';
 import { RoutePoster } from './trip/RoutePoster';
 import { Stopline } from './trip/Stopline';
@@ -29,4 +32,34 @@ export const TRIP_TEMPLATES: TemplateDef[] = [
   },
 ];
 
-export const TEMPLATES: Partial<Record<ShareObject, TemplateDef[]>> = { trip: TRIP_TEMPLATES };
+/** Map Sticker (spec 6.3). Transparent-first; the logo moves to a footer on clear backgrounds. */
+const MAP_SLOTS: TemplateDef<MapCard>['slots'] = ['logo', 'map', 'stat1', 'stat2', 'stat3'];
+const MAP_ZONE = { '9x16': 0.3, '4x5': 0.2, '1x1': 0.15 } as const;
+
+export const MAP_TEMPLATES: TemplateDef<MapCard>[] = [
+  {
+    id: 'map.routeLine', name: 'Route Line', object: 'map', zone: MAP_ZONE, slots: MAP_SLOTS,
+    supports: (d) => d.cities.length >= 1,
+    unsupportedNote: 'Needs a city',
+    render: (p) => <RouteLine {...p} />,
+  },
+  {
+    id: 'map.countryFill', name: 'Country Fill', object: 'map', zone: MAP_ZONE, slots: MAP_SLOTS,
+    supports: (d) => d.countries.length >= 1,
+    unsupportedNote: 'Needs a country',
+    render: (p) => <CountryFill {...p} />,
+  },
+  {
+    id: 'map.compassStamp', name: 'Compass Stamp', object: 'map', zone: MAP_ZONE, slots: ['logo', 'map'],
+    supports: (d) => d.cities.length >= 1,
+    unsupportedNote: 'Needs a city',
+    render: (p) => <CompassStamp {...p} />,
+  },
+];
+
+export interface TemplatesByObject {
+  trip: TemplateDef[];
+  map: TemplateDef<MapCard>[];
+}
+
+export const TEMPLATES: TemplatesByObject = { trip: TRIP_TEMPLATES, map: MAP_TEMPLATES };

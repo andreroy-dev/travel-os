@@ -178,7 +178,7 @@ apps/mobile/
                    (Wikimedia Commons and website images; prototype), ...
   features/        self-contained feature code: shareCards/ (share cards:
                    pure rules, card parts, templates, builder screen and
-                   tests; 2026-12-21, uncommitted)
+                   tests; 2026-12-21, d1cc6d9; Map object added, uncommitted)
   constants/       theme constants
   modules/         local Expo native modules, autolinked into development
                    builds: apple-place-card (Swift, MapKit search,
@@ -216,10 +216,12 @@ These are visible in the code or in commit messages. None has a formal decision 
 
 **Dark mode uses live tokens, not a theme hook per value** (dark mode, 2026-12-06). `components/tokens.ts` rewrites one `theme` object in place when the scheme changes, a `ThemeProvider` re-renders the tree, and `createStyles` keeps one StyleSheet per scheme. This kept the hundreds of existing `theme.x` reads unchanged and light mode pixel-identical. The cost: tokens must not be read at module level, and Reanimated worklets must copy colours into constants. Settings offers System, Light or Dark on both platforms (2026-12-06: the earlier Android-only override was opened to iPhone at the user's request, since testing happens in Expo Go on iPhone).
 
+**Share card templates are generic over their data** (share cards, 2026-12-21, uncommitted). `TemplateDef<D>` and `TemplateProps<D>` carry the data type, so Trip and Map templates share one registry, carousel and export path, and the next objects (Country, Badge, Wrapped) can use it too. Country outlines are served by the API and cached in the app; only the world land layer is bundled.
+
 ## Related pages
 
 - [Data model](data-model.md)
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-21 (d1cc6d9) · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-21 (uncommitted) · generic share-card templates, outline endpoint. Previously d1cc6d9 · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*

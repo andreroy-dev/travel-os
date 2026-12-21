@@ -112,3 +112,77 @@ def test_trip_card_needs_access_and_marks_undated_trips_as_draft():
         card = c.get(f"{API}/share-cards/trip/{sid}", headers=owner).json()
         assert card["status"] == "draft" and card["days"] == 0 and card["distanceKm"] == 0
         assert c.get(f"{API}/share-cards/trip/{uuid.uuid4()}", headers=owner).status_code == 404
+
+
+def test_map_card_is_allowlisted():
+    with TestClient(create_app()) as c:
+        h = _login(c, "share-map@t.test")
+        stranger = _login(c, "share-map-stranger@t.test")
+        sid = c.post(
+            f"{API}/travel-spaces",
+            json={
+                "title": "Lisbon to Tokyo",
+                "start_date": "2027-04-03",
+                "end_date": "2027-04-16",
+                "cities": [
+                    {"name": "Lisbon", "country_code": "PT", "nights": 2},
+                    {"name": "Istanbul", "country_code": "TR", "nights": 2},
+                    {"name": "Tokyo", "country_code": "JP", "nights": 9},
+                ],
+            },
+            headers=h,
+        ).json()["id"]
+        with Session(get_engine()) as s:
+            owner = s.get(TravelSpace, uuid.UUID(sid)).user_id
+            s.add(Booking(
+                id=uuid.uuid4(), user_id=owner, travel_space_id=uuid.UUID(sid),
+                category=BookingCategory.flight, provider="Hotel Avenida", source=BookingSourceKind.gmail,
+                confirmation_reference="QQ7781", starts_at=datetime(2027, 4, 3, 15, 0, tzinfo=UTC),
+                location_label="Rua Augusta 12, Lisbon", latitude=38.711234, longitude=-9.139876,
+            ))
+            s.commit()
+
+        assert c.get(f"{API}/share-cards/map/{sid}", headers=stranger).status_code == 404
+        r = c.get(f"{API}/share-cards/map/{sid}", headers=h)
+        assert r.status_code == 200, r.text
+        card = r.json()
+        assert set(card) == {"tripId", "title", "startDate", "endDate", "days", "distanceKm", "cities", "countries", "status"}
+        assert card["days"] == 14 and card["distanceKm"] > 10000 and card["status"] == "verified"
+        assert [x["code"] for x in card["countries"]] == ["PT", "TR", "JP"]
+        assert card["countries"][1]["name"] == "Türkiye"
+        assert [x["name"] for x in card["cities"]][:2] == ["Lisbon", "Istanbul"]
+
+        assert not [k for k in _keys(card, []) if BANNED_KEYS.search(k)]
+        raw = json.dumps(card)
+        for secret in ("QQ7781", "Avenida", "Augusta", "15:00", "711234"):
+            assert secret not in raw
+        assert not COORD.search(json.dumps({k: v for k, v in card.items() if k != "cities"}))
+        for city in card["cities"]:
+            assert set(city) == {"name", "countryCode", "lat", "lon"}
+            for v in (city["lat"], city["lon"]):
+                assert v is None or round(v, 2) == v
+
+
+def test_geo_countries_returns_cached_outlines():
+    with TestClient(create_app()) as c:
+        h = _login(c, "share-geo@t.test")
+        r = c.get(f"{API}/geo/countries?codes=jp,PT,PT", headers=h)
+        assert r.status_code == 200, r.text
+        assert r.headers["cache-control"] == "public, max-age=31536000, immutable"
+        body = r.json()
+        assert body["type"] == "FeatureCollection"
+        assert [f["id"] for f in body["features"]] == ["JP", "PT"]
+        for f in body["features"]:
+            assert set(f["properties"]) == {"code", "name"}
+            assert f["geometry"]["type"] in {"Polygon", "MultiPolygon"}
+        assert body["features"][1]["properties"]["name"] == "Portugal"
+        # Same code set in another order hits the in-process cache and returns identical bytes.
+        again = c.get(f"{API}/geo/countries?codes=PT,JP", headers=h)
+        assert again.content == r.content
+
+        assert c.get(f"{API}/geo/countries?codes=PT,ZZ", headers=h).status_code == 422
+        assert c.get(f"{API}/geo/countries?codes=PTX", headers=h).status_code == 422
+        assert c.get(f"{API}/geo/countries?codes=,,", headers=h).status_code == 422
+        too_many = ",".join(sorted(json.loads(open("app/data/countries.json", encoding="utf-8").read()))[:61])
+        assert c.get(f"{API}/geo/countries?codes={too_many}", headers=h).status_code == 422
+        assert c.get(f"{API}/geo/countries?codes=PT").status_code == 401

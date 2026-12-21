@@ -7,8 +7,21 @@ const mercY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-85, Ma
 
 /** Fit the stops into width × height: bounding box + 10% padding, at least 30° wide, aspect kept. */
 export function projectStops(stops: CityStop[], width: number, height: number): Pt[] {
+  return fitStops(stops, width, height)?.pts ?? [];
+}
+
+/**
+ * The same fit as a Mercator scale and translate, so d3-geo can draw land underneath
+ * (d3: x = tx + k·λ, y = ty − k·ln tan(π/4 + φ/2)).
+ */
+export function stopsTransform(stops: CityStop[], width: number, height: number): { scale: number; translate: [number, number] } | null {
+  const f = fitStops(stops, width, height);
+  return f ? { scale: f.k, translate: [f.offX - f.minLon * (Math.PI / 180) * f.k, f.offY + f.maxY * f.k] } : null;
+}
+
+function fitStops(stops: CityStop[], width: number, height: number) {
   const placed = stops.filter((s) => s.lat != null && s.lon != null) as (CityStop & { lat: number; lon: number })[];
-  if (!placed.length) return [];
+  if (!placed.length) return null;
   let minLon = Math.min(...placed.map((s) => s.lon));
   let maxLon = Math.max(...placed.map((s) => s.lon));
   if (maxLon - minLon < 30) {
@@ -32,7 +45,8 @@ export function projectStops(stops: CityStop[], width: number, height: number): 
   const k = Math.min(width / spanX, height / spanY);
   const offX = (width - spanX * k) / 2;
   const offY = (height - spanY * k) / 2;
-  return placed.map((s) => ({ x: offX + (s.lon - minLon) * toRad * k, y: offY + (maxY - mercY(s.lat)) * k }));
+  const pts = placed.map((s) => ({ x: offX + (s.lon - minLon) * toRad * k, y: offY + (maxY - mercY(s.lat)) * k }));
+  return { pts, k, minLon, maxY, offX, offY };
 }
 
 /** Gentle arcs between consecutive points, bowed upward like a flight path. */

@@ -3,8 +3,10 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import { FadedLand } from '../../geo/FadedLand';
+import { useLandFor } from '../../geo/useMapGeometry';
 import { kickerMonth, metaLine, visibleStats } from '../../logic';
-import { projectStops, routePath } from '../../maps';
+import { projectStops, routePath, stopsTransform } from '../../maps';
 import { Kicker, Logo, Meta, Slot, Title } from '../../parts';
 import { PAPER_THEME } from '../../theme';
 import { colors, SAFE, SIZES } from '../../tokens';
@@ -25,6 +27,8 @@ export function RoutePoster({ data, format, background, theme, toggles, showSlot
   const panel = clear ? theme : PAPER_THEME;
   const mapW = width - safe.side * 2;
   const pts = projectStops(data.stops, mapW, MAP_H[format]);
+  // Faded 110m land under the route, in the same projection as the stops.
+  const land = useLandFor(stopsTransform(data.stops, mapW, MAP_H[format]), mapW, MAP_H[format]);
   const stats = visibleStats(data, toggles).slice(0, format === '9x16' ? 4 : 3);
 
   return (
@@ -65,6 +69,7 @@ export function RoutePoster({ data, format, background, theme, toggles, showSlot
       <View style={{ position: 'absolute', left: safe.side, right: safe.side, top: topH + 48, bottom: safe.bottom, rowGap: 56 }}>
         <Slot name="map" show={showSlots}>
           <Svg width={mapW} height={MAP_H[format]}>
+            <FadedLand d={land} width={mapW} height={MAP_H[format]} fill={panel.land} />
             <Path d={routePath(pts)} stroke={panel.route} strokeWidth={STROKE[format]} strokeLinecap="round" fill="none" />
             {pts.map((p, i) => (
               <Circle key={i} cx={p.x} cy={p.y} r={STROKE[format] * 1.6} fill={panel.dot} stroke={panel.ring} strokeWidth={STROKE[format] * 0.7} />

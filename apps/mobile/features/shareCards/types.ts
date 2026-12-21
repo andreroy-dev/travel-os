@@ -1,4 +1,5 @@
 /** Share cards: the images people post of their trips. Spec: Vyago share cards build prompt, section 5. */
+import type { CountryFeature } from './geo/projection';
 
 export type Format = '9x16' | '4x5' | '1x1';
 export type SolidColor = 'teal' | 'night' | 'paper';
@@ -42,4 +43,22 @@ export interface StatToggleState {
   nights: boolean;
   routeStrip: boolean;
   dates: boolean;
+}
+
+/** Map Sticker data from GET /share-cards/map/{id}. City coordinates are public centres at 2 dp, for drawing only. */
+export interface MapCardData {
+  tripId: string;
+  title: string;
+  startDate: string | null;
+  endDate: string | null;
+  days: number;
+  distanceKm: number;
+  cities: { name: string; countryCode: string; lat: number; lon: number }[];
+  countries: { code: string; name: string }[];
+  status: 'verified' | 'draft';
+}
+
+/** What the map templates draw from: the DTO plus country outlines from GET /geo/countries (empty until loaded). */
+export interface MapCard extends MapCardData {
+  outlines: CountryFeature[];
 }

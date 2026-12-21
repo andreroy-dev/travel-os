@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View,
   type NativeScrollEvent, type NativeSyntheticEvent,
@@ -11,15 +11,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from '@/lib/api';
+import { SHARE_CARDS } from '@/lib/flags';
 import { useSession } from '@/lib/session';
 
 import { cleanPhoto, exportCard, saveFile, shareFile } from '../capture';
+import { loadOutlines } from '../geo/countries';
 import { backgroundName, DEFAULT_TOGGLES, formatNumber, MAX_STATS, STAT_LABEL, STAT_ORDER, statAvailable, statValue, toggleStat, visibleStats } from '../logic';
 import { Scaled } from '../parts';
-import { TRIP_TEMPLATES } from '../templates/registry';
+import { MAP_TEMPLATES, TRIP_TEMPLATES } from '../templates/registry';
 import { themeFor, useCardFonts } from '../theme';
 import { SIZES } from '../tokens';
-import type { Background, Format, SolidColor, StatKey, StatToggleState, TripCardData } from '../types';
+import type { Background, Format, MapCard, MapCardData, SolidColor, StatKey, StatToggleState, TripCardData } from '../types';
 
 const C = { bg: '#111716', surface: '#1A2120', surface2: '#222B29', text: '#E8EEEC', muted: '#A2B0AC', mint: '#8FD0C0', mintInk: '#0E2B25' };
 const FORMATS: Format[] = ['9x16', '4x5', '1x1'];
@@ -27,6 +29,19 @@ const FORMAT_LABEL: Record<Format, string> = { '9x16': '9:16', '4x5': '4:5', '1x
 const SWATCH: Record<SolidColor, string> = { teal: '#1D7463', night: '#0E3B35', paper: '#F5F2EA' };
 type BgKind = 'photo' | 'colour' | 'clear';
 type Busy = null | 'share' | 'save';
+/** What the card is about. The Map Sticker sits behind the same SHARE_CARDS flag as this screen. */
+type Obj = 'trip' | 'map';
+const OBJECTS: { key: Obj; label: string }[] = [{ key: 'trip', label: 'Trip' }, { key: 'map', label: 'Map' }];
+
+/** One carousel page: a template bound to the loaded data. */
+interface Slide {
+  id: string;
+  name: string;
+  ok: boolean;
+  note?: string;
+  zone: Record<Format, number>;
+  render: (bg: Background) => ReactElement;
+}
 
 function Seg<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
@@ -56,6 +71,9 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   const { width: screenW } = useWindowDimensions();
   const [data, setData] = useState<TripCardData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [object, setObject] = useState<Obj>('trip');
+  const [mapData, setMapData] = useState<MapCard | null>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [format, setFormat] = useState<Format>('9x16');
   const [bgKind, setBgKind] = useState<BgKind>('colour');
@@ -70,6 +88,8 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   const [toast, setToast] = useState<string | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
   const cardRef = useRef<ComponentRef<typeof View>>(null);
+  // Which object's saved choices have been read back, so switching doesn't overwrite them before they load.
+  const restored = useRef<Obj | null>(null);
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
@@ -80,25 +100,48 @@ export function ShareScreen({ tripId }: { tripId: string }) {
     api<TripCardData>(`/share-cards/trip/${tripId}`, { token }).then(setData).catch(() => setError('Could not load this trip.'));
   }, [token, tripId]);
 
+  // The map DTO loads the first time Map is picked; country outlines follow from GET /geo/countries (cached).
+  const mapFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!SHARE_CARDS || object !== 'map' || !token || mapFor.current === tripId) return;
+    mapFor.current = tripId;
+    setMapError(null);
+    api<MapCardData>(`/share-cards/map/${tripId}`, { token })
+      .then(async (dto) => {
+        if (mapFor.current !== tripId) return;
+        setMapData({ ...dto, outlines: [] });
+        const outlines = await loadOutlines(dto.countries.map((c) => c.code), token).catch(() => []);
+        if (mapFor.current === tripId && outlines.length) setMapData({ ...dto, outlines });
+      })
+      .catch(() => {
+        if (mapFor.current !== tripId) return;
+        mapFor.current = null;
+        setMapError('Could not load the map for this trip.');
+      });
+  }, [object, token, tripId]);
+
   // Remember toggles per trip, and template, format and background per object.
   useEffect(() => {
-    void AsyncStorage.multiGet([`share:toggles:${tripId}`, 'share:last:trip']).then(([[, t], [, last]]) => {
+    restored.current = null;
+    void AsyncStorage.multiGet([`share:toggles:${tripId}`, `share:last:${object}`]).then(([[, t], [, last]]) => {
+      restored.current = object;
       if (t) setToggles({ ...DEFAULT_TOGGLES, ...JSON.parse(t) });
       if (last) {
         const v = JSON.parse(last) as { index?: number; format?: Format; bgKind?: BgKind; color?: SolidColor };
         if (v.format) setFormat(v.format);
         if (v.bgKind && v.bgKind !== 'photo') setBgKind(v.bgKind);
         if (v.color) setColor(v.color);
-        if (typeof v.index === 'number') setIndex(v.index);
-      }
+        setIndex(typeof v.index === 'number' ? v.index : 0);
+      } else setIndex(0);
     });
-  }, [tripId]);
+  }, [tripId, object]);
   useEffect(() => {
     void AsyncStorage.setItem(`share:toggles:${tripId}`, JSON.stringify(toggles));
   }, [toggles, tripId]);
   useEffect(() => {
-    void AsyncStorage.setItem('share:last:trip', JSON.stringify({ index, format, bgKind: bgKind === 'photo' ? 'colour' : bgKind, color }));
-  }, [index, format, bgKind, color]);
+    if (restored.current !== object) return;
+    void AsyncStorage.setItem(`share:last:${object}`, JSON.stringify({ index, format, bgKind: bgKind === 'photo' ? 'colour' : bgKind, color }));
+  }, [object, index, format, bgKind, color]);
 
   const background: Background = useMemo(() => {
     if (bgKind === 'photo' && photo) return { kind: 'photo', uri: photo };
@@ -107,7 +150,23 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   }, [bgKind, photo, color]);
 
   const theme = themeFor(background, darkInk);
-  const def = TRIP_TEMPLATES[Math.min(index, TRIP_TEMPLATES.length - 1)];
+  const mapMode = SHARE_CARDS && object === 'map';
+  const slides: Slide[] = useMemo(() => {
+    const common = { format, toggles };
+    if (mapMode) {
+      if (!mapData) return [];
+      return MAP_TEMPLATES.map((t) => ({
+        id: t.id, name: t.name, zone: t.zone, ok: t.supports(mapData), note: t.unsupportedNote,
+        render: (bg: Background) => t.render({ ...common, data: mapData, background: bg, theme: themeFor(bg, darkInk), zone: t.zone[format] }),
+      }));
+    }
+    if (!data) return [];
+    return TRIP_TEMPLATES.map((t) => ({
+      id: t.id, name: t.name, zone: t.zone, ok: t.supports(data), note: t.unsupportedNote,
+      render: (bg: Background) => t.render({ ...common, data, background: bg, theme: themeFor(bg, darkInk), zone: t.zone[format] }),
+    }));
+  }, [mapMode, mapData, data, format, toggles, darkInk]);
+  const def = slides[Math.min(index, slides.length - 1)] as Slide | undefined;
   const { width: cardW, height: cardH } = SIZES[format];
   const pageW = screenW;
   const previewScale = Math.min(0.19 * (1920 / cardH) * (390 / 390), (screenW * 0.56) / cardW);
@@ -134,12 +193,12 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   };
 
   const run = async (action: Exclude<Busy, null>) => {
-    if (!data || busy) return;
+    if (!data || !def || busy) return;
     setBusy(action);
     try {
       // Two frames so fonts, the photo and the map are drawn before capture.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const uri = await exportCard(cardRef, 'trip', def.id, format, background);
+      const uri = await exportCard(cardRef, mapMode ? 'map' : 'trip', def.id, format, background);
       if (action === 'share') await shareFile(uri, background.kind === 'clear');
       else if (await saveFile(uri)) showToast('Saved to Photos');
       else showToast('Allow photo access in Settings to save cards.');
@@ -168,7 +227,17 @@ export function ShareScreen({ tripId }: { tripId: string }) {
       </SafeAreaView>
     );
   }
-  if (!data || !fontsReady) {
+  if (!data || !fontsReady || !def) {
+    if (mapMode && mapError) {
+      return (
+        <SafeAreaView style={[s.root, s.center]}>
+          <Text style={s.muted}>{mapError}</Text>
+          <Pressable onPress={() => setObject('trip')} accessibilityRole="button" style={s.textBtn}>
+            <Text style={[s.text, { color: C.mint }]}>Back to trip cards</Text>
+          </Pressable>
+        </SafeAreaView>
+      );
+    }
     return (
       <SafeAreaView style={[s.root, s.center]}>
         <ActivityIndicator color={C.mint} />
@@ -178,8 +247,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
 
   const available = STAT_ORDER.filter((k) => statAvailable(data, k)).length;
   const shown = visibleStats(data, toggles).length;
-  const fewStats = data.cities <= 1;
-  const renderProps = (bg: Background) => ({ data, format, background: bg, theme: themeFor(bg, darkInk), toggles, zone: def.zone[format] });
+  const fewStats = !mapMode && data.cities <= 1;
 
   return (
     <SafeAreaView style={s.root} edges={['top', 'bottom']}>
@@ -189,12 +257,17 @@ export function ShareScreen({ tripId }: { tripId: string }) {
           <Text style={s.closeX}>✕</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={s.h1}>Share trip</Text>
+          <Text style={s.h1}>{mapMode ? 'Share map' : 'Share trip'}</Text>
           <Text style={s.muted} numberOfLines={1}>{data.title}</Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+        {SHARE_CARDS ? (
+          <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
+            <Seg label="Card" items={OBJECTS} value={object} onChange={(o: Obj) => { setStatsOpen(false); setIndex(0); setObject(o); }} />
+          </View>
+        ) : null}
         {data.status === 'draft' ? (
           <View style={s.note}>
             <Text style={s.noteText}>
@@ -212,31 +285,32 @@ export function ShareScreen({ tripId }: { tripId: string }) {
 
         {/* Carousel */}
         <ScrollView
+          key={mapMode ? 'map' : 'trip'}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={onSnap}
           contentOffset={{ x: index * pageW, y: 0 }}
-          accessibilityLabel={`Template, ${def.name}, ${index + 1} of ${TRIP_TEMPLATES.length}, swipe left or right for more`}
+          accessibilityLabel={`Template, ${def.name}, ${index + 1} of ${slides.length}, swipe left or right for more`}
         >
-          {TRIP_TEMPLATES.map((t, i) => {
-            const ok = t.supports(data);
+          {slides.map((t, i) => {
+            const ok = t.ok;
             return (
               <View key={t.id} style={{ width: pageW, alignItems: 'center', paddingVertical: 12 }}>
                 <View style={[s.cardShadow, { opacity: ok ? 1 : 0.4, transform: reduceMotion || i === index ? [] : [{ scale: 0.8 }] }]}>
-                  <Scaled format={format} scale={previewScale}>{t.render(renderProps(background))}</Scaled>
+                  <Scaled format={format} scale={previewScale}>{t.render(background)}</Scaled>
                 </View>
-                {!ok ? <Text style={[s.muted, { marginTop: 8 }]}>{t.unsupportedNote}</Text> : null}
+                {!ok ? <Text style={[s.muted, { marginTop: 8 }]}>{t.note}</Text> : null}
               </View>
             );
           })}
         </ScrollView>
         <Text style={s.templateName}>{def.name}</Text>
         <View style={s.dots}>
-          {TRIP_TEMPLATES.map((t, i) => (
+          {slides.map((t, i) => (
             <View key={t.id} style={[s.dot, i === index && s.dotOn]} />
           ))}
-          <Text style={[s.muted, { marginLeft: 8 }]}>{`${index + 1} of ${TRIP_TEMPLATES.length}`}</Text>
+          <Text style={[s.muted, { marginLeft: 8 }]}>{`${index + 1} of ${slides.length}`}</Text>
         </View>
 
         {/* Controls */}
@@ -273,13 +347,15 @@ export function ShareScreen({ tripId }: { tripId: string }) {
               <Text style={s.text}>Photo</Text>
               <Text style={s.muted}>{photo ? 'Change' : 'Choose'}</Text>
             </Pressable>
-            <Pressable style={s.tile} onPress={() => setStatsOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`Stats, ${shown} of ${available} shown`}>
-              <Text style={s.text}>Stats</Text>
-              <Text style={s.muted}>{`${shown} of ${available} shown`}</Text>
-            </Pressable>
+            {!mapMode ? (
+              <Pressable style={s.tile} onPress={() => setStatsOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`Stats, ${shown} of ${available} shown`}>
+                <Text style={s.text}>Stats</Text>
+                <Text style={s.muted}>{`${shown} of ${available} shown`}</Text>
+              </Pressable>
+            ) : null}
           </View>
 
-          {statsOpen ? (
+          {statsOpen && !mapMode ? (
             <View style={s.sheet}>
               {STAT_ORDER.map((k) => {
                 const ok = statAvailable(data, k);
@@ -368,7 +444,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
       {/* The real-size card that gets captured, kept off screen. */}
       <View style={s.offscreen} pointerEvents="none">
         <View ref={cardRef} collapsable={false} style={{ width: cardW, height: cardH, backgroundColor: background.kind === 'clear' ? 'transparent' : undefined }}>
-          {def.render({ ...renderProps(background), zone: def.zone[format] })}
+          {def.render(background)}
         </View>
       </View>
       {/* background name kept for analytics when it lands (spec 16) */}
