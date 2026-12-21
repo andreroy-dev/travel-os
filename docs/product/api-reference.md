@@ -22,6 +22,8 @@ The token is either a Travel OS dev token (from `POST /api/v1/auth/dev-login`, d
 { "detail": "Not found." }
 ```
 
+Limit errors (402, 413, 429) also carry a machine `code` next to `detail` (2026-12-21, uncommitted): the app switches on `code`, and shows `detail` as the fallback text. The codes are listed under [Plan limit codes](#plan-limit-codes).
+
 Request validation failures (bad body or query) use FastAPI's standard 422 shape, where `detail` is a list of field errors. Common statuses: 401 not signed in, 403 role too low, 404 not found or not visible to you, 409 conflict, 410 expired invite, 422 invalid input.
 
 **Access rules used in the tables.**
@@ -203,7 +205,7 @@ Source: `routes/assistant.py`.
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
 | GET | `/api/v1/ai/usage` | The caller's own AI use against the caps (no prompts). | Signed-in user | none | `plan, enabled, today_requests, daily_limit, month_requests, monthly_limit, month_spend_usd, monthly_spend_cap_usd, drafts_used, drafts_limit` (`drafts_limit` null for Premium) |
-| GET | `/api/v1/plan` | The caller's plan, limits, current use and Premium limits. | Signed-in user | none | `plan, plan_until, limits, use, premium_limits, billing_enabled` |
+| GET | `/api/v1/plan` | The caller's plan, limits, current use and Premium limits. | Signed-in user | none | `plan, plan_until, limits, use (ai, photo_bytes, active_spaces), premium_limits, keeper_limits, video_limits, trip_passes, billing_enabled` |
 | POST | `/api/v1/plan/webhook` | A payment provider sets or ends someone's plan. 404 until `PLAN_WEBHOOK_SECRET` is set; 401 on a wrong secret. | `Authorization: Bearer <secret>` | `user_id` or `email`, `plan` (free or premium), `until`, `source` | `user_id, plan` |
 | GET | `/api/v1/admin/costs` | This month's model spend, cost per active AI user, stored photo bytes and plan counts. Same secret. | `Authorization: Bearer <secret>` | none | `ai, photo_storage, users, premium_users` |
 | POST | `/api/v1/ai/chat` | Trip companion chat. A change is only proposed, never written, until the traveller confirms. | Signed-in user | `{message (1-4000), travel_space_id?, conversation_id?}` | `ChatOut`: `conversation_id, title?, reply (plain text), used_model, proposal?, cards[]` (`ActivityCard`: `id?, source, kind, title, day?, end_day?, time?, place?, status?, detail?`, max 8) (`ActionProposal`: `kind, title, travel_space_id, start_date?, end_date?, starts_on?, slot_id?, tiles?`). For the trip owner, "draft a whole itinerary" returns kind `draft_itinerary` with `tiles[{tab, day, title, listing, city}]`. |
@@ -433,7 +435,23 @@ Source: `routes/jobs.py`.
 ## Rate limits and AI ceiling
 Every route except `/health` and the payment webhooks is rate limited per client address and per token, and routes that call paid services (AI, planner, search, previews, place photos) have a tighter limit. The `/auth/email/` routes count as costly routes. Over a limit the API answers `429` with a `Retry-After: 60` header and `{"detail": ..., "code": "rate_limited"}`. When total AI spend reaches the global daily or monthly ceiling, AI routes answer `429` with `code: "ai_ceiling"`. Clients should treat both as "try later" and keep showing saved data. Settings: configuration-and-operations.md.
 
-*Last reviewed: 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
+### Plan limit codes
+Limit errors from the plan limits (see [Premium and costs](features/premium-and-costs.md)) carry a `code` in the JSON body alongside `detail`:
+
+| Status | `code` | Returned when |
+|---|---|---|
+| 402 | `trip_limit` | Creating a sixth active trip on the free plan (`POST /travel-spaces`). |
+| 429 | `ai_daily` | The person's daily AI requests are used up. |
+| 429 | `ai_monthly` | The monthly AI requests or the person's monthly AI budget are used up. |
+| 429 | `ai_ceiling` | Service-wide pause: total AI spend reached the global cap. Not an upgrade prompt. |
+| 429 | `draft_limit` | Free plan's model-written itinerary drafts for the month are used up (`POST /travel-spaces/{id}/planner/draft`). |
+| 413 | `storage_full` | Shared photo storage is full for the person and the trip's Trip Pass pool (no pass or pool full). Photo upload and the direct upload `complete` step. |
+| 413 | `video_too_large` | A video is over the uploader's plan limit (`upload-url` and `complete`, and the multipart upload). The detail gives the limit in MB. |
+| 402 | `film_locked` | A person's own cut of the trip film (`person_id`) needs a Trip Pass, Memory Keeper or Premium. |
+
+`GET /plan` also returns the fields the plan screens read: `video_limits` (largest single video in bytes for `free`, `keeper`, `premium`, and `trip_pass`), `trip_passes` (active Trip Passes on the person's trips, each with `travel_space_id`, `title`, `tier`, `storage_bytes`, `expires_at` and `people`, soonest to end first), and `use.ai` (today and this month's AI requests, `drafts_used`, `drafts_limit`, and `enabled`, from the gateway usage summary).
+
+*Last reviewed: 2026-12-21 (uncommitted, after 8b0a118) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
 
 ## Booking return loop
 

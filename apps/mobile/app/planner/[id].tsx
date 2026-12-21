@@ -1,10 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button, Card, Empty, ErrorNote, Field, Muted, Screen, Title, theme } from '@/components/ui';
 import { useAiEnabled } from '@/lib/aiEnabled';
 import { api } from '@/lib/api';
+import { AiLimitCard, AiResting, DraftLimitSheet, NudgeChip } from '@/components/paywall/moments';
+import { limitFromError, openPaywall } from '@/lib/paywall';
+import { loadPlan } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 import { useScheme } from '@/components/theme';
 
@@ -30,6 +33,43 @@ export default function PlannerScreen() {
   const [busy, setBusy] = useState<'brief' | 'draft' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // D2 drafts sheet, D1 AI card, or G resting note.
+  const [draftsOut, setDraftsOut] = useState(false);
+  const [aiLimit, setAiLimit] = useState<'ai_daily' | 'ai_monthly' | null>(null);
+  const [resting, setResting] = useState<'day' | 'month' | null>(null);
+  const [draftsLeft, setDraftsLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    loadPlan(token)
+      .then((p) => {
+        const { drafts_used, drafts_limit, enabled } = p.use.ai;
+        if (enabled === false) setResting('day');
+        setDraftsLeft(drafts_limit ? Math.max(0, drafts_limit - (drafts_used ?? 0)) : null);
+      })
+      .catch(() => undefined);
+  }, [token]);
+
+  const editByHand = () => router.push(`/spaces/${id}/itinerary` as never);
+
+  /** True when the error was a limit we showed a moment for. */
+  function caught(e: unknown): boolean {
+    const hit = limitFromError(e);
+    if (hit === 'draft_limit') {
+      setDraftsLeft(0);
+      setDraftsOut(true);
+      return true;
+    }
+    if (hit === 'ai_daily' || hit === 'ai_monthly') {
+      setAiLimit(hit);
+      return true;
+    }
+    if (hit === 'ai_ceiling_day' || hit === 'ai_ceiling_month') {
+      setResting(hit === 'ai_ceiling_month' ? 'month' : 'day');
+      return true;
+    }
+    return false;
+  }
 
   async function makeBrief() {
     if (request.trim().length < 3) return;
@@ -43,7 +83,8 @@ export default function PlannerScreen() {
         body: { request: request.trim(), travel_space_id: id },
       });
       setBrief(r.brief);
-    } catch {
+    } catch (e) {
+      if (caught(e)) return;
       setError('Could not read that request. Say where you want to go.');
     } finally {
       setBusy(null);
@@ -60,12 +101,14 @@ export default function PlannerScreen() {
         token,
         body: { brief },
       });
+      setDraftsLeft((n) => (n == null ? n : Math.max(0, n - 1)));
       setDone(
         r.created
           ? `${r.created} proposals added to Decisions.${r.stops && r.stops.length > 1 ? ` Cities saved: ${r.stops.map((s) => s.city).join(' → ')}.` : ''} Nothing is booked.`
           : 'Nothing new to add: those decisions already exist or no listings were found.',
       );
     } catch (e) {
+      if (caught(e)) return;
       setError(e instanceof Error && e.message ? e.message : 'Could not draft the plan.');
     } finally {
       setBusy(null);
@@ -100,8 +143,24 @@ export default function PlannerScreen() {
     <Screen>
       <Title>Plan with AI</Title>
       <Muted>Describe the trip. The planner proposes stays and a theme for each day from real listings. Your group votes; nothing is booked.</Muted>
-      <Field label="Your request" value={request} onChangeText={setRequest} placeholder="3 nights in Lisbon and 2 nights in Porto from 2027-05-10, food and walking" multiline />
-      <Button label="Make a brief" onPress={makeBrief} busy={busy === 'brief'} />
+      {resting ? (
+        <AiResting planner month={resting === 'month'} onEditByHand={editByHand} />
+      ) : (
+        <>
+          {draftsLeft != null && draftsLeft <= 1 ? (
+            <NudgeChip
+              label={draftsLeft === 1 ? '1 free draft left this month' : 'No free drafts left this month'}
+              onPress={draftsLeft === 0 ? () => setDraftsOut(true) : undefined}
+            />
+          ) : null}
+          <Field label="Your request" value={request} onChangeText={setRequest} placeholder="3 nights in Lisbon and 2 nights in Porto from 2027-05-10, food and walking" multiline />
+          {aiLimit ? (
+            <AiLimitCard kind={aiLimit} onUpgrade={() => openPaywall({ trigger: aiLimit, trip: id })} />
+          ) : (
+            <Button label="Make a brief" onPress={makeBrief} busy={busy === 'brief'} />
+          )}
+        </>
+      )}
       <ErrorNote message={error} />
       {brief && (
         <Card>
@@ -112,7 +171,7 @@ export default function PlannerScreen() {
               <Text style={{ color: theme.ink, flexShrink: 1, textAlign: 'right' }}>{v}</Text>
             </View>
           ))}
-          <Button label="Draft the plan" onPress={draft} busy={busy === 'draft'} />
+          <Button label="Draft the plan" onPress={draftsLeft === 0 ? () => setDraftsOut(true) : draft} busy={busy === 'draft'} />
         </Card>
       )}
       {done && (
@@ -121,6 +180,16 @@ export default function PlannerScreen() {
           <Button label="Open Decisions" onPress={() => router.push(`/decisions/${id}`)} />
         </Card>
       )}
+      <DraftLimitSheet
+        visible={draftsOut}
+        onClose={() => setDraftsOut(false)}
+        trip={id}
+        onEditByHand={editByHand}
+        onRetry={() => {
+          setDraftsLeft(null);
+          void draft();
+        }}
+      />
     </Screen>
   );
 }

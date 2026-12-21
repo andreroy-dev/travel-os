@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Text, View } from 'react-native';
@@ -9,6 +9,8 @@ import { ApiError, api } from '@/lib/api';
 import { tap } from '@/lib/haptics';
 import { photoSource } from '@/lib/photoShare';
 import { useSession } from '@/lib/session';
+import { UnlockFilmBar } from '@/components/paywall/moments';
+import { openPaywall } from '@/lib/paywall';
 import type { Member } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
@@ -31,7 +33,6 @@ export default function StoryScreen() {
   useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useSession();
-  const router = useRouter();
   const [tab, setTab] = useState<'moments' | 'film'>('moments');
   const [people, setPeople] = useState<Member[]>([]);
   const [person, setPerson] = useState<string | null>(null);
@@ -111,10 +112,10 @@ export default function StoryScreen() {
         <View style={styles.lock}>
           <Text style={styles.label}>Their own cut is part of the full film</Text>
           <Muted>{locked}</Muted>
-          <Button label="See plans" onPress={() => router.push({ pathname: '/premium', params: { trip: id } } as never)} />
+          <UnlockFilmBar onUnlock={() => openPaywall({ trigger: 'film', trip: id })} />
         </View>
       ) : film && token ? (
-        <FilmPlayer film={film} token={token} onUnlock={() => router.push({ pathname: '/premium', params: { trip: id } } as never)} />
+        <FilmPlayer film={film} token={token} onUnlock={() => openPaywall({ trigger: 'film', trip: id })} />
       ) : (
         <Muted>Loading…</Muted>
       )}
@@ -148,8 +149,9 @@ function FilmPlayer({ film, token, onUnlock }: { film: Film; token: string; onUn
       <Text style={styles.label}>{film.title}</Text>
       <View style={styles.stage}>
         <Image source={photoSource(token, clip.photo_id, 'original')} placeholder={photoSource(token, clip.photo_id, 'thumb')} style={styles.frame} contentFit="cover" transition={300} />
-        {clip.label ? <Text style={styles.caption}>{clip.label}</Text> : null}
-        {film.watermark ? <Text style={styles.mark}>Vyago</Text> : null}
+        {clip.label ? <Text style={[styles.caption, film.watermark && { right: 90 }]}>{clip.label}</Text> : null}
+        {film.watermark ? <Text style={styles.mark} accessibilityLabel="Preview watermark">Vyago</Text> : null}
+        {!film.unlocked ? <Text style={styles.previewTag}>{`Preview · ${film.clips.length} clips`}</Text> : null}
       </View>
       <View style={styles.bar}>
         <View style={[styles.barFill, { width: `${((index + 1) / film.clips.length) * 100}%` }]} />
@@ -169,13 +171,7 @@ function FilmPlayer({ film, token, onUnlock }: { film: Film; token: string; onUn
         </View>
       </View>
       <Muted>{`${film.kind === 'teaser' ? 'Teaser' : 'Full film'} · ${film.clips.length} clips · about ${Math.round(film.duration_seconds)} seconds. A rendered video you can save comes later; this is a live preview.`}</Muted>
-      {!film.unlocked ? (
-        <View style={styles.lock}>
-          <Text style={styles.label}>Unlock the full film</Text>
-          <Muted>{film.upgrade ?? 'A Trip Pass, Memory Keeper or Premium unlocks the full film without the mark.'}</Muted>
-          <Button label="See plans" onPress={onUnlock} />
-        </View>
-      ) : null}
+      {!film.unlocked ? <UnlockFilmBar onUnlock={onUnlock} /> : null}
     </View>
   );
 }
@@ -194,7 +190,8 @@ const styles = createStyles(() => ({
   stage: { aspectRatio: 3 / 4, borderRadius: 20, overflow: 'hidden', backgroundColor: theme.mossSoft },
   frame: { width: '100%', height: '100%' },
   caption: { position: 'absolute', left: 14, bottom: 14, right: 14, color: '#fff', fontSize: 22, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6 },
-  mark: { position: 'absolute', right: 14, top: 12, color: 'rgba(255,255,255,0.8)', fontSize: 16, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 },
+  mark: { position: 'absolute', right: 14, bottom: 16, color: '#fff', opacity: 0.6, fontSize: 16, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 },
+  previewTag: { position: 'absolute', left: 12, top: 12, color: '#fff', fontSize: 12, fontWeight: '800', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)', overflow: 'hidden' },
   bar: { height: 4, borderRadius: 2, backgroundColor: theme.line, overflow: 'hidden' },
   barFill: { height: 4, backgroundColor: theme.teal },
 }));

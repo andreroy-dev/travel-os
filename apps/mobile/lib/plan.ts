@@ -5,10 +5,17 @@ export type PlanInfo = {
   plan_until: string | null;
   limits: { ai_daily_requests: number; ai_monthly_requests: number; photo_quota_bytes: number; max_spaces: number | null };
   premium_limits: { ai_daily_requests: number; ai_monthly_requests: number; photo_quota_bytes: number; max_spaces: number | null };
-  use: { ai: { today_requests: number; month_requests: number }; photo_bytes: number; active_spaces: number };
+  use: {
+    ai: { today_requests: number; month_requests: number; drafts_used?: number; drafts_limit?: number | null; enabled?: boolean };
+    photo_bytes: number;
+    active_spaces: number;
+  };
   keeper_limits?: { photo_quota_bytes: number };
+  video_limits?: { free: number; keeper: number; premium: number; trip_pass: number };
+  trip_passes?: TripPassInfo[];
   billing_enabled: boolean;
 };
+export type TripPassInfo = { travel_space_id: string; title: string; tier: 'weekend' | 'week' | 'month'; storage_bytes: number; expires_at: string; people: number };
 
 export const loadPlan = (token: string) => api<PlanInfo>('/plan', { token });
 

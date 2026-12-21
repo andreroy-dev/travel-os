@@ -11,12 +11,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, Request
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.models.entities import TravelSpace, User
+from app.models.entities import TravelSpace, TripMember, User
+from app.models.memories import TripPass
 from app.services import gateway, plans
 
 router = APIRouter()
@@ -45,8 +46,34 @@ def _usage(session, user: User) -> dict:
             "max_spaces": None,
         },
         "keeper_limits": {"photo_quota_bytes": plans.limits_for("keeper").photo_quota_bytes},
+        "video_limits": {
+            "free": plans.limits_for("free").max_video_bytes,
+            "keeper": plans.limits_for("keeper").max_video_bytes,
+            "premium": plans.limits_for("premium").max_video_bytes,
+            "trip_pass": get_settings().video_max_pass_bytes,
+        },
+        "trip_passes": _trip_passes(session, user),
         "billing_enabled": bool(get_settings().plan_webhook_secret),
     }
+
+
+def _trip_passes(session, user: User) -> list[dict]:
+    """Active Trip Passes on trips this person owns or is on, soonest to end first."""
+    member_of = select(TripMember.travel_space_id).where(TripMember.user_id == user.id)
+    rows = session.execute(
+        select(TripPass, TravelSpace.title).join(TravelSpace, TravelSpace.id == TripPass.travel_space_id)
+        .where((TravelSpace.user_id == user.id) | TravelSpace.id.in_(member_of))
+    ).all()
+    out = []
+    for row, title in rows:
+        if plans.active_pass(session, row.travel_space_id) is None:
+            continue
+        people = int(session.scalar(select(func.count()).select_from(TripMember).where(TripMember.travel_space_id == row.travel_space_id)) or 1)
+        out.append({
+            "travel_space_id": str(row.travel_space_id), "title": title, "tier": row.tier,
+            "storage_bytes": row.storage_bytes, "expires_at": row.expires_at.isoformat(), "people": max(people, 1),
+        })
+    return sorted(out, key=lambda p: p["expires_at"])
 
 
 @router.get("/plan")

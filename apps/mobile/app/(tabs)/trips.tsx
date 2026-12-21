@@ -12,6 +12,8 @@ import { confirmAction } from '@/lib/confirm';
 import { prettyDate, prettyDay } from '@/lib/dates';
 import { loadGmail } from '@/lib/gmail';
 import { loadPlan, type PlanInfo } from '@/lib/plan';
+import { TripLimitSheet, finishedTrips } from '@/components/paywall/moments';
+import { openPaywall } from '@/lib/paywall';
 import { useSession } from '@/lib/session';
 import type { Booking, TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
@@ -55,6 +57,7 @@ export default function TripsScreen() {
   }
   const [plan, setPlan] = useState<PlanInfo | null>(null);
   const [stats, setStats] = useState<Record<string, Stat>>({});
+  const [limitSheet, setLimitSheet] = useState(false);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -167,7 +170,9 @@ export default function TripsScreen() {
               chevron
               onPress={() => {
                 toggleMenu(false);
-                router.push('/new-space');
+                // At the cap, explain and offer a way out before the form, not after it.
+                if (atLimit) setLimitSheet(true);
+                else router.push('/new-space');
               }}
             />
           </RowGroup>
@@ -186,12 +191,18 @@ export default function TripsScreen() {
         </RowGroup>
       ) : null}
       {atLimit ? (
-        <View style={styles.limit}>
-          <Text style={styles.limitTitle}>Free plan limit reached</Text>
-          <Text style={styles.limitBody}>{`Your plan includes ${plan?.limits.max_spaces} active Travel Spaces. Finish or archive one, or go Premium.`}</Text>
-          <Button label="See Premium" onPress={() => router.push('/premium' as never)} />
-          <Muted>To free a place, open a finished trip and choose Archive from its ••• menu.</Muted>
-        </View>
+        <Animated.View entering={FadeIn.duration(240)} style={styles.limit} accessibilityRole="summary">
+          <Text style={styles.limitTitle}>{`${plan?.use.active_spaces} of ${cap} active trips`}</Text>
+          <Text style={styles.limitBody}>Archive a finished trip to start a new one, or go unlimited with Premium.</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Button label="Archive a trip" variant="secondary" onPress={() => setLimitSheet(true)} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button label="Get Premium" onPress={() => openPaywall({ trigger: 'trips' })} />
+            </View>
+          </View>
+        </Animated.View>
       ) : null}
       {error ? <Muted>{error}</Muted> : null}
       {!loaded ? <SkeletonList /> : null}
@@ -243,6 +254,16 @@ export default function TripsScreen() {
           onAction={() => router.push('/new-space' as never)}
         />
       ) : null}
+      <TripLimitSheet
+        visible={limitSheet}
+        onClose={() => setLimitSheet(false)}
+        finished={finishedTrips(spaces)}
+        onArchive={async (id) => {
+          await api(`/travel-spaces/${id}/archive`, { method: 'POST', token, body: {} });
+          void load();
+        }}
+        onRetry={() => router.push('/new-space')}
+      />
     </Screen>
   );
 }

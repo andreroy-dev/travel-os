@@ -204,11 +204,11 @@ def check_quota(session: Session, user_id: uuid.UUID) -> None:
     check_global_ceiling(session)
     u = usage_summary(session, user_id)
     if u["today_requests"] >= u["daily_limit"]:
-        raise AppError(429, "Daily AI limit reached. Saved travel data is still available in the app.")
+        raise AppError(429, "Daily AI limit reached. Saved travel data is still available in the app.", "ai_daily")
     if u["month_requests"] >= u["monthly_limit"]:
-        raise AppError(429, "Monthly AI limit reached. Saved travel data is still available in the app.")
+        raise AppError(429, "Monthly AI limit reached. Saved travel data is still available in the app.", "ai_monthly")
     if u["month_spend_usd"] >= u["monthly_spend_cap_usd"]:
-        raise AppError(429, "Monthly AI budget reached. Saved travel data is still available in the app.")
+        raise AppError(429, "Monthly AI budget reached. Saved travel data is still available in the app.", "ai_monthly")
 
 
 def _call(route: Route, model: str, messages: list[dict], temperature: float, timeout: int) -> tuple[str, dict]:

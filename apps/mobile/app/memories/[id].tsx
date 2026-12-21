@@ -17,6 +17,9 @@ import { success, tap } from '@/lib/haptics';
 import { assetUris, galleryPermission, syncWindow } from '@/lib/photoSync';
 import { type GalleryAsset, type ShareProgress, photoSource, saveToPhone, sharePhotos, tripGalleryAssets } from '@/lib/photoShare';
 import { useSession } from '@/lib/session';
+import { AfterTripCard, StorageBar, StorageFullSheet, VideoTooLargeSheet } from '@/components/paywall/moments';
+import { openPaywall } from '@/lib/paywall';
+import { loadPlan, type PlanInfo } from '@/lib/plan';
 import { photosByCity } from '@/lib/tripPhase';
 import type { TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
@@ -104,6 +107,11 @@ export default function MemoriesScreen() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [noting, setNoting] = useState(false);
+  // Limit moments: storage filled mid-share (D4, with the photos still waiting) or a video over the plan's size (D5).
+  const [full, setFull] = useState<{ shared: number; total: number; waiting: GalleryAsset[] } | null>(null);
+  const [bigVideo, setBigVideo] = useState<number | null>(null);
+  const [plan, setPlan] = useState<PlanInfo | null>(null);
+  const [afterDismissed, setAfterDismissed] = useState(true);
 
   const load = useCallback(async () => {
     if (!token || !id) return;
@@ -116,6 +124,8 @@ export default function MemoriesScreen() {
       api<Storage>('/memories/storage', { token }).catch(() => null),
     ]);
     setIsOwner(members.find((m) => m.is_you)?.role === 'owner');
+    loadPlan(token).then(setPlan).catch(() => undefined);
+    AsyncStorage.getItem(`after-trip:${id}`).then((v) => setAfterDismissed(v === '1')).catch(() => undefined);
     setStorage(usage);
     // Older photos were copied into the app; keep showing them by their saved id.
     const copied = legacy ? (JSON.parse(legacy) as Record<string, string>) : {};
@@ -131,6 +141,10 @@ export default function MemoriesScreen() {
       load().catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load photos.'));
     }, [load]),
   );
+
+  // E: two days after the trip ends, on Free, with photos shared: offer to keep them (once, dismissible).
+  const endedDays = space?.end_date ? (Date.now() - new Date(`${space.end_date}T00:00:00`).getTime()) / 86_400_000 : -1;
+  const showAfterTrip = plan?.plan === 'free' && !afterDismissed && endedDays >= 2 && (bundle?.photos.length ?? 0) > 0;
 
   async function startShare(mode: 'all' | 'choose') {
     if (!space) return;
@@ -174,8 +188,14 @@ export default function MemoriesScreen() {
       const parts = [`Shared ${result.done} ${result.done === 1 ? 'photo' : 'photos'} at full quality.`];
       if (result.skipped) parts.push(`${result.skipped} already shared.`);
       if (result.failed) parts.push(`${result.failed} could not be shared.`);
-      if (result.stopped === 'quota') parts.push('Your photo storage is full; the rest were not shared.');
+      if (result.stopped === 'quota') parts.push('Your photo storage is full; the rest are waiting on your phone.');
       setNotice(parts.join(' '));
+      if (result.stopped === 'quota') {
+        const handled = result.done + result.skipped + result.failed;
+        setFull({ shared: result.done + result.skipped, total: result.total, waiting: assets.slice(handled) });
+      } else if (result.tooLarge != null) {
+        setBigVideo(result.tooLarge);
+      }
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Sharing stopped. Try again.');
@@ -266,8 +286,16 @@ export default function MemoriesScreen() {
           <Muted>{`Sharing ${progress.done + progress.skipped + progress.failed} of ${progress.total}…`}</Muted>
         </View>
       ) : null}
-      {storage ? (
-        <Muted>{`Photo storage: ${mb(storage.used_bytes)} of ${mb(storage.limit_bytes)} used.`}</Muted>
+      {storage ? <StorageBar used={storage.used_bytes} limit={storage.limit_bytes} onPress={() => router.push('/plan' as never)} /> : null}
+      {showAfterTrip ? (
+        <AfterTripCard
+          city={space?.destination_name ?? space?.title ?? 'trip'}
+          onSee={() => openPaywall({ trigger: 'after_trip', trip: id, tripName: space?.title, city: space?.destination_name ?? undefined })}
+          onDismiss={() => {
+            setAfterDismissed(true);
+            void AsyncStorage.setItem(`after-trip:${id}`, '1');
+          }}
+        />
       ) : null}
       {notice ? <Muted>{notice}</Muted> : null}
       <ErrorNote message={error} />
@@ -486,6 +514,30 @@ export default function MemoriesScreen() {
           ) : null}
         </View>
       </Modal>
+      {full && space ? (
+        <StorageFullSheet
+          visible
+          onClose={() => setFull(null)}
+          trip={id}
+          tripName={space.title}
+          shared={full.shared}
+          total={full.total}
+          used={storage?.used_bytes ?? 0}
+          limit={storage?.limit_bytes ?? 0}
+          daysLeft={space.end_date ? Math.max(1, Math.ceil((new Date(`${space.end_date}T23:59:59`).getTime() - Date.now()) / 86_400_000)) : null}
+          onRetry={() => void upload(full.waiting)}
+        />
+      ) : null}
+      {bigVideo != null && space ? (
+        <VideoTooLargeSheet
+          visible
+          onClose={() => setBigVideo(null)}
+          trip={id}
+          tripName={space.title}
+          bytes={bigVideo}
+          onPickShorter={() => void startShare('choose')}
+        />
+      ) : null}
     </Screen>
   );
 }

@@ -71,19 +71,27 @@ async function packages(offering: string | null): Promise<PurchasesPackage[]> {
   return o?.availablePackages ?? [];
 }
 
-export type StorePackage = { id: string; price: string };
+export type StorePrice = { price: string; amount: number; currency: string };
 
 /** Localized prices straight from the store, keyed by RevenueCat package identifier. */
-export async function loadPrices(): Promise<Record<string, string>> {
+export async function loadPrices(): Promise<Record<string, StorePrice>> {
   try {
     const [main, trip] = await Promise.all([packages(null), packages(TRIP_OFFERING)]);
-    return Object.fromEntries([...main, ...trip].map((x) => [x.identifier, x.product.priceString]));
+    return Object.fromEntries(
+      [...main, ...trip].map((x) => [x.identifier, { price: x.product.priceString, amount: x.product.price, currency: x.product.currencyCode }]),
+    );
   } catch {
     return {};
   }
 }
 
-export type PurchaseResult = 'purchased' | 'cancelled' | 'unavailable' | 'error';
+/** 'pending' is Ask to Buy or a slow payment: the store approves it later and the webhook unlocks it. */
+export type PurchaseResult = 'purchased' | 'cancelled' | 'pending' | 'unavailable' | 'error';
+
+/** Where a subscriber manages or cancels: the store's own page. */
+export const manageSubscriptionsUrl = () =>
+  Platform.OS === 'android' ? 'https://play.google.com/store/account/subscriptions' : 'https://apps.apple.com/account/subscriptions';
+export const storeName = Platform.OS === 'android' ? 'Google Play' : 'the App Store';
 
 async function buy(offering: string | null, packageId: string): Promise<PurchaseResult> {
   const p = load();
@@ -94,7 +102,10 @@ async function buy(offering: string | null, packageId: string): Promise<Purchase
     await p.purchasePackage(pkg);
     return 'purchased';
   } catch (e) {
-    return (e as { userCancelled?: boolean }).userCancelled ? 'cancelled' : 'error';
+    const err = e as { userCancelled?: boolean; code?: string };
+    if (err.userCancelled) return 'cancelled';
+    if (err.code === 'PAYMENT_PENDING_ERROR' || err.code === '20') return 'pending';
+    return 'error';
   }
 }
 

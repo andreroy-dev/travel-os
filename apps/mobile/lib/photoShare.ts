@@ -16,7 +16,8 @@ import { galleryPermission, syncWindow, type SyncSpace } from '@/lib/photoSync';
 
 export type GalleryAsset = { id: string; uri: string; filename: string; creationTime: number; width: number; height: number; isVideo?: boolean };
 export type ShareProgress = { done: number; total: number; skipped: number; failed: number };
-export type ShareResult = ShareProgress & { stopped: 'quota' | null };
+/** `stopped` is 'quota' when storage filled up (the rest wait); `tooLarge` is the size of the first video over the plan's limit. */
+export type ShareResult = ShareProgress & { stopped: 'quota' | null; tooLarge: number | null };
 
 const PAGE = 100;
 const MAX_ASSETS = 600;
@@ -76,7 +77,11 @@ async function apiJson(token: string, path: string, body?: unknown, method: 'GET
 
 async function failure(response: Response, fallback: string): Promise<ApiError> {
   const payload = await response.json().catch(() => null);
-  return new ApiError(response.status, typeof payload?.detail === 'string' ? payload.detail : `${fallback} (error ${response.status}).`);
+  return new ApiError(
+    response.status,
+    typeof payload?.detail === 'string' ? payload.detail : `${fallback} (error ${response.status}).`,
+    typeof payload?.code === 'string' ? payload.code : undefined,
+  );
 }
 
 /**
@@ -139,14 +144,23 @@ async function shareVideoDirect(token: string, spaceId: string, asset: GalleryAs
   return 'ok';
 }
 
+/** Remember the file size on a "video too large" error so the sheet can show it. */
+function withSize(err: unknown, size: number): unknown {
+  if (err instanceof ApiError && err.code === 'video_too_large') (err as ApiError & { bytes?: number }).bytes = size;
+  return err;
+}
+
 async function shareOne(token: string, spaceId: string, asset: GalleryAsset): Promise<'ok' | 'skipped'> {
   // The original file: on iPhone this is the full-resolution HEIC or JPEG, not a screen-sized copy.
   const info = await MediaLibrary.getAssetInfoAsync(asset.id, { shouldDownloadFromNetwork: true });
   const uri = info.localUri ?? asset.uri;
+  let size = 0;
   if (asset.isVideo) {
     const file = await FileSystem.getInfoAsync(uri);
-    const size = file.exists && 'size' in file ? file.size : 0;
-    const result = await shareVideoDirect(token, spaceId, asset, uri, size, info.location);
+    size = file.exists && 'size' in file ? file.size : 0;
+    const result = await shareVideoDirect(token, spaceId, asset, uri, size, info.location).catch((err) => {
+      throw withSize(err, size);
+    });
     if (result !== 'unavailable') return result;
     // No direct storage on this server: the regular upload below takes it (capped at 250 MB).
   }
@@ -173,10 +187,7 @@ async function shareOne(token: string, spaceId: string, asset: GalleryAsset): Pr
     throw new ApiError(0, 'Could not reach Vyago. Check your connection and try again.');
   }
   if (response.status === 409) return 'skipped';
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    throw new ApiError(response.status, typeof payload?.detail === 'string' ? payload.detail : `Could not share that photo (error ${response.status}).`);
-  }
+  if (!response.ok) throw withSize(await failure(response, 'Could not share that photo'), size);
   return 'ok';
 }
 
@@ -189,22 +200,30 @@ export async function sharePhotos(
 ): Promise<ShareResult> {
   const progress: ShareProgress = { done: 0, total: assets.length, skipped: 0, failed: 0 };
   let stopped: ShareResult['stopped'] = null;
+  let tooLarge: number | null = null;
   for (const asset of assets) {
     try {
       const result = await shareOne(token, spaceId, asset);
       if (result === 'skipped') progress.skipped += 1;
       else progress.done += 1;
     } catch (err) {
-      if (err instanceof ApiError && err.status === 413 && /storage/i.test(err.message)) {
+      if (err instanceof ApiError && (err.code === 'storage_full' || (err.status === 413 && !err.code && /storage/i.test(err.message)))) {
         stopped = 'quota';
         break;
+      }
+      if (err instanceof ApiError && err.code === 'video_too_large') {
+        // Keep going with the photos; the sheet explains the video afterwards.
+        tooLarge ??= (err as ApiError & { bytes?: number }).bytes ?? 0;
+        progress.failed += 1;
+        onProgress({ ...progress });
+        continue;
       }
       if (err instanceof ApiError && err.status === 0) throw err;
       progress.failed += 1;
     }
     onProgress({ ...progress });
   }
-  return { ...progress, stopped };
+  return { ...progress, stopped, tooLarge };
 }
 
 /** Authenticated image source for an expo-image view. `thumb` is the small preview. */

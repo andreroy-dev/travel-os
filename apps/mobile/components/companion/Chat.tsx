@@ -63,17 +63,26 @@ function tileSource(tile: DraftTile): string | null {
 }
 
 /** ChatHeader: trip switcher pill, "What I know", History. */
-export function ChatHeader({ trip, onTrip, onMemory, onHistory }: {
+export function ChatHeader({ trip, onTrip, onMemory, onHistory, left }: {
   trip: string | null; onTrip: () => void; onMemory: () => void; onHistory: () => void;
+  /** Free messages left today, shown quietly once few remain (never red, never animated). */
+  left?: number | null;
 }) {
   useScheme();
   return (
     <View style={styles.header}>
-      <PressableScale onPress={onTrip} style={styles.tripPill} accessibilityLabel={`Trip: ${trip ?? 'none'}. Switch trip`}>
-        <Icon name="sparkle" color={theme.clay} size={18} />
-        <Text style={styles.tripText} numberOfLines={1}>{trip ?? 'No trip'}</Text>
-        <Icon name="chevron.down" color={theme.muted} size={12} />
-      </PressableScale>
+      <View style={{ flexShrink: 1, gap: 2 }}>
+        <PressableScale onPress={onTrip} style={styles.tripPill} accessibilityLabel={`Trip: ${trip ?? 'none'}. Switch trip`}>
+          <Icon name="sparkle" color={theme.clay} size={18} />
+          <Text style={styles.tripText} numberOfLines={1}>{trip ?? 'No trip'}</Text>
+          <Icon name="chevron.down" color={theme.muted} size={12} />
+        </PressableScale>
+        {left != null ? (
+          <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '600', paddingLeft: 12 }} accessibilityLabel={`${left} free messages left today`}>
+            {`${left} left today`}
+          </Text>
+        ) : null}
+      </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <PressableScale onPress={onMemory} style={styles.round} accessibilityLabel="What I know about you">
           <Icon name="person" color={theme.ink} size={18} />

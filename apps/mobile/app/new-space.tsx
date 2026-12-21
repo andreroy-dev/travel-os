@@ -19,6 +19,8 @@ import { success } from '@/lib/haptics';
 import { pushNotAskedYet } from '@/lib/push';
 import { inviteMessage } from '@/lib/invite';
 import { useSession } from '@/lib/session';
+import { TripLimitSheet, finishedTrips, type ArchivableTrip } from '@/components/paywall/moments';
+import { limitFromError } from '@/lib/paywall';
 import type { TravelSpace } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
 
@@ -184,6 +186,8 @@ function useFromBookings(): FromBookings | null {
 }
 
 function Wizard() {
+  // D3: creating a 6th trip on Free. The sheet offers to archive a finished trip, then creates this one.
+  const [tripLimit, setTripLimit] = useState<ArchivableTrip[] | null>(null);
   useScheme();
   const { token } = useSession();
   const router = useRouter();
@@ -383,6 +387,11 @@ function Wizard() {
       leave();
       if (await pushNotAskedYet()) router.push('/notify-prime' as never);
     } catch (err) {
+      if (limitFromError(err) === 'trip_limit' && token) {
+        const live = await api<TravelSpace[]>('/travel-spaces', { token }).catch(() => [] as TravelSpace[]);
+        setTripLimit(finishedTrips(live));
+        return;
+      }
       setError(err instanceof ApiError ? err.message : 'Could not create the trip.');
     } finally {
       setBusy(false);
@@ -583,6 +592,15 @@ function Wizard() {
 
       <ErrorNote message={error} />
       {step < 3 ? <Button label="Continue" onPress={next} /> : <Button label="Create Travel Space" onPress={create} busy={busy} />}
+      <TripLimitSheet
+        visible={tripLimit !== null}
+        onClose={() => setTripLimit(null)}
+        finished={tripLimit ?? []}
+        onArchive={async (id) => {
+          await api(`/travel-spaces/${id}/archive`, { method: 'POST', token, body: {} });
+        }}
+        onRetry={() => void create()}
+      />
     </Screen>
   );
 }

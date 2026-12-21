@@ -3,12 +3,13 @@
 
 ## Trip story screen
 
-The Memories screen has a Moments and film button that opens `/memories/story/[id]`: a Moments tab, a Film tab that plays the storyboard as a slideshow (teaser with a mark on free, full on Trip Pass, Keeper or Premium) and a who-picker for one person's point of view. The video is not rendered yet; the preview plays the clips in order in the app.
+The Memories screen has a Moments and film button that opens `/memories/story/[id]`: a Moments tab, a Film tab that plays the storyboard as a slideshow (teaser with a watermark on free, full on Trip Pass, Keeper or Premium; on free an unlock bar opens the paywall) and a who-picker for one person's point of view. The video is not rendered yet; the preview plays the clips in order in the app.
 
 ## What it does (for users)
 - The Memories screen of a trip is a shared album. Each member shares photos from their own gallery; everyone on the trip can see and save them.
 - **Share photos** asks how: "Share everything from the trip dates" (from the day before the trip starts to the day after it ends) or "Choose photos" (a picker, so private photos stay on the phone). Nothing is uploaded until the person chooses.
 - The **original file** is uploaded and stored byte for byte. A person saving it to their phone gets an identical file (same quality, same bytes). A small preview is used only for the grid.
+- **Storage and limits (2026-12-21, uncommitted).** A shared-storage bar on Memories turns amber at 80% and red at 95%, and opens Plan. When storage is full, sharing stops with a sheet offering a Trip Pass for this trip or Memory Keeper; the photos that did not fit wait and resume after the purchase. A video over the uploader's plan limit gets a sheet that shows its size against the limit. On Free, two or more days after a trip ends, an after-trip card offers to keep the photos (dismissible). Details: [Premium and costs](premium-and-costs.md#limit-moments-nudges-and-the-resting-state-2026-12-21-uncommitted).
 - Photos can be viewed **by place** or **by day**, opened full size (with who shared it and the file size), saved to the phone ("Save to my phone" for one, **Select** then "Save N to phone" or "Save all to phone" for many) and shown on the trip map.
 - A photo can be removed by the person who shared it or the trip owner. Removing deletes it for everyone; the person's own gallery copy is untouched.
 - Each person has a storage allowance for what they share (default 1 GB on the free plan, 50 GB on Premium); the screen shows used and total. Over it, sharing stops with a message.
@@ -39,7 +40,8 @@ Known gaps:
 
 ## Screens and components
 - `apps/mobile/app/memories/[id].tsx`: stats, "Share photos" sheet, photo picker, upload progress, storage used, By place / By day, Select and save to phone, full-screen viewer (original, who shared, Save to my phone, Remove for sharer or owner), map link, journal.
-- `apps/mobile/lib/photoShare.ts`, `lib/leaveTrip.ts`, `lib/photoSync.ts`.
+- `apps/mobile/lib/photoShare.ts` (reports `storage_full` and `video_too_large`, with the video's size, and stops at the quota so the rest can wait), `lib/leaveTrip.ts`, `lib/photoSync.ts`.
+- `apps/mobile/components/paywall/moments.tsx`: `StorageBar`, `StorageFullSheet`, `VideoTooLargeSheet`, `UnlockFilmBar` and `AfterTripCard`, used by `app/memories/[id].tsx` and `app/memories/story/[id].tsx`.
 - `apps/mobile/app/spaces/[id].tsx` and `app/people/[id].tsx`: "Leave this trip" (non-owners); `components/SpaceHub.tsx` also puts "Leave trip" in the trip's ••• menu for non-owners.
 - `apps/mobile/app/map.tsx`: photo points open this screen.
 - App config `apps/mobile/app.json`: the `expo-media-library` plugin carries the photo-access explanation.
@@ -101,4 +103,9 @@ Both cascade when the user or trip is deleted (files are deleted by code). Schem
 - **Make a highlight** on a day opens the trip story (`/memories/story/[id]`).
 - After a trip, the trip space itself opens on these photos. See [Trip phases](trip-phases.md).
 
-*Last reviewed: 2026-12-17 against commit f1e46bd.*
+## 2026-12-21: storage, video and film limits (uncommitted)
+
+- Limit errors carry a `code`: photo upload and direct-upload `complete` return 413 `storage_full` when the person's quota and the trip's Trip Pass pool are both full; a video over the plan limit returns 413 `video_too_large` (the `upload-url` step checks it first); a person's own film cut returns 402 `film_locked`. See [API reference](../api-reference.md#plan-limit-codes).
+- Storage bar, storage-full sheet, video-too-large sheet, film unlock bar (with the watermark bottom-right at 60% and a "Preview" tag) and the after-trip card, all in `components/paywall/moments.tsx`. Each hands off to the paywall with its trigger.
+
+*Last reviewed: 2026-12-21 (uncommitted, after 8b0a118) · storage and video limit moments, `storage_full`, `video_too_large`, `film_locked` codes. Previously 2026-12-17 against commit f1e46bd.*

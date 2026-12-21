@@ -133,7 +133,7 @@ async def upload_photo(
         # Over the personal quota: an active Trip Pass gives the trip its own pool that anyone on it can use.
         trip_pass = plans.active_pass(session, space.id)
         if trip_pass is None or plans.space_photo_bytes(session, space.id) + len(raw) > trip_pass.storage_bytes:
-            raise AppError(413, "You have used all of your photo storage. Remove some shared photos or upgrade to add more.")
+            raise AppError(413, "You have used all of your photo storage. Remove some shared photos or upgrade to add more.", "storage_full")
     sha = photo_files.digest(raw)
     if session.scalar(select(MemoryPhoto.id).where(MemoryPhoto.travel_space_id == space.id, MemoryPhoto.sha256 == sha)):
         raise AppError(409, "That photo is already shared on this trip.")
@@ -194,7 +194,7 @@ def _check_room(session, user, space, size: int) -> None:
     if used_bytes(session, user.id) + size > limit:
         trip_pass = plans.active_pass(session, space.id)
         if trip_pass is None or plans.space_photo_bytes(session, space.id) + size > trip_pass.storage_bytes:
-            raise AppError(413, "You have used all of your photo storage. Remove some shared photos or upgrade to add more.")
+            raise AppError(413, "You have used all of your photo storage. Remove some shared photos or upgrade to add more.", "storage_full")
 
 
 @router.post("/memories/photos/upload-url")
@@ -206,7 +206,7 @@ def photo_upload_url(body: UploadUrlIn, user: CurrentUser, session: DbSession) -
         raise AppError(501, "Direct upload is not available. Use the regular upload.")
     limit = plans.max_video_bytes(session, user, space.id, direct=True)
     if body.size > limit:
-        raise AppError(413, f"Videos can be up to {limit // (1024 * 1024)} MB on your plan.")
+        raise AppError(413, f"Videos can be up to {limit // (1024 * 1024)} MB on your plan.", "video_too_large")
     _check_room(session, user, space, body.size)
     kind = body.content_type if body.content_type in ("video/mp4", "video/quicktime") else "application/octet-stream"
     ext = ".mov" if kind == "video/quicktime" else ".mp4"
@@ -234,7 +234,7 @@ def photo_upload_complete(body: UploadCompleteIn, user: CurrentUser, session: Db
     try:
         content_type = photo_files.sniff(object_store.first_bytes(body.key, 64))
         if info["size"] > plans.max_video_bytes(session, user, space.id, direct=True) if photo_files.is_video(content_type) else info["size"] > get_settings().photo_max_bytes:
-            raise AppError(413, "That file is larger than your plan allows.")
+            raise AppError(413, "That file is larger than your plan allows.", "video_too_large")
         _check_room(session, user, space, info["size"])
         # Large files are not read back to hash them: the storage ETag plus size identifies the same upload.
         sha = hashlib.sha256(f"r2:{info['etag']}:{info['size']}".encode()).hexdigest()
@@ -316,7 +316,7 @@ def trip_film(user: CurrentUser, session: DbSession, travel_space_id: UUID, pers
     space = require_space(session, travel_space_id, user.id, Role.viewer)
     full = plans.full_memories(session, space.id, user)
     if person_id is not None and not full:
-        raise AppError(402, "A person's own cut of the trip film needs a Trip Pass, Memory Keeper or Premium.")
+        raise AppError(402, "A person's own cut of the trip film needs a Trip Pass, Memory Keeper or Premium.", "film_locked")
     if person_id is not None and not session.scalar(select(TripMember.id).where(TripMember.travel_space_id == space.id, TripMember.user_id == person_id)) and person_id != space.user_id:
         raise AppError(404, "That person is not on this trip.")
     person = session.scalar(select(User.display_name).where(User.id == person_id)) if person_id else None

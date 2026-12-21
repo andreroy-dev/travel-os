@@ -49,7 +49,7 @@ def check_size(raw: bytes, video_limit: int | None = None) -> None:
     if sniff(raw).startswith("video/"):
         if video_limit is not None and len(raw) > video_limit:
             mb = video_limit // (1024 * 1024)
-            raise AppError(413, f"Videos can be up to {mb} MB on your plan.")
+            raise AppError(413, f"Videos can be up to {mb} MB on your plan.", "video_too_large")
     elif len(raw) > get_settings().photo_max_bytes:
         raise AppError(413, "Photos can be up to 40 MB.")
 

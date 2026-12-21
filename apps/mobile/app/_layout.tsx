@@ -201,9 +201,16 @@ function RootNavigator() {
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="trip-bookings" options={{ title: 'Bookings' }} />
         <Stack.Screen name="wallet" options={{ title: '', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="premium/index" options={{ title: '', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="premium/compare" options={{ title: '', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="premium/welcome" options={{ title: '', headerBackVisible: false }} />
+        {/* The paywall fades in over the screen it came from, then draws its own rise (no hard page push). */}
+        <Stack.Screen
+          name="premium/index"
+          options={{ headerShown: false, presentation: 'transparentModal', animation: 'fade', animationDuration: 180, contentStyle: { backgroundColor: 'transparent' } }}
+        />
+        <Stack.Screen name="premium/compare" options={{ title: 'Compare plans', presentation: 'modal' }} />
+        <Stack.Screen
+          name="premium/welcome"
+          options={{ headerShown: false, presentation: 'transparentModal', animation: 'fade', animationDuration: 220, gestureEnabled: false, contentStyle: { backgroundColor: 'transparent' } }}
+        />
         <Stack.Screen name="plan" options={{ title: 'Subscription', headerBackTitle: 'Back' }} />
         <Stack.Screen name="appearance" options={{ title: 'Appearance', headerBackTitle: 'Back' }} />
         <Stack.Screen name="details" options={{ title: 'Details', headerBackTitle: 'Back' }} />

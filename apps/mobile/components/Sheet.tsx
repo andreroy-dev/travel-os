@@ -31,6 +31,7 @@ export function Sheet({
   footer,
   error,
   size = 'large',
+  dismissKey,
 }: {
   visible: boolean;
   title: string;
@@ -39,6 +40,8 @@ export function Sheet({
   footer?: ReactNode;
   error?: string | null;
   size?: 'medium' | 'large';
+  /** Change this to animate the sheet out (then onClose runs), e.g. to hand off to the paywall. */
+  dismissKey?: number;
 }) {
   useScheme();
   const insets = useSafeAreaInsets();
@@ -79,6 +82,11 @@ export function Sheet({
       if (done) runOnJS(finish)();
     });
   }
+
+  useEffect(() => {
+    if (dismissKey) dismiss();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dismissKey]);
 
   const drag = usePanGesture({
     activeOffsetY: 8,

@@ -7,7 +7,8 @@
 - Drafting also saves the cities as the trip's city plan, so every itinerary day shows its city (see [Trip cities](trip-cities.md)).
 - Nothing is booked or charged. The group votes in Decisions as usual. Running the draft again adds nothing that already exists.
 - A day with no listing behind it is left out rather than invented. Drafts are limited to 14 days and need start and end dates (taken from the request or the trip).
-- Not built yet: voice entry, the paywall (free plan drafts are already capped at 3 a month, see below), and an "iterate" step to refine a draft.
+- **Free drafts (2026-12-21, uncommitted).** On Free, a "1 free draft left this month" chip shows in the planner when one is left, and "No free drafts left this month" at zero. When the drafts are used up, a sheet offers Edit by hand, or Get Premium and then retry the draft. When AI is paused, the planner shows a resting card with Edit by hand instead. Details: [Premium and costs](premium-and-costs.md#limit-moments-nudges-and-the-resting-state-2026-12-21-uncommitted).
+- Not built yet: voice entry and an "iterate" step to refine a draft.
 
 ## How it works
 - `POST /planner/brief` (any signed-in user; with `travel_space_id` the caller must be a contributor). With the model gateway on, one call (task `planner_brief`) extracts the brief as JSON; otherwise a simple rule pulls the destination, an ISO date, "N days" and, when the request names two or more "N nights in City", the `stops`. Code then validates everything: destination required (422 "Say where you want to go."), dates swapped if reversed, length capped at 14 days, travellers 1 to 20, budget and pace limited to the allowed values, up to 6 interests, `stops` (city and nights, in order; the destination falls back to the stop names). Missing values fall back to the traveller's profile and trip dates. It writes nothing.
@@ -16,7 +17,7 @@
 - Model calls go through the gateway, so caps, the kill switch and usage logging apply.
 
 ## Screens and components
-- `apps/mobile/app/planner/[id].tsx`, opened from the "Plan with AI" tile in `components/SpaceHub.tsx`.
+- `apps/mobile/app/planner/[id].tsx`, opened from the "Plan with AI" tile in `components/SpaceHub.tsx`. The draft limit sheet, the resting card and the draft chip come from `components/paywall/moments.tsx` (`DraftLimitSheet`, `AiResting`, `NudgeChip`) and `AiLimitCard` for the AI limit.
 
 ## API
 | Method | Path | Purpose | Who may call |
@@ -41,7 +42,7 @@ The `AI_*`, `ANTHROPIC_*` and `OPENAI_API_KEY` settings, see [AI companion](ai-c
 ## Related
 [Decisions and voting](decisions-and-voting.md), [Trip cities](trip-cities.md), [Discover and providers](discover-and-providers.md), [AI companion](ai-companion.md)
 
-*Last reviewed: 2026-12-21 · 0bfd87b: free draft limit (3 a month, 429 `draft_limit`), city guides read by the draft, `city_guides` table. Earlier: 2026-12-16 against the confirm/booked itinerary change.*
+*Last reviewed: 2026-12-21 (uncommitted, after 8b0a118) · draft limit sheet, free-draft chip and resting card in the planner. Previously 2026-12-21 · 0bfd87b: free draft limit (3 a month, 429 `draft_limit`), city guides read by the draft, `city_guides` table. Earlier: 2026-12-16 against the confirm/booked itinerary change.*
 
 > **2026-12-16, itinerary-direct change:** the itinerary no longer depends on decisions. Picks (AI or Discover "Push to itinerary") are plain itinerary items carrying their provider listing and open that page to book; any member can remove them; "Make a decision" is the separate path and notifies the group ("<name> has pushed a thing to be decided"). Only stays, flights and activities are bookable; restaurants are never. One-city trips need no city to decide.
 

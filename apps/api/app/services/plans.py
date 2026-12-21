@@ -89,7 +89,7 @@ def active_spaces(session: Session, user_id: uuid.UUID) -> int:
 def check_can_create_space(session: Session, user: User) -> None:
     cap = limits_for(effective_plan(user)).max_spaces
     if cap is not None and active_spaces(session, user.id) >= cap:
-        raise AppError(402, f"The free plan has up to {cap} active trips. Archive one or upgrade to add more.")
+        raise AppError(402, f"The free plan has up to {cap} active trips. Archive one or upgrade to add more.", "trip_limit")
 
 
 def set_plan(user: User, plan: str, until: datetime | None, source: str | None) -> None:

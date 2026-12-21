@@ -15,7 +15,10 @@ import {
 import { createStyles, useScheme } from '@/components/theme';
 import { theme } from '@/components/tokens';
 import { ErrorNote } from '@/components/ui';
+import { AiLimitCard, AiResting } from '@/components/paywall/moments';
 import { ApiError, api } from '@/lib/api';
+import { limitFromError, openPaywall } from '@/lib/paywall';
+import { loadPlan } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 import type { TravelSpace } from '@/lib/types';
 
@@ -83,11 +86,23 @@ export default function CompanionChat() {
   const [closedReason, setClosedReason] = useState<string | null | undefined>(undefined);
   const [card, setCard] = useState<ActivityCardData | null>(null);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
+  // A limit reached while chatting: the paywall card (D1) or the calm "resting" note (G) replaces the composer.
+  const [limit, setLimit] = useState<'ai_daily' | 'ai_monthly' | 'rest_day' | 'rest_month' | null>(null);
+  const [left, setLeft] = useState<number | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
 
   useFocusEffect(
     useCallback(() => {
       if (!token) return;
+      loadPlan(token)
+        .then((p) => {
+          const daily = p.limits.ai_daily_requests;
+          const used = p.use.ai.today_requests;
+          if (p.use.ai.enabled === false) setLimit((l) => l ?? 'rest_day');
+          // "3 left today" only on Free, once 5 of 8 are used.
+          setLeft(p.plan !== 'premium' && daily && used >= daily - 3 ? Math.max(0, daily - used) : null);
+        })
+        .catch(() => undefined);
       api<TravelSpace[]>('/travel-spaces', { token })
         .then((rows) => {
           const open = rows.filter((space) => space.status !== 'archived');
@@ -216,6 +231,7 @@ export default function CompanionChat() {
       });
       setConversationId(result.conversation_id);
       setOff(new Set());
+      setLeft((n) => (n == null ? n : Math.max(0, n - 1)));
       add({
         content: result.reply,
         proposal: result.proposal,
@@ -225,6 +241,18 @@ export default function CompanionChat() {
         chips: result.proposal?.kind === 'draft_itinerary' ? ['Something cheaper', 'More outdoors', 'Keep the mornings free'] : FOLLOW_UPS,
       });
     } catch (err) {
+      const hit = limitFromError(err);
+      if (hit === 'ai_daily' || hit === 'ai_monthly') {
+        setDraft(message);
+        setTurns((current) => current.slice(0, -1));
+        setLimit(hit);
+        return;
+      }
+      if (hit === 'ai_ceiling_day' || hit === 'ai_ceiling_month') {
+        setTurns((current) => current.slice(0, -1));
+        setLimit(hit === 'ai_ceiling_month' ? 'rest_month' : 'rest_day');
+        return;
+      }
       setError(err instanceof ApiError ? err.message : 'The companion could not answer.');
     } finally {
       setBusy(false);
@@ -316,7 +344,8 @@ export default function CompanionChat() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 8 }}>
-        <ChatHeader trip={space?.title ?? null} onTrip={() => setSheet('trip')} onMemory={openMemory} onHistory={openHistory} />
+        <ChatHeader trip={space?.title ?? null} onTrip={() => setSheet('trip')} onMemory={openMemory} onHistory={openHistory}
+          left={limit ? null : left} />
       </View>
       <ScrollView ref={scroller} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {turns.length === 0 && greeting ? (
@@ -367,7 +396,12 @@ export default function CompanionChat() {
           <PickBar count={pickCount} busy={busy} onAdd={() => confirm(openDraft.id, openDraft.proposal)} onReview={() => setSheet('review')} />
         ) : null}
         {about ? <ContextChip label={about} onClear={() => setAbout(null)} /> : null}
-        {closedReason === undefined ? <Composer value={draft} onChange={setDraft} onSend={() => send()} busy={busy} /> : null}
+        {closedReason === undefined && limit === 'rest_day' ? <AiResting /> : null}
+        {closedReason === undefined && limit === 'rest_month' ? <AiResting month /> : null}
+        {closedReason === undefined && (limit === 'ai_daily' || limit === 'ai_monthly') ? (
+          <AiLimitCard kind={limit} onUpgrade={() => openPaywall({ trigger: limit, trip: spaceId ?? undefined, tripName: space?.title })} />
+        ) : null}
+        {closedReason === undefined && !limit ? <Composer value={draft} onChange={setDraft} onSend={() => send()} busy={busy} /> : null}
       </View>
       <TripSwitcherSheet visible={sheet === 'trip'} current={spaceId} onClose={() => setSheet(null)}
         trips={spaces.map((s) => ({ id: s.id, title: s.title, sub: s.start_date ? `${prettyDay(s.start_date)}${s.end_date ? ` – ${prettyDay(s.end_date)}` : ''}` : null }))}
