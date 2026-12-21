@@ -5,8 +5,10 @@ Every listing says so ("Recent price, check live") and links to Aviasales with t
 affiliate marker, where the live fare is shown. Off while `travelpayouts_token` is empty.
 """
 
+import logging
 import threading
 import time
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
@@ -19,6 +21,7 @@ from app.services.providers import ListingQuery, NormalizedListing, ProviderReco
 
 ATTRIBUTION = "Fares from Aviasales, found by other travellers recently. Check the live price before booking."
 PRICE_LABEL = "Recent price, check live"
+OTHER_DATES_LABEL = "Nearest date found, check live"
 API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 PLACES = "https://autocomplete.travelpayouts.com/places2"
 # Free reference lists (no token): airline names, airport names, cities and time zones.
@@ -26,6 +29,7 @@ DATA = "https://api.travelpayouts.com/data/en/{}.json"
 LOGO = "https://pics.avs.io/120/120/{}@2x.png"
 
 _places_cache: dict[str, list[dict]] = {}
+log = logging.getLogger(__name__)
 
 
 def iata(place: str | None, country: str | None = None) -> str | None:
@@ -107,6 +111,12 @@ class _Reference:
 
 
 reference = _Reference()
+
+
+def city_code(code: str) -> str:
+    """The city an airport belongs to (LHR to LON), so fares to any of its airports count."""
+    airport = reference.airports.get(code.upper()) or {}
+    return str(airport.get("city_code") or code).upper()
 
 
 def _arrive(start: datetime | None, minutes, tz: str | None) -> str | None:
@@ -207,16 +217,34 @@ class AviasalesLive:
         else:
             params["one_way"] = "true"
         reference.ensure()
-        payload = self._get(params)
-        if not payload.get("data") and "return_at" in params:
-            # Few travellers searched this exact pair of months: any return date still beats nothing.
-            payload = self._get({k: v for k, v in params.items() if k != "return_at"})
-        cur = payload.get("currency") or currency
-        return [x for x in (normalize(r, cur) for r in payload.get("data") or []) if x]
+        # Cached fares are thin, so widen step by step and stop at the first answer:
+        # the exact months, then any return date, then city codes (LON, not LHR), then any date.
+        tries = [params]
+        if "return_at" in params:
+            tries.append({k: v for k, v in params.items() if k != "return_at"})
+        wide = {**tries[-1], "origin": city_code(origin), "destination": city_code(dest)}
+        if (wide["origin"], wide["destination"]) != (origin, dest):
+            tries.append(wide)
+        if "departure_at" in params:
+            tries.append({k: v for k, v in wide.items() if k != "departure_at"})
+        cur, rows, other_dates = currency, [], False
+        for step in tries:
+            payload = self._get(step)
+            rows = payload.get("data") or []
+            if rows:
+                cur = payload.get("currency") or currency
+                other_dates = "departure_at" in params and "departure_at" not in step
+                break
+        if not rows:
+            log.info("aviasales: no cached fares for %s-%s (%s)", origin, dest, params.get("departure_at") or "any date")
+        out = [x for x in (normalize(r, cur) for r in rows) if x]
+        if other_dates:
+            out = [replace(x, price_label=OTHER_DATES_LABEL, details={**x.details, "other_dates": True}) for x in out]
+        return out
 
     @staticmethod
     def _get(params: dict) -> dict:
-        resp = httpx.get(API, params=params, timeout=8)
+        resp = httpx.get(API, params=params, timeout=4)
         resp.raise_for_status()
         return resp.json()
 

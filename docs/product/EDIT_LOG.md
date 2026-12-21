@@ -14,6 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
+| pending | Aviasales flight search widens when cached fares are thin: trip months, any return date, city codes (LON for LHR), then any departure date, stopping at the first answer. Any-date results are labelled "Nearest date found, check live" with `details.other_dates`. Aviasales requests time out after 4 seconds (was 8). One info log line when every step is empty. Four new tests in `test_flight_fallbacks.py`. | `features/discover-and-providers.md`, `api-reference.md`, `EDIT_LOG.md` |
 | 18b3dab | Email sign-in: Paste code button removed, a paste fills all six digits. Wrapped shown only 1 November to 31 December. Travel Wallet: native multipart upload with clearer errors. Memories: picker-first Share photos with fallbacks, storage meter refresh after share and delete, `file_size` BigInteger (migration `e5a1c7b3d9f2`). Map: trip entry points open itinerary mode in day order, server geocoding through Apple Maps, unlocated list. Trip-scoped modules locked with `?space=`; Packing suggestions from past trips (`GET /packing/suggestions`). AI companion: travellers in context, Discover cards, contextual follow-ups, re-draft rules, ActivitySheet removed. | features: sign-in-and-account, share-cards, memories, map, wallet-and-documents, tools, travel-spaces, personal-expenses, bookings, ai-companion; api-reference, data-model, mobile-app, configuration-and-operations |
 
 ## 2026-12-21
