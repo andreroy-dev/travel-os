@@ -340,3 +340,150 @@ def country_outlines_json(codes: tuple[str, ...]) -> bytes:
         if code in table
     ]
     return json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":")).encode()
+
+
+# ---------- Milestone badges (GET /share-cards/milestone/{kind}) ----------
+
+# Tier targets, inclusive (spec 5.3). Continents include the home continent, so bronze (2) is the first new one.
+TIERS: dict[str, tuple[int, int, int]] = {
+    "countries": (10, 25, 50),
+    "daysAbroad": (100, 250, 500),
+    "continents": (2, 4, 6),
+}
+TIER_NAMES = ("bronze", "silver", "gold")
+
+# ISO alpha-2 -> continent (GeoNames convention: Türkiye, the Caucasus and Cyprus as in GeoNames; Antarctica counts).
+_CONTINENT_CODES = {
+    "Africa": "AO BF BI BJ BW CD CF CG CI CM CV DJ DZ EG EH ER ET GA GH GM GN GQ GW KE KM LR LS LY MA MG ML MR MU MW "
+    "MZ NA NE NG RE RW SC SD SH SL SN SO SS ST SZ TD TG TN TZ UG YT ZA ZM ZW",
+    "Antarctica": "AQ BV GS HM TF",
+    "Asia": "AE AF AM AZ BD BH BN BT CC CN CX GE HK ID IL IN IO IQ IR JO JP KG KH KP KR KW KZ LA LB LK MM MN MO MV MY "
+    "NP OM PH PK PS QA SA SG SY TH TJ TL TM TR TW UZ VN YE",
+    "Europe": "AD AL AT AX BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GG GI GR HR HU IE IM IS IT JE LI LT LU LV MC MD "
+    "ME MK MT NL NO PL PT RO RS RU SE SI SJ SK SM UA VA",
+    "North America": "AG AI AW BB BL BM BQ BS BZ CA CR CU CW DM DO GD GL GP GT HN HT JM KN KY LC MF MQ MS MX NI PA PM PR "
+    "SV SX TC TT US VC VG VI",
+    "Oceania": "AS AU CK FJ FM GU KI MH MP NC NF NR NU NZ PF PG PN PW SB TK TO TV UM VU WF WS",
+    "South America": "AR BO BR CL CO EC FK GF GY PE PY SR UY VE",
+}
+CONTINENTS: dict[str, str] = {code: name for name, codes in _CONTINENT_CODES.items() for code in codes.split()}
+
+
+def tier_progress(kind: str, value: int) -> dict:
+    """Earned tiers for a value, the highest one (or None) and the next target (None after gold)."""
+    targets = TIERS[kind]
+    earned = [TIER_NAMES[i] for i, t in enumerate(targets) if value >= t]
+    return {
+        "tier": earned[-1] if earned else None,
+        "tiersEarned": earned,
+        "nextTarget": targets[len(earned)] if len(earned) < len(targets) else None,
+    }
+
+
+def _verified_spaces(session: Session, user_id, today: date) -> dict:
+    ids = member_space_ids(session, user_id)
+    if not ids:
+        return {}
+    return {
+        s.id: s
+        for s in session.scalars(select(TravelSpace).where(TravelSpace.id.in_(ids)))
+        if s.start_date and s.end_date and s.start_date <= today and s.end_date >= s.start_date
+    }
+
+
+def days_abroad(session: Session, user_id, today: date | None = None) -> list[dict]:
+    """Every day spent outside the home country on a verified trip up to today, oldest first: date, city, trip.
+
+    A day is placed in the city of that night (the trip's last day in its last night's city). Overlapping
+    trips count each calendar day once. Without a home country set, every day in a known country counts.
+    """
+    today = today or date.today()
+    home = _home_country(session, user_id)
+    spaces = _verified_spaces(session, user_id, today)
+    if not spaces:
+        return []
+    by_space: dict = defaultdict(list)
+    for city in session.scalars(
+        select(TripCity).where(TripCity.travel_space_id.in_(list(spaces))).order_by(TripCity.position)
+    ):
+        by_space[city.travel_space_id].append(city)
+    days: dict[date, dict] = {}
+    for space in sorted(spaces.values(), key=lambda s: (s.start_date, str(s.id))):
+        cities = [c for c in by_space.get(space.id, []) if (c.name or "").strip()]
+        if not cities:
+            continue
+        layout = lay_out(space.start_date, space.end_date, cities)
+        current = cities[0]
+        day = space.start_date
+        while day <= min(space.end_date, today):
+            current = layout.get(day, current)
+            code = (current.country_code or "").upper()
+            if code and code != home and day not in days:
+                days[day] = {"date": day, "city": current.name.strip(), "space_id": space.id}
+            day += timedelta(days=1)
+    return [days[d] for d in sorted(days)]
+
+
+def continent_visits(session: Session, user_id, today: date | None = None) -> list[dict]:
+    """Continents in first-visit order. The home continent comes first (it is where the person starts)."""
+    home = _home_country(session, user_id)
+    out: list[dict] = []
+    seen: set[str] = set()
+    if CONTINENTS.get(home):
+        seen.add(CONTINENTS[home])
+        out.append({"name": CONTINENTS[home], "date": None, "space_id": None})
+    for visit in country_visits(session, user_id, today):
+        name = CONTINENTS.get(visit["code"])
+        if name and name not in seen:
+            seen.add(name)
+            out.append({"name": name, "date": visit["date"], "space_id": visit["space_id"]})
+    return out
+
+
+def _milestone_events(session: Session, user_id, kind: str, today: date | None) -> list[dict]:
+    """Ordered events for a badge kind; the nth event is where the count reached n. Each has date, place, space_id."""
+    if kind == "countries":
+        return [
+            {"date": v["date"], "place": country_name(v["code"]), "space_id": v["space_id"]}
+            for v in country_visits(session, user_id, today)
+        ]
+    if kind == "continents":
+        return [{"date": v["date"], "place": v["name"], "space_id": v["space_id"]} for v in continent_visits(session, user_id, today)]
+    return [{"date": d["date"], "place": d["city"], "space_id": d["space_id"]} for d in days_abroad(session, user_id, today)]
+
+
+def milestone_card(session: Session, user_id, kind: str, today: date | None = None) -> dict | None:
+    """The allowlisted milestone badge card for the highest tier earned, or None when no tier is earned yet.
+
+    earnedMonth and earnedPlace say when and where the highest tier was crossed: a country name (countries),
+    a continent name (continents) or a city name (days abroad). Never anything finer than a city.
+    """
+    if kind not in TIERS:
+        return None
+    events = _milestone_events(session, user_id, kind, today)
+    value = len(events)
+    progress = tier_progress(kind, value)
+    if progress["tier"] is None:
+        return None
+    crossed = events[TIERS[kind][len(progress["tiersEarned"]) - 1] - 1]
+    when = crossed["date"]
+    return {
+        "kind": kind,
+        "tier": progress["tier"],
+        "value": value,
+        "nextTarget": progress["nextTarget"],
+        "earnedMonth": f"{MONTHS[when.month - 1]} {when.year}" if when else "",
+        "earnedPlace": str(crossed["place"])[:80],
+        "tiersEarned": list(progress["tiersEarned"]),
+    }
+
+
+def trip_milestones(session: Session, user_id, space_id, today: date | None = None) -> list[str]:
+    """Badge kinds whose highest earned tier was crossed on this trip (powers the Badge entry point)."""
+    kinds: list[str] = []
+    for kind, targets in TIERS.items():
+        events = _milestone_events(session, user_id, kind, today)
+        earned = [t for t in targets if len(events) >= t]
+        if earned and events[earned[-1] - 1]["space_id"] == space_id:
+            kinds.append(kind)
+    return kinds

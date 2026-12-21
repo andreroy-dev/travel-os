@@ -45,6 +45,22 @@ def new_country_card(country_code: str, user: CurrentUser, session: DbSession) -
     return card
 
 
+@router.get("/share-cards/trip/{space_id}/milestones")
+def trip_milestones(space_id: UUID, user: CurrentUser, session: DbSession) -> dict:
+    """Badge kinds whose highest earned tier was crossed on this trip (empty for drafts and future trips)."""
+    space = require_space(session, space_id, user.id)
+    return {"kinds": share_cards.trip_milestones(session, user.id, space.id)}
+
+
+@router.get("/share-cards/milestone/{kind}")
+def milestone_card(kind: str, user: CurrentUser, session: DbSession) -> dict:
+    """The person's badge card for `countries`, `daysAbroad` or `continents`; 404 until a tier is earned."""
+    card = share_cards.milestone_card(session, user.id, kind)
+    if card is None:
+        raise HTTPException(status_code=404, detail="Not found.")
+    return card
+
+
 @router.get("/geo/countries")
 def country_outlines(user: CurrentUser, codes: str = Query(min_length=2, max_length=400)) -> Response:
     """Simplified Natural Earth 50m outlines for the given ISO alpha-2 codes, e.g. `?codes=PT,JP`."""

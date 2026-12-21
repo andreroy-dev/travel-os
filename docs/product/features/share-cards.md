@@ -1,5 +1,5 @@
 # Share cards
-> Make a 1080-pixel image of a trip to post: a Trip card (Ledger, Route Poster, Stopline) a Map sticker (Route Line, Country Fill, Compass Stamp) or a New Country card (Unlock, Passport Stamp, Tally). Trip and Map cards carry up to four stats. Behind a feature flag; Trip, Map and New Country objects built.
+> Make a 1080-pixel image of a trip to post: a Trip card (Ledger, Route Poster, Stopline) a Map sticker (Route Line, Country Fill, Compass Stamp) or a New Country card (Unlock, Passport Stamp, Tally) or a Badge for a milestone (Medal, Ladder, Headline). Trip and Map cards carry up to four stats. Behind a feature flag; Trip, Map, New Country and Badge objects built.
 
 ## What it does (for users)
 - From a trip's Memories screen, **Make a share card** opens a full-screen builder.
@@ -20,6 +20,13 @@
   - **Passport Stamp:** a round stamp with the outline, name and date. No rarity bar.
   - **Tally:** a grid of every country visited so far, the new one last. Past about 40 countries the oldest collapse into a "+N more" tile placed first.
   - Unlock and Tally show a rarity line and bar (for example "Only 3% of travellers have been here") when the server has a rarity figure. With none, the line is hidden.
+- **Badge** (shown in the same Card control only when this trip crossed a tier of a milestone; with several, the first in the order countries, continents, days abroad is used, no picker yet). The Stats tile is hidden. The title is "Share badge". Same formats and backgrounds as the other cards. If the badge fails to load the screen says "Could not load the badge card." with a "Back to trip cards" link.
+  - **Medal:** the round badge, its tier and title, the month and place it was earned, and a progress bar to the next tier (or the line for gold).
+  - **Ladder:** the three tier badges in a row, locked ones greyed, with the unlocked line and what is left to go.
+  - **Headline:** a big headline such as "Gold · April 2026" with the badge and a line about where the last tier was crossed.
+  - **Tiers:** countries 10 / 25 / 50 (bronze, silver, gold), days abroad 100 / 250 / 500, continents 2 / 4 / 6. A tier counts at the exact target.
+  - **What counts:** countries are the ones from the New Country rules (dated, started trips; home country excluded). Continents include the home continent, so the first new continent earns bronze (2). Days abroad counts each calendar day of a dated, started trip once, up to today; days in the home country are skipped; drafts and future trips are ignored.
+  - **BadgeArt:** one drawn rosette (rings, ticks, three tier diamonds, the number and its label, a small glyph for the kind) in bronze, silver or gold metal. Locked tiers use greyed metals at low opacity.
 - Three formats: 9:16 (1080 × 1920, for stories), 4:5 (1080 × 1350) and 1:1 (1080 × 1080).
 - Four background kinds:
   - **Colour:** teal, night or paper.
@@ -52,12 +59,14 @@
 - **What counts as a visit:** a trip with both dates and a start date on or before today, owned or joined (trip member). Drafts and future trips never unlock a country. The person's saved home country is excluded; if none is saved, nothing is excluded. The first-visit date is the city's arrival date when set, otherwise the trip start. The first city is the first stored city of that trip in that country.
 - **Rarity:** the share of active travellers who have been to the country, rounded down, at least 1. An active traveller has a dated, started trip with a non-home country in the last 730 days. Below 1,000 active travellers the field is null and the card hides the rarity line, so early numbers are never shown from a tiny sample.
 - **Country shapes** (`geo/countryShapes.ts`): outlines come from the same endpoint as Country Fill. Countries with far islands (France, Portugal, the United States, Norway and others) are framed on their mainland with a per-country box and the projection is clipped to it; other countries use the bounds of polygons at least 5% of the largest. The file also holds short names, ordinal suffixes, name fitting, the rarity copy and the Tally layout. Name and number widths use a character-width estimate, not measured text.
+- **Badge card:** `GET /api/v1/share-cards/milestone/{kind}` (`kind` is `countries`, `continents` or `daysAbroad`) returns the person's highest earned tier, the value, the next target (null after gold), the month and place it was earned, and the tiers earned so far. The share screen first asks `GET /api/v1/share-cards/trip/{space_id}/milestones` which kinds had their highest tier crossed on this trip; **Badge** shows only if there is at least one. A person with no tier yet for that kind gets 404, not a locked card.
+- **Where a tier was crossed:** the server walks the person's counted trips in date order and finds the trip, month and place where the running count first reached the current tier. The place is a country name (countries), a continent name (continents) or a city (days abroad). Never a hotel, address or coordinate. Continents come from a table that maps every code in `countries.json` to one of seven continents.
 - **Fonts** load only on the share screen (`useCardFonts`), so app start-up does not change.
 - **Photo shade:** today every photo uses a fixed shade of 0.68. The per-photo shade is not built yet (see Not built yet).
 
 ## Screens and components
 - `apps/mobile/app/share-card/[id].tsx`: the full-screen route. Redirects to Home when the flag is off or the trip id is missing.
-- `apps/mobile/features/shareCards/screen/ShareScreen.tsx`: the builder. Trip / Map / New country switch (flag only; New country appears only when the trip unlocked a country; Map mode loads the map data, then the outlines, and on failure offers "Back to trip cards"), template carousel, format, background (colour swatches, photo, clear), Dark ink switch, photo picker, stats sheet, privacy line and explainer, draft and short-trip notices, and the Share and Save to Photos row.
+- `apps/mobile/features/shareCards/screen/ShareScreen.tsx`: the builder. Trip / Map / New country / Badge switch (flag only; New country appears only when the trip unlocked a country and Badge only when it crossed a tier; Map mode loads the map data, then the outlines, and on failure offers "Back to trip cards"), template carousel, format, background (colour swatches, photo, clear), Dark ink switch, photo picker, stats sheet, privacy line and explainer, draft and short-trip notices, and the Share and Save to Photos row.
 - `apps/mobile/features/shareCards/templates/trip/`: `Ledger.tsx`, `RoutePoster.tsx`, `Stopline.tsx` and `common.tsx` (shared stat and route-strip parts). The list is in `templates/registry.tsx`.
 - `apps/mobile/features/shareCards/parts/index.tsx`: slots, logo, kicker, title, meta, stat, shade, the card frame, and `Pill` and `RarityLine` (New Country).
 - `apps/mobile/features/shareCards/theme.ts` and `tokens.ts`: colours, sizes, safe areas and font names. Cards use only these values.
@@ -65,10 +74,12 @@
 - `apps/mobile/features/shareCards/geo/`: `projection.ts` (d3-geo fit and mainland framing), `useMapGeometry.ts` (outline loading and caching), `FadedLand.tsx` (land layer), `countries.ts`, `fixtureCountries.json` (lab outlines) and `land-110m.json`.
 - `apps/mobile/features/shareCards/templates/map/`: `RouteLine.tsx`, `CountryFill.tsx`, `CompassStamp.tsx` and `common.tsx`. Registered as `MAP_TEMPLATES` in `templates/registry.tsx`.
 - `apps/mobile/features/shareCards/templates/country/`: `Unlock.tsx`, `PassportStamp.tsx`, `Tally.tsx` and `common.tsx`. Registered as `NEW_COUNTRY_TEMPLATES` (`TEMPLATES.newCountry`) in `templates/registry.tsx`.
+- `apps/mobile/features/shareCards/templates/milestone/`: `BadgeArt.tsx` (the shared SVG badge), `common.tsx`, `Medal.tsx`, `Ladder.tsx` and `Headline.tsx`. Registered as `MILESTONE_TEMPLATES` (`TEMPLATES.milestone`, object `badge`) in `templates/registry.tsx`.
+- `apps/mobile/features/shareCards/milestones.ts` (pure tier logic and copy; no React Native imports) and `milestoneFixtures.ts` (three lab fixtures).
 - `apps/mobile/features/shareCards/geo/countryShapes.ts`, `geo/fixtureVisited.json` (25 simplified outlines, about 66 KB, for the lab) and `countryFixtures.ts`: sample New Country data.
 - `apps/mobile/features/shareCards/mapFixtures.ts`: sample Map data (Lisbon to Tokyo, and Porto) for the lab.
 - `apps/mobile/features/shareCards/fixtures.ts`: three sample trips from the spec (section 19), used by the lab.
-- `apps/mobile/app/share-card-lab.tsx`: the dev-only lab at `/share-card-lab`. Has a trip / map / new country toggle (fixtures: Japan as country 25, and Bosnia as country 41 with a long name, a "+N more" tile and no rarity) and shows every template of the chosen object in every format for the sample data. Needs no sign-in. Outside dev builds it redirects to the tabs.
+- `apps/mobile/app/share-card-lab.tsx`: the dev-only lab at `/share-card-lab`. Has a trip / map / new country / milestone toggle (New country fixtures: Japan as country 25, and Bosnia as country 41 with a long name, a "+N more" tile and no rarity; milestone fixtures: countries silver, continents silver and days abroad gold) and shows every template of the chosen object in every format for the sample data. Needs no sign-in. Outside dev builds it redirects to the tabs.
 - `apps/mobile/app/memories/[id].tsx`: the **Make a share card** button, shown only when the flag is on.
 - `apps/mobile/app/_layout.tsx`: the `share-card/[id]` route (full-screen modal, no header) and the lab route inside the signed-out gate.
 
@@ -77,6 +88,8 @@
 - `GET /api/v1/share-cards/map/{space_id}`: the map card, same access rules.
 - `GET /api/v1/share-cards/new-country/{code}`: the New Country card for one country. Signed-in user; 404 if not visited, the home country, or a malformed code.
 - `GET /api/v1/share-cards/trip/{space_id}/new-countries`: country codes first visited on this trip. Any trip member.
+- `GET /api/v1/share-cards/milestone/{kind}`: the Badge card for `countries`, `continents` or `daysAbroad`. Signed-in user; 404 for an unknown kind or when no tier is earned yet.
+- `GET /api/v1/share-cards/trip/{space_id}/milestones`: the badge kinds whose highest earned tier was crossed on this trip. Any trip member.
 - `GET /api/v1/geo/countries?codes=`: country outlines for the map and country templates.
 
 ## Feature flag
@@ -90,11 +103,11 @@
 - No new tables and no migrations. Nothing is stored.
 - Map geography: `apps/api/app/data/geo/countries-50m.geojson` (simplified Natural Earth 1:50m country outlines, public domain, via the `world-atlas` package, ISC licence; a README beside it records how it was built). The app's bundled land layer is the 110m set from the same source. The card is built on each request from the trip, its cities and its flight bookings.
 - Fonts: five static files in `apps/mobile/assets/fonts/share/` (Archivo Condensed ExtraBold, Archivo Semi Condensed ExtraBold, Inter Medium, SemiBold and Bold).
-- Saved choices on the phone (AsyncStorage): stat choices per trip, and the last template, format and background for each object (`share:last:trip`, `share:last:map`). Country outlines are cached under `share:geo:v1:`.
+- Saved choices on the phone (AsyncStorage): stat choices per trip, and the last template, format and background for each object (`share:last:trip`, `share:last:map`, and the same for the other objects). Country outlines are cached under `share:geo:v1:`.
 
 ## Tests
-- `apps/api/tests/test_share_cards.py` (8 tests in all): the New Country card is allowlisted (a forbidden-field test), excludes the home country, drafts and future trips, hides rarity under 1,000 active travellers and returns 404 for an unvisited or malformed code; the trip new-countries endpoint is gated by membership. The Map card is allowlisted (a forbidden-field test like the trip one) and gated by membership; the outlines endpoint checks codes (422), the 60-code limit, sign-in and cache headers. The trip tests: the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
-- `apps/mobile/features/shareCards/logic.test.mjs` (11 tests) and `projection.test.mjs` and `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout; run by `npm test` in `apps/mobile` with `node --test`; 58 tests in all): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
+- `apps/api/tests/test_share_cards.py` (10 tests in all): the tier table is inclusive at each target and every code in `countries.json` has a continent; the Badge cards are allowlisted (a forbidden-field test), report where each tier was crossed, and need sign-in and trip membership. the New Country card is allowlisted (a forbidden-field test), excludes the home country, drafts and future trips, hides rarity under 1,000 active travellers and returns 404 for an unvisited or malformed code; the trip new-countries endpoint is gated by membership. The Map card is allowlisted (a forbidden-field test like the trip one) and gated by membership; the outlines endpoint checks codes (422), the 60-code limit, sign-in and cache headers. The trip tests: the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
+- `apps/mobile/features/shareCards/logic.test.mjs` (11 tests) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test`; 64 tests in all: title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
 - Not built: image (golden) tests of the rendered cards.
 
 ## Known differences from the designs
@@ -109,7 +122,15 @@ Checked in the web lab against the design exports:
 - New Country, "+N more" tile is placed first so the new country stays last.
 - Native rendering of the New Country cards has not been checked on a phone.
 
+- Badge, locked tiers: react-native-svg has no CSS filter, so locked badges use computed greyscale metals at 0.32 opacity.
+- Badge, Ladder: the meta line is the unlocked line, where the design lists continents (the list is not in the card data).
+- Badge, Headline: the meta line is "Gold · April 2026" with "Day 500 was in Kyoto.", where the design says "Across 25 countries since 2019..." (the country count and first year are not in the card data).
+- Native rendering of the Badge cards has not been checked on a phone.
+
 ## Decisions
+- **Badge path and 404:** the endpoint is `milestone/{kind}`, as in the spec 5.2, not `badge/{kind}`. A kind with no tier earned returns 404, not a locked card.
+- **Tier counting:** continents include the home continent; days abroad counts each calendar day once, up to today, skipping the home country. Both are code (`TIERS` in `services/share_cards.py`), not settings.
+- **One badge per card:** with several milestones on one trip the entry uses the first kind (countries, continents, days abroad). A picker is not built.
 - **Rarity threshold (New Country):** rarity is shown only when at least 1,000 active travellers exist (`RARITY_MIN_TRAVELLERS`); below that the API sends null and the app hides the rarity line. Active means a dated, started trip with a non-home country in the last 730 days (`ACTIVE_DAYS`). Both are code constants, not settings.
 - **Path:** the endpoint is `new-country`, as in the spec.
 - **Home country, drafts and future trips are excluded**, so a card never celebrates a place the person lives in or has not yet been to.
@@ -121,7 +142,7 @@ Checked in the web lab against the design exports:
 ## Not built yet
 Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../../HANDOFF-share-cards.md), section "Left to do":
 - A country picker when one trip unlocks several countries.
-- The Badge object (Medal, Ladder, Headline).
+- A picker for when one trip crosses several milestones (the Badge entry uses the first).
 - The Wrapped object (BigNumber, Spotlight, Chart).
 - A per-photo shade (sampled from the photo's text area). Every photo uses 0.68 today.
 - Copy sticker, Instagram Stories, and Copy link with shared-link pages and a Shared links screen in Settings.
@@ -130,6 +151,7 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 - Entry points beyond Memories, and turning the flag on for builds.
 
 ## History
+- Uncommitted (2026-12-21), Milestones and badge art: Medal, Ladder and Headline, `BadgeArt`, two endpoints, tier rules, the flag-gated Badge option on the share screen.
 - db5a977 (2026-12-21), New Country: Unlock, Passport Stamp and Tally, two endpoints, rarity, the flag-gated option on the share screen, `Pill` and `RarityLine`.
 - 2889c6b (2026-12-21), Maps and Map Sticker: Route Line, Country Fill and Compass Stamp, the Trip / Map switch, faded land under Route Poster, the two new endpoints.
 - d1cc6d9 (2026-12-21): first build. Trip card: Ledger, Route Poster and Stopline; the share screen; the API endpoint; the dev lab.
@@ -137,4 +159,4 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21 (db5a977) · New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
+*Last reviewed: 2026-12-21 (uncommitted) · Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*

@@ -1,9 +1,12 @@
-/** Templates per share object. Trip cards and the Map Sticker so far; see docs/HANDOFF-share-cards.md for the rest. */
+/** Templates per share object: trip cards, map, New Country and milestone badges so far; see docs/HANDOFF-share-cards.md for the rest. */
 import { LEDGER_ZONE } from '../logic';
-import type { MapCard, NewCountryCard } from '../types';
+import type { Format, MapCard, MilestoneData, NewCountryCard } from '../types';
 import { PassportStamp } from './country/PassportStamp';
 import { Tally } from './country/Tally';
 import { Unlock } from './country/Unlock';
+import { Headline } from './milestone/Headline';
+import { Ladder } from './milestone/Ladder';
+import { Medal } from './milestone/Medal';
 import { CompassStamp } from './map/CompassStamp';
 import { CountryFill } from './map/CountryFill';
 import { RouteLine } from './map/RouteLine';
@@ -69,10 +72,19 @@ export const NEW_COUNTRY_TEMPLATES: TemplateDef<NewCountryCard>[] = [
   { id: 'newCountry.tally', name: 'Tally', object: 'newCountry', zone: COUNTRY_ZONE, slots: ['logo', 'badge', 'map', 'title', 'stat1'], supports: always, render: (p) => <Tally {...p} /> },
 ];
 
+const MILESTONE_ZONE: Record<Format, number> = { '9x16': 0.6, '4x5': 0.58, '1x1': 0.55 };
+
+export const MILESTONE_TEMPLATES: TemplateDef<MilestoneData>[] = [
+  { id: 'milestone.medal', name: 'Medal', object: 'badge', zone: MILESTONE_ZONE, slots: ['logo', 'badge', 'title', 'stat1'], supports: always, render: (p) => <Medal {...p} /> },
+  { id: 'milestone.ladder', name: 'Ladder', object: 'badge', zone: MILESTONE_ZONE, slots: ['logo', 'title', 'badge'], supports: always, render: (p) => <Ladder {...p} /> },
+  { id: 'milestone.headline', name: 'Headline', object: 'badge', zone: { '9x16': 0.3, '4x5': 0.3, '1x1': 0.3 }, slots: ['logo', 'stat1', 'title', 'badge'], supports: always, render: (p) => <Headline {...p} /> },
+];
+
 export interface TemplatesByObject {
   trip: TemplateDef[];
   map: TemplateDef<MapCard>[];
   newCountry: TemplateDef<NewCountryCard>[];
+  milestone: TemplateDef<MilestoneData>[];
 }
 
-export const TEMPLATES: TemplatesByObject = { trip: TRIP_TEMPLATES, map: MAP_TEMPLATES, newCountry: NEW_COUNTRY_TEMPLATES };
+export const TEMPLATES: TemplatesByObject = { trip: TRIP_TEMPLATES, map: MAP_TEMPLATES, newCountry: NEW_COUNTRY_TEMPLATES, milestone: MILESTONE_TEMPLATES };

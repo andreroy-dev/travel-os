@@ -61,10 +61,10 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | reviews | 4 |
 | forwarding | 5 |
 | jobs | 1 |
-| share-cards | 5 |
-| **Total** | **152** |
+| share-cards | 7 |
+| **Total** | **154** |
 
-The 152 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
+The 154 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
 
 ---
 
@@ -435,7 +435,7 @@ Source: `routes/jobs.py`.
 
 ## share-cards
 
-Trip, map and new-country card data and country outlines for the share-card builder. Source: `routes/share_cards.py`, built by `services/share_cards.py`. See [Share cards](features/share-cards.md). Read only: nothing is stored.
+Trip, map, new-country and badge card data and country outlines for the share-card builder. Source: `routes/share_cards.py`, built by `services/share_cards.py`. See [Share cards](features/share-cards.md). Read only: nothing is stored.
 
 | Method | Path | Purpose | Who may call | Request | Response |
 |---|---|---|---|---|---|
@@ -443,6 +443,8 @@ Trip, map and new-country card data and country outlines for the share-card buil
 | GET | `/api/v1/share-cards/map/{space_id}` | The map card: an allowlist of fields only. `tripId`, title, `startDate`, `endDate`, `days`, `distanceKm`, `cities` (`name`, `countryCode`, `lat`, `lon` as public city centres rounded to 2 decimals, used only for drawing), `countries` (`code`, `name`) and `status`. No hotels, addresses, flights, booking references, seats or times. | Any trip member (`require_space`). A non-member and an unknown trip both get 404. | none | JSON map card |
 | GET | `/api/v1/share-cards/new-country/{code}` | The New Country card for a country the person has been to: an allowlist of fields only. `countryCode`, `countryName`, `ordinal` (this is their Nth country), `month`, `year`, `firstCity` (first city of the first trip there), `rarityPct` (whole percent of active travellers who have been there, rounded down, at least 1; null when fewer than 1,000 active travellers), `visitedCodes` (all countries visited, for the Tally card) and `status`. Only trips with both dates and a start date on or before today count; drafts and future trips never unlock a country, and the home country is excluded. No hotels, addresses, flights, booking references or seats. | Signed-in user | path `code` (two letters, any case) | JSON new-country card. 404 when the code is malformed, is the home country, or the person has not visited it. |
 | GET | `/api/v1/share-cards/trip/{space_id}/new-countries` | Country codes the person first visited on this trip (empty for drafts, future trips and the home country). Decides whether the share screen offers **New country**. | Any trip member (`require_space`). A non-member and an unknown trip both get 404. | none | JSON `{countryCodes: [...]}` |
+| GET | `/api/v1/share-cards/milestone/{kind}` | The Badge card for one milestone: an allowlist of fields only. `kind` (`countries`, `continents` or `daysAbroad`), `tier` (`bronze`, `silver` or `gold`, the highest earned), `value`, `nextTarget` (null after gold), `earnedMonth`, `earnedPlace` (a country name, a continent name or a city; never a hotel, address or coordinate) and `tiersEarned`. Tier targets: countries 10 / 25 / 50, days abroad 100 / 250 / 500, continents 2 / 4 / 6. Continents include the home continent. Days abroad counts each calendar day of a dated, started trip once, up to today, skipping home-country days; drafts and future trips never count. | Signed-in user | path `kind` | JSON badge card. 404 when the kind is unknown or no tier is earned yet. |
+| GET | `/api/v1/share-cards/trip/{space_id}/milestones` | The badge kinds whose highest earned tier was crossed on this trip (empty for drafts and future trips). Decides whether the share screen offers **Badge**. | Any trip member (`require_space`). A non-member and an unknown trip both get 404. | none | JSON `{kinds: [...]}` |
 | GET | `/api/v1/geo/countries` | Simplified country outlines (Natural Earth 1:50m) as a GeoJSON FeatureCollection, one feature per code (`id`, `code`, `name`). Codes without an outline are left out. Cached with long immutable headers. | Signed-in user | query `codes`: comma-separated ISO country codes, at most 60 (422 on an unknown code, an empty list or more than 60) | GeoJSON |
 
 **Draft trips (2026-12-21):** a trip without start and end dates is still returned, with `status: "draft"`, `days` 0, `nights` 0 and `distanceKm` 0. A trip with dates returns `status: "verified"`.
@@ -466,7 +468,7 @@ Limit errors from the plan limits (see [Premium and costs](features/premium-and-
 
 `GET /plan` also returns the fields the plan screens read: `video_limits` (largest single video in bytes for `free`, `keeper`, `premium`, and `trip_pass`), `trip_passes` (active Trip Passes on the person's trips, each with `travel_space_id`, `title`, `tier`, `storage_bytes`, `expires_at` and `people`, soonest to end first), and `use.ai` (today and this month's AI requests, `drafts_used`, `drafts_limit`, and `enabled`, from the gateway usage summary).
 
-*Last reviewed: 2026-12-21 (db5a977) · share-cards: new-country card and trip new-countries (two new endpoints), endpoint count 152. Previously 2889c6b · share-cards: map card and country outlines (two new endpoints), endpoint count 150. Previously d1cc6d9: trip card, count 148. Previously 2026-12-21 (8352888) · rate limits: photo and file routes have their own per-token window. Previously 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
+*Last reviewed: 2026-12-21 (uncommitted) · share-cards: milestone badge card and trip milestones (two new endpoints), endpoint count 154. Previously db5a977 · new-country card and trip new-countries, count 152. Previously 2889c6b · share-cards: map card and country outlines (two new endpoints), endpoint count 150. Previously d1cc6d9: trip card, count 148. Previously 2026-12-21 (8352888) · rate limits: photo and file routes have their own per-token window. Previously 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
 
 ## Booking return loop
 

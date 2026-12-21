@@ -267,3 +267,83 @@ def test_new_country_card_counts_first_visits_and_is_allowlisted(monkeypatch):
         monkeypatch.setattr(svc, "RARITY_MIN_TRAVELLERS", 1)
         pct = c.get(f"{API}/share-cards/new-country/JP", headers=h).json()["rarityPct"]
         assert isinstance(pct, int) and 1 <= pct <= 100
+
+
+def test_tier_progress_and_continent_table():
+    from app.services.share_cards import CONTINENTS, TIERS, tier_progress
+
+    assert TIERS == {"countries": (10, 25, 50), "daysAbroad": (100, 250, 500), "continents": (2, 4, 6)}
+    assert tier_progress("countries", 9) == {"tier": None, "tiersEarned": [], "nextTarget": 10}
+    assert tier_progress("countries", 10) == {"tier": "bronze", "tiersEarned": ["bronze"], "nextTarget": 25}
+    assert tier_progress("countries", 25) == {"tier": "silver", "tiersEarned": ["bronze", "silver"], "nextTarget": 50}
+    assert tier_progress("daysAbroad", 499)["tier"] == "silver"
+    assert tier_progress("daysAbroad", 500) == {"tier": "gold", "tiersEarned": ["bronze", "silver", "gold"], "nextTarget": None}
+    assert tier_progress("continents", 1)["tier"] is None
+    assert tier_progress("continents", 6)["tier"] == "gold"
+    known = json.loads(open("app/data/countries.json", encoding="utf-8").read())
+    assert set(CONTINENTS) == set(known)
+    assert len(set(CONTINENTS.values())) == 7
+    assert (CONTINENTS["JP"], CONTINENTS["PT"], CONTINENTS["AQ"], CONTINENTS["BR"]) == ("Asia", "Europe", "Antarctica", "South America")
+
+
+def test_milestone_cards_are_allowlisted_and_find_where_each_tier_was_crossed():
+    with TestClient(create_app()) as c:
+        h = _login(c, "share-milestone@t.test")
+        stranger = _login(c, "share-milestone-stranger@t.test")
+        assert c.put(f"{API}/preferences", json={"home_country": "PT"}, headers=h).status_code == 200
+        europe = [("Porto", "PT"), ("Madrid", "ES"), ("Paris", "FR"), ("Rome", "IT"), ("Berlin", "DE"), ("Amsterdam", "NL"),
+                  ("Brussels", "BE"), ("London", "GB"), ("Dublin", "IE"), ("Zurich", "CH"), ("Vienna", "AT")]
+        tour = _trip(c, h, "Big Europe tour", "2025-01-01", "2025-01-20", europe)
+        japan = _trip(c, h, "Japan", "2026-04-02", "2026-04-12", [("Tokyo", "JP")])
+        usa = _trip(c, h, "Summer in New York", "2026-06-01", "2026-09-30", [("New York", "US")])
+        draft = _trip(c, h, "Someday Peru", None, None, [("Lima", "PE")])
+        _trip(c, h, "Next year Brazil", "2027-05-01", "2027-05-30", [("Rio de Janeiro", "BR")])
+        with Session(get_engine()) as s:
+            owner = s.get(TravelSpace, uuid.UUID(japan)).user_id
+            s.add(Booking(
+                id=uuid.uuid4(), user_id=owner, travel_space_id=uuid.UUID(japan),
+                category=BookingCategory.flight, provider="Hotel Gracery", source=BookingSourceKind.gmail,
+                confirmation_reference="JP4411", starts_at=datetime(2026, 4, 2, 9, 0, tzinfo=UTC),
+                location_label="1-19-1 Kabukicho, Tokyo", latitude=35.694512, longitude=139.701234,
+                details={"segments": [{"flight_number": "NH212"}]}, seats=["31A"],
+            ))
+            s.commit()
+
+        cards = {}
+        for kind in ("countries", "continents", "daysAbroad"):
+            r = c.get(f"{API}/share-cards/milestone/{kind}", headers=h)
+            assert r.status_code == 200, r.text
+            cards[kind] = r.json()
+            assert set(cards[kind]) == {"kind", "tier", "value", "nextTarget", "earnedMonth", "earnedPlace", "tiersEarned"}
+
+        # Home (PT), the draft (PE) and the future trip (BR) never count.
+        assert cards["countries"] == {
+            "kind": "countries", "tier": "bronze", "value": 12, "nextTarget": 25,
+            "earnedMonth": "January 2025", "earnedPlace": "Austria", "tiersEarned": ["bronze"],
+        }
+        # Europe is home; Asia is the first new continent, North America the third.
+        assert cards["continents"]["value"] == 3 and cards["continents"]["tier"] == "bronze"
+        assert (cards["continents"]["earnedPlace"], cards["continents"]["earnedMonth"]) == ("Asia", "April 2026")
+        # 18 days abroad in Europe (two home nights in Porto skipped) + 11 in Japan, so day 100 is day 71 in New York.
+        days = cards["daysAbroad"]
+        assert days["value"] == 18 + 11 + 122 and days["tier"] == "bronze" and days["nextTarget"] == 250
+        assert (days["earnedPlace"], days["earnedMonth"]) == ("New York", "August 2026")
+
+        for card in cards.values():
+            assert not [k for k in _keys(card, []) if BANNED_KEYS.search(k)]
+            raw = json.dumps(card)
+            for secret in ("JP4411", "Gracery", "Kabukicho", "NH212", "31A", "694512"):
+                assert secret not in raw
+            assert not COORD.search(raw)
+
+        # Entry point: the trip where each badge's highest tier was crossed.
+        kinds = {t: c.get(f"{API}/share-cards/trip/{t}/milestones", headers=h).json() for t in (tour, japan, usa, draft)}
+        assert kinds == {
+            tour: {"kinds": ["countries"]}, japan: {"kinds": ["continents"]}, usa: {"kinds": ["daysAbroad"]},
+            draft: {"kinds": []},
+        }
+        assert c.get(f"{API}/share-cards/trip/{tour}/milestones", headers=stranger).status_code in (403, 404)
+
+        assert c.get(f"{API}/share-cards/milestone/planets", headers=h).status_code == 404
+        assert c.get(f"{API}/share-cards/milestone/countries", headers=stranger).status_code == 404
+        assert c.get(f"{API}/share-cards/milestone/countries").status_code == 401

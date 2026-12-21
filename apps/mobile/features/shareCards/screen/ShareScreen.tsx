@@ -19,10 +19,10 @@ import { loadOutlines } from '../geo/countries';
 import { outlineCodes } from '../geo/countryShapes';
 import { backgroundName, DEFAULT_TOGGLES, formatNumber, MAX_STATS, STAT_LABEL, STAT_ORDER, statAvailable, statValue, toggleStat, visibleStats } from '../logic';
 import { Scaled } from '../parts';
-import { MAP_TEMPLATES, NEW_COUNTRY_TEMPLATES, TRIP_TEMPLATES } from '../templates/registry';
+import { MAP_TEMPLATES, MILESTONE_TEMPLATES, NEW_COUNTRY_TEMPLATES, TRIP_TEMPLATES } from '../templates/registry';
 import { themeFor, useCardFonts } from '../theme';
 import { SIZES } from '../tokens';
-import type { Background, Format, MapCard, MapCardData, NewCountryCard, NewCountryData, SolidColor, StatKey, StatToggleState, TripCardData } from '../types';
+import type { Background, BadgeKind, Format, MapCard, MapCardData, MilestoneData, NewCountryCard, NewCountryData, SolidColor, StatKey, StatToggleState, TripCardData } from '../types';
 
 const C = { bg: '#111716', surface: '#1A2120', surface2: '#222B29', text: '#E8EEEC', muted: '#A2B0AC', mint: '#8FD0C0', mintInk: '#0E2B25' };
 const FORMATS: Format[] = ['9x16', '4x5', '1x1'];
@@ -32,11 +32,13 @@ type BgKind = 'photo' | 'colour' | 'clear';
 type Busy = null | 'share' | 'save';
 /**
  * What the card is about. The Map Sticker and New Country sit behind the same SHARE_CARDS flag as this screen;
- * New Country is only offered when this trip was the person's first visit to a country.
+ * New Country is only offered when this trip was the person's first visit to a country, and Badge only when a
+ * milestone tier (countries, continents, days abroad) was crossed on this trip.
  */
-type Obj = 'trip' | 'map' | 'newCountry';
+type Obj = 'trip' | 'map' | 'newCountry' | 'badge';
 const OBJECTS: { key: Obj; label: string }[] = [{ key: 'trip', label: 'Trip' }, { key: 'map', label: 'Map' }];
 const NEW_COUNTRY_OBJECT: { key: Obj; label: string } = { key: 'newCountry', label: 'New country' };
+const BADGE_OBJECT: { key: Obj; label: string } = { key: 'badge', label: 'Badge' };
 
 /** One carousel page: a template bound to the loaded data. */
 interface Slide {
@@ -82,6 +84,9 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   const [unlocked, setUnlocked] = useState<string[]>([]);
   const [countryData, setCountryData] = useState<NewCountryCard | null>(null);
   const [countryError, setCountryError] = useState<string | null>(null);
+  const [milestones, setMilestones] = useState<BadgeKind[]>([]);
+  const [badgeData, setBadgeData] = useState<MilestoneData | null>(null);
+  const [badgeError, setBadgeError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [format, setFormat] = useState<Format>('9x16');
   const [bgKind, setBgKind] = useState<BgKind>('colour');
@@ -159,6 +164,34 @@ export function ShareScreen({ tripId }: { tripId: string }) {
       });
   }, [object, token, tripId, unlocked]);
 
+  // Which milestone tiers were crossed on this trip. Decides whether "Badge" is offered at all.
+  useEffect(() => {
+    if (!SHARE_CARDS || !token) return;
+    setMilestones([]);
+    api<{ kinds: BadgeKind[] }>(`/share-cards/trip/${tripId}/milestones`, { token })
+      .then((r) => setMilestones(r.kinds))
+      .catch(() => setMilestones([]));
+  }, [token, tripId]);
+
+  // The badge card loads when picked: the first milestone this trip crossed.
+  const badgeFor = useRef<string | null>(null);
+  useEffect(() => {
+    const kind = milestones[0];
+    if (!SHARE_CARDS || object !== 'badge' || !token || !kind || badgeFor.current === `${tripId}:${kind}`) return;
+    const key = `${tripId}:${kind}`;
+    badgeFor.current = key;
+    setBadgeError(null);
+    api<MilestoneData>(`/share-cards/milestone/${kind}`, { token })
+      .then((dto) => {
+        if (badgeFor.current === key) setBadgeData(dto);
+      })
+      .catch(() => {
+        if (badgeFor.current !== key) return;
+        badgeFor.current = null;
+        setBadgeError('Could not load the badge card.');
+      });
+  }, [object, token, tripId, milestones]);
+
   // Remember toggles per trip, and template, format and background per object.
   useEffect(() => {
     restored.current = null;
@@ -191,8 +224,16 @@ export function ShareScreen({ tripId }: { tripId: string }) {
   const theme = themeFor(background, darkInk);
   const mapMode = SHARE_CARDS && object === 'map';
   const countryMode = SHARE_CARDS && object === 'newCountry';
+  const badgeMode = SHARE_CARDS && object === 'badge';
   const slides: Slide[] = useMemo(() => {
     const common = { format, toggles };
+    if (badgeMode) {
+      if (!badgeData) return [];
+      return MILESTONE_TEMPLATES.map((t) => ({
+        id: t.id, name: t.name, zone: t.zone, ok: t.supports(badgeData), note: t.unsupportedNote,
+        render: (bg: Background) => t.render({ ...common, data: badgeData, background: bg, theme: themeFor(bg, darkInk), zone: t.zone[format] }),
+      }));
+    }
     if (countryMode) {
       if (!countryData) return [];
       return NEW_COUNTRY_TEMPLATES.map((t) => ({
@@ -212,7 +253,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
       id: t.id, name: t.name, zone: t.zone, ok: t.supports(data), note: t.unsupportedNote,
       render: (bg: Background) => t.render({ ...common, data, background: bg, theme: themeFor(bg, darkInk), zone: t.zone[format] }),
     }));
-  }, [countryMode, countryData, mapMode, mapData, data, format, toggles, darkInk]);
+  }, [badgeMode, badgeData, countryMode, countryData, mapMode, mapData, data, format, toggles, darkInk]);
   const def = slides[Math.min(index, slides.length - 1)] as Slide | undefined;
   const { width: cardW, height: cardH } = SIZES[format];
   const pageW = screenW;
@@ -245,7 +286,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
     try {
       // Two frames so fonts, the photo and the map are drawn before capture.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const uri = await exportCard(cardRef, countryMode ? 'newCountry' : mapMode ? 'map' : 'trip', def.id, format, background);
+      const uri = await exportCard(cardRef, badgeMode ? 'badge' : countryMode ? 'newCountry' : mapMode ? 'map' : 'trip', def.id, format, background);
       if (action === 'share') await shareFile(uri, background.kind === 'clear');
       else if (await saveFile(uri)) showToast('Saved to Photos');
       else showToast('Allow photo access in Settings to save cards.');
@@ -275,7 +316,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
     );
   }
   if (!data || !fontsReady || !def) {
-    const objectError = mapMode ? mapError : countryMode ? countryError : null;
+    const objectError = mapMode ? mapError : countryMode ? countryError : badgeMode ? badgeError : null;
     if (objectError) {
       return (
         <SafeAreaView style={[s.root, s.center]}>
@@ -295,8 +336,8 @@ export function ShareScreen({ tripId }: { tripId: string }) {
 
   const available = STAT_ORDER.filter((k) => statAvailable(data, k)).length;
   const shown = visibleStats(data, toggles).length;
-  const fewStats = !mapMode && !countryMode && data.cities <= 1;
-  const objects = unlocked.length ? [...OBJECTS, NEW_COUNTRY_OBJECT] : OBJECTS;
+  const fewStats = !mapMode && !countryMode && !badgeMode && data.cities <= 1;
+  const objects = [...OBJECTS, ...(unlocked.length ? [NEW_COUNTRY_OBJECT] : []), ...(milestones.length ? [BADGE_OBJECT] : [])];
 
   return (
     <SafeAreaView style={s.root} edges={['top', 'bottom']}>
@@ -306,7 +347,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
           <Text style={s.closeX}>✕</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={s.h1}>{countryMode ? 'Share new country' : mapMode ? 'Share map' : 'Share trip'}</Text>
+          <Text style={s.h1}>{badgeMode ? 'Share badge' : countryMode ? 'Share new country' : mapMode ? 'Share map' : 'Share trip'}</Text>
           <Text style={s.muted} numberOfLines={1}>{data.title}</Text>
         </View>
       </View>
@@ -396,7 +437,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
               <Text style={s.text}>Photo</Text>
               <Text style={s.muted}>{photo ? 'Change' : 'Choose'}</Text>
             </Pressable>
-            {!mapMode && !countryMode ? (
+            {!mapMode && !countryMode && !badgeMode ? (
               <Pressable style={s.tile} onPress={() => setStatsOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`Stats, ${shown} of ${available} shown`}>
                 <Text style={s.text}>Stats</Text>
                 <Text style={s.muted}>{`${shown} of ${available} shown`}</Text>
@@ -404,7 +445,7 @@ export function ShareScreen({ tripId }: { tripId: string }) {
             ) : null}
           </View>
 
-          {statsOpen && !mapMode && !countryMode ? (
+          {statsOpen && !mapMode && !countryMode && !badgeMode ? (
             <View style={s.sheet}>
               {STAT_ORDER.map((k) => {
                 const ok = statAvailable(data, k);

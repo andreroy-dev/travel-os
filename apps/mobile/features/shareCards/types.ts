@@ -84,3 +84,22 @@ export interface NewCountryData {
 export interface NewCountryCard extends NewCountryData {
   outlines: CountryFeature[];
 }
+
+/** Milestone badge kinds (spec 5.3). */
+export type BadgeKind = 'countries' | 'daysAbroad' | 'continents';
+export type Tier = 'bronze' | 'silver' | 'gold';
+
+/** Milestone badge data from GET /share-cards/milestone/{kind}. Places are a country, continent or city name. */
+export interface MilestoneData {
+  kind: BadgeKind;
+  /** Highest tier earned. */
+  tier: Tier;
+  value: number;
+  /** Target of the next tier; null after gold. */
+  nextTarget: number | null;
+  /** When the highest tier was crossed, e.g. "April 2026". */
+  earnedMonth: string;
+  /** Where it was crossed: a country (countries), a continent (continents) or a city (days abroad). */
+  earnedPlace: string;
+  tiersEarned: Tier[];
+}
