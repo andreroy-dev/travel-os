@@ -22,7 +22,7 @@ The token is either a Travel OS dev token (from `POST /api/v1/auth/dev-login`, d
 { "detail": "Not found." }
 ```
 
-Limit errors (402, 413, 429) also carry a machine `code` next to `detail` (2026-12-21, uncommitted): the app switches on `code`, and shows `detail` as the fallback text. The codes are listed under [Plan limit codes](#plan-limit-codes).
+Limit errors (402, 413, 429) also carry a machine `code` next to `detail` (2026-12-21, d67e6c1): the app switches on `code`, and shows `detail` as the fallback text. The codes are listed under [Plan limit codes](#plan-limit-codes).
 
 Request validation failures (bad body or query) use FastAPI's standard 422 shape, where `detail` is a list of field errors. Common statuses: 401 not signed in, 403 role too low, 404 not found or not visible to you, 409 conflict, 410 expired invite, 422 invalid input.
 
@@ -451,7 +451,7 @@ Limit errors from the plan limits (see [Premium and costs](features/premium-and-
 
 `GET /plan` also returns the fields the plan screens read: `video_limits` (largest single video in bytes for `free`, `keeper`, `premium`, and `trip_pass`), `trip_passes` (active Trip Passes on the person's trips, each with `travel_space_id`, `title`, `tier`, `storage_bytes`, `expires_at` and `people`, soonest to end first), and `use.ai` (today and this month's AI requests, `drafts_used`, `drafts_limit`, and `enabled`, from the gateway usage summary).
 
-*Last reviewed: 2026-12-21 (uncommitted, after 8b0a118) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
+*Last reviewed: 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
 
 ## Booking return loop
 

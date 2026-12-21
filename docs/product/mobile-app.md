@@ -400,10 +400,10 @@ The trip space and Home lay themselves out by trip phase (before, during, after)
 
 New in `components/itinerary/`: `PhasePill`, `PhaseBefore`, `PhaseDuring`, `PhaseAfter`, `DayMap`, `DayCalendar`, `Segments`, `WalletToday`. New in `lib/`: `tripPhase.ts`, `dayCalendar.ts`, `directions.ts`, `useOnce.ts`. `TripMap` takes `compact` and `bottomInset`, and `MapPoint` an optional `state` that colours the pin. `npm test` runs the `lib/*.test.mjs` tests.
 
-## 2026-12-21: paywall and limit moments (uncommitted)
+## 2026-12-21: paywall and limit moments
 
 The Premium screens were rebuilt from the designer's wireframes (A paywall, B compare, C welcome, F Plan and usage) using the app's own tokens, and limit moments and nudges were added to the companion, planner, trips, new-trip wizard and memories screens. Every animation respects Reduce Motion; limit moments give a haptic warning. Routes are unchanged; the new components are listed in section 4 and `lib/paywall.ts` in section 5. Behaviour is in [Premium and costs](features/premium-and-costs.md).
 
 Also in `lib/billing.ts`: Trip Pass purchase helpers (`buyTripPass`, sets the trip before buying) and `loadPrices()`. `lib/photoShare.ts` reports `storage_full` and `video_too_large` (with the video's size) and stops at the quota so the rest of the photos wait.
 
-*Last reviewed: 2026-12-21 (uncommitted, after 8b0a118) · paywall and Plan screens, limit moments and nudges, `lib/paywall.ts`. Previously 2026-12-21 · 0bfd87b: Discover result and listing photo credits (`lib/discover.ts` `photoCredit`), Home hero place-photo fallback (`HomeTrip.tsx`). Previously be164ad (onboarding Back, calendars open on today, date-change confirm, companion chat history and cards, code paste). Previously 2026-12-21 against commit 0e0aa79 (sign-in redesign: AuthShell, BigInput, EmailCodeStep, AccountDetails). Previously 2026-12-17 against commit f1e46bd.*
+*Last reviewed: 2026-12-21 (d67e6c1) · paywall and Plan screens, limit moments and nudges, `lib/paywall.ts`. Previously 2026-12-21 · 0bfd87b: Discover result and listing photo credits (`lib/discover.ts` `photoCredit`), Home hero place-photo fallback (`HomeTrip.tsx`). Previously be164ad (onboarding Back, calendars open on today, date-change confirm, companion chat history and cards, code paste). Previously 2026-12-21 against commit 0e0aa79 (sign-in redesign: AuthShell, BigInput, EmailCodeStep, AccountDetails). Previously 2026-12-17 against commit f1e46bd.*

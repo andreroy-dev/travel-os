@@ -7,7 +7,7 @@
 - Drafting also saves the cities as the trip's city plan, so every itinerary day shows its city (see [Trip cities](trip-cities.md)).
 - Nothing is booked or charged. The group votes in Decisions as usual. Running the draft again adds nothing that already exists.
 - A day with no listing behind it is left out rather than invented. Drafts are limited to 14 days and need start and end dates (taken from the request or the trip).
-- **Free drafts (2026-12-21, uncommitted).** On Free, a "1 free draft left this month" chip shows in the planner when one is left, and "No free drafts left this month" at zero. When the drafts are used up, a sheet offers Edit by hand, or Get Premium and then retry the draft. When AI is paused, the planner shows a resting card with Edit by hand instead. Details: [Premium and costs](premium-and-costs.md#limit-moments-nudges-and-the-resting-state-2026-12-21-uncommitted).
+- **Free drafts (2026-12-21, d67e6c1).** On Free, a "1 free draft left this month" chip shows in the planner when one is left, and "No free drafts left this month" at zero. When the drafts are used up, a sheet offers Edit by hand, or Get Premium and then retry the draft. When AI is paused, the planner shows a resting card with Edit by hand instead. Details: [Premium and costs](premium-and-costs.md#limit-moments-nudges-and-the-resting-state-2026-12-21-uncommitted).
 - Not built yet: voice entry and an "iterate" step to refine a draft.
 
 ## How it works
@@ -42,7 +42,7 @@ The `AI_*`, `ANTHROPIC_*` and `OPENAI_API_KEY` settings, see [AI companion](ai-c
 ## Related
 [Decisions and voting](decisions-and-voting.md), [Trip cities](trip-cities.md), [Discover and providers](discover-and-providers.md), [AI companion](ai-companion.md)
 
-*Last reviewed: 2026-12-21 (uncommitted, after 8b0a118) · draft limit sheet, free-draft chip and resting card in the planner. Previously 2026-12-21 · 0bfd87b: free draft limit (3 a month, 429 `draft_limit`), city guides read by the draft, `city_guides` table. Earlier: 2026-12-16 against the confirm/booked itinerary change.*
+*Last reviewed: 2026-12-21 (d67e6c1) · draft limit sheet, free-draft chip and resting card in the planner. Previously 2026-12-21 · 0bfd87b: free draft limit (3 a month, 429 `draft_limit`), city guides read by the draft, `city_guides` table. Earlier: 2026-12-16 against the confirm/booked itinerary change.*
 
 > **2026-12-16, itinerary-direct change:** the itinerary no longer depends on decisions. Picks (AI or Discover "Push to itinerary") are plain itinerary items carrying their provider listing and open that page to book; any member can remove them; "Make a decision" is the separate path and notifies the group ("<name> has pushed a thing to be decided"). Only stays, flights and activities are bookable; restaurants are never. One-city trips need no city to decide.
 

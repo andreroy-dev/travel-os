@@ -7,7 +7,7 @@
 - If you do not know the dates yet, pick an approximate month ("Still planning? Pick a month").
 - The trip hub shows a hero line ("In 12 days", "Day 3 of 10", "Around March", "No dates yet"), quick actions (Add booking, Import) and at most six tiles for the main areas of the trip (Money is always first: the shared ledger on a group trip, the spending overview on a solo trip; Plan with AI is hidden when AI is off). The other areas sit behind "More", which opens a "More for this trip" sheet. The "..." menu holds edit, merge, archive and restore for the owner, and a single "Leave trip" for other members.
 - Trips can be archived (hidden from the list, nothing deleted) and restored later. Two trips can be merged into one.
-- **Free trip limit (2026-12-21, uncommitted).** On the free plan, five active trips is the most. A sixth is refused (402, `code: trip_limit`). The Trips tab and the new-trip wizard then show a trip limit sheet: archive a finished trip inline and retry, or Get Premium for unlimited trips. Archiving only hides the trip; nothing is deleted.
+- **Free trip limit (2026-12-21, d67e6c1).** On the free plan, five active trips is the most. A sixth is refused (402, `code: trip_limit`). The Trips tab and the new-trip wizard then show a trip limit sheet: archive a finished trip inline and retry, or Get Premium for unlimited trips. Archiving only hides the trip; nothing is deleted.
 - The trip status follows the dates on its own: Planning until the first day of the trip, Active from that day, Completed after the last.
 - A trip is made of cities: every itinerary day shows the city you are in, and a Cities card ("Goa 3n · Mumbai 2n") edits the planned ones. Cities come from bookings by themselves and from the plan you make in the wizard or with the AI planner. See [Trip cities](trip-cities.md).
 
@@ -112,8 +112,8 @@ n/a. No environment variables are specific to this feature.
 
 The trip space now has three layouts, picked from the trip dates: Planning, On the trip and Memories. Every trip response carries `trip_phase`. The phase is separate from the trip's `status`, which is unchanged. See [Trip phases](trip-phases.md).
 
-## 2026-12-21: trip limit sheet (uncommitted)
+## 2026-12-21: trip limit sheet (d67e6c1)
 
 Creating a sixth active trip on the free plan returns 402 with `code: trip_limit`. The Trips tab and the new-trip wizard show `TripLimitSheet` (archive a finished trip inline and retry, or Get Premium). See [Premium and costs](premium-and-costs.md).
 
-*Last reviewed: 2026-12-21 (uncommitted, after 8b0a118) · trip limit sheet and `trip_limit` code. Previously 2026-12-17 against commit f1e46bd.*
+*Last reviewed: 2026-12-21 (d67e6c1) · trip limit sheet and `trip_limit` code. Previously 2026-12-17 against commit f1e46bd.*

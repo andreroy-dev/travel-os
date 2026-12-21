@@ -9,7 +9,7 @@
 - **Always current (2026-12-21).** The trip is read afresh on every question, so after a date change or an edit the answer follows the trip as it is now. Past chats are in [AI chat history](ai-chat-history.md).
 - It does not know the weather, live prices, availability or flight status, and says so rather than guessing. It does not estimate spending.
 - Without an AI key configured, it still answers from saved records using fixed rules. With a key it uses a language model, and falls back to the rules if the model call fails.
-- **Limits and resting (2026-12-21, uncommitted).** When the daily or monthly AI limit is reached (429 `ai_daily` or `ai_monthly`), the chat shows a calm limit card with Get Premium; OK collapses it to a "Messages back tomorrow" bar. On Free, the header shows "N left today" once 5 of the 8 daily messages are used. When the service pauses AI (429 `ai_ceiling`, or `use.ai.enabled` is false), the chat shows a resting card with no upgrade button. Details: [Premium and costs](premium-and-costs.md#limit-moments-nudges-and-the-resting-state-2026-12-21-uncommitted).
+- **Limits and resting (2026-12-21, d67e6c1).** When the daily or monthly AI limit is reached (429 `ai_daily` or `ai_monthly`), the chat shows a calm limit card with Get Premium; OK collapses it to a "Messages back tomorrow" bar. On Free, the header shows "N left today" once 5 of the 8 daily messages are used. When the service pauses AI (429 `ai_ceiling`, or `use.ai.enabled` is false), the chat shows a resting card with no upgrade button. Details: [Premium and costs](premium-and-costs.md#limit-moments-nudges-and-the-resting-state-2026-12-21-uncommitted).
 
 ## How it works
 1. `POST /ai/chat` takes `message` (1 to 4000 characters), optional `travel_space_id` and `conversation_id`.
@@ -79,7 +79,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 
 **Global ceiling:** when all people together reach the daily or monthly AI spend ceiling, the Companion gets a 429 (`ai_ceiling`) like any other limit and answers from saved records. See premium-and-costs.md.
 
-*Last reviewed: 2026-12-21 (uncommitted, after 8b0a118) · limit card, resting card and "N left today" counter in the chat. Previously 2026-12-21 · 0bfd87b: Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
+*Last reviewed: 2026-12-21 (d67e6c1) · limit card, resting card and "N left today" counter in the chat. Previously 2026-12-21 · 0bfd87b: Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
 
 ## 2026-12-16: redesigned companion chat (Vyago redesign v1)
 
