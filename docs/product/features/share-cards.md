@@ -130,11 +130,11 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 - Entry points beyond Memories, and turning the flag on for builds.
 
 ## History
-- uncommitted (2026-12-21), New Country: Unlock, Passport Stamp and Tally, two endpoints, rarity, the flag-gated option on the share screen, `Pill` and `RarityLine`.
+- db5a977 (2026-12-21), New Country: Unlock, Passport Stamp and Tally, two endpoints, rarity, the flag-gated option on the share screen, `Pill` and `RarityLine`.
 - 2889c6b (2026-12-21), Maps and Map Sticker: Route Line, Country Fill and Compass Stamp, the Trip / Map switch, faded land under Route Poster, the two new endpoints.
 - d1cc6d9 (2026-12-21): first build. Trip card: Ledger, Route Poster and Stopline; the share screen; the API endpoint; the dev lab.
 
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21 (uncommitted) · New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
+*Last reviewed: 2026-12-21 (db5a977) · New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
