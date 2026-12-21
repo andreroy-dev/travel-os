@@ -1,6 +1,6 @@
 # Handoff: share cards
 
-> For the next coding agent. The Trip card is built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: everything is uncommitted on `main`.
+> For the next coding agent. The Trip card is built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: committed on `main` as d1cc6d9.
 
 ## Spec and designs
 

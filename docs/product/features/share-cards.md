@@ -87,4 +87,4 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21 (uncommitted) · first build of share cards (Trip card only).*
+*Last reviewed: 2026-12-21 (d1cc6d9) · first build of share cards (Trip card only).*
