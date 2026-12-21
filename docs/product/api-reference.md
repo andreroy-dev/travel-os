@@ -433,7 +433,7 @@ Source: `routes/jobs.py`.
 ## Rate limits and AI ceiling
 Every route except `/health` and the payment webhooks is rate limited per client address and per token, and routes that call paid services (AI, planner, search, previews, place photos) have a tighter limit. The `/auth/email/` routes count as costly routes. Over a limit the API answers `429` with a `Retry-After: 60` header and `{"detail": ..., "code": "rate_limited"}`. When total AI spend reaches the global daily or monthly ceiling, AI routes answer `429` with `code: "ai_ceiling"`. Clients should treat both as "try later" and keep showing saved data. Settings: configuration-and-operations.md.
 
-*Last reviewed: 2026-12-21 · PENDING (chat history endpoints, `itinerary_exists`; earlier: email sign-in codes, global AI ceiling, rate limits).*
+*Last reviewed: 2026-12-21 · be164ad (chat history endpoints, `itinerary_exists`; earlier: email sign-in codes, global AI ceiling, rate limits).*
 
 ## Booking return loop
 

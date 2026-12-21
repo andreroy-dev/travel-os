@@ -76,7 +76,7 @@ n/a. No environment variables are specific to this feature.
 - `apps/api/tests/test_e2e_sanity.py` and `test_v1_connections.py`: end-to-end create, read and hub calls.
 
 ## History
-- 2026-12-21 (PENDING) Date changes on a trip with an itinerary ask first and can clear it; calendars open on today.
+- 2026-12-21 (be164ad) Date changes on a trip with an itinerary ask first and can clear it; calendars open on today.
 - 2403f9a 2026-12-07 Wizard asks about several countries and cities, lists cities instead of states, one-box date range; Route card replaced by per-day cities.
 - b33cc9a 2026-12-07 Planning until the start date then Active; Domestic/International wizard step; trip cities and the Route card.
 - d27a666 2026-12-06 UI/UX plan build: hub shows six tiles plus a More sheet; one Leave trip action for members.
@@ -104,7 +104,7 @@ n/a. No environment variables are specific to this feature.
 
 **2026-12-08:** `TravelSpaceOut.travellers` reports how many people are going (members including the owner, plus unused personal invites).
 
-*Last reviewed: 2026-12-21 · PENDING.*
+*Last reviewed: 2026-12-21 · be164ad.*
 
 ## 2026-12-17: trip phases
 

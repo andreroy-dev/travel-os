@@ -36,9 +36,9 @@ None.
 `apps/api/tests/test_date_reset_and_chat_history.py`: list, detail and delete with ownership 404s; a chat closed by a date reset or from another trip starts a new conversation and the old one stays readable; message order is stable.
 
 ## History
-- 2026-12-21 (PENDING) Chat history added: titled chats per trip, history sheet, read-only closed chats.
+- 2026-12-21 (be164ad) Chat history added: titled chats per trip, history sheet, read-only closed chats.
 
 ## Related
 [AI Companion](ai-companion.md), [Travel Spaces](travel-spaces.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md)
 
-*Last reviewed: 2026-12-21 · PENDING.*
+*Last reviewed: 2026-12-21 · be164ad.*

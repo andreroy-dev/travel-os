@@ -73,7 +73,7 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 `test_email_login.py` (10 tests: right code once, wrong code and attempt lock, expiry, newer code replaces older, stored hashed only, other email, cooldown and hourly limit, bad email and same answer for known and new, provider error does not leak the code, code sent in the email), `test_account.py`, `test_account_login_deletion.py`, `test_production_safety.py`, `test_v1_connections.py`, `test_usernames.py` in `apps/api/tests`. The login tests use a stand-in for Supabase. App: `apps/mobile/lib/accountDetails.test.mjs`. Full API suite: 394 passing (2026-12-21).
 
 ## History
-- 2026-12-21 (PENDING) Code step: paste fills all boxes, Paste code button, larger and longer success animation.
+- 2026-12-21 (be164ad) Code step: paste fills all boxes, Paste code button, larger and longer success animation.
 - 2026-12-21 (0e0aa79) Sign-in redesigned as welcome, email and code steps in a shared `AuthShell`; "Finish your account" asks one question per step; new `BigInput`; "Open Mail" button on iOS. No logic changes.
 - 2026-12-21 (uncommitted, on 912adf5) Email codes sent by Vyago through Resend instead of Supabase's own email; new code screen with checking, success and error animations; Apple and Google icons both 22.
 - 2026-12-17 (99c1371) Delete the Supabase login with the account (502 and nothing deleted if refused; 404 counts as done); an old token cannot recreate a deleted account.
@@ -91,4 +91,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-21 · PENDING (previously 0e0aa79, sign-in and account steps redesign).*
+*Last reviewed: 2026-12-21 · be164ad (previously 0e0aa79, sign-in and account steps redesign).*

@@ -62,7 +62,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 - `apps/api/tests/test_gateway.py`: kill switch and missing key, token and cost logging, daily, monthly and spend caps, fallback model, errors not counted, usage endpoint; plan routing (free on the open route with its own prices, Premium on the main vendor, free never falling back to the paid vendor, free on the main vendor until an open route is set) and the free defaults staying under $0.03. `test_companion_chat_in_a_trip_reaches_the_model`: a chat with a `travel_space_id` reaches the model and returns 200 (regression for the trip id breaking the context JSON).
 
 ## History
-- 2026-12-21 (PENDING) Current-state context on every question, history from the open same-trip chat only, plain-text replies with word-by-word reveal, activity cards and detail sheet, chat history (migration `d5e9f3a7b2c8`).
+- 2026-12-21 (be164ad) Current-state context on every question, history from the open same-trip chat only, plain-text replies with word-by-word reveal, activity cards and detail sheet, chat history (migration `d5e9f3a7b2c8`).
 - 904563a 2026-12-17 Fix: every Companion question asked inside a trip that went to the model failed with 500 ("Something went wrong on our side") because the trip id in the context could not be written as JSON. Since c59ab1b the app always sends the trip, so the AI stopped answering.
 - e757d8b 2026-12-16 Opening state, larger trip chips and clearer copy. No behaviour change.
 - 4d3d46f 2026-12-05 Open to every trip member, not only the owner.
@@ -76,7 +76,7 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 
 **Global ceiling:** when all people together reach the daily or monthly AI spend ceiling, the Companion gets a 429 (`ai_ceiling`) like any other limit and answers from saved records. See premium-and-costs.md.
 
-*Last reviewed: 2026-12-21 · PENDING.*
+*Last reviewed: 2026-12-21 · be164ad.*
 
 ## 2026-12-16: redesigned companion chat (Vyago redesign v1)
 
