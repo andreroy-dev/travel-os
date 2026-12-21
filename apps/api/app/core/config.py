@@ -82,14 +82,16 @@ class Settings(BaseSettings):
     # Model gateway (PRD v4 A8): per-user monthly request cap, per-user monthly spend cap
     # in US dollars, a global kill switch, an optional fallback model, and price overrides
     # (US dollars per million tokens) for models missing from the built-in table.
-    ai_monthly_request_limit: int = 60
+    ai_monthly_request_limit: int = 40
+    # Free-plan itinerary drafts per month (the planner's draft call). Premium is unlimited.
+    free_monthly_drafts: int = 3
     ai_monthly_spend_cap_usd: float = 0.015
     ai_kill_switch: bool = False
     # Global ceilings across every user, in US dollars. When today's (or this month's) total model
     # spend reaches one, all AI calls stop with a 429 until the window rolls over, the same as the
     # kill switch but automatic. 0 turns a ceiling off. Sized for launch: raise them as usage grows.
     ai_global_daily_spend_cap_usd: float = 5.0
-    ai_global_monthly_spend_cap_usd: float = 60.0
+    ai_global_monthly_spend_cap_usd: float = 15.0
     # HTTP rate limits (requests per minute) kept in memory per server process.
     # Per client address, per signed-in token, and a tighter one for routes that call paid
     # outside services (AI, Discover search, link previews). 0 turns a limit off.
@@ -100,6 +102,17 @@ class Settings(BaseSettings):
     ai_fallback_model: str | None = None
     ai_price_input_per_m: float | None = None
     ai_price_output_per_m: float | None = None
+    # Anthropic route. When anthropic_api_key is set it serves every plan (free included) and the
+    # OpenAI-style routes below become the fallback. Prices are US dollars per million tokens,
+    # checked 2026-12-21 for Claude Haiku 5.5 (prompts of 100K tokens or fewer); cache reads cost
+    # 0.1x input and 5-minute cache writes 1.25x input.
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-haiku-5-5"
+    anthropic_price_input_per_m: float = 0.10
+    anthropic_price_output_per_m: float = 0.50
+    anthropic_max_tokens: int = 1500
+    # Effort for Haiku 5.5's adaptive thinking (low | medium | high). Low keeps output tokens cheap.
+    anthropic_effort: str = "low"
     # Base URL of the main model vendor (OpenAI, or any service with the same /chat/completions API).
     openai_base_url: str = "https://api.openai.com/v1"
     # Free-plan model route: an open-weights model on a hosted provider (Groq, Together, Fireworks,
