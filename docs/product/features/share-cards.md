@@ -15,6 +15,7 @@
   - **Compass Stamp:** a round stamp with the route inside and the title on the rim.
 - A trip with one city frames the whole country. Route Line draws the country outline and drops the distance stat.
 - Route Poster now shows faded land under its route.
+- **Photo shade.** On a photo background the dark layer behind the text is now as light as the photo allows. A bright photo gets a stronger shade (a sunny landscape about 0.59); a dark photo gets the 0.35 floor. Until the app has a build with the new native module, and on the web, the old fixed 0.68 shade is used. Route Poster keeps its own fixed gradient.
 - **New country** (shown in the same Card control only when the trip took the person to a country for the first time): a card that celebrates that country. It uses the first unlocked country; there is no picker yet. The Stats tile is hidden for this card. Same formats and backgrounds as the other cards.
   - **Unlock:** the country's outline, "Country N" and its name, the month and year, and the first city.
   - **Passport Stamp:** a round stamp with the outline, name and date. No rarity bar.
@@ -75,7 +76,8 @@
 - **Trait positions:** Pace maps 1 night per city to 0 and 4 or more to 1. Getting around is the rail share of rail plus flights (0.5 with none). Days out is the share of bookings starting before 10:00 local time (0.5 with none). A value of 0.6 or more reads the high end, 0.4 or less the low end, between is "Steady" or "Mixed".
 - **Wrapped photos:** photos come from the person's own Memories on the counted trips. `totals` is the earliest photo of the trip with the most days, `topDestination` the earliest photo taken in the top country, `busiestMonth` the earliest photo in the busiest month, and `personality` the year's latest photo (no view counts exist).
 - **Fonts** load only on the share screen (`useCardFonts`), so app start-up does not change.
-- **Photo shade:** today every photo uses a fixed shade of 0.68. The per-photo shade is not built yet (see Not built yet).
+- **Photo shade (adaptive scrim, spec 7):** `CardFrame` calls `useScrimAlpha(photoUri, { format, zone })` for photo backgrounds and passes the result to `Scrim` (an explicit `scrim` prop still wins). The hook returns 0.68 (`SCRIM_FALLBACK`) at once, then the measured value. Measuring is in `scrimSampler.ts`: the photo is downscaled to 270 pixels wide with expo-image-manipulator, decoded by `@shopify/react-native-skia` (`readPixels`, RGBA) and passed to the pure rules in `logic.ts`. `coverZoneRect` works out the text zone on the downscaled copy with the same cover-crop as `contentFit="cover"`; `brightestInRgba` takes the 95th-percentile pixel by WCAG luminance; `scrimAlpha` picks the smallest alpha, in steps of 0.01, at which the label colour #D5E3DE keeps 4.5:1 and white keeps 3:1 over that pixel, never below the 0.35 floor; `scrimAlphaFromPixels` returns 0.68 on bad input. Results are cached for the session per photo, format and zone (`scrimKey`), with in-flight de-duplication, and recomputed when the photo, format or zone change. Export never waits on the measurement: it captures whatever shade is showing. `scrimSampler.web.ts` is a stub that returns null, so Skia stays out of the web bundle. Skia is loaded lazily inside a guard (the same pattern as `lib/billing.ts`), so a build without the native module keeps the 0.68 fallback and nothing crashes.
+- **Route Poster** is not adaptive: it keeps its own photo gradient (0.42 at the top to 0.72 at the bottom of the photo box), as in its design.
 
 ## Screens and components
 - `apps/mobile/app/share-card/[id].tsx`: the full-screen route. Redirects to Home when the flag is off or the trip id is missing.
@@ -125,7 +127,8 @@
 
 ## Tests
 - `apps/api/tests/test_share_cards.py` (13 tests in all): the tier table is inclusive at each target and every code in `countries.json` has a continent; the Wrapped card has three tests (personality rules in order; year bounds and the 1 December opening; an allowlist with a forbidden-field check, drafts, home-country and undated trips excluded, and the New Year date split); the Badge cards are allowlisted (a forbidden-field test), report where each tier was crossed, and need sign-in and trip membership. the New Country card is allowlisted (a forbidden-field test), excludes the home country, drafts and future trips, hides rarity under 1,000 active travellers and returns 404 for an unvisited or malformed code; the trip new-countries endpoint is gated by membership. The Map card is allowlisted (a forbidden-field test like the trip one) and gated by membership; the outlines endpoint checks codes (422), the 60-code limit, sign-in and cache headers. The trip tests: the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
-- `apps/mobile/features/shareCards/logic.test.mjs` (11 tests) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test`; 74 tests in all (`wrapped.test.mjs` adds 10: busiest month and ties, days in month, the Profile year, bar and histogram scaling, footer dashes, BigNumber and Spotlight copy, chart titles and trait tracks, export file names with no personal data, dot count scale): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
+- `apps/mobile/features/shareCards/logic.test.mjs` (15 tests; the four new ones cover the cover-crop zone, the 95th-percentile pixel, the alpha from pixels with its fallback, and the cache key) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test`; 74 tests in all (`wrapped.test.mjs` adds 10: busiest month and ties, days in month, the Profile year, bar and histogram scaling, footer dashes, BigNumber and Spotlight copy, chart titles and trait tracks, export file names with no personal data, dot count scale): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
+- Sample shades (spec 7, board 1.3), measured from the design kit's landscape and portrait photos at 9:16 with the Ledger zone and used as test inputs: landscape 95th-percentile pixel luminance about 0.62, shade 0.59; portrait about 0.12, shade 0.35 (the floor). At 4:5 they are 0.58 and 0.35, at 1:1 0.57 and 0.35.
 - Not built: image (golden) tests of the rendered cards.
 
 ## Known differences from the designs
@@ -168,19 +171,20 @@ Checked in the web lab against the design exports:
 - **One country per card:** when a trip unlocks several countries, the entry uses the first. A picker is not built.
 - `TemplateDef` and `TemplateProps` are generic over the data type (`TemplateDef<D>`), so Trip and Map templates share one registry, carousel and export path. `TEMPLATES` is keyed by object (`trip`, `map`).
 - Land is bundled in the app; country outlines are fetched per trip and cached, not bundled (the 50m set is too large).
+- **Adaptive scrim measures in the app, on a downscaled copy.** It uses Skia because the app has no other way to read pixels. It measures the photo as picked (already cleaned by the share screen), not cropped first. Route Poster keeps its fixed gradient. No settings, endpoints or migrations.
 - No new setting and no new native package: `d3-geo` is plain JavaScript and `react-native-svg` is already in the build.
 
 ## Not built yet
 Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../../HANDOFF-share-cards.md), section "Left to do":
 - A country picker when one trip unlocks several countries.
 - A picker for when one trip crosses several milestones (the Badge entry uses the first).
-- A per-photo shade (sampled from the photo's text area). Every photo uses 0.68 today.
 - Copy sticker, Instagram Stories, and Copy link with shared-link pages and a Shared links screen in Settings.
 - Analytics events (no analytics client exists in the app yet).
 - Golden image tests and the full states list from spec section 14.
 - Entry points beyond Memories, and turning the flag on for builds.
 
 ## History
+- uncommitted (2026-12-21), Adaptive scrim: per-photo shade from the 95th-percentile luminance of the text zone, `@shopify/react-native-skia` 2.14.0 (needs a new development build), `scrimSampler`, `useScrimAlpha`, session cache.
 - 093eed1 (2026-12-21), Travel Wrapped: BigNumber, Spotlight and Chart (four cards each), one endpoint, the Wrapped route, a flag-gated Profile row, Card 1 to 4 control and Save all 4.
 - 2f5810c (2026-12-21), Milestones and badge art: Medal, Ladder and Headline, `BadgeArt`, two endpoints, tier rules, the flag-gated Badge option on the share screen.
 - db5a977 (2026-12-21), New Country: Unlock, Passport Stamp and Tally, two endpoints, rarity, the flag-gated option on the share screen, `Pill` and `RarityLine`.
@@ -190,4 +194,4 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21 (093eed1) · Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
+*Last reviewed: 2026-12-21 (uncommitted) · Adaptive scrim built (Skia, per-photo shade). Previously 093eed1: Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*

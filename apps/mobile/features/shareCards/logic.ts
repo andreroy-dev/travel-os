@@ -213,6 +213,71 @@ export function percentileBrightest(pixels: RGB[], p = 0.95): RGB | null {
   return sorted[Math.min(sorted.length - 1, Math.floor(p * (sorted.length - 1)))];
 }
 
+/** The grey sRGB pixel with a given relative luminance (0–1), for reasoning about a measured luminance. */
+export function greyForLuminance(l: number): RGB {
+  const y = Math.max(0, Math.min(1, l));
+  const s = y <= 0.03928 / 12.92 ? y * 12.92 : 1.055 * y ** (1 / 2.4) - 0.055;
+  const v = Math.round(s * 255);
+  return [v, v, v];
+}
+
+export type PixelRect = { x: number; y: number; width: number; height: number };
+
+/**
+ * The text zone of a card, in pixels of the (downscaled) photo. The photo is cover-cropped to the card
+ * (same maths as `contentFit="cover"`: scale to fill, centre), then the zone runs from `zone × height` to the bottom.
+ */
+export function coverZoneRect(imgW: number, imgH: number, cardW: number, cardH: number, zone: number): PixelRect | null {
+  if (!(imgW > 0 && imgH > 0 && cardW > 0 && cardH > 0)) return null;
+  const scale = Math.max(cardW / imgW, cardH / imgH);
+  const cropW = cardW / scale;
+  const cropH = cardH / scale;
+  const x0 = (imgW - cropW) / 2;
+  const y0 = (imgH - cropH) / 2;
+  const top = y0 + Math.max(0, Math.min(1, zone)) * cropH;
+  const x = Math.max(0, Math.floor(x0));
+  const y = Math.max(0, Math.floor(top));
+  const width = Math.min(imgW, Math.ceil(x0 + cropW)) - x;
+  const height = Math.min(imgH, Math.ceil(y0 + cropH)) - y;
+  return width > 0 && height > 0 ? { x, y, width, height } : null;
+}
+
+/**
+ * The 95th-percentile brightest pixel (WCAG luminance) of RGBA bytes laid out `rowWidth` pixels per row,
+ * read from `rect` only. Returns null when there are no pixels.
+ */
+export function brightestInRgba(bytes: ArrayLike<number>, rowWidth: number, rect: PixelRect, p = 0.95): RGB | null {
+  const lums: number[] = [];
+  const px: RGB[] = [];
+  for (let y = rect.y; y < rect.y + rect.height; y += 1) {
+    for (let x = rect.x; x < rect.x + rect.width; x += 1) {
+      const i = (y * rowWidth + x) * 4;
+      if (i + 2 >= bytes.length) continue;
+      const c: RGB = [bytes[i], bytes[i + 1], bytes[i + 2]];
+      px.push(c);
+      lums.push(luminance(c));
+    }
+  }
+  if (!px.length) return null;
+  const order = lums.map((_, i) => i).sort((a, b) => lums[a] - lums[b]);
+  return px[order[Math.min(order.length - 1, Math.floor(p * (order.length - 1)))]];
+}
+
+/** Scrim alpha for a decoded, downscaled photo (RGBA bytes), a card size and a zone. Any bad input gives the 0.68 fallback. */
+export function scrimAlphaFromPixels(
+  bytes: ArrayLike<number> | null | undefined, imgW: number, imgH: number, card: { width: number; height: number }, zone: number,
+): number {
+  if (!bytes || bytes.length < imgW * imgH * 4) return SCRIM_FALLBACK;
+  const rect = coverZoneRect(imgW, imgH, card.width, card.height, zone);
+  if (!rect) return SCRIM_FALLBACK;
+  return scrimAlpha(brightestInRgba(bytes, imgW, rect));
+}
+
+/** Memo key: one measurement per (photo, format, template zone). */
+export function scrimKey(uri: string, format: Format, zone: number): string {
+  return `${format}|${zone.toFixed(3)}|${uri}`;
+}
+
 /** Where the text zone starts on a Ledger card, as a share of the height. */
 export const LEDGER_ZONE: Record<Format, number> = { '9x16': 0.4, '4x5': 0.3, '1x1': 0.22 };
 

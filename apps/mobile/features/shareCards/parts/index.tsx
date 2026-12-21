@@ -6,6 +6,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 
 import { titleSize } from '../logic';
 import { STICKER_SHADOW, type CardTheme } from '../theme';
+import { useScrimAlpha } from '../useScrimAlpha';
 import { colors, fonts, SAFE, SIZES } from '../tokens';
 import type { Background, Format, SlotName } from '../types';
 
@@ -127,12 +128,15 @@ export function CardFrame({
 }: { format: Format; background: Background; theme: CardTheme; scrim?: number; zone?: number; children: ReactNode }) {
   const { width, height } = SIZES[format];
   const safe = SAFE[format];
+  const textZone = zone ?? 0.4;
+  // Measured per photo (spec 7); 0.68 until ready or when this build can't measure. An explicit `scrim` wins.
+  const adaptive = useScrimAlpha(background.kind === 'photo' ? background.uri : null, { format, zone: textZone });
   return (
     <View style={{ width, height, overflow: 'hidden', backgroundColor: theme.fill ?? 'transparent' }} collapsable={false}>
       {background.kind === 'photo' ? (
         <>
           <Image source={{ uri: background.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-          <Scrim alpha={scrim ?? 0.68} zone={zone ?? 0.4} />
+          <Scrim alpha={scrim ?? adaptive} zone={textZone} />
         </>
       ) : null}
       <View style={{ position: 'absolute', left: safe.side, right: safe.side, top: safe.top, bottom: safe.bottom }}>{children}</View>

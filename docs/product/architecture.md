@@ -178,7 +178,8 @@ apps/mobile/
                    (Wikimedia Commons and website images; prototype), ...
   features/        self-contained feature code: shareCards/ (share cards:
                    pure rules, card parts, templates, builder screen and
-                   tests; 2026-12-21, d1cc6d9; Map object added, 2889c6b)
+                   tests; 2026-12-21, d1cc6d9; Map object added, 2889c6b;
+                   adaptive photo scrim added, uncommitted)
   constants/       theme constants
   modules/         local Expo native modules, autolinked into development
                    builds: apple-place-card (Swift, MapKit search,
@@ -224,10 +225,12 @@ These are visible in the code or in commit messages. None has a formal decision 
 
 **Wrapped is one year-wide DTO, built on the server** (share cards Travel Wrapped, 2026-12-21, 093eed1). `GET /share-cards/wrapped/{year}` counts days by date across the person's dated, started trips, leaves out the home country, picks the personality in a fixed order and returns counts, days per month and Memories photo ids, so the three templates and four cards are all drawn from the same data and no city, hotel or time reaches the card. The current year opens on 1 December (404 before) so a half-finished year is never shared. The four cards of a template are one template drawn with a `card` prop, not four templates.
 
+**Photo shade is measured on the phone with Skia** (share cards Adaptive scrim, 2026-12-21, uncommitted). `@shopify/react-native-skia` 2.14.0 is the one native dependency added for it. `scrimSampler.ts` downscales the photo, decodes it with Skia and reads the pixels; the maths stays pure in `logic.ts` so Node can test it. A `.web.ts` stub keeps Skia out of the web bundle, and a guarded lazy load means a build without the native module falls back to 0.68. `CardFrame` owns the wiring through `useScrimAlpha`, so every photo-backed template gets it and export never waits.
+
 ## Related pages
 
 - [Data model](data-model.md)
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-21 (093eed1) · Wrapped as one year-wide DTO. Previously 2f5810c · Badge tiers on the server, mirrored in the app. Previously db5a977 · rarity rule and the Country object on the generic templates. Previously 2889c6b · generic share-card templates, outline endpoint. Previously d1cc6d9 · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-21 (uncommitted) · Skia for the adaptive photo shade. Previously 093eed1 · Wrapped as one year-wide DTO. Previously 2f5810c · Badge tiers on the server, mirrored in the app. Previously db5a977 · rarity rule and the Country object on the generic templates. Previously 2889c6b · generic share-card templates, outline endpoint. Previously d1cc6d9 · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*

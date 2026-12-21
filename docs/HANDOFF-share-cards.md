@@ -1,6 +1,6 @@
 # Handoff: share cards
 
-> For the next coding agent. The Trip card, the Map object, the New Country object, the Badge object and the Wrapped object are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b; New Country as db5a977; Badge as 2f5810c; Wrapped as 093eed1.
+> For the next coding agent. The Trip card, the Map object, the New Country object, the Badge object, the Wrapped object and the adaptive scrim are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b; New Country as db5a977; Badge as 2f5810c; Wrapped as 093eed1; adaptive scrim as uncommitted.
 
 ## Spec and designs
 
@@ -17,9 +17,10 @@
 - **New Country object (db5a977):** `GET /api/v1/share-cards/new-country/{code}` and `GET /api/v1/share-cards/trip/{space_id}/new-countries`; Unlock, Passport Stamp and Tally (`features/shareCards/templates/country/`); `geo/countryShapes.ts`; `Pill` and `RarityLine` parts; a flag-gated **New country** option on the share screen; lab fixtures. Rarity is hidden below 1,000 active travellers. `npm test` runs 58 tests; API suite 435. No new native build.
 - **Badge object (2f5810c):** `GET /api/v1/share-cards/milestone/{kind}` and `GET /api/v1/share-cards/trip/{space_id}/milestones`; Medal, Ladder and Headline over one `BadgeArt` (`features/shareCards/templates/milestone/`); `milestones.ts` tier logic; a flag-gated **Badge** option on the share screen; lab fixtures. 404 until a tier is earned. `npm test` runs 64 tests; API suite 437. No new native build. Design differences (greyscale locked tiers, Ladder and Headline meta lines) are on the feature page.
 - **Wrapped object (093eed1):** `GET /api/v1/share-cards/wrapped/{year}`; BigNumber, Spotlight and Chart, four cards each (`features/shareCards/templates/wrapped/`); `wrapped.ts` pure rules; the route `apps/mobile/app/share-card/wrapped/[year].tsx`; a flag-gated **{year} Wrapped** Profile row; Card 1 to 4 control and **Save all 4** in `ShareScreen`; lab fixture. `npm test` runs 74 tests; API suite 440. No new native build. Design differences are on the feature page.
+- **Adaptive scrim (uncommitted):** `scrimSampler.ts` (Skia, lazy and guarded), `scrimSampler.web.ts` (stub), `useScrimAlpha.ts` and the `CardFrame` wiring; pure helpers in `logic.ts`. Needs a new development build for `@shopify/react-native-skia`; until then and on web the 0.68 fallback is used. Route Poster keeps its fixed gradient.
 - **Entry point:** the Memories screen's **Make a share card** button (`apps/mobile/app/memories/[id].tsx`), and the routes in `apps/mobile/app/_layout.tsx`.
 - **Dev lab:** `apps/mobile/app/share-card-lab.tsx`, at `/share-card-lab`.
-- **Tests:** 11 logic tests in `apps/mobile/features/shareCards/logic.test.mjs`, run by `npm test`.
+- **Tests:** 15 logic tests in `apps/mobile/features/shareCards/logic.test.mjs`, run by `npm test`.
 - **Docs:** `docs/product/features/share-cards.md`, plus the reference pages and the edit log.
 
 ## How to check it
@@ -27,7 +28,7 @@
 1. Mobile checks, from `apps/mobile`: `npx tsc --noEmit`, `npx expo lint`, `npm test`.
 2. API tests, from `apps/api`: `.venv/bin/python -m pytest -q`.
 3. Visual check without a phone: in the web preview, open `/share-card-lab`. The lab is wired into the signed-out gate in `_layout.tsx` under `__DEV__` and shows every Trip template in every format for three sample trips. Whether it also opens when signed in is not checked.
-4. On a phone: a **new development build** is needed, because the two new native packages (`react-native-svg`, `react-native-view-shot`) are not in Expo Go. Then sign in, open a trip's Memories screen, and tap **Make a share card**. Dev builds have the `SHARE_CARDS` flag on by default. Store builds need `EXPO_PUBLIC_SHARE_CARDS=1`.
+4. On a phone: a **new development build** is needed, because the two new native packages (`react-native-svg`, `react-native-view-shot`, `@shopify/react-native-skia`) are not in Expo Go. Then sign in, open a trip's Memories screen, and tap **Make a share card**. Dev builds have the `SHARE_CARDS` flag on by default. Store builds need `EXPO_PUBLIC_SHARE_CARDS=1`.
 
 ## Left to do
 
@@ -39,7 +40,7 @@ b. **Badge picker** for when one trip crosses several milestones (the entry uses
 
 c. **Wrapped extras:** photo backgrounds picked automatically from the returned photo ids (today the person picks a photo), and a Copy-all option. The Wrapped object itself is done.
 
-d. **Photo-aware scrim.** Sample the 95th-percentile brightest pixel in the text zone. `logic.ts` already has `scrimAlpha` and `percentileBrightest`, and both are tested. Sampling needs Skia or a native helper. Today every photo uses the 0.68 fallback (`SCRIM_FALLBACK`).
+d. **Photo-aware scrim:** done (see above). Remaining: check it on a phone once the new development build exists.
 
 e. **Share actions not built:**
    - Copy sticker.
