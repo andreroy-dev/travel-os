@@ -102,4 +102,4 @@ Migrations: `a4c7e1f9b2d6_document_protection.py` (reference_enc, document_grant
 
 The lock is unchanged. While locked, document rows say only "Saved · Face ID to open". `/wallet` without `space` is unchanged. See [Trip phases](trip-phases.md).
 
-*Last reviewed: 2026-12-22 (commit pending) · native multipart upload with clearer errors, picker errors, Documents tile opens `/wallet?space=`. Previously 2026-12-17 against commit f1e46bd.*
+*Last reviewed: 2026-12-22, 18b3dab · native multipart upload with clearer errors, picker errors, Documents tile opens `/wallet?space=`. Previously 2026-12-17 against commit f1e46bd.*

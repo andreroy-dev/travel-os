@@ -91,4 +91,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-22 (commit pending) · Paste code button removed; a paste fills all six digits (`lib/otpCode.ts`). Previously 2026-12-21 · be164ad (previously 0e0aa79, sign-in and account steps redesign).*
+*Last reviewed: 2026-12-22, 18b3dab · Paste code button removed; a paste fills all six digits (`lib/otpCode.ts`). Previously 2026-12-21 · be164ad (previously 0e0aa79, sign-in and account steps redesign).*

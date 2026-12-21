@@ -79,4 +79,4 @@ None on the server. Native map keys and permissions are set in the app config (`
 - Pure helpers live in `apps/mobile/lib/tripMap.ts` (`mapMode`, `mapPointsPath`, `itineraryMapHref`, `pinSubtitle`, `missedLabel`); tests in `lib/tripMap.test.mjs`. Server tests: `apps/api/tests/test_itinerary_map.py`.
 - Not built: road routes and the day map (`/map?day=`) are unchanged from 2026-12-17.
 
-*Last reviewed: 2026-12-22 (commit pending) · itinerary mode, `mode` and `day` params, server geocoding through Apple Maps. Previously 2026-12-17 against commit f1e46bd.*
+*Last reviewed: 2026-12-22, 18b3dab · itinerary mode, `mode` and `day` params, server geocoding through Apple Maps. Previously 2026-12-17 against commit f1e46bd.*

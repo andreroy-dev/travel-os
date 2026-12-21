@@ -73,4 +73,4 @@ n/a. The rate source URL and the one-hour cache time are constants in `services/
 
 Opened with `?space=<trip>` (from a trip hub tile), Expenses is locked to that trip: the trip picker is hidden (`apps/mobile/lib/spaceLock.ts`). Opened without it, the picker still shows.
 
-*Last reviewed: 2026-12-22 (commit pending) · trip lock from `?space=`. Previously 2026-12-08 against commit 424e1c0 (plus uncommitted changes).*
+*Last reviewed: 2026-12-22, 18b3dab · trip lock from `?space=`. Previously 2026-12-08 against commit 424e1c0 (plus uncommitted changes).*

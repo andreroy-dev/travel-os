@@ -68,4 +68,4 @@ None specific. The converter uses the FX table (see [Currency and FX](currency-a
 ## Related
 [Currency and FX](currency-and-fx.md), [Living abroad](living-abroad.md), [Shared expense ledger](shared-expense-ledger.md), [Trip members and roles](trip-members-and-roles.md), [Time zones](time-zones.md), [Travel spaces](travel-spaces.md)
 
-*Last reviewed: 2026-12-22 (commit pending) · trip-locked screen (`?space=`), packing suggestions from past trips (`GET /packing/suggestions`). Previously 2026-12-16 against commit e757d8b.*
+*Last reviewed: 2026-12-22, 18b3dab · trip-locked screen (`?space=`), packing suggestions from past trips (`GET /packing/suggestions`). Previously 2026-12-16 against commit e757d8b.*

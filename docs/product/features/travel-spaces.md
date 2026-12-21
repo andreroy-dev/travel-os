@@ -107,7 +107,7 @@ n/a. No environment variables are specific to this feature.
 
 **2026-12-08:** `TravelSpaceOut.travellers` reports how many people are going (members including the owner, plus unused personal invites).
 
-*Last reviewed: 2026-12-22 (commit pending) · trip-scoped tiles and locks. Previously 2026-12-21 · be164ad.*
+*Last reviewed: 2026-12-22, 18b3dab · trip-scoped tiles and locks. Previously 2026-12-21 · be164ad.*
 
 ## 2026-12-17: trip phases
 
