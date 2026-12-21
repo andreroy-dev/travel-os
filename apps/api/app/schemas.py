@@ -23,6 +23,15 @@ class DevLoginIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=120)
 
 
+class EmailStartIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+class EmailVerifyIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    code: str = Field(min_length=1, max_length=12)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"

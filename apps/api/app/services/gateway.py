@@ -1,7 +1,7 @@
 """Model gateway (PRD v4 A8).
 
 Every model call goes through `complete`. It applies, in order: the global kill switch,
-the daily and monthly request caps and the monthly spend cap (all per user), then calls
+the global daily and monthly spend ceilings (all users together), the daily and monthly request caps and the monthly spend cap (per user), then calls
 the vendor (with an optional fallback model), logs the call to `ai_usages` with tokens
 and cost, and returns the text. Callers keep a rules-based answer for when the gateway
 is off. The model is chosen by plan (`route_for`): free people use the open-model route when it
@@ -119,10 +119,29 @@ def usage_summary(session: Session, user_id: uuid.UUID) -> dict:
     }
 
 
+def global_spend_usd(session: Session, monthly: bool) -> float:
+    """Model spend across every user since the start of today (or this month), in US dollars."""
+    total = session.scalar(
+        select(func.coalesce(func.sum(AiUsage.cost_micro_usd), 0)).where(
+            AiUsage.status == "ok", AiUsage.created_at >= _window_start(monthly)
+        )
+    )
+    return int(total or 0) / 1_000_000
+
+
+def check_global_ceiling(session: Session) -> None:
+    s = get_settings()
+    if s.ai_global_daily_spend_cap_usd > 0 and global_spend_usd(session, False) >= s.ai_global_daily_spend_cap_usd:
+        raise AppError(429, "AI is resting for today. Saved travel data is still available in the app.", "ai_ceiling")
+    if s.ai_global_monthly_spend_cap_usd > 0 and global_spend_usd(session, True) >= s.ai_global_monthly_spend_cap_usd:
+        raise AppError(429, "AI is resting for this month. Saved travel data is still available in the app.", "ai_ceiling")
+
+
 def check_quota(session: Session, user_id: uuid.UUID) -> None:
     pref = session.get(UserPreference, user_id)
     if pref is not None and pref.ai_enabled is False:
         raise AppError(403, "AI features are turned off. Turn them on in Privacy and data.")
+    check_global_ceiling(session)
     u = usage_summary(session, user_id)
     if u["today_requests"] >= u["daily_limit"]:
         raise AppError(429, "Daily AI limit reached. Saved travel data is still available in the app.")

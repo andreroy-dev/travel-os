@@ -16,6 +16,8 @@ from app.models.entities import AuditLog, PushToken, User, UserPreference
 from app.models.wallet import TravelDocument
 from app.schemas import (
     DevLoginIn,
+    EmailStartIn,
+    EmailVerifyIn,
     PreferenceIn,
     PreferenceOut,
     PushTokenIn,
@@ -23,7 +25,7 @@ from app.schemas import (
     UserOut,
     UserUpdate,
 )
-from app.services import usernames
+from app.services import email_login, usernames
 from app.services.account_data import delete_account, export_account
 from app.services.validation import ensure_currency, ensure_timezone
 
@@ -48,6 +50,32 @@ def dev_login(payload: DevLoginIn, session: DbSession) -> TokenOut:
         user.display_name = payload.display_name.strip()
     session.commit()
     return TokenOut(access_token=create_access_token(user.id))
+
+
+@router.post("/auth/email/start")
+def email_start(payload: EmailStartIn, session: DbSession) -> dict:
+    """Email a sign-in code. Answers the same whether or not the address already has an account."""
+    return email_login.start(session, payload.email)
+
+
+@router.post("/auth/email/verify")
+def email_verify(payload: EmailVerifyIn, session: DbSession) -> dict:
+    """Check the emailed code. On success returns a one-time token the app swaps for its session."""
+    result = email_login.verify(session, payload.email, payload.code)
+    if result["token_hash"] is None:
+        settings = get_settings()
+        if settings.environment != "development" or not settings.dev_login_enabled:
+            raise AppError(503, "Sign-in is not available right now.")
+        email = payload.email.strip().lower()
+        user = session.scalar(select(User).where(User.email == email))
+        if user is None:
+            user = User(email=email, display_name=email.split("@")[0])
+            session.add(user)
+            session.flush()
+            session.add(UserPreference(user_id=user.id))
+            session.commit()
+        result["access_token"] = create_access_token(user.id)
+    return result
 
 
 @router.get("/users/me", response_model=UserOut)
@@ -233,6 +261,7 @@ def auth_config() -> dict:
     return {
         "dev_login": settings.environment == "development" and settings.dev_login_enabled,
         "supabase": bool(settings.supabase_url or settings.supabase_jwt_secret),
+        "email_code": True,
     }
 
 

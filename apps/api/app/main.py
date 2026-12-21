@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.core.database import get_engine
 from app.core.errors import AppError
 from app.core.observability import init_error_tracking
+from app.core.ratelimit import RateLimitMiddleware
 from app.models import Base
 
 
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="Vyago", version="0.1.0", lifespan=lifespan)
     app.add_middleware(WriteIntentMiddleware)
+    app.add_middleware(RateLimitMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_list(),

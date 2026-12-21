@@ -10,6 +10,13 @@
 
 Entries before 2026-12-02 were reconstructed from git history. Their "Docs updated" column reads *initial docs set* because the whole documentation set was first written on 2026-12-02.
 
+## 2026-12-21
+
+| Commit | What changed | Docs updated |
+|---|---|---|
+| uncommitted (on 912adf5) | **Email sign-in codes sent by Vyago.** Sign-in by email no longer uses Supabase's own email. `POST /auth/email/start` makes a 6-digit code (stored only as an HMAC hash, 10 minutes, 5 attempts, single use, 45 s resend wait, 6 per hour per email, a newer code cancels older ones) and emails it from Vyago through Resend. `POST /auth/email/verify` checks it and gets a Supabase magiclink token from the admin `generate_link` (no email), which the app swaps with `verifyOtp`. New table `email_codes` (migration `c4d8e2f6a1b7`, must run on deploy); new settings `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_CODE_*`; `/auth/config` adds `email_code`; errors `code_invalid`, `code_cooldown`, `code_limit`. Development fallbacks: `dev_code` without a provider key, a dev `access_token` without Supabase; production returns 503 without the key. New mobile screen `EmailCodeStep` (six boxes, checking animation, green success burst, red shake); `Button` gains `iconSize`, Apple and Google icons both 22. 10 tests in `test_email_login.py` (API suite 394 passed). Not yet deployed; Resend domain (SPF, DKIM, DMARC) still to set up | features/sign-in-and-account, api-reference, data-model, configuration-and-operations, mobile-app |
+| uncommitted (on 912adf5) | **Global AI spend ceiling and API rate limiting.** New settings `AI_GLOBAL_DAILY_SPEND_CAP_USD` ($5) and `AI_GLOBAL_MONTHLY_SPEND_CAP_USD` ($60): when all people together reach one, every AI call stops with 429 `ai_ceiling` until the window rolls over (checked in `services/gateway.py`). New `core/ratelimit.py` middleware limits requests per minute per address (240), per token (120) and on paid-service routes (20), answering 429 `rate_limited` with `Retry-After`; health, payment webhooks and preflights are exempt. In memory per process. Tests in `tests/test_rate_limit_and_ceiling.py` (suite 384 passed). Not yet deployed | features/premium-and-costs, ai-companion, configuration-and-operations, api-reference |
+
 ## 2026-12-17
 
 | Commit | What changed | Docs updated |

@@ -85,6 +85,17 @@ class Settings(BaseSettings):
     ai_monthly_request_limit: int = 60
     ai_monthly_spend_cap_usd: float = 0.015
     ai_kill_switch: bool = False
+    # Global ceilings across every user, in US dollars. When today's (or this month's) total model
+    # spend reaches one, all AI calls stop with a 429 until the window rolls over, the same as the
+    # kill switch but automatic. 0 turns a ceiling off. Sized for launch: raise them as usage grows.
+    ai_global_daily_spend_cap_usd: float = 5.0
+    ai_global_monthly_spend_cap_usd: float = 60.0
+    # HTTP rate limits (requests per minute) kept in memory per server process.
+    # Per client address, per signed-in token, and a tighter one for routes that call paid
+    # outside services (AI, Discover search, link previews). 0 turns a limit off.
+    rate_limit_ip_per_minute: int = 240
+    rate_limit_user_per_minute: int = 120
+    rate_limit_costly_per_minute: int = 20
     sentry_dsn: str | None = None
     ai_fallback_model: str | None = None
     ai_price_input_per_m: float | None = None
@@ -132,6 +143,13 @@ class Settings(BaseSettings):
     upload_dir: str = "./var/uploads"
     # Private Supabase Storage bucket for wallet files. Set both to store files off-server.
     supabase_service_key: str | None = None
+    # Email sign-in codes, sent by us (Resend) from our own address instead of by Supabase.
+    resend_api_key: str | None = None
+    email_from: str = "Vyago <login@vyago.app>"
+    email_code_ttl_minutes: int = 10
+    email_code_max_attempts: int = 5
+    email_code_resend_seconds: int = 45
+    email_code_per_hour: int = 6
     storage_bucket: str = "documents"
     # Cloudflare R2 (S3 API). When all four are set it replaces Supabase Storage for new files; files still
     # in Supabase stay readable until app.jobs.migrate_storage_to_r2 has copied them.

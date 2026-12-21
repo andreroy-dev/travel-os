@@ -69,6 +69,8 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 | `FREE_AI_PRICE_INPUT_PER_M`, `FREE_AI_PRICE_OUTPUT_PER_M` | Dollar price per million tokens for the free route's model. Default to 0.17 and 0.36 (Groq's price for `openai/gpt-oss-20b`); change them whenever `FREE_AI_MODEL` changes, or the spend cap counts the wrong cost. | Defaults set | Environment only |
 | `SENTRY_DSN` | Turns on error tracking in Sentry (no personal data sent, request bodies and headers dropped). Empty means errors are only logged. | Optional | Render dashboard |
 | `AI_KILL_SWITCH` | `true` stops every model call; the companion answers from saved records. Change in Render and redeploy. | Optional | Render dashboard |
+| `AI_GLOBAL_DAILY_SPEND_CAP_USD`, `AI_GLOBAL_MONTHLY_SPEND_CAP_USD` | Ceilings on model spend across all people together, in US dollars, counted from logged cost since the start of today or the month (UTC). At the ceiling every AI call stops with a 429 (`code: ai_ceiling`) until the window rolls over: an automatic kill switch. Defaults 5.0 and 60.0; `0` turns one off. Raise as usage grows. | Defaults set | Environment only |
+| `RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_USER_PER_MINUTE`, `RATE_LIMIT_COSTLY_PER_MINUTE` | HTTP requests allowed per minute per client address (default 240), per signed-in token (120), and per token or address on routes that call paid services (default 20: AI, planner, search, previews, place photos). Over a limit: 429 with `Retry-After: 60` and `code: rate_limited`. `0` turns one off. Counts are kept in memory per server process. | Defaults set | Environment only |
 | `AI_FALLBACK_MODEL` | Model tried when the main one errors. | Optional | Environment only |
 | `AI_PRICE_INPUT_PER_M`, `AI_PRICE_OUTPUT_PER_M` | Dollar price per million tokens for a model not in the built-in table (unknown models are costed high). | Optional | Environment only |
 | `INBOUND_EMAIL_DOMAIN` | Domain of the forwarding addresses (for example `<code>@domain`). Forwarding is off without it. | Required for forwarding | Render dashboard; `.env` locally |
@@ -82,6 +84,21 @@ The API reads these from environment variables (and from `apps/api/.env` on a de
 Production safety: `ensure_production_safe()` makes the API refuse to start in production if the database is SQLite, `JWT_SECRET` is the default, neither `SUPABASE_URL` nor `SUPABASE_JWT_SECRET` is set, or neither the three `R2_*` credentials nor both `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are set.
 
 **Runbook: move storage to R2.** (1) In Cloudflare, enable R2, create the private bucket `vyago-media`, and create an API token with Object Read & Write scoped to it. (2) Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` on Render, then deploy. New files go to R2 and old ones still read from Supabase. (3) From `apps/api` with both Supabase and R2 settings present, run `python -m app.jobs.migrate_storage_to_r2` for a dry run, then `--apply` to copy; it skips keys already in R2 and never deletes from Supabase. (4) Check some old files open, then retire the Supabase bucket yourself. R2 pricing: $0.015 per GB-month, rising to $0.0185 for new accounts from 2027-01-01.
+
+**Email sign-in codes (2026-12-21).** Vyago sends its own sign-in code emails through Resend instead of Supabase.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `RESEND_API_KEY` | none | Resend API key. Without it, development hands the code back as `dev_code`; production returns 503 from `/auth/email/start`. |
+| `EMAIL_FROM` | `Vyago <login@vyago.app>` | The From address. Must be on a domain verified in Resend. |
+| `EMAIL_CODE_TTL_MINUTES` | 10 | How long a code works. |
+| `EMAIL_CODE_MAX_ATTEMPTS` | 5 | Wrong tries before a code is locked. |
+| `EMAIL_CODE_RESEND_SECONDS` | 45 | Wait between codes for one email. |
+| `EMAIL_CODE_PER_HOUR` | 6 | Codes per email per hour. |
+
+It also needs `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` (the API asks Supabase's admin `generate_link` for a one-time token; no Supabase email is sent). `/auth/email/` is in the costly rate-limit group.
+
+**Runbook: turn on Vyago email codes.** (1) Create a Resend account and add the sending domain (for example `vyago.app`). (2) At the DNS host, add the records Resend shows: SPF, DKIM, and a DMARC record (`_dmarc`, start with `p=none` and tighten later); wait until Resend marks the domain Verified. (3) Choose `EMAIL_FROM` on that domain (for example `Vyago <login@vyago.app>`). (4) On Render set `RESEND_API_KEY`, `EMAIL_FROM`, `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`, then deploy. (5) The deploy must run the migration `c4d8e2f6a1b7` (the Dockerfile runs `alembic upgrade head`); without it `/auth/email/start` fails on the missing `email_codes` table. (6) Test: sign in with a real address, check the email arrives (not in spam), the code works once, and a second use is refused. Rotating `JWT_SECRET` makes unused codes stop working (they are hashed with it); that is harmless, as people just ask again.
 
 ### `apps/api/.env.example`
 
@@ -416,4 +433,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-17 against commit e16c61c.*
+*Last reviewed: 2026-12-21 against commit 912adf5 plus uncommitted changes (email sign-in codes added).*

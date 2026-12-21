@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Appear } from '@/components/motion';
+import { EmailCodeStep } from '@/components/EmailCodeStep';
 import { Button, ErrorNote, Field, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { keepAppleName } from '@/lib/appleName';
@@ -29,8 +30,7 @@ export default function SignInScreen() {
   const [appleReady, setAppleReady] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
+  const [sent, setSent] = useState<{ email: string; expiresIn: number; devCode: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -56,18 +56,10 @@ export default function SignInScreen() {
 
   const sendCode = () =>
     run('code', async () => {
-      if (!supabase) return;
-      if (!email.trim()) throw new Error('Enter your email.');
-      const { error: failure } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
-      if (failure) throw failure;
-      setCodeSent(true);
-    });
-
-  const verifyCode = () =>
-    run('verify', async () => {
-      if (!supabase) return;
-      const { error: failure } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
-      if (failure) throw failure;
+      const address = email.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) throw new Error('Enter a valid email address.');
+      const out = await api<{ expires_in?: number; dev_code?: string | null }>('/auth/email/start', { body: { email: address } });
+      setSent({ email: address, expiresIn: out.expires_in ?? 600, devCode: out.dev_code ?? null });
     });
 
   const apple = () =>
@@ -140,6 +132,10 @@ export default function SignInScreen() {
       <Appear>
       <View style={styles.column}>
         <Image source={LOGO[scheme]} style={styles.mark} contentFit="contain" accessibilityLabel="Vyago" />
+        {sent ? (
+          <EmailCodeStep email={sent.email} devCode={sent.devCode} expiresIn={sent.expiresIn} onBack={() => setSent(null)} />
+        ) : (
+        <>
         <Text style={styles.lead}>
           One place for the trip you are planning, the stay you are living, and the records you already have.
         </Text>
@@ -147,22 +143,12 @@ export default function SignInScreen() {
         {supabase ? (
           <>
             {appleReady ? (
-              <Button label="Continue with Apple" variant="secondary" icon="apple.logo" onPress={apple} busy={busy === 'apple'} />
+              <Button label="Continue with Apple" variant="secondary" icon="apple.logo" iconSize={22} onPress={apple} busy={busy === 'apple'} />
             ) : null}
             <Button label="Continue with Google" variant="secondary" logo={GOOGLE} onPress={google} busy={busy === 'google'} />
             <Text style={styles.or}>or use your email</Text>
             <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />
-            {codeSent ? (
-              <>
-                <Field label="6-digit code" value={code} onChangeText={setCode} placeholder="123456" keyboardType="number-pad" />
-                <Button label="Sign in" onPress={verifyCode} busy={busy === 'verify'} />
-                <Pressable onPress={sendCode}>
-                  <Text style={styles.link}>Send a new code</Text>
-                </Pressable>
-              </>
-            ) : (
-              <Button label="Email me a code" onPress={sendCode} busy={busy === 'code'} />
-            )}
+            <Button label="Email me a code" onPress={sendCode} busy={busy === 'code'} />
           </>
         ) : null}
 
@@ -182,6 +168,8 @@ export default function SignInScreen() {
         ) : null}
 
         <ErrorNote message={error ?? (busy ? null : refused)} />
+        </>
+        )}
       </View>
       </Appear>
       </ScrollView>

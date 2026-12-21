@@ -70,7 +70,9 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Itinerary and stay gaps](itinerary-and-stay-gaps.md), [Memories](memories.md), [Living abroad](living-abroad.md), [Map](map.md), [Bookings](bookings.md), [Time zones](time-zones.md)
 
-*Last reviewed: 2026-12-17 against commit 904563a.*
+**Global ceiling:** when all people together reach the daily or monthly AI spend ceiling, the Companion gets a 429 (`ai_ceiling`) like any other limit and answers from saved records. See premium-and-costs.md.
+
+*Last reviewed: 2026-12-21 against commit 912adf5 plus uncommitted changes.*
 
 ## 2026-12-16: redesigned companion chat (Vyago redesign v1)
 

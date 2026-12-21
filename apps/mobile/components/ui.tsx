@@ -209,6 +209,7 @@ export function Button({
   size = 'lg',
   width,
   icon,
+  iconSize,
   logo,
   accessibilityLabel,
   disabledReason,
@@ -227,6 +228,8 @@ export function Button({
   /** Defaults to full width for lg and to fit-content for md and sm. */
   width?: 'full' | 'auto';
   icon?: SFSymbol;
+  /** Overrides the icon's size, so a symbol can match a brand image beside it (Apple next to Google). */
+  iconSize?: number;
   /** A brand image shown in place of the icon, for example the Vyago mark on sign-in buttons. */
   logo?: ImageSource;
   accessibilityLabel?: string;
@@ -262,7 +265,7 @@ export function Button({
         ) : logo ? (
           <Image source={logo} style={{ width: 22, height: 22 }} contentFit="contain" />
         ) : icon ? (
-          <SymbolView name={icon} tintColor={look.fg} size={size === 'sm' ? 14 : 17} />
+          <SymbolView name={icon} tintColor={look.fg} size={iconSize ?? (size === 'sm' ? 14 : 17)} />
         ) : null}
         <Text style={[styles.buttonLabel, { color: look.fg, fontSize: font }]}>
           {busy && busyLabel ? busyLabel : label}

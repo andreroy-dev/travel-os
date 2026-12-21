@@ -72,7 +72,9 @@ Sign-in, profile, preferences, push tokens, health. Source: `routes/account.py`.
 | Method | Path | Purpose | Auth | Request | Response |
 |---|---|---|---|---|---|
 | POST | `/api/v1/auth/dev-login` | Get a dev token for an email; creates the user if new. Only works when the environment is `development` and dev login is on, otherwise 404. | Public | `{email, display_name}` | `{access_token, token_type: "bearer"}` |
-| GET | `/api/v1/auth/config` | Tell the app which sign-in methods the server accepts. | Public | none | `{dev_login: bool, supabase: bool}` |
+| POST | `/api/v1/auth/email/start` | Email a 6-digit sign-in code from Vyago (through Resend). Same answer whether or not the address has an account. In development with no provider key, the code comes back as `dev_code`. Errors: 422 bad email; 429 `code_cooldown` (45 s between codes); 429 `code_limit` (6 per hour per email); 503 in production without `RESEND_API_KEY`; 502 if the provider refuses. | Public | `{email}` | `{sent: true, length: 6, expires_in: seconds, dev_code?}` |
+| POST | `/api/v1/auth/email/verify` | Check the code (single use, 10 minutes, 5 attempts) and get a one-time token for Supabase. Errors: 400 `code_invalid` (wrong, expired, used or locked); 503 without Supabase config in production; 502 if Supabase refuses. In development without Supabase it returns `access_token` instead (dev login must be on). | Public | `{email, code}` | `{token_hash}` or `{token_hash: null, access_token}` |
+| GET | `/api/v1/auth/config` | Tell the app which sign-in methods the server accepts. | Public | none | `{dev_login: bool, supabase: bool, email_code: bool}` |
 | GET | `/api/v1/health` | Liveness and database check. | Public | none | `{status: "ok", service: "travel-os"}` |
 | GET | `/api/v1/users/me` | Read the signed-in user. | Signed-in user | none | `UserOut`: `id, email` (null when the sign-in shared none), `contact_email` (null when not given), display_name, username, home_base` |
 | PATCH | `/api/v1/users/me` | Update name, username, contact email or home base. A bad contact email gives 422 "That email doesn't look right."; a taken username gives 409; an empty username is refused once one is set (422). | Signed-in user | `UserUpdate`: `display_name?, username? (max 30), contact_email? (max 320), home_base?` | `UserOut` |
@@ -425,7 +427,10 @@ Source: `routes/jobs.py`.
 
 ---
 
-*Last reviewed: 2026-12-17 against commit e16c61c.*
+## Rate limits and AI ceiling
+Every route except `/health` and the payment webhooks is rate limited per client address and per token, and routes that call paid services (AI, planner, search, previews, place photos) have a tighter limit. The `/auth/email/` routes count as costly routes. Over a limit the API answers `429` with a `Retry-After: 60` header and `{"detail": ..., "code": "rate_limited"}`. When total AI spend reaches the global daily or monthly ceiling, AI routes answer `429` with `code: "ai_ceiling"`. Clients should treat both as "try later" and keep showing saved data. Settings: configuration-and-operations.md.
+
+*Last reviewed: 2026-12-21 against commit 912adf5 plus uncommitted changes (email sign-in codes, global AI ceiling, rate limits).*
 
 ## Booking return loop
 

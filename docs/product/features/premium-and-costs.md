@@ -9,6 +9,11 @@
 - **Premium screens (wireframes I1-I6):** Plan and usage shows an AI allowance banner (free) or a Subscription card (Premium) with Redeem a code and Open App Store settings; "Raise my limits" opens the paywall (`/premium`: perks, monthly/yearly toggle with placeholder prices $59 a year, $7.99 a month, Continue); "Free or Premium" (`/premium/compare`) compares the real server limits; `/premium/welcome` shows when Premium is active; the Trips tab shows a "Free plan limit reached" card with See Premium and Archive a Space when active trips reach the cap.
 - Paid plans are **not open yet** for most builds: Continue says so until the app has a RevenueCat key and is a development or store build (Expo Go cannot buy). With a key, Continue starts the store purchase, then the app reloads the plan from the server (it looks a few times, since the webhook can lag) and opens the welcome screen.
 
+## Guardrails on spend and abuse
+- **Global AI ceiling:** besides the per-person caps, model spend across everyone is capped per day (`AI_GLOBAL_DAILY_SPEND_CAP_USD`, default $5) and per month (`AI_GLOBAL_MONTHLY_SPEND_CAP_USD`, default $60). At the ceiling every AI call returns 429 ("AI is resting for today...", `code: ai_ceiling`) and the app falls back to saved records, until the day or month rolls over. Only successful calls count. `AI_KILL_SWITCH` still stops everything at once. Checked in `services/gateway.py` (`check_global_ceiling`).
+- **Rate limiting:** `core/ratelimit.py` limits requests per minute per address, per signed-in token, and tighter for routes that call paid services (see `RATE_LIMIT_*` in configuration-and-operations.md). Health checks, the payment webhooks and CORS preflights are not limited. In memory per process: a restart clears the counts and a second server instance would count separately.
+- Tests: `tests/test_rate_limit_and_ceiling.py`.
+
 ## Plans after the memory-engine build
 - **Free**: 1 GB per person (a group trip's photos count to whoever uploaded them), AI on the open-model route, 5 active trips, a 20-second watermarked trip film teaser.
 - **Memory Keeper** (`plan = keeper`, $2.99 a month or $24.99 a year): 75 GB, the full trip film with no mark, "My trip" cuts per person, free-plan AI and trip limits. Granted by the same plan webhook.
@@ -46,4 +51,4 @@ Known gaps:
 - **Largest single video:** free 100 MB, Trip Pass 1 GB, Memory Keeper 2 GB, Premium 5 GB. A Trip Pass on the trip lifts everyone on it. Through the old multipart route the server takes at most 250 MB per request (`VIDEO_SERVER_CEILING_BYTES`). The direct-to-R2 route (`/memories/photos/upload-url` and `/complete`) skips that ceiling, so the full 1, 2 and 5 GB plan sizes apply there. The app's video upload code now uses the direct route (photos stay on the multipart route); the screens that offer videos come next.
 - **Download window:** when a Trip Pass ends, members keep full access for 30 days. After that, the removal job deletes each person's newest files on that trip until they fit their own plan's storage. Memory Keeper and Premium people lose nothing they have room for. The trip storage screen shows `download_until`.
 
-*Last reviewed: 2026-12-15 against commit 4803f6f.*
+*Last reviewed: 2026-12-21 against commit 912adf5 plus uncommitted changes.*
