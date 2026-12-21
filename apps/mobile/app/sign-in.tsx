@@ -1,11 +1,13 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { useEffect, useMemo, useState } from 'react';
+import { BackHandler, Platform, Pressable, Text, View } from 'react-native';
 
-import { Appear } from '@/components/motion';
+import { AuthShell, type Direction } from '@/components/auth/AuthShell';
+import { BigInput } from '@/components/auth/BigInput';
 import { EmailCodeStep } from '@/components/EmailCodeStep';
+import { Ask, Rise } from '@/components/onboarding/parts';
 import { Button, ErrorNote, Field, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { keepAppleName } from '@/lib/appleName';
@@ -13,17 +15,16 @@ import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { createStyles, useScheme } from '@/components/theme';
 
+type Step = 'welcome' | 'email' | 'code';
+const ORDER: Step[] = ['welcome', 'email', 'code'];
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
 WebBrowser.maybeCompleteAuthSession();
 
 const GOOGLE = require('@/assets/images/google-g.png');
 
-const LOGO = {
-  light: require('@/assets/images/brand/lockup-light.png'),
-  dark: require('@/assets/images/brand/lockup-dark.png'),
-};
-
 export default function SignInScreen() {
-  const scheme = useScheme();
+  useScheme();
   const { signIn, refused } = useSession();
   const [devAllowed, setDevAllowed] = useState(supabase === null);
   const [showDev, setShowDev] = useState(supabase === null);
@@ -33,6 +34,8 @@ export default function SignInScreen() {
   const [sent, setSent] = useState<{ email: string; expiresIn: number; devCode: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>('welcome');
+  const [direction, setDirection] = useState<Direction>('forward');
 
   useEffect(() => {
     api<{ dev_login: boolean }>('/auth/config')
@@ -57,9 +60,11 @@ export default function SignInScreen() {
   const sendCode = () =>
     run('code', async () => {
       const address = email.trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) throw new Error('Enter a valid email address.');
+      if (!EMAIL.test(address)) throw new Error('Enter a valid email address.');
       const out = await api<{ expires_in?: number; dev_code?: string | null }>('/auth/email/start', { body: { email: address } });
       setSent({ email: address, expiresIn: out.expires_in ?? 600, devCode: out.dev_code ?? null });
+      setDirection('forward');
+      setStep('code');
     });
 
   const apple = () =>
@@ -121,76 +126,133 @@ export default function SignInScreen() {
       }
     });
 
+  const go = (next: Step) => {
+    setError(null);
+    setDirection(ORDER.indexOf(next) >= ORDER.indexOf(step) ? 'forward' : 'back');
+    setStep(next);
+  };
+  const back = useMemo(
+    () => (step === 'code' ? () => { setSent(null); go('email'); } : step === 'email' ? () => go('welcome') : null),
+    // go only reads step, so step is the whole dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [step],
+  );
+
+  // Android's back button walks back through the steps before leaving the app.
+  useEffect(() => {
+    if (!back) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      back();
+      return true;
+    });
+    return () => sub.remove();
+  }, [back]);
+
+  const emailOk = EMAIL.test(email.trim());
+  const shown = step === 'code' && !sent ? 'email' : step;
+
   return (
-    <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets={false}
-      >
-      <Appear>
-      <View style={styles.column}>
-        <Image source={LOGO[scheme]} style={styles.mark} contentFit="contain" accessibilityLabel="Vyago" />
-        {sent ? (
-          <EmailCodeStep email={sent.email} devCode={sent.devCode} expiresIn={sent.expiresIn} onBack={() => setSent(null)} />
-        ) : (
-        <>
-        <Text style={styles.lead}>
-          One place for the trip you are planning, the stay you are living, and the records you already have.
-        </Text>
-
-        {supabase ? (
-          <>
-            {appleReady ? (
-              <Button label="Continue with Apple" variant="secondary" icon="apple.logo" iconSize={22} onPress={apple} busy={busy === 'apple'} />
-            ) : null}
-            <Button label="Continue with Google" variant="secondary" logo={GOOGLE} onPress={google} busy={busy === 'google'} />
-            <Text style={styles.or}>or use your email</Text>
-            <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />
-            <Button label="Email me a code" onPress={sendCode} busy={busy === 'code'} />
-          </>
-        ) : null}
-
-        {devAllowed && supabase && !showDev ? (
-          <Pressable onPress={() => setShowDev(true)}>
-            <Text style={styles.link}>Developer sign-in</Text>
+    <AuthShell
+      step={shown}
+      direction={direction}
+      share={shown === 'welcome' ? 0.46 : 0.3}
+      progress={null}
+      brand={shown === 'welcome'}
+      footer={
+        shown === 'email' ? (
+          <Button label="Email me a code" icon="arrow.right" onPress={sendCode} busy={busy === 'code'} busyLabel="Sending…" disabled={!emailOk} disabledReason="Enter your email first" />
+        ) : null
+      }
+    >
+      {back ? (
+        <Rise index={0}>
+          <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
+            <SymbolView name="chevron.left" size={16} tintColor={theme.ink} />
+            <Text style={styles.backText}>Back</Text>
           </Pressable>
-        ) : null}
+        </Rise>
+      ) : null}
 
-        {devAllowed && showDev ? (
-          <>
-            <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" />
-            {supabase ? null : <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />}
-            <Button label="Continue" onPress={devSignIn} busy={busy === 'dev'} />
-            <Text style={styles.note}>Development sign-in: email only, for testing. Not available in store builds.</Text>
-          </>
-        ) : null}
+      {shown === 'welcome' ? (
+        <View style={styles.stack}>
+          <Rise index={0}>
+            <Ask title="Every trip, one place" hint="Plan it together, live it day by day, and keep every booking and receipt where you can find it." />
+          </Rise>
+          {supabase ? (
+            <>
+              {appleReady ? (
+                <Rise index={1}>
+                  <Button label="Continue with Apple" variant="secondary" icon="apple.logo" iconSize={22} onPress={apple} busy={busy === 'apple'} />
+                </Rise>
+              ) : null}
+              <Rise index={2}>
+                <Button label="Continue with Google" variant="secondary" logo={GOOGLE} onPress={google} busy={busy === 'google'} />
+              </Rise>
+              <Rise index={3}>
+                <Button label="Continue with email" icon="envelope.fill" onPress={() => go('email')} />
+              </Rise>
+              <Rise index={4}>
+                <Text style={styles.fine}>No passwords. We email you a code each time you sign in.</Text>
+              </Rise>
+            </>
+          ) : null}
 
-        <ErrorNote message={error ?? (busy ? null : refused)} />
-        </>
-        )}
-      </View>
-      </Appear>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          {devAllowed && supabase && !showDev ? (
+            <Pressable onPress={() => setShowDev(true)}>
+              <Text style={styles.link}>Developer sign-in</Text>
+            </Pressable>
+          ) : null}
+
+          {devAllowed && showDev ? (
+            <>
+              <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" />
+              {supabase ? null : <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />}
+              <Button label="Continue" onPress={devSignIn} busy={busy === 'dev'} />
+              <Text style={styles.note}>Development sign-in: email only, for testing. Not available in store builds.</Text>
+            </>
+          ) : null}
+
+          <ErrorNote message={error ?? (busy ? null : refused)} />
+        </View>
+      ) : null}
+
+      {shown === 'email' ? (
+        <View style={styles.stack}>
+          <Rise index={1}>
+            <Ask title="What's your email?" hint="We'll send you a 6-digit code. No password to remember." />
+          </Rise>
+          <Rise index={2}>
+            <BigInput
+              label="Email"
+              icon="envelope"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              returnKeyType="send"
+              onSubmitEditing={() => emailOk && sendCode()}
+              valid={emailOk}
+              autoFocus
+            />
+          </Rise>
+          <ErrorNote message={error} />
+        </View>
+      ) : null}
+
+      {shown === 'code' && sent ? (
+        <EmailCodeStep email={sent.email} devCode={sent.devCode} expiresIn={sent.expiresIn} onBack={() => back?.()} />
+      ) : null}
+    </AuthShell>
   );
 }
 
 const styles = createStyles(() => ({
-  page: {
-    flex: 1,
-    width: '100%',
-    minHeight: Platform.OS === 'web' ? '100vh' : undefined,
-    backgroundColor: theme.paper,
-  },
-  // Children stretch to the screen width; the column centres itself. Centring with alignItems here made the
-  // animated wrapper shrink to its content, so the 100%-wide column overflowed the screen on the left.
-  scroll: { flexGrow: 1, padding: 24, justifyContent: 'center' },
-  column: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 14 },
-  mark: { width: 180, aspectRatio: 900 / 247, marginBottom: 4 },
-  lead: { color: theme.muted, fontSize: 17, lineHeight: 24, marginBottom: 8 },
-  or: { color: theme.muted, textAlign: 'center', marginVertical: 4 },
+  stack: { gap: 14 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginBottom: 14, paddingVertical: 4 },
+  backText: { color: theme.ink, fontSize: 16, fontWeight: '600' },
+  fine: { color: theme.faint, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 2 },
   link: { color: theme.moss, fontWeight: '700', textAlign: 'center', paddingVertical: 6 },
   note: { color: theme.muted, fontSize: 13, lineHeight: 18 },
 }));

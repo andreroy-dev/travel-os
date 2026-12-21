@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -16,7 +16,8 @@ import Animated, {
 
 import { useReducedMotion } from '@/components/motion';
 import { createStyles, useScheme } from '@/components/theme';
-import { ErrorNote, theme } from '@/components/ui';
+import { Ask, Rise } from '@/components/onboarding/parts';
+import { Button, ErrorNote, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { error as hapticError, select, success as hapticSuccess } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
@@ -136,15 +137,18 @@ export function EmailCodeStep({
   const minutes = Math.max(1, Math.round(expiresIn / 60));
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>Check your email</Text>
-      <Text style={styles.sub}>
-        We sent a {LENGTH}-digit code to <Text style={styles.strong}>{email}</Text>. It works for {minutes} minutes.
-      </Text>
+      <Rise index={0}>
+        <Ask
+          title="Check your inbox"
+          hint={phase === 'success' ? undefined : `Enter the ${LENGTH}-digit code we sent to ${email}. It works for ${minutes} minutes.`}
+          reply={phase === 'success' ? "You're in. Welcome to Vyago." : null}
+        />
+      </Rise>
 
-      <View style={styles.stageBox}>
+      <Rise index={1} style={styles.stageBox}>
         <Boxes code={code} phase={phase} reduced={reduced} onPress={() => input.current?.focus()} />
         <Stage phase={phase} reduced={reduced} />
-      </View>
+      </Rise>
 
       <TextInput
         ref={input}
@@ -162,7 +166,7 @@ export function EmailCodeStep({
       />
 
       <Text style={styles.status} accessibilityLiveRegion="polite">
-        {phase === 'checking' ? 'Checking your code…' : phase === 'success' ? 'Verified. Welcome to Vyago.' : ''}
+        {phase === 'checking' ? 'Checking your code…' : ''}
       </Text>
       {phase === 'idle' || phase === 'error' ? <ErrorNote message={message} /> : null}
 
@@ -170,6 +174,12 @@ export function EmailCodeStep({
         <Pressable onPress={() => change(hint)}>
           <Text style={styles.hint}>Development code: {hint} (tap to fill)</Text>
         </Pressable>
+      ) : null}
+
+      {Platform.OS === 'ios' && phase === 'idle' ? (
+        <Rise index={2}>
+          <Button label="Open Mail" variant="secondary" size="md" icon="envelope.open" onPress={() => Linking.openURL('message://').catch(() => undefined)} />
+        </Rise>
       ) : null}
 
       <Pressable onPress={resend} disabled={cooldown > 0 || resending || phase !== 'idle'} accessibilityRole="button">
@@ -334,9 +344,6 @@ function Particle({ index, progress }: { index: number; progress: { value: numbe
 
 const styles = createStyles(() => ({
   wrap: { gap: 14, alignItems: 'stretch' },
-  title: { color: theme.ink, fontSize: 26, fontWeight: '800' },
-  sub: { color: theme.muted, fontSize: 16, lineHeight: 23 },
-  strong: { color: theme.ink, fontWeight: '700' },
   stageBox: { height: STAGE, alignItems: 'center', justifyContent: 'center', marginVertical: 6 },
   row: { flexDirection: 'row', gap: 8, justifyContent: 'center', position: 'absolute' },
   cell: {

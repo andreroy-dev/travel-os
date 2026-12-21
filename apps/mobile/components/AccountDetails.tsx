@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from 'expo-symbols';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
+import { AuthShell, type Direction } from '@/components/auth/AuthShell';
+import { BigInput, type BigInputHandle } from '@/components/auth/BigInput';
+import { Ask, Rise } from '@/components/onboarding/parts';
 import { createStyles, useScheme } from '@/components/theme';
-import { Button, ErrorNote, Field, space, theme, type } from '@/components/ui';
+import { Button, ErrorNote, space, theme } from '@/components/ui';
 import { UsernameStatus } from '@/components/UsernameStatus';
 import { accountGaps, fullName, looksLikeEmail, usernameFrom } from '@/lib/accountDetails';
 import { api, ApiError } from '@/lib/api';
 import { clearAppleName, readAppleName } from '@/lib/appleName';
-import { success } from '@/lib/haptics';
+import { select, success } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
 import type { User } from '@/lib/types';
 import { cleanUsername, suggestUsername, useUsernameCheck } from '@/lib/useUsernameCheck';
@@ -19,12 +22,14 @@ import { cleanUsername, suggestUsername, useUsernameCheck } from '@/lib/useUsern
  */
 export function AccountDetails({ token, user }: { token: string; user: User }) {
   useScheme();
-  const insets = useSafeAreaInsets();
   const { refreshUser, signOut } = useSession();
   const gaps = accountGaps(user);
   const [loaded, setLoaded] = useState(false);
   const [first, setFirst] = useState('');
-  const [last, setLast] = useState('');
+  const [lastName, setLast] = useState('');
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState<Direction>('forward');
+  const lastRef = useRef<BigInputHandle>(null);
   // The name came from Apple's own sheet, so there is nothing to ask.
   const [fromApple, setFromApple] = useState(false);
   const [email, setEmail] = useState('');
@@ -56,23 +61,44 @@ export function AccountDetails({ token, user }: { token: string; user: User }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const username = typed ?? (nameMissing ? usernameFrom(first, last) : suggestion);
+  const username = typed ?? (nameMissing ? usernameFrom(first, lastName) : suggestion);
   const check = useUsernameCheck(token, gaps.username ? username : '');
 
-  if (!loaded) return <View style={styles.page} />;
-
   const askName = gaps.name && !fromApple;
-  const onlyUsername = gaps.username && !askName && !gaps.email;
+  const steps: Part[] = [...(askName ? (['name'] as const) : []), ...(gaps.email ? (['email'] as const) : []), ...(gaps.username ? (['username'] as const) : [])];
+  const at = Math.min(index, Math.max(steps.length - 1, 0));
+  const part = steps[at] ?? 'username';
+  const last = at >= steps.length - 1;
   const emailText = email.trim();
-  const problem = askName && (!first.trim() || !last.trim())
-    ? 'Add your first and last name.'
-    : gaps.email === 'required' && !emailText
-      ? 'Add your email.'
-      : gaps.email && emailText && !looksLikeEmail(emailText)
-        ? 'Check your email address.'
-        : gaps.username && (check.state === 'idle' || check.state === 'refused')
-          ? 'Pick a username that is available.'
-          : null;
+  const firstName = first.trim();
+
+  const problems: Record<Part, string | null> = {
+    name: askName && (!firstName || !lastName.trim()) ? 'Add your first and last name.' : null,
+    email:
+      gaps.email === 'required' && !emailText
+        ? 'Add your email.'
+        : gaps.email && emailText && !looksLikeEmail(emailText)
+          ? 'Check your email address.'
+          : null,
+    username: gaps.username && (check.state === 'idle' || check.state === 'refused') ? 'Pick a username that is available.' : null,
+  };
+  const problem = problems[part];
+  const anyProblem = steps.map((p) => problems[p]).find(Boolean) ?? null;
+
+  const move = (to: number) => {
+    setError(null);
+    setDirection(to > at ? 'forward' : 'back');
+    setIndex(to);
+  };
+  const next = () => {
+    if (problem) return;
+    if (last) {
+      if (!anyProblem && check.state !== 'checking') void save();
+    } else {
+      select();
+      move(at + 1);
+    }
+  };
 
   async function save() {
     setBusy(true);
@@ -82,7 +108,7 @@ export function AccountDetails({ token, user }: { token: string; user: User }) {
         method: 'PATCH',
         token,
         body: {
-          ...(gaps.name ? { display_name: fullName(first, last) } : {}),
+          ...(gaps.name ? { display_name: fullName(first, lastName) } : {}),
           ...(gaps.email && emailText ? { contact_email: emailText } : {}),
           ...(gaps.username ? { username: cleanUsername(username) } : {}),
         },
@@ -96,72 +122,110 @@ export function AccountDetails({ token, user }: { token: string; user: User }) {
     }
   }
 
+  if (!loaded) {
+    return <AuthShell step="loading" direction="forward" share={0.3} progress={null}>{null}</AuthShell>;
+  }
+
   return (
-    <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        style={styles.grow}
-        contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.xxl }]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-      >
-        <View style={styles.column}>
-          <View style={styles.head}>
-            <Text style={styles.title} accessibilityRole="header">{onlyUsername ? 'Pick your username' : 'Finish your account'}</Text>
-            <Text style={styles.lead}>
-              {onlyUsername ? 'It is yours alone, and how friends find you and add you to trips.' : 'A few details sign-in did not share with us. You can change them later in your profile.'}
-            </Text>
-          </View>
-          <View style={styles.fields}>
-            {askName ? (
-              <View style={styles.fields}>
-                <Field label="First name" value={first} onChangeText={setFirst} placeholder="Ana" autoCapitalize="words" autoComplete="given-name" autoCorrect={false} />
-                <Field label="Last name" value={last} onChangeText={setLast} placeholder="Silva" autoCapitalize="words" autoComplete="family-name" autoCorrect={false} />
-              </View>
-            ) : null}
-            {gaps.email ? (
-              <View style={styles.under}>
-                <Field
-                  label={gaps.email === 'hidden' ? 'Email (optional)' : 'Email'}
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="you@example.com"
-                  keyboardType="email-address"
-                  autoComplete="email"
-                  autoCorrect={false}
-                />
-                {gaps.email === 'hidden' ? <Text style={styles.hint}>Apple is hiding your address from us. Add one you read, or leave this empty to keep it private.</Text> : null}
-              </View>
-            ) : null}
-            {gaps.username ? (
-              <View style={styles.under}>
-                <Field label="Username" value={username} onChangeText={setTyped} placeholder="ana.travels" autoComplete="username-new" autoCorrect={false} />
-                <UsernameStatus check={check} />
-              </View>
-            ) : null}
-            <ErrorNote message={error} />
-          </View>
-        </View>
-      </ScrollView>
-      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
-        <View style={styles.column}>
-          <Button label="Continue" onPress={() => void save()} busy={busy} busyLabel="Saving…" disabled={!!problem || check.state === 'checking'} disabledReason={problem ?? undefined} />
+    <AuthShell
+      step={part}
+      direction={direction}
+      share={0.3}
+      progress={null}
+      footer={
+        <View style={styles.actions}>
+          <Button
+            label={last ? 'Start planning' : 'Continue'}
+            icon={last ? 'sparkles' : 'arrow.right'}
+            onPress={next}
+            busy={busy}
+            busyLabel="Saving…"
+            disabled={!!problem || (last && (!!anyProblem || check.state === 'checking'))}
+            disabledReason={problem ?? anyProblem ?? undefined}
+          />
           <Button label="Use a different account" variant="quiet" size="md" width="full" onPress={() => void signOut()} disabled={busy} />
         </View>
-      </View>
-    </KeyboardAvoidingView>
+      }
+    >
+      <Rise index={0} style={styles.top}>
+        {at > 0 ? (
+          <Pressable onPress={() => move(at - 1)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
+            <SymbolView name="chevron.left" size={16} tintColor={theme.ink} />
+            <Text style={styles.backText}>Back</Text>
+          </Pressable>
+        ) : (
+          <View />
+        )}
+        {steps.length > 1 ? (
+          <View style={styles.dots} accessibilityLabel={`Step ${at + 1} of ${steps.length}`}>
+            {steps.map((p, i) => (
+              <View key={p} style={[styles.dot, i <= at && styles.dotOn, i === at && styles.dotNow]} />
+            ))}
+          </View>
+        ) : null}
+      </Rise>
+
+      {part === 'name' ? (
+        <View style={styles.fields}>
+          <Rise index={1}>
+            <Ask title="What should we call you?" hint="Your name shows on the trips you plan with friends." />
+          </Rise>
+          <Rise index={2}>
+            <BigInput label="First name" icon="person" value={first} onChangeText={setFirst} placeholder="Ana" autoCapitalize="words" autoComplete="given-name" textContentType="givenName" autoFocus valid={!!firstName} onSubmitEditing={() => lastRef.current?.focus()} />
+          </Rise>
+          <Rise index={3}>
+            <BigInput ref={lastRef} label="Last name" icon="person.2" value={lastName} onChangeText={setLast} placeholder="Silva" autoCapitalize="words" autoComplete="family-name" textContentType="familyName" returnKeyType={last ? 'done' : 'next'} valid={!!lastName.trim()} onSubmitEditing={next} />
+          </Rise>
+        </View>
+      ) : null}
+
+      {part === 'email' ? (
+        <View style={styles.fields}>
+          <Rise index={1}>
+            <Ask
+              title={gaps.email === 'hidden' ? 'Where can we reach you?' : "What's your email?"}
+              reply={firstName && askName ? `Nice to meet you, ${firstName}.` : null}
+              hint={gaps.email === 'hidden' ? 'Apple is hiding your address from us. Add one you read, or skip this to keep it private.' : 'For trip invites and booking updates.'}
+            />
+          </Rise>
+          <Rise index={2}>
+            <BigInput label={gaps.email === 'hidden' ? 'Email (optional)' : 'Email'} icon="envelope" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" autoFocus returnKeyType={last ? 'done' : 'next'} valid={!!emailText && looksLikeEmail(emailText)} onSubmitEditing={next} />
+          </Rise>
+        </View>
+      ) : null}
+
+      {part === 'username' ? (
+        <View style={styles.fields}>
+          <Rise index={1}>
+            <Ask
+              title="Pick your username"
+              reply={firstName && askName && !gaps.email ? `Nice to meet you, ${firstName}. Now, how should friends find you?` : null}
+              hint="It's yours alone: how friends find you and add you to trips."
+            />
+          </Rise>
+          <Rise index={2} style={styles.under}>
+            <BigInput label="Username" icon="at" value={username} onChangeText={setTyped} placeholder="ana.travels" autoComplete="username-new" textContentType="username" autoFocus={steps.length > 1} returnKeyType="done" valid={check.state === 'available'} onSubmitEditing={next} />
+            <UsernameStatus check={check} />
+          </Rise>
+        </View>
+      ) : null}
+
+      <ErrorNote message={error} />
+    </AuthShell>
   );
 }
 
+type Part = 'name' | 'email' | 'username';
+
 const styles = createStyles(() => ({
-  page: { flex: 1, backgroundColor: theme.paper },
-  grow: { flex: 1 },
-  scroll: { paddingHorizontal: space.xl, paddingBottom: space.xxl },
-  column: { width: '100%', maxWidth: 460, alignSelf: 'center' },
-  head: { gap: space.sm, marginBottom: space.xl },
-  title: { ...type.title1, color: theme.ink, fontWeight: '800' },
-  lead: { ...type.callout, color: theme.muted },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28, marginBottom: space.md },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
+  backText: { color: theme.ink, fontSize: 16, fontWeight: '600' },
+  dots: { flexDirection: 'row', gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.line },
+  dotOn: { backgroundColor: theme.moss },
+  dotNow: { width: 22 },
   fields: { gap: space.lg },
   under: { gap: space.sm },
-  hint: { ...type.footnote, color: theme.muted },
-  bar: { paddingHorizontal: space.xl, paddingTop: space.md, borderTopWidth: 1, borderTopColor: theme.line, backgroundColor: theme.paper },
+  actions: { gap: space.xs },
 }));

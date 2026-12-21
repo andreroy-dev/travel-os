@@ -4,11 +4,12 @@
 
 ## What it does (for users)
 - Sign in with a one-time code sent to your email, with Apple, or with Google.
+- **Three-step sign-in (2026-12-21):** the sign-in screen is now a short flow on the night-map header with a rounded paper panel. Step 1, welcome ("Every trip, one place"): Continue with Apple (iOS only), Continue with Google, Continue with email, and the developer sign-in when allowed. Step 2, "What's your email?": one large email field with a green tick once it looks valid, then "Email me a code". Step 3, the code boxes. Steps slide sideways (a fade with reduced motion); a Back control and the Android hardware back button go one step back. How sign-in works underneath is unchanged.
 - **Email code from Vyago (2026-12-21):** the code email now comes from Vyago itself (not from Supabase). You type your email, then a "Check your email" screen shows six boxes. When the sixth digit is in, the code is checked on its own: the Vyago mark appears with three dots circling it, then a green burst and you continue to onboarding, or a red shake on a wrong code (the boxes clear and you try again). A code works for 10 minutes and once. "Send a new code" is available after 45 seconds, and a newer code cancels the older one. You can ask for 6 codes an hour per email address, and a wrong code is refused after 5 tries.
 - Signing in with Apple works even when Apple shares no email address. You get your own account and the normal onboarding; Profile leaves the email line out.
 - If a sign-in can't be used because its email belongs to another account, you return to the sign-in screen with the reason.
 - Your name, username and email live on one account screen in Profile.
-- **Finish your account (2026-12-17):** after sign-in, if your name, username or email is missing, a short screen asks for them before onboarding. It is titled "Pick your username" when only the username is missing, else "Finish your account". First and last name are asked only when unknown (a "Traveller" name counts as unknown). Email is required when sign-in gave none, optional when Apple hides it behind a relay address, and not asked when known. A relay address alone never shows the step. "Use a different account" signs out.
+- **Finish your account (2026-12-17; one question per step since 2026-12-21):** after sign-in, if your name, username or email is missing, a short flow asks for them before onboarding, one question at a time (name, then email if needed, then username if needed) with step dots, Back, sliding steps, a "Continue" button that reads "Start planning" on the last step, and "Use a different account". It is titled "Pick your username" when only the username is missing, else "Finish your account". First and last name are asked only when unknown (a "Traveller" name counts as unknown). Email is required when sign-in gave none, optional when Apple hides it behind a relay address, and not asked when known. A relay address alone never shows the step. "Use a different account" signs out.
 - Apple sends your name only on the first sign-in, so the app keeps it on the phone until the account is saved, and clears it on sign-out.
 - Your email is kept as a contact address. The contact address itself is not verified and is not used for sign-in (the sign-in email proves itself with the code). Profile shows the email, or "Email kept private" when there is none.
 - You can download everything the app holds about you, or delete your account, its sign-in login and all its data.
@@ -38,8 +39,9 @@
   - Google sign-in returns to `vyago://auth-callback` (switched 2026-12-06 once Supabase allowed `vyago://**`; the app still registers `travelos` for old links). Apple sign-in in the renamed build needs `app.vyago` among Supabase's Apple client ids.
 
 ## Screens and components
-- `apps/mobile/app/sign-in.tsx` (sign-in screen; the Apple and Google buttons carry their own logos, both 22 pt via `Button`'s `iconSize`; "Email me a code" calls `/auth/email/start` and swaps the screen to `EmailCodeStep`) and `apps/mobile/app/auth-callback.tsx` (OAuth return).
-- `apps/mobile/components/EmailCodeStep.tsx`: the code screen (six boxes, checking, success and error animations, resend countdown, "Use a different email" back link).
+- `apps/mobile/app/sign-in.tsx` (three-step sign-in: welcome, email, code, inside `AuthShell`; the email step uses `BigInput`; the Apple and Google buttons carry their own logos, both 22 pt via `Button`'s `iconSize`; "Email me a code" calls `/auth/email/start` and swaps the screen to `EmailCodeStep`) and `apps/mobile/app/auth-callback.tsx` (OAuth return).
+- `apps/mobile/components/auth/AuthShell.tsx`: shared step frame (FlightMap world header, paper panel, keyboard avoidance, keyed slide transitions, optional footer). `apps/mobile/components/auth/BigInput.tsx`: large labelled input with icon, focus highlight and animated valid tick.
+- `apps/mobile/components/EmailCodeStep.tsx`: the code step, in the onboarding "Ask" header style, with an iOS "Open Mail" button (six boxes, checking, success and error animations, resend countdown, "Use a different email" back link).
 - `apps/mobile/components/AccountDetails.tsx`: the "Finish your account" gate, shown by `apps/mobile/app/_layout.tsx` before onboarding and the app. Gap rules in `apps/mobile/lib/accountDetails.ts`; Apple name kept in secure storage by `apps/mobile/lib/appleName.ts`; live username check in `apps/mobile/lib/useUsernameCheck.ts` with `components/UsernameStatus.tsx`.
 - `apps/mobile/app/(tabs)/profile.tsx` (profile and connections) with `apps/mobile/components/AccountEditor.tsx` (name, username and, when the sign-in email is missing or hidden, an optional contact email).
 - `apps/mobile/lib/session` (token handling).
@@ -71,6 +73,7 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 `test_email_login.py` (10 tests: right code once, wrong code and attempt lock, expiry, newer code replaces older, stored hashed only, other email, cooldown and hourly limit, bad email and same answer for known and new, provider error does not leak the code, code sent in the email), `test_account.py`, `test_account_login_deletion.py`, `test_production_safety.py`, `test_v1_connections.py`, `test_usernames.py` in `apps/api/tests`. The login tests use a stand-in for Supabase. App: `apps/mobile/lib/accountDetails.test.mjs`. Full API suite: 394 passing (2026-12-21).
 
 ## History
+- 2026-12-21 (PENDING) Sign-in redesigned as welcome, email and code steps in a shared `AuthShell`; "Finish your account" asks one question per step; new `BigInput`; "Open Mail" button on iOS. No logic changes.
 - 2026-12-21 (uncommitted, on 912adf5) Email codes sent by Vyago through Resend instead of Supabase's own email; new code screen with checking, success and error animations; Apple and Google icons both 22.
 - 2026-12-17 (99c1371) Delete the Supabase login with the account (502 and nothing deleted if refused; 404 counts as done); an old token cannot recreate a deleted account.
 - 2026-12-17 (f1e46bd) Finish your account: gate for missing name, username or email; optional contact email; Apple name kept until saved.
@@ -87,4 +90,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-21 against commit 912adf5 plus uncommitted changes (email codes).*
+*Last reviewed: 2026-12-21 against commit PENDING (sign-in and account steps redesign).*
