@@ -109,10 +109,10 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 - Entry points beyond Memories, and turning the flag on for builds.
 
 ## History
-- Uncommitted (2026-12-21), Maps and Map Sticker: Route Line, Country Fill and Compass Stamp, the Trip / Map switch, faded land under Route Poster, the two new endpoints.
+- 2889c6b (2026-12-21), Maps and Map Sticker: Route Line, Country Fill and Compass Stamp, the Trip / Map switch, faded land under Route Poster, the two new endpoints.
 - d1cc6d9 (2026-12-21): first build. Trip card: Ledger, Route Poster and Stopline; the share screen; the API endpoint; the dev lab.
 
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21 (uncommitted) · Map object built (three Map templates, two endpoints, faded land). Previously d1cc6d9: first build, Trip card only.*
+*Last reviewed: 2026-12-21 (2889c6b) · Map object built (three Map templates, two endpoints, faded land). Previously d1cc6d9: first build, Trip card only.*

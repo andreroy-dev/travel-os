@@ -1,6 +1,6 @@
 # Handoff: share cards
 
-> For the next coding agent. The Trip card is built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: committed on `main` as d1cc6d9.
+> For the next coding agent. The Trip card and the Map object are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b.
 
 ## Spec and designs
 
@@ -13,6 +13,7 @@
 - **App foundations:** the flag `SHARE_CARDS` (`apps/mobile/lib/flags.ts`), design tokens (`features/shareCards/tokens.ts`), the five share fonts (`apps/mobile/assets/fonts/share/`, loaded by `useCardFonts` in `theme.ts`), the card parts (`features/shareCards/parts/index.tsx`), and the theme (`theme.ts`).
 - **Trip templates:** Ledger, Route Poster and Stopline (`features/shareCards/templates/trip/`), checked visually against the design exports in the lab.
 - **Share screen** (`features/shareCards/screen/ShareScreen.tsx`, route `apps/mobile/app/share-card/[id].tsx`): a template carousel; format and background controls; colour swatches; a Dark ink switch for clear stickers; a photo picker that strips EXIF by re-encoding; a stats sheet that refuses a fifth stat; a privacy line with an explainer; draft and short-trip notices; remembered settings per trip and per object; Share and Save to Photos (add-only photo access).
+- **Map object (2889c6b):** `GET /api/v1/share-cards/map/{space_id}` and `GET /api/v1/geo/countries` (Natural Earth outlines in `apps/api/app/data/geo/`); Route Line, Country Fill and Compass Stamp (`features/shareCards/templates/map/`); d3-geo projection and outline cache (`features/shareCards/geo/`); the Trip / Map switch in the share screen; faded land under Route Poster; lab toggle. `TemplateDef` is generic over its data type. `npm test` runs 52 tests. No new native build. Known design differences are on the feature page.
 - **Entry point:** the Memories screen's **Make a share card** button (`apps/mobile/app/memories/[id].tsx`), and the routes in `apps/mobile/app/_layout.tsx`.
 - **Dev lab:** `apps/mobile/app/share-card-lab.tsx`, at `/share-card-lab`.
 - **Tests:** 11 logic tests in `apps/mobile/features/shareCards/logic.test.mjs`, run by `npm test`.
@@ -29,26 +30,24 @@
 
 Items in order of value. Each one is independent unless a note says otherwise.
 
-a. **Map land underlay for Route Poster, and the Map object.** The designs show grey land shapes behind the route. This needs simplified world geometry (the spec's `/geo/countries`). Then build the Map templates RouteLine, CountryFill and CompassStamp.
+a. **Country object** (Unlock, PassportStamp, Tally), with rarity. Templates are `TemplateDef<D>`, so add a data type and a template list to `templates/registry.tsx`.
 
-b. **Country object** (Unlock, PassportStamp, Tally), with rarity.
+b. **Badge object** (Medal, Ladder, Headline).
 
-c. **Badge object** (Medal, Ladder, Headline).
+c. **Wrapped object** (BigNumber, Spotlight, Chart), four cards each.
 
-d. **Wrapped object** (BigNumber, Spotlight, Chart), four cards each.
+d. **Photo-aware scrim.** Sample the 95th-percentile brightest pixel in the text zone. `logic.ts` already has `scrimAlpha` and `percentileBrightest`, and both are tested. Sampling needs Skia or a native helper. Today every photo uses the 0.68 fallback (`SCRIM_FALLBACK`).
 
-e. **Photo-aware scrim.** Sample the 95th-percentile brightest pixel in the text zone. `logic.ts` already has `scrimAlpha` and `percentileBrightest`, and both are tested. Sampling needs Skia or a native helper. Today every photo uses the 0.68 fallback (`SCRIM_FALLBACK`).
-
-f. **Share actions not built:**
+e. **Share actions not built:**
    - Copy sticker.
    - Instagram Stories. Needs `META_APP_ID`.
    - Copy link. Needs `POST /share-links`, a public web page `/c/:id` with an OG image, and a Shared links screen in Settings where a person can revoke links.
 
-g. **Analytics events** from spec section 16. No analytics client exists in the app yet.
+f. **Analytics events** from spec section 16. No analytics client exists in the app yet.
 
-h. **Golden image tests and the states list** from spec section 14. Offline, export failure with retry and permission-denied flows are partly done. The rest is not.
+g. **Golden image tests and the states list** from spec section 14. Offline, export failure with retry and permission-denied flows are partly done. The rest is not.
 
-i. **Entry points beyond Memories** (the trip screen, and after a trip ends), and turning the flag on for store builds.
+h. **Entry points beyond Memories** (the trip screen, and after a trip ends), and turning the flag on for store builds.
 
 ## Rules for the next agent
 
