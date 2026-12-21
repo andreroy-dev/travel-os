@@ -6,6 +6,7 @@ import { PressableScale } from '@/components/motion';
 import { Card, ErrorNote, Muted, Screen, Title, theme } from '@/components/ui';
 import { setAiEnabled } from '@/lib/aiEnabled';
 import { ApiError, api } from '@/lib/api';
+import { SHARE_CARDS } from '@/lib/flags';
 import { useSession } from '@/lib/session';
 import type { Preferences } from '@/lib/types';
 import { createStyles, useScheme } from '@/components/theme';
@@ -47,6 +48,7 @@ export default function PrivacyScreen() {
     ['Connected accounts', 'Email, forwarding, photos', () => router.push('/privacy/accounts' as never)],
     ['Document retention', 'When documents are deleted', () => router.push('/privacy/retention' as never)],
     ['Access log', 'Who opened or shared what', () => router.push('/privacy/log' as never)],
+    ...(SHARE_CARDS ? [['Shared links', 'Cards anyone with the link can see', () => router.push('/privacy/shared-links' as never)] as [string, string, () => void]] : []),
     ['Your data', 'Export or delete everything', () => router.push('/privacy/data' as never)],
   ];
 

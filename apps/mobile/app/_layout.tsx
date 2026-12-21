@@ -236,6 +236,7 @@ function RootNavigator() {
         <Stack.Screen name="privacy/accounts" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="privacy/data" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="privacy/log" options={{ title: '', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="privacy/shared-links" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="compare/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="discover/listing" options={{ headerShown: false }} />
         <Stack.Screen name="discover/flight" options={{ headerShown: false }} />

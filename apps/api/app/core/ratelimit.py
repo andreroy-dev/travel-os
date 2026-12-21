@@ -24,6 +24,8 @@ COSTLY = ("/ai/", "/planner/", "/inventory/search", "/stay-search", "/stays/", "
 MEDIA = re.compile(r"/api/v1/(memories/photos(/|$)|wallet/documents/[^/]+/file$|places/photos$)")
 # Never limited: the load balancer's health check and the payment webhook.
 EXEMPT = ("/health", "/plan/revenuecat", "/plan/webhook")
+# Public, signed-out share link pages, their JSON and images: a separate window per client address.
+PUBLIC_SHARE = re.compile(r"^(/c/|/api/v1/public/share-links/)")
 MAX_KEYS = 50_000
 
 
@@ -31,21 +33,21 @@ class RateLimiter:
     def __init__(self) -> None:
         self.hits: dict[str, deque[float]] = defaultdict(deque)
 
-    def allow(self, key: str, limit: int, now: float) -> bool:
+    def allow(self, key: str, limit: int, now: float, window: float = WINDOW_SECONDS) -> bool:
         if limit <= 0:
             return True
         q = self.hits[key]
-        while q and q[0] <= now - WINDOW_SECONDS:
+        while q and q[0] <= now - window:
             q.popleft()
         if len(q) >= limit:
             return False
         q.append(now)
         return True
 
-    def sweep(self, now: float) -> None:
+    def sweep(self, now: float, window: float = WINDOW_SECONDS) -> None:
         if len(self.hits) < MAX_KEYS:
             return
-        for k in [k for k, q in self.hits.items() if not q or q[-1] <= now - WINDOW_SECONDS]:
+        for k in [k for k, q in self.hits.items() if not q or q[-1] <= now - window]:
             del self.hits[k]
 
 
@@ -67,6 +69,8 @@ class RateLimitMiddleware:
     @staticmethod
     def _checks(s, path: str, ip: str, auth: bytes) -> list[tuple[str, int]]:
         checks = [(f"ip:{ip}", s.rate_limit_ip_per_minute)]
+        if PUBLIC_SHARE.search(path):
+            checks.append((f"public-share:{ip}", s.rate_limit_public_share_per_minute))
         if auth:
             token = hashlib.sha256(auth).hexdigest()[:24]
             checks.append((f"user:{token}", s.rate_limit_user_per_minute))

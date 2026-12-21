@@ -47,6 +47,7 @@ from app.models.living import (
 )
 from app.models.memories import JournalNote, MemoryPhoto, TripPass
 from app.models.places import CityGuide, PlacePhoto
+from app.models.share_links import ShareLink
 from app.models.usage import ProviderUsage
 from app.models.wallet import DocumentGrant, EmergencyContact, TravelDocument
 
@@ -87,6 +88,7 @@ __all__ = [
     "RecurringCost",
     "SavedListing",
     "SavedPlace",
+    "ShareLink",
     "Stay",
     "TravelDocument",
     "DocumentGrant",

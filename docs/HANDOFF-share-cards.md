@@ -1,6 +1,6 @@
 # Handoff: share cards
 
-> For the next coding agent. The Trip card, the Map object, the New Country object, the Badge object, the Wrapped object and the adaptive scrim are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b; New Country as db5a977; Badge as 2f5810c; Wrapped as 093eed1; adaptive scrim as 222f32f.
+> For the next coding agent. The Trip card, the Map object, the New Country object, the Badge object, the Wrapped object and the adaptive scrim are built behind a feature flag. Read this first, then the feature page [Share cards](product/features/share-cards.md). Status as of 2026-12-21: Trip card committed on `main` as d1cc6d9; Map object as 2889c6b; New Country as db5a977; Badge as 2f5810c; Wrapped as 093eed1; adaptive scrim as 222f32f; share actions as fd77284; public share links (Copy link) uncommitted.
 
 ## Spec and designs
 
@@ -19,6 +19,7 @@
 - **Wrapped object (093eed1):** `GET /api/v1/share-cards/wrapped/{year}`; BigNumber, Spotlight and Chart, four cards each (`features/shareCards/templates/wrapped/`); `wrapped.ts` pure rules; the route `apps/mobile/app/share-card/wrapped/[year].tsx`; a flag-gated **{year} Wrapped** Profile row; Card 1 to 4 control and **Save all 4** in `ShareScreen`; lab fixture. `npm test` runs 74 tests; API suite 440. No new native build. Design differences are on the feature page.
 - **Adaptive scrim (222f32f):** `scrimSampler.ts` (Skia, lazy and guarded), `scrimSampler.web.ts` (stub), `useScrimAlpha.ts` and the `CardFrame` wiring; pure helpers in `logic.ts`. Needs a new development build for `@shopify/react-native-skia`; until then and on web the 0.68 fallback is used. Route Poster keeps its fixed gradient.
 - **Share actions (fd77284):** Copy sticker (the Clear PNG on the clipboard through expo-clipboard, with a share-sheet fallback) and Instagram Stories (`react-native-share` ^12.3.1). Rules are in `features/shareCards/shareActions.ts`; native calls in `shareNative.ts` and `shareNative.web.ts`; the Android query is `apps/mobile/plugins/withInstagramQueries.js`. Needs a new development build. Instagram shows only when `EXPO_PUBLIC_META_APP_ID` is set. `npm test` runs 84 tests.
+- **Share links (uncommitted):** public links for a card. `POST`/`GET /api/v1/share-links`, `DELETE /api/v1/share-links/{shareId}`, the public data, image and OG image under `/api/v1/public/share-links/`, and the public page `/c/{shareId}` (rendered by the API, proxied by the website Worker in `workers/site/`). Model `apps/api/app/models/share_links.py`, migration `a9d4e7b1c3f6`, services `share_links.py` and `share_page.py`. Links are revoked when a trip is archived, deleted or merged, and when the account is deleted. App: **Copy link** in the share row (hidden on web), Share adds the link to the message (waits up to 8 s), and the Shared links screen at `/privacy/shared-links`. The website needs a deploy (`npx wrangler deploy`) once committed; it has not been tested on Cloudflare yet. API suite 453 (13 new); `npm test` 93 (8 new in `linkLogic.test.mjs`, one new in `shareActions.test.mjs`).
 - **Entry point:** the Memories screen's **Make a share card** button (`apps/mobile/app/memories/[id].tsx`), and the routes in `apps/mobile/app/_layout.tsx`.
 - **Dev lab:** `apps/mobile/app/share-card-lab.tsx`, at `/share-card-lab`.
 - **Tests:** 15 logic tests in `apps/mobile/features/shareCards/logic.test.mjs`, run by `npm test`.
@@ -43,10 +44,10 @@ c. **Wrapped extras:** photo backgrounds picked automatically from the returned 
 
 d. **Photo-aware scrim:** done (see above). Remaining: check it on a phone once the new development build exists.
 
-e. **Share actions:**
+e. **Share actions: done.**
    - Copy sticker: done (fd77284, see Done).
    - Instagram Stories: done (fd77284). Needs `EXPO_PUBLIC_META_APP_ID` to show.
-   - Copy link (still to do). Needs `POST /share-links`, a public web page `/c/:id` with an OG image, and a Shared links screen in Settings where a person can revoke links.
+   - Copy link: done (uncommitted, see Done). Public link, `/c/:id` page with OG image, and the Shared links screen.
 
 f. **Analytics events** from spec section 16. No analytics client exists in the app yet.
 

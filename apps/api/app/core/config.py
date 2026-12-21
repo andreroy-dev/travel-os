@@ -107,6 +107,14 @@ class Settings(BaseSettings):
     rate_limit_costly_per_minute: int = 20
     # Photo and file routes (thumbnails, uploads, place photos) per signed-in token, instead of the two above.
     rate_limit_media_per_minute: int = 600
+    # Public share links: new links (or refreshes) per signed-in person per hour, and public page,
+    # JSON and image requests per client address per minute. 0 turns a limit off.
+    rate_limit_share_links_per_hour: int = 30
+    rate_limit_public_share_per_minute: int = 120
+    # The public website (Cloudflare Workers static assets). Share links are {public_web_url}/c/{share_id}.
+    public_web_url: str = "https://vyago.app"
+    # Where "Make yours" on a shared card page goes. Empty: the website's beta section.
+    share_make_yours_url: str | None = None
     sentry_dsn: str | None = None
     ai_fallback_model: str | None = None
     ai_price_input_per_m: float | None = None

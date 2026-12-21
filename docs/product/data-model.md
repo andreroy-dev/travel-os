@@ -163,6 +163,16 @@ erDiagram
 | `city_guides` | One shared JSON guide per city (`models/places.py`), generated once by the model and used by every user. Refreshed after 180 days. | `city_key` (unique), `city`, `country_code`, `content` (JSON), `model`, `created_at`, `refreshed_at`. |
 | `place_photos` | Free photo lookups for places (`models/places.py`). Stores the source, licence and author of a Wikimedia image and its R2 object keys (WebP 400 px and 1200 px). Misses are kept too, so they are not retried for 30 days. | `place_key` (unique), `source` (`wikidata`, `wikipedia`, `commons` or null for a miss), `source_url`, `author`, `license`, `license_url`, `r2_key_small`, `r2_key_large`, `width`, `height`, `created_at`. |
 
+## Share links (`models/share_links.py`)
+
+Public links for share cards (see [Share cards](features/share-cards.md#public-share-links)). Only the link, its settings and its image keys are stored. The card is not kept.
+
+| Table | Purpose | Key columns and notes |
+|---|---|---|
+| `share_links` | One public link per person and card design. The public page and images read from here. | `share_id` (10 characters, unique), `user_id` (cascades with the user), `space_id` (nullable; the trip, cascades with the trip), `object` (`trip`, `map`, `new_country`, `milestone` or `wrapped`), `ref_id`, `template`, `format`, `background`, `config_hash` (one link per user and config; index with `user_id`), `image_key`, `image_type` (`image/jpeg` or `image/png`), `og_key` (the 1200 × 630 OG image, null when none), `title`, `summary`, `is_draft`, `view_count`, `created_at`, `updated_at`, `revoked_at` (null while live; set when revoked). Revoking clears `og_key` and the files are deleted. |
+
+Indexes: `share_id` (unique), `user_id`, `space_id`, and `(user_id, config_hash)`. Deleting a user or a trip removes its links. Trip archive, trip merge and account deletion revoke links in code before the rows go (see the feature page).
+
 ## Relationship rules worth knowing
 
 - **User deleted:** nearly everything owned by the user is removed (cascade). Fields that only record who did something (`actor_id`, `invited_by_id`, `paid_by`, `suggested_by_id`) are set to null so shared trips keep their history.
@@ -208,13 +218,14 @@ Alembic revisions in `apps/api/migrations/versions`, in the order they apply (ea
 
 Later revisions, up to `e2a7c5d91b34` (onboarding events), are described with their tables above.
 
-| Latest | `f8a2c6e0b4d9` city guides and place photos | 0bfd87b | Creates `city_guides` and `place_photos` (both with unique keys). Downgrading drops both tables (cached guides and photo records are lost; the R2 files stay). |
+| Latest | `a9d4e7b1c3f6` share links | uncommitted | Creates `share_links` with its indexes (unique `share_id`; `user_id`, `space_id`, and `(user_id, config_hash)`). Downgrading drops the table (live public links stop working). |
+| Previous | `f8a2c6e0b4d9` city guides and place photos | 0bfd87b | Creates `city_guides` and `place_photos` (both with unique keys). Downgrading drops both tables (cached guides and photo records are lost; the R2 files stay). |
 | Previous | `d5e9f3a7b2c8` chat history | 2026-12-21 | Adds `conversations.title`, `updated_at`, `closed_at`, `closed_reason`, an index on `conversations.travel_space_id`, and `conversation_messages.payload`. Downgrading drops them (titles, closed state and stored cards are lost). |
 | Previous | `c4d8e2f6a1b7` emailed sign-in codes | 2026-12-21 | Creates `email_codes` with an index on `email`. Downgrading drops the table (pending codes are lost, harmless). |
 | Earlier | `b3e7d1f5a9c4` users contact email | 2026-12-17 | Adds nullable `users.contact_email`. Downgrading drops the saved addresses. |
 | Earlier | `f7c3a9e5d218` users email optional | 2026-12-16 | Makes `users.email` nullable. Downgrading fails while accounts without an email exist. |
 
-The current head is `f8a2c6e0b4d9` (must run on deploy). Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
+The current head is `a9d4e7b1c3f6` (must run on deploy). Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
 
 Two points about how the schema is created:
 
@@ -226,7 +237,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-21 · 0bfd87b: `city_guides` and `place_photos` tables, migration `f8a2c6e0b4d9`. Previously be164ad: chat history columns, migration `d5e9f3a7b2c8`. Previously 2026-12-21 against commit 912adf5: `email_codes` table, migration `c4d8e2f6a1b7`. Previously 2026-12-17 against commit f1e46bd: `users.contact_email`, migration `b3e7d1f5a9c4`. Previously 2026-12-16 against the itinerary-direct change. `itinerary_items` gained `listing` (JSON, the Discover tile) and `added_by_id` (user FK, SET NULL); migration `a8d2c6e4f1b3`.*
+*Last reviewed: 2026-12-21, uncommitted (share links) · `share_links` table, migration `a9d4e7b1c3f6` (down from `f8a2c6e0b4d9`). Previously 0bfd87b: `city_guides` and `place_photos` tables, migration `f8a2c6e0b4d9`. Previously be164ad: chat history columns, migration `d5e9f3a7b2c8`. Previously 2026-12-21 against commit 912adf5: `email_codes` table, migration `c4d8e2f6a1b7`. Previously 2026-12-17 against commit f1e46bd: `users.contact_email`, migration `b3e7d1f5a9c4`. Previously 2026-12-16 against the itinerary-direct change. `itinerary_items` gained `listing` (JSON, the Discover tile) and `added_by_id` (user FK, SET NULL); migration `a8d2c6e4f1b3`.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 40 | `c9e1a7d35f60` member travel window | 2026-12-08 | Adds nullable `arrives_on` and `leaves_on` (dates) to trip_members: the days a member is on the trip when that is only part of it. Empty means the whole trip. |
 | 41 | `d1f4b8c27a93` trip pass and capture time | 2026-12-15 | Adds `captured_at` to memory_photos and the `trip_passes` table. |

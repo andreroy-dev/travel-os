@@ -4,16 +4,17 @@
  */
 import type { Background } from './types';
 
-export type ShareAction = 'share' | 'sticker' | 'instagram' | 'save';
+export type ShareAction = 'share' | 'sticker' | 'instagram' | 'save' | 'link';
 
-/** Spec order: Share · Copy sticker · Instagram Stories · Save to Photos (Copy link comes later). */
-export const SHARE_ACTION_ORDER: readonly ShareAction[] = ['share', 'sticker', 'instagram', 'save'];
+/** Spec order: Share · Copy sticker · Instagram Stories · Save to Photos · Copy link. */
+export const SHARE_ACTION_ORDER: readonly ShareAction[] = ['share', 'sticker', 'instagram', 'save', 'link'];
 
 export const SHARE_ACTION_LABEL: Record<ShareAction, string> = {
   share: 'Share',
   sticker: 'Copy sticker',
   instagram: 'Instagram Stories',
   save: 'Save to Photos',
+  link: 'Copy link',
 };
 
 /** Story background behind a clear sticker (spec 11.5). */
@@ -43,11 +44,14 @@ export function showInstagram(ctx: RowContext): boolean {
   return ctx.platform !== 'web' && ctx.appId !== '' && ctx.instagramReady;
 }
 
-/** The buttons to show, in spec order. Copy sticker needs the native export path, so not on web. */
+/**
+ * The buttons to show, in spec order. Copy sticker and Copy link need the native export path
+ * (capture to a file, then copy or upload it), so neither shows on web.
+ */
 export function shareRow(ctx: RowContext): ShareAction[] {
   return SHARE_ACTION_ORDER.filter((a) => {
     if (a === 'instagram') return showInstagram(ctx);
-    if (a === 'sticker') return ctx.platform !== 'web';
+    if (a === 'sticker' || a === 'link') return ctx.platform !== 'web';
     return true;
   });
 }

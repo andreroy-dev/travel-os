@@ -14,3 +14,7 @@ export async function instagramStoriesReady(): Promise<boolean> {
 export async function shareToInstagramStories(_payload: StoryPayload): Promise<void> {
   throw new Error('Instagram Stories is not available on web.');
 }
+
+export async function shareImageWithMessage(_uri: string, _png: boolean, _message: string): Promise<boolean> {
+  return false;
+}

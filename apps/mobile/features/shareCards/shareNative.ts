@@ -4,7 +4,7 @@
  * back to the share sheet and the Instagram button stays hidden. Web uses shareNative.web.ts.
  */
 import * as FileSystem from 'expo-file-system/legacy';
-import { Linking, NativeModules, Platform, TurboModuleRegistry } from 'react-native';
+import { Linking, NativeModules, Platform, Share, TurboModuleRegistry } from 'react-native';
 import type { Social } from 'react-native-share';
 
 import { metaAppId, type StoryPayload } from './shareActions';
@@ -79,4 +79,22 @@ export async function shareToInstagramStories(payload: StoryPayload): Promise<vo
   const mod = loadShare();
   if (!mod) throw new Error('Instagram sharing is not available in this build.');
   await mod.shareSingle({ ...payload, social: mod.Social.INSTAGRAM_STORIES as Social.InstagramStories });
+}
+
+/**
+ * Share sheet with the card and a line of text (the public link, spec 11.5). Uses react-native-share
+ * when this build has it, else React Native's Share on iOS (which takes a file URL and a message).
+ * Returns false when neither can send both, so the caller shares the image alone.
+ */
+export async function shareImageWithMessage(uri: string, png: boolean, message: string): Promise<boolean> {
+  const mod = loadShare();
+  if (mod) {
+    await mod.open({ url: uri, type: png ? 'image/png' : 'image/jpeg', message, failOnCancel: false });
+    return true;
+  }
+  if (Platform.OS === 'ios') {
+    await Share.share({ url: uri, message });
+    return true;
+  }
+  return false;
 }

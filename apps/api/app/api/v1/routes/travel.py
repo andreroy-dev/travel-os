@@ -53,7 +53,7 @@ from app.schemas import (
     TripDaysOut,
     TripPhaseOut,
 )
-from app.services import date_reset, plans
+from app.services import date_reset, plans, share_links
 from app.services.catalog import find_or_create_destination
 from app.services.countries import currency_for, is_schengen
 from app.services.dashboard_situation import booked_costs, build_situation
@@ -470,7 +470,9 @@ def update_space(
     if "status" not in sent:
         # New dates can start or finish a trip: Planning until day one, then Active.
         roll_status(space, today)
+    link_keys = share_links.revoke_for_space(session, space.id) if space.status == TravelSpaceStatus.archived else []
     session.commit()
+    share_links.delete_files(link_keys)
     session.refresh(space)
     return _one_space_out(session, space)
 
@@ -485,7 +487,10 @@ def merge_space(
     if source.id == target.id:
         raise AppError(422, "Choose a different space to merge in.")
     merge_spaces(session, source, target)
+    # The source is archived: its public share links stop working, as when a trip is deleted.
+    link_keys = share_links.revoke_for_space(session, source.id)
     session.commit()
+    share_links.delete_files(link_keys)
     session.refresh(target)
     return _one_space_out(session, target)
 
@@ -493,10 +498,15 @@ def merge_space(
 @router.delete("/travel-spaces/{space_id}", status_code=204)
 @router.post("/travel-spaces/{space_id}/archive", status_code=204)
 def archive_space(space_id: UUID, user: CurrentUser, session: DbSession) -> None:
-    """Archiving hides a space; nothing inside it is deleted, so it can be restored."""
+    """Archiving hides a space; nothing inside it is deleted, so it can be restored.
+
+    Public share links made from the trip (by anyone on it) stop working and their images are deleted.
+    """
     space = owned(session, TravelSpace, space_id, user.id, Role.owner)
     space.status = TravelSpaceStatus.archived
+    link_keys = share_links.revoke_for_space(session, space.id)
     session.commit()
+    share_links.delete_files(link_keys)
 
 
 @router.post("/travel-spaces/{space_id}/restore", response_model=TravelSpaceOut)

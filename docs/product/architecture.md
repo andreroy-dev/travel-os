@@ -86,7 +86,9 @@ The inbound email provider is not named in the code I read. The API has a forwar
 5. The route calls into a service (`app/services/*`), which reads or writes through SQLAlchemy.
 6. Errors are raised as `AppError` and returned as `{"detail": "..."}` with the matching status code.
 
-Routes are grouped by feature under `app/api/v1/routes`: account, assistant, bookings, dashboard, forwarding, inbox, inventory, itinerary, jobs, ledger, living, map, members, memories, reviews, slots, tools, travel and wallet. They are all mounted by `app/api/v1/router.py`.
+Routes are grouped by feature under `app/api/v1/routes`: account, assistant, bookings, dashboard, forwarding, inbox, inventory, itinerary, jobs, ledger, living, map, members, memories, reviews, slots, share-cards, share-links, tools, travel and wallet. They are all mounted by `app/api/v1/router.py`. The public share page (`/c/{shareId}`) is mounted at the site root in `app/main.py`, not under `/api/v1`.
+
+**Public share pages.** On vyago.app, `/c/*` is handled by a Cloudflare Worker (`workers/site/src/index.js`, in front of the static site). The Worker forwards only the public share page and its image routes to the API, and the API renders the HTML page (no script) and the OG image. Everything else is served from the static files in `apps/web`. The Worker's API address is the `API_ORIGIN` variable in `wrangler.jsonc`.
 
 ## Authentication
 
@@ -233,4 +235,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-21 (222f32f) · Skia for the adaptive photo shade. Previously 093eed1 · Wrapped as one year-wide DTO. Previously 2f5810c · Badge tiers on the server, mirrored in the app. Previously db5a977 · rarity rule and the Country object on the generic templates. Previously 2889c6b · generic share-card templates, outline endpoint. Previously d1cc6d9 · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-21, uncommitted (share links) · Public share pages: vyago.app `/c/*` Worker proxies to the API, which renders the page. Previously 222f32f · Skia for the adaptive photo shade. Previously 093eed1 · Wrapped as one year-wide DTO. Previously 2f5810c · Badge tiers on the server, mirrored in the app. Previously db5a977 · rarity rule and the Country object on the generic templates. Previously 2889c6b · generic share-card templates, outline endpoint. Previously d1cc6d9 · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*

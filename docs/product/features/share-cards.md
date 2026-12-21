@@ -1,5 +1,5 @@
 # Share cards
-> Make a 1080-pixel image of a trip to post: a Trip card (Ledger, Route Poster, Stopline) a Map sticker (Route Line, Country Fill, Compass Stamp) or a New Country card (Unlock, Passport Stamp, Tally) or a Badge for a milestone (Medal, Ladder, Headline) or a yearly Travel Wrapped (BigNumber, Spotlight, Chart; four cards each). Trip and Map cards carry up to four stats. Behind a feature flag; Trip, Map, New Country, Badge and Wrapped objects built.
+> Make a 1080-pixel image of a trip to post, or a public link to it (Copy link; a public page at vyago.app/c/): a Trip card (Ledger, Route Poster, Stopline) a Map sticker (Route Line, Country Fill, Compass Stamp) or a New Country card (Unlock, Passport Stamp, Tally) or a Badge for a milestone (Medal, Ladder, Headline) or a yearly Travel Wrapped (BigNumber, Spotlight, Chart; four cards each). Trip and Map cards carry up to four stats. Behind a feature flag; Trip, Map, New Country, Badge and Wrapped objects built.
 
 ## What it does (for users)
 - From a trip's Memories screen, **Make a share card** opens a full-screen builder.
@@ -41,13 +41,28 @@
   - **Photo:** a photo from the phone's library. Dark text sits on a shade over the photo.
   - **Clear:** a transparent sticker (PNG). A **Dark ink** switch turns the text dark for light photos.
 - Stats can be switched on and off. A fifth stat is refused, so there are never more than four. Zero values, and counts of exactly 1 for countries or cities, are never shown.
-- The share row, in this order: **Share** · **Copy sticker** · **Instagram Stories** · **Save to Photos**. The filled (mint) button is Copy sticker on Clear, Instagram Stories on photo and colour, and Share when Instagram is hidden.
+- The share row, in this order: **Share** · **Copy sticker** · **Instagram Stories** · **Save to Photos** · **Copy link**. The filled (mint) button is Copy sticker on Clear, Instagram Stories on photo and colour, and Share when Instagram is hidden. Copy link is hidden on web and when the flag is off.
+- **Share** now sends a public link with the image. The message is "See my trip on Vyago: {link}" for Trip and Map cards, and "See it on Vyago: {link}" for the others. The app waits up to 8 seconds for the link. If the link is not ready in time, or fails, the image is shared alone.
+- **Copy link** creates the public link (or reuses it) and copies it. The toast says "Link copied". If the person has made too many links, the toast says "You've made a lot of links. Try again in an hour."
+- **Shared links** (Settings › Privacy › Shared links, flag only) lists the person's public links with a thumbnail and title. **Stop sharing** asks first, then revokes the link. The toast says "Link stopped". The list has empty, loading and error states and pulls to refresh.
 - **Share** opens the phone's share sheet. **Save to Photos** saves the image to the camera roll.
 - **Copy sticker** copies the Clear (transparent PNG) version of the current template to the clipboard, whatever the background. For a photo or colour card the Clear version is drawn offscreen first. The toast says "Sticker copied. Open your Story and paste it on any photo." If the phone can't copy images, the toast says "Your phone can't copy images. Share it instead." and the share sheet opens. Not on web.
 - **Instagram Stories** opens Instagram's Story composer. Photo and colour cards go in as the Story background. Clear cards go in as a sticker over a dark green background (top #0E3B35, bottom #0F1A18). The button shows only on a phone when the Meta app id is set, Instagram is installed and the build includes the native module. Not on web.
 - If any of the four actions fails, the toast says "Couldn't make the image. Try again." with a Retry link for 5 seconds. Only the tapped button spins.
 - A trip with one city gets a "Short trip, fewer stats" notice that suggests adding a photo. A trip without confirmed dates gets a notice and shows a small "Draft" tag on the card.
 - The app remembers the last template, format and background, and the stat choices for each trip.
+
+## Public share links
+- **Copy link** and **Share** make a public page for the card at `https://vyago.app/c/{shareId}`. The page shows the card image, a title and the person's first name only (or "A Vyago traveller" when there is no name). It has an OG image for link previews, a "Make yours" button and a view count.
+- One link per person and card design. Making the same card again reuses the link and replaces its image.
+- Each link is a random 10-character id. It is not guessable from the trip.
+- **Revoke:** the person can stop a link from the Shared links screen. A revoked link returns "gone" (410) and its images are deleted. An unknown id returns 404.
+- **Links end when the trip ends.** A link is revoked (and its images deleted) when the trip is archived or deleted (in this app, deleting a trip archives it), when the trip is merged into another, and when the person deletes their account. Archiving a finished trip from the trip-limit sheet also stops its links. Leaving a trip does not revoke a member's link.
+- **Data export** includes the person's links.
+- **Public page:** server-rendered HTML with no script. It is `noindex`, sends `Referrer-Policy: no-referrer` and a strict Content Security Policy. Only an allowlist of fields is sent. No hotel, address, flight, booking or precise place.
+- **OG image:** 1200 × 630 PNG, drawn on the server with Pillow from the card image.
+- **Rate limits** are kept in memory, per process. Creating links is limited per person per hour. Public page and image requests are limited per IP per minute. Behind the website Worker, the per-IP limit sees Cloudflare's address, not the visitor's.
+- **Known gaps:** browser and CDN caches may keep an image for a while after a link is revoked. The public page is not tested on Cloudflare yet, and a deploy of the website Worker is needed (see [Configuration and operations](../configuration-and-operations.md#runbook-website-vyagoapp-on-cloudflare)). Rate limits reset when the API restarts.
 
 ## Privacy
 - A card shows a trip down to city and country. It never shows a hotel, an address, a flight number, a booking reference, a seat, a time of day or a precise place.
@@ -99,6 +114,8 @@
 - `apps/mobile/features/shareCards/milestones.ts` (pure tier logic and copy; no React Native imports) and `milestoneFixtures.ts` (three lab fixtures).
 - `apps/mobile/features/shareCards/templates/wrapped/`: `BigNumber.tsx`, `Spotlight.tsx`, `Chart.tsx` and `common.tsx` (footer, dashes). Registered as `WRAPPED_TEMPLATES` (`TEMPLATES.wrapped`) in `templates/registry.tsx`. Templates take an optional `card` (0 to 3) in their props (`WrappedCard`).
 - `apps/mobile/features/shareCards/wrapped.ts` (pure: card copy, chart scaling, busiest month, `wrappedYearFor`, `wrappedExportId`, trait end labels; no React Native imports), `wrapped.test.mjs` (10 tests) and `wrappedFixtures.ts` (the spec 19 sample year, 2026).
+- `apps/mobile/features/shareCards/linkLogic.ts` (pure link rules: metadata, cache key, share message, toasts) and `links.ts` (the API calls: create, list, revoke, and a session cache).
+- `apps/mobile/app/privacy/shared-links.tsx`: the Shared links screen (Settings › Privacy › Shared links). See [Mobile app](../mobile-app.md).
 - `apps/mobile/app/share-card/wrapped/[year].tsx`: the Wrapped route. Redirects to Home when the flag is off or the year is not a whole number from 2000 to 2100.
 - `apps/mobile/app/(tabs)/profile.tsx`: a flag-gated **{year} Wrapped** row ("Your year in travel") in its own group after "Language, time zone and details". The Subscription group is untouched.
 - `apps/mobile/features/shareCards/geo/countryShapes.ts`, `geo/fixtureVisited.json` (25 simplified outlines, about 66 KB, for the lab) and `countryFixtures.ts`: sample New Country data.
@@ -117,9 +134,15 @@
 - `GET /api/v1/share-cards/trip/{space_id}/milestones`: the badge kinds whose highest earned tier was crossed on this trip. Any trip member.
 - `GET /api/v1/share-cards/wrapped/{year}`: the Travel Wrapped data for one year. Signed-in user; 404 for the current year before 1 December, a future year, a year before 2000 or a year with no counted trip.
 - `GET /api/v1/geo/countries?codes=`: country outlines for the map and country templates.
+- `POST /api/v1/share-links`: make a public link for a card (multipart: `meta` and `image`). Signed-in user. Same card reuses the link. Full details in [API reference](../api-reference.md#share-links).
+- `GET /api/v1/share-links`: the person's own links, for the Shared links screen.
+- `DELETE /api/v1/share-links/{shareId}`: stop sharing one link (owner only).
+- `GET /api/v1/public/share-links/{shareId}` (and `/image`, `/og.png`): public data and images for a link. No sign-in.
+- `GET /c/{shareId}` (and `/c/{shareId}/image`, `/c/{shareId}/og.png`) on the API: the public page. The website's `/c/*` Worker forwards these to the API. Not in the OpenAPI schema.
 
 ## Settings
 - `EXPO_PUBLIC_META_APP_ID`: the Meta app id for Instagram Stories. Optional. Empty hides the Instagram button. Set in the EAS environment. Name only here; see [Configuration and operations](../configuration-and-operations.md#mobile-expo_public-variables).
+- `RATE_LIMIT_SHARE_LINKS_PER_HOUR` (default 30, per person), `RATE_LIMIT_PUBLIC_SHARE_PER_MINUTE` (default 120, per IP), `PUBLIC_WEB_URL` (default `https://vyago.app`), `SHARE_MAKE_YOURS_URL` (empty means the website's beta section). API settings; see [Configuration and operations](../configuration-and-operations.md#api-settings-appsapiappcoreconfigpy).
 
 ## Feature flag
 - `SHARE_CARDS` in `apps/mobile/lib/flags.ts`, set from `EXPO_PUBLIC_SHARE_CARDS`.
@@ -129,14 +152,16 @@
 - Setup: [Configuration and operations](../configuration-and-operations.md#mobile-expo_public-variables).
 
 ## Data
-- No new tables and no migrations. Nothing is stored.
+- One new table for public links: `share_links` (migration `a9d4e7b1c3f6`). It holds the link id, owner, object, card settings, a hash of the card settings, the storage keys of the card and OG images, a view count and the revoke time. Cards themselves are still built on each request and are not stored. Columns: [Data model](../data-model.md#share-links-modelsshare_linkspy).
 - Map geography: `apps/api/app/data/geo/countries-50m.geojson` (simplified Natural Earth 1:50m country outlines, public domain, via the `world-atlas` package, ISC licence; a README beside it records how it was built). The app's bundled land layer is the 110m set from the same source. The card is built on each request from the trip, its cities and its flight bookings.
 - Fonts: five static files in `apps/mobile/assets/fonts/share/` (Archivo Condensed ExtraBold, Archivo Semi Condensed ExtraBold, Inter Medium, SemiBold and Bold).
 - Saved choices on the phone (AsyncStorage): stat choices per trip (Wrapped uses the key `share:toggles:wrapped`), and the last template, format and background for each object (`share:last:trip`, `share:last:map`, and the same for the other objects). Country outlines are cached under `share:geo:v1:`.
 
 ## Tests
 - `apps/api/tests/test_share_cards.py` (13 tests in all): the tier table is inclusive at each target and every code in `countries.json` has a continent; the Wrapped card has three tests (personality rules in order; year bounds and the 1 December opening; an allowlist with a forbidden-field check, drafts, home-country and undated trips excluded, and the New Year date split); the Badge cards are allowlisted (a forbidden-field test), report where each tier was crossed, and need sign-in and trip membership. the New Country card is allowlisted (a forbidden-field test), excludes the home country, drafts and future trips, hides rarity under 1,000 active travellers and returns 404 for an unvisited or malformed code; the trip new-countries endpoint is gated by membership. The Map card is allowlisted (a forbidden-field test like the trip one) and gated by membership; the outlines endpoint checks codes (422), the 60-code limit, sign-in and cache headers. The trip tests: the route distance matches the sample fixture; country names and city centres; the card is allowlisted (no hotel, booking, seat, flight number or time values, and no precise coordinates outside the stops); access is by membership, and an undated trip is marked draft.
-- `apps/mobile/features/shareCards/shareActions.test.mjs` (6 tests): the share row order and the buttons on a ready phone, Instagram hidden without an app id, on web or when not installed, the app id trim, the filled button per background, the Copy sticker offscreen rule and the Story payload per background. `npm test` in `apps/mobile` now runs 84 tests.
+- `apps/api/tests/test_share_links.py` (13 tests): link creation and reuse, image checks (size, type, unreadable), rate limit, the public page and JSON allowlist (forbidden-field check), 410 after revoke and 404 for unknown ids, view counts, owner-only revoke, and revoke on trip archive, delete, merge and account deletion. The API suite is 453 tests.
+- `apps/mobile/features/shareCards/linkLogic.test.mjs` (8 tests): the link metadata, the cache key, the share message per object, the 429 toast, and the stop-sharing copy.
+- `apps/mobile/features/shareCards/shareActions.test.mjs` (7 tests, with the Copy link rule): the share row order and the buttons on a ready phone, Instagram hidden without an app id, on web or when not installed, the app id trim, the filled button per background, the Copy sticker offscreen rule and the Story payload per background. `npm test` in `apps/mobile` now runs 93 tests.
 - `apps/mobile/features/shareCards/logic.test.mjs` (15 tests; the four new ones cover the cover-crop zone, the 95th-percentile pixel, the alpha from pixels with its fallback, and the cache key) and `projection.test.mjs`, `countryShapes.test.mjs` (6 tests: mainland framing, ordinals, name fit, rarity copy, tally layout) and `milestones.test.mjs` (6 tests: inclusive tier targets, number size by digit count, Medal and Ladder copy, greyscale for locked tiers, Headline meta and ladder steps); run by `npm test` in `apps/mobile` with `node --test`; 74 tests in all (`wrapped.test.mjs` adds 10: busiest month and ties, days in month, the Profile year, bar and histogram scaling, footer dashes, BigNumber and Spotlight copy, chart titles and trait tracks, export file names with no personal data, dot count scale): title fit, date ranges, default stats and meta line, the fifth-stat refusal and swap, one-city trips, route strip codes and the 6-code cap, the photo shade's contrast limits, the 95th-percentile brightest pixel, export file names, and the route map fit.
 - Sample shades (spec 7, board 1.3), measured from the design kit's landscape and portrait photos at 9:16 with the Ledger zone and used as test inputs: landscape 95th-percentile pixel luminance about 0.62, shade 0.59; portrait about 0.12, shade 0.35 (the floor). At 4:5 they are 0.58 and 0.35, at 1:1 0.57 and 0.35.
 - Not built: image (golden) tests of the rendered cards.
@@ -191,12 +216,12 @@ Checked in the web lab against the design exports:
 Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../../HANDOFF-share-cards.md), section "Left to do":
 - A country picker when one trip unlocks several countries.
 - A picker for when one trip crosses several milestones (the Badge entry uses the first).
-- Copy link with shared-link pages and a Shared links screen in Settings. (Copy sticker and Instagram Stories are built, not yet committed.)
 - Analytics events (no analytics client exists in the app yet).
 - Golden image tests and the full states list from spec section 14.
 - Entry points beyond Memories, and turning the flag on for builds.
 
 ## History
+- uncommitted (2026-12-21), Share links (step G): `share_links` table and migration `a9d4e7b1c3f6`; the share, copy-link and stop endpoints; the public page `/c/{shareId}` with OG image; Worker in `workers/site/` for `/c/*`; Copy link in the share row; the Shared links screen; account and trip revoke rules; export. Needs a website deploy (the `/c/*` Worker). No new native build.
 - fd77284 (2026-12-21), Share actions: Copy sticker (expo-clipboard) and Instagram Stories (react-native-share ^12.3.1); `shareActions.ts`, `shareNative.ts`, `shareNative.web.ts`; `plugins/withInstagramQueries.js`; iOS URL schemes and the Android package query. Needs a new development build.
 - 222f32f (2026-12-21), Adaptive scrim: per-photo shade from the 95th-percentile luminance of the text zone, `@shopify/react-native-skia` 2.14.0 (needs a new development build), `scrimSampler`, `useScrimAlpha`, session cache.
 - 093eed1 (2026-12-21), Travel Wrapped: BigNumber, Spotlight and Chart (four cards each), one endpoint, the Wrapped route, a flag-gated Profile row, Card 1 to 4 control and Save all 4.
@@ -208,4 +233,4 @@ Remaining work is listed for the next agent in [docs/HANDOFF-share-cards.md](../
 ## Related
 [Memories](memories.md), [Map](map.md), [Bookings](bookings.md), [Trip cities](trip-cities.md), [Trip members and roles](trip-members-and-roles.md), [Privacy and data](privacy-and-data.md)
 
-*Last reviewed: 2026-12-21, fd77284 (share actions) · Share actions built (Copy sticker, Instagram Stories). Previously 222f32f: Adaptive scrim built (Skia, per-photo shade). Previously 093eed1: Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*
+*Last reviewed: 2026-12-21, uncommitted (share links) · Share links built (step G): public links, Copy link, Shared links screen, `/c/{shareId}` page and OG image, `share_links` table. Previously fd77284 (share actions) · Share actions built (Copy sticker, Instagram Stories). Previously 222f32f: Adaptive scrim built (Skia, per-photo shade). Previously 093eed1: Travel Wrapped object built (three templates, one endpoint, Profile entry). Previously 2f5810c: Badge object built (Medal, Ladder, Headline, two endpoints, tier rules). Previously db5a977: New Country object built (three templates, two endpoints, rarity rule). Previously 2889c6b: Map object built. Previously d1cc6d9: first build, Trip card only.*

@@ -62,9 +62,10 @@ Request validation failures (bad body or query) use FastAPI's standard 422 shape
 | forwarding | 5 |
 | jobs | 1 |
 | share-cards | 8 |
-| **Total** | **155** |
+| share-links | 6 |
+| **Total** | **161** |
 
-The 155 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows.
+The 161 is the count of route decorators. `DELETE /travel-spaces/{space_id}` and `POST /travel-spaces/{space_id}/archive` share one handler and are listed as two rows. The three public `/c/{shareId}` page routes are not counted: they are not in the OpenAPI schema.
 
 ---
 
@@ -450,6 +451,29 @@ Trip, map, new-country, badge and Travel Wrapped card data and country outlines 
 
 **Draft trips (2026-12-21):** a trip without start and end dates is still returned, with `status: "draft"`, `days` 0, `nights` 0 and `distanceKm` 0. A trip with dates returns `status: "verified"`.
 
+## share-links
+
+Public share links for a card: make one, list your own, stop one, and the public data, image and page that a link opens. Source: `routes/share_links.py`, built by `services/share_links.py`, `services/share_page.py`. See [Share cards](features/share-cards.md#public-share-links).
+
+| Method | Path | Purpose | Who may call | Request | Response |
+|---|---|---|---|---|---|
+| POST | `/api/v1/share-links` | Make a public link for a card, or reuse the link for the same person and card design and replace its image. | Signed-in user | multipart: `meta` (JSON text, up to 4,000 characters: object, ref id, template, format, background, title, summary, and similar card fields) and `image` (JPEG or PNG, up to 4 MB) | `{shareId, url, reused}` |
+| GET | `/api/v1/share-links` | List the person's own links. | Signed-in user | none | `{links: [...]}`, each with `shareId`, `url`, `object`, `title`, `createdAt`, `updatedAt`, `thumbnailUrl`, `thumbnailPath` |
+| DELETE | `/api/v1/share-links/{shareId}` | Stop sharing a link. Its images are deleted. Repeating it is harmless. | Owner only | none | 204. 404 for another person's or an unknown link |
+| GET | `/api/v1/public/share-links/{shareId}` | Public card data for a link: first name only, card title and summary, image and OG image URLs, view count. | Anyone (no sign-in) | none | JSON allowlist (`shareId`, `firstName`, `object`, `heading`, `title`, `summary`, `altText`, `draft`, `imageUrl`, `ogImageUrl`, `url`, `createdAt`). Counts a view. `Cache-Control: public, max-age=60`, `X-Robots-Tag: noindex`. 410 `revoked`, 404 unknown |
+| GET | `/api/v1/public/share-links/{shareId}/image` | The card image. | Anyone | none | JPEG or PNG. `Cache-Control: public, max-age=31536000, immutable`. 410 or 404 as above |
+| GET | `/api/v1/public/share-links/{shareId}/og.png` | The 1200 × 630 OG image for link previews. | Anyone | none | PNG, same cache headers. 410 or 404 as above |
+
+The public page is served at the site root, not under `/api/v1`, and is not in the OpenAPI schema:
+
+| Method | Path | Purpose | Response |
+|---|---|---|---|
+| GET | `/c/{shareId}` | The public share page: the card, the first name, OG tags, a "Make yours" button. Server-rendered HTML with no script, `noindex`, `Referrer-Policy: no-referrer` and a strict Content Security Policy. | HTML. 410 gone page, 404 missing page |
+| GET | `/c/{shareId}/image` | The card image. | Same as the API image |
+| GET | `/c/{shareId}/og.png` | The OG image. | Same as the API OG image |
+
+Links are revoked (and their images deleted) when the trip is archived or deleted, when it is merged away, and when the account is deleted. Links are included in the data export. Limits: `429` with `code: "rate_limited"` for 30 new links per person per hour (`RATE_LIMIT_SHARE_LINKS_PER_HOUR`), and 120 public requests per IP per minute (`RATE_LIMIT_PUBLIC_SHARE_PER_MINUTE`). Behind the website Worker the IP is Cloudflare's address. Image errors on POST: `413` `image_too_large`, `415` `unsupported_image`, `422` when the image cannot be read, `404` when the card's trip or item is not found for the person.
+
 ## Rate limits and AI ceiling
 Every route except `/health` and the payment webhooks is rate limited per client address and per token, and routes that call paid services (AI, planner, search, previews, place lookups) have a tighter limit. Signed-in photo and file routes (`/memories/photos`, `/wallet/documents/{id}/file`, `/places/photos`) are instead limited per token on their own, larger window (`RATE_LIMIT_MEDIA_PER_MINUTE`, default 600), so a photo grid does not use up the general limits. The `/auth/email/` routes count as costly routes. Over a limit the API answers `429` with a `Retry-After: 60` header and `{"detail": ..., "code": "rate_limited"}`. When total AI spend reaches the global daily or monthly ceiling, AI routes answer `429` with `code: "ai_ceiling"`. Clients should treat both as "try later" and keep showing saved data. Settings: configuration-and-operations.md.
 
@@ -469,7 +493,7 @@ Limit errors from the plan limits (see [Premium and costs](features/premium-and-
 
 `GET /plan` also returns the fields the plan screens read: `video_limits` (largest single video in bytes for `free`, `keeper`, `premium`, and `trip_pass`), `trip_passes` (active Trip Passes on the person's trips, each with `travel_space_id`, `title`, `tier`, `storage_bytes`, `expires_at` and `people`, soonest to end first), and `use.ai` (today and this month's AI requests, `drafts_used`, `drafts_limit`, and `enabled`, from the gateway usage summary).
 
-*Last reviewed: 2026-12-21 (093eed1) · share-cards: Travel Wrapped card (one new endpoint), endpoint count 155. Previously 2f5810c · share-cards: milestone badge card and trip milestones (two new endpoints), endpoint count 154. Previously db5a977 · new-country card and trip new-countries, count 152. Previously 2889c6b · share-cards: map card and country outlines (two new endpoints), endpoint count 150. Previously d1cc6d9: trip card, count 148. Previously 2026-12-21 (8352888) · rate limits: photo and file routes have their own per-token window. Previously 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
+*Last reviewed: 2026-12-21, uncommitted (share links) · share-links: six endpoints (make, list, stop, public data, image, OG image) and the public `/c/` page routes; endpoint count 161. Previously 093eed1 · share-cards: Travel Wrapped card (one new endpoint), endpoint count 155. Previously 2f5810c · share-cards: milestone badge card and trip milestones (two new endpoints), endpoint count 154. Previously db5a977 · new-country card and trip new-countries, count 152. Previously 2889c6b · share-cards: map card and country outlines (two new endpoints), endpoint count 150. Previously d1cc6d9: trip card, count 148. Previously 2026-12-21 (8352888) · rate limits: photo and file routes have their own per-token window. Previously 2026-12-21 (d67e6c1) · plan limit codes, `GET /plan` fields `video_limits` and `trip_passes`. Previously 2026-12-21 · 0bfd87b: `/ai/usage` draft fields, `planner/draft` 429 `draft_limit`, `photo` on `/inventory/search` listings and `/dashboard`, `/places/photos` off by default. Earlier: be164ad (chat history endpoints, `itinerary_exists`; email sign-in codes, global AI ceiling, rate limits).*
 
 ## Booking return loop
 

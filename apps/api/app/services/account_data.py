@@ -26,9 +26,10 @@ from app.models.entities import (
 )
 from app.models.living import Expense, LocalEvent, LocalService, MonthlyBudget, NeighbourhoodNote, RecurringCost, VisaLog, VisaSpan
 from app.models.memories import JournalNote, MemoryPhoto
+from app.models.share_links import ShareLink
 from app.models.tools import PackingItem, TripBudget
 from app.models.wallet import EmergencyContact, TravelDocument
-from app.services import auth_logins, doc_crypto, document_files, photo_files
+from app.services import auth_logins, doc_crypto, document_files, photo_files, share_links
 from app.services.gmail import revoke_google_access
 
 # Never leave the server, even in the user's own export.
@@ -105,6 +106,7 @@ def export_account(session: Session, user: User) -> dict:
         "visa_spans": rows(VisaSpan),
         "memory_photos": rows(MemoryPhoto),
         "journal_notes": rows(JournalNote),
+        "share_links": rows(ShareLink),
         "travel_documents": [_document_row(d) for d in session.scalars(select(TravelDocument).where(TravelDocument.user_id == user.id)).all()],
         "emergency_contacts": rows(EmergencyContact),
         "packing_items": rows(PackingItem),
@@ -137,6 +139,8 @@ def delete_account(session: Session, user: User) -> None:
         for key in row
         if key
     ]
+    # Public share links go with the account (rows cascade); their images are deleted after the commit.
+    link_keys = share_links.keys_for_account(session, user_id)
     session.delete(user)
     session.flush()
     for location in owned_locations:
@@ -152,3 +156,4 @@ def delete_account(session: Session, user: User) -> None:
         revoke_google_access(token)
     document_files.delete_all(user_id)
     photo_files.delete(*photo_keys)
+    share_links.delete_files(link_keys)

@@ -1,5 +1,6 @@
 /** Share screen (spec 11): template carousel, format and background, stats, privacy line, share row. Also Travel Wrapped (spec 11.2) when given a year. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -10,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { SHARE_CARDS } from '@/lib/flags';
 import { useSession } from '@/lib/session';
 
@@ -18,17 +19,19 @@ import { cleanPhoto, exportCard, saveFile, shareFile } from '../capture';
 import { loadOutlines } from '../geo/countries';
 import { outlineCodes } from '../geo/countryShapes';
 import { backgroundName, DEFAULT_TOGGLES, formatNumber, MAX_STATS, STAT_LABEL, STAT_ORDER, statAvailable, statValue, toggleStat, visibleStats } from '../logic';
+import { linkErrorToast, shareMessage, TOAST_LINK_COPIED, type LinkConfig } from '../linkLogic';
+import { createLinkCache, createShareLink, type ShareLinkResult } from '../links';
 import { Scaled } from '../parts';
 import {
   primaryAction, SHARE_ACTION_LABEL, shareRow, type ShareAction, stickerNeedsOffscreen, storyPayload,
   TOAST_EXPORT_FAILED, TOAST_NO_IMAGE_CLIPBOARD, TOAST_STICKER_COPIED,
 } from '../shareActions';
-import { copyPngToClipboard, instagramStoriesReady, META_APP_ID, shareToInstagramStories } from '../shareNative';
+import { copyPngToClipboard, instagramStoriesReady, META_APP_ID, shareImageWithMessage, shareToInstagramStories } from '../shareNative';
 import { MAP_TEMPLATES, MILESTONE_TEMPLATES, NEW_COUNTRY_TEMPLATES, TRIP_TEMPLATES, WRAPPED_TEMPLATES } from '../templates/registry';
 import type { WrappedCard } from '../templates/types';
 import { themeFor, useCardFonts } from '../theme';
 import { SIZES } from '../tokens';
-import type { Background, BadgeKind, Format, MapCard, MapCardData, MilestoneData, NewCountryCard, NewCountryData, SolidColor, StatKey, StatToggleState, TripCardData, WrappedData } from '../types';
+import type { Background, BadgeKind, Format, ShareObject, MapCard, MapCardData, MilestoneData, NewCountryCard, NewCountryData, SolidColor, StatKey, StatToggleState, TripCardData, WrappedData } from '../types';
 import { WRAPPED_CARDS, wrappedExportId } from '../wrapped';
 
 const C = { bg: '#111716', surface: '#1A2120', surface2: '#222B29', text: '#E8EEEC', muted: '#A2B0AC', mint: '#8FD0C0', mintInk: '#0E2B25' };
@@ -38,7 +41,9 @@ const SWATCH: Record<SolidColor, string> = { teal: '#1D7463', night: '#0E3B35', 
 type BgKind = 'photo' | 'colour' | 'clear';
 type Busy = null | ShareAction;
 const CLEAR: Background = { kind: 'clear' };
-const ACTION_ICON: Record<ShareAction, string> = { share: '↑', sticker: '⧉', instagram: '◎', save: '↓' };
+const ACTION_ICON: Record<ShareAction, string> = { share: '↑', sticker: '⧉', instagram: '◎', save: '↓', link: '🔗' };
+/** How long Share waits for the public link before sharing the image without it. */
+const LINK_WAIT_MS = 8000;
 /**
  * What the card is about. The Map Sticker and New Country sit behind the same SHARE_CARDS flag as this screen;
  * New Country is only offered when this trip was the person's first visit to a country, and Badge only when a
@@ -128,6 +133,8 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   // Which object's saved choices have been read back, so switching doesn't overwrite them before they load.
   const restored = useRef<Obj | null>(null);
+  // Public links made while this screen is open (spec 11.6). Not kept across opens, so a confirmed draft re-uploads.
+  const [linkCache] = useState(createLinkCache);
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
@@ -347,6 +354,60 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
       : exportCard(ref, badgeMode ? 'badge' : countryMode ? 'newCountry' : mapMode ? 'map' : 'trip', def.id, format, bg);
   };
 
+  // Public link config for the card on screen. The server keeps one link per config and replaces its image.
+  const linkConfig = (): LinkConfig | null => {
+    if (!def) return null;
+    const shareObject: ShareObject = wrappedMode ? 'wrapped' : object;
+    const refId = wrappedMode
+      ? String(wrappedYear)
+      : object === 'badge'
+        ? (badgeData?.kind ?? milestones[0] ?? '')
+        : object === 'newCountry'
+          ? (countryData?.countryCode ?? unlocked[0] ?? '')
+          : tripId;
+    if (!refId) return null;
+    const template = wrappedMode ? wrappedExportId(def.id, card) : def.id;
+    return { object: shareObject, refId, template, format, background, toggles };
+  };
+  // What changes the image without changing the config, so the cache re-uploads a changed card.
+  const linkLook = () => [darkInk ? 'dark' : 'light', background.kind === 'photo' ? background.uri : '', data?.status ?? ''].join('|');
+
+  /** Upload this card (already exported to `uri`) and get its link, or the cached one. */
+  const makeLink = (config: LinkConfig, uri: string): Promise<ShareLinkResult> => {
+    if (!token) return Promise.reject(new ApiError(401, 'Sign in again.'));
+    return linkCache.getOrCreate(linkCache.key(config, linkLook()), () => createShareLink({ ...config, imageUri: uri, token }));
+  };
+
+  // Share (spec 11.5): the image plus "See my trip on Vyago: {url}". The link never blocks sharing:
+  // offline, rate limited or slow, the image goes alone.
+  const shareCard = async (uri: string) => {
+    const png = background.kind === 'clear';
+    const config = SHARE_CARDS ? linkConfig() : null;
+    if (config) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), LINK_WAIT_MS);
+      });
+      const link = await Promise.race([makeLink(config, uri).catch(() => null), timeout]);
+      clearTimeout(timer);
+      if (link && (await shareImageWithMessage(uri, png, shareMessage(config.object, link.url)))) return;
+    }
+    await shareFile(uri, png);
+  };
+
+  // Copy link (spec 11.5): create or reuse the public link and copy it.
+  const copyLink = async () => {
+    const config = linkConfig();
+    if (!config) throw new Error('Nothing to link');
+    let link = linkCache.get(linkCache.key(config, linkLook()));
+    if (!link) {
+      const uri = await exportFrom(cardRef, background);
+      link = await makeLink(config, uri);
+    }
+    await Clipboard.setStringAsync(link.url);
+    showToast(TOAST_LINK_COPIED);
+  };
+
   // Copy sticker (spec 11.5): always the Clear variant as a transparent PNG on the clipboard.
   const copySticker = async () => {
     let uri: string;
@@ -380,13 +441,19 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
         await copySticker();
         return;
       }
+      if (action === 'link') {
+        await copyLink();
+        return;
+      }
       const uri = await exportFrom(cardRef, background);
-      if (action === 'share') await shareFile(uri, background.kind === 'clear');
+      if (action === 'share') await shareCard(uri);
       else if (action === 'instagram') await shareToInstagramStories(storyPayload(background, uri, META_APP_ID));
       else if (await saveFile(uri)) showToast('Saved to Photos');
       else showToast('Allow photo access in Settings to save cards.');
-    } catch {
-      showToast(TOAST_EXPORT_FAILED, action);
+    } catch (err) {
+      const linkToast = err instanceof ApiError ? linkErrorToast(err.status) : null;
+      if (linkToast) showToast(linkToast);
+      else showToast(TOAST_EXPORT_FAILED, action);
     } finally {
       setBusy(null);
     }
@@ -460,7 +527,7 @@ export function ShareScreen({ tripId = '', wrappedYear }: { tripId?: string; wra
   const available = data ? STAT_ORDER.filter((k) => statAvailable(data, k)).length : 0;
   const shown = data ? visibleStats(data, toggles).length : 0;
   const fewStats = tripStats && !!data && data.cities <= 1;
-  const actions = shareRow({ platform: Platform.OS, appId: META_APP_ID, instagramReady: igReady });
+  const actions = shareRow({ platform: Platform.OS, appId: META_APP_ID, instagramReady: igReady }).filter((a) => a !== 'link' || SHARE_CARDS);
   const primary = primaryAction(background, actions);
   const objects = [...OBJECTS, ...(unlocked.length ? [NEW_COUNTRY_OBJECT] : []), ...(milestones.length ? [BADGE_OBJECT] : [])];
 
