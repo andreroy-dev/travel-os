@@ -33,7 +33,7 @@
 - `apps/mobile/components/TripAlerts.tsx`: `AlertButton` (bell with count, in `SpaceHub`), `tripAlertCount` and `TripAlertsSheet` ("Needs your attention"), which holds FixDates, BookingReviews, BookingChecks, TripConflicts, open nights and missing travel.
 - `apps/mobile/components/BookingChecks.tsx`: people gap and booking clash cards, inside the alerts sheet.
 - `apps/mobile/app/spaces/[id].tsx`: summary line, gap cards, move cards ("Travel to {city}", "From {city}", Add travel, which opens the journey form with both cities filled in), the city on each itinerary row, the city line on each day (from `GET /travel-spaces/{id}/days`), the Cities card (`components/TripCitiesBar.tsx`) above the summary (not shown on a one-city trip), remove buttons for your own stay, journey and plan, a departure-day note and the empty state "Nothing on the itinerary yet."
-- `apps/mobile/components/SpaceCalendar.tsx`: month grid with a dot for days with something planned, tap a day, nights coloured by status, each month's cities above the grid and a short city name on arrival days.
+- `apps/mobile/components/SpaceCalendar.tsx` (2026-12-21: starts at today's month when the trip is within a year ahead): month grid with a dot for days with something planned, tap a day, nights coloured by status, each month's cities above the grid and a short city name on arrival days.
 - `apps/mobile/components/StaySearchSheet.tsx`: city field, "Search providers", disclosure text.
 - `apps/mobile/components/StayCard.tsx` and `apps/mobile/app/add-stay.tsx`: show and add an own stay, prefilled from a gap.
 
@@ -64,6 +64,7 @@ n/a. The 400-night limit is a constant in code.
 - `apps/api/tests/test_timezones.py`, `test_pending_bookings.py`, `test_booking_reviews.py`: itinerary dates and cancellation effects.
 
 ## History
+- 2026-12-21 (PENDING) Changing trip dates clears planned itinerary items after a confirm; see [Travel Spaces](travel-spaces.md).
 - 34e06d9 2026-12-07 Trip alerts move into a bell and a "Needs your attention" sheet; gaps and missing travel become one-line chips.
 - 88e07aa 2026-12-07 People gaps on group trips: members with no stay or ride where the others have one.
 - 7801d97 2026-12-07 City line in the item sheet; cities on the calendar.
@@ -91,7 +92,7 @@ n/a. The 400-night limit is a constant in code.
 - A member can set the days they are on the trip (`TripMember.arrives_on`/`leaves_on`, edited in the "Your days on this trip" sheet, `PUT /travel-spaces/{id}/members/{member_id}/window`). They are then not expected to have a flight or stay before they arrive or after they leave, only see the itinerary days inside that window, and `GET /itinerary?travel_space_id=` leaves out dated items outside it (their own items stay). Nothing is collected at the start: the window is optional and set from the alert or later.
 - Known limit: an arrival is matched by city and day regardless of type, so a train arriving in Munich the same day also covers someone's missing flight. A dismissed ("Not needed") alert stays hidden for that person.
 
-*Last reviewed: 2026-12-16 against the confirm/booked itinerary change.*
+*Last reviewed: 2026-12-21 · PENDING (previously 2026-12-16 against the confirm/booked itinerary change).*
 
 > **2026-12-16, itinerary-direct change:** the itinerary no longer depends on decisions. Picks (AI or Discover "Push to itinerary") are plain itinerary items carrying their provider listing and open that page to book; any member can remove them; "Make a decision" is the separate path and notifies the group ("<name> has pushed a thing to be decided"). Only stays, flights and activities are bookable; restaurants are never. One-city trips need no city to decide.
 

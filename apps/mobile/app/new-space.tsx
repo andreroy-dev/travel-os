@@ -12,6 +12,7 @@ import { PickerField, SearchPicker, type PickItem } from '@/components/SearchPic
 import { Button, Card, ErrorNote, Field, Screen, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
+import { patchTrip } from '@/lib/tripDates';
 import { citiesOf, findCity } from '@/lib/places';
 import { ALL_COUNTRIES, countryName } from '@/lib/regions';
 import { success } from '@/lib/haptics';
@@ -73,17 +74,17 @@ function EditSpace({ id }: { id: string }) {
     setBusy(true);
     setError(null);
     try {
-      await api(editing ? `/travel-spaces/${id}` : '/travel-spaces', {
-        token,
-        method: editing ? 'PATCH' : 'POST',
-        body: {
-          title: title.trim(),
-          start_date: start ? isoDate(start) : null,
-          end_date: end ? isoDate(end) : null,
-          approx_month: start ? null : month,
-          ...(editing ? {} : { is_group: group }),
-        },
-      });
+      const body = {
+        title: title.trim(),
+        start_date: start ? isoDate(start) : null,
+        end_date: end ? isoDate(end) : null,
+        approx_month: start ? null : month,
+      };
+      if (editing) {
+        if (!(await patchTrip(String(id), token, body))) return;
+      } else {
+        await api('/travel-spaces', { token, method: 'POST', body: { ...body, is_group: group } });
+      }
       goBack();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save the trip.');

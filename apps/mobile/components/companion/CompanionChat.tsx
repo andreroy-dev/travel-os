@@ -4,13 +4,13 @@
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  BotMessage, ChangeReceipt, ChatHeader, Composer, ContextChip, FollowUpChips, GreetingView, MemorySheet,
+  ActivityCards, ActivitySheet, BotMessage, ChangeReceipt, ClosedNote, HistorySheet, ChatHeader, Composer, ContextChip, FollowUpChips, GreetingView, MemorySheet,
   OptionCard, OptionRail, PickBar, PickReviewSheet, TripSwitcherSheet, UserBubble, WorkingSteps, tileKey,
-  type DraftTile, type Greeting, type Prefs,
+  type ActivityCardData, type ConversationSummary, type DraftTile, type Greeting, type Prefs,
 } from '@/components/companion/Chat';
 import { createStyles, useScheme } from '@/components/theme';
 import { theme } from '@/components/tokens';
@@ -33,7 +33,15 @@ type Receipt = { changeId: string | null; label: string; spaceId: string; undone
 
 type Turn =
   | { id: number; role: 'user'; content: string }
-  | { id: number; role: 'assistant'; content: string; proposal?: Proposal | null; seconds?: number; added?: string[]; receipt?: Receipt; chips?: string[] };
+  | {
+      id: number; role: 'assistant'; content: string; proposal?: Proposal | null; seconds?: number; added?: string[];
+      receipt?: Receipt; chips?: string[]; cards?: ActivityCardData[]; animate?: boolean; revealed?: boolean;
+    };
+
+type ChatReply = { conversation_id: string; reply: string; proposal: Proposal | null; title?: string | null; cards?: ActivityCardData[] };
+type ChatDetail = ConversationSummary & {
+  messages: { id: string; role: string; content: string; cards: ActivityCardData[]; proposal: Proposal | null }[];
+};
 
 // Same words the API listens for: a typed "okay, go ahead" confirms an open draft.
 const YES = /^\s*(ok(ay)?|yes|yep|yeah|sure|go ahead|do it|sounds good|push it|looks good)\b/i;
@@ -68,7 +76,12 @@ export default function CompanionChat() {
   const [started, setStarted] = useState<number | null>(null);
   // Draft picks switched off, by `${day}|${title}`; everything else is pushed.
   const [off, setOff] = useState<Set<string>>(new Set());
-  const [sheet, setSheet] = useState<'trip' | 'memory' | 'review' | null>(null);
+  const [sheet, setSheet] = useState<'trip' | 'memory' | 'review' | 'history' | null>(null);
+  const [chats, setChats] = useState<ConversationSummary[]>([]);
+  const [chatsLoading, setChatsLoading] = useState(false);
+  // Set when an old chat is open that the API closed (for example after the trip dates changed): read-only.
+  const [closedReason, setClosedReason] = useState<string | null | undefined>(undefined);
+  const [card, setCard] = useState<ActivityCardData | null>(null);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
 
@@ -197,7 +210,7 @@ export default function CompanionChat() {
     setError(null);
     const t0 = Date.now();
     try {
-      const result = await api<{ conversation_id: string; reply: string; proposal: Proposal | null }>('/ai/chat', {
+      const result = await api<ChatReply>('/ai/chat', {
         token,
         body: { message: about ? `About ${about}: ${message}` : message, conversation_id: conversationId, travel_space_id: spaceId },
       });
@@ -206,6 +219,8 @@ export default function CompanionChat() {
       add({
         content: result.reply,
         proposal: result.proposal,
+        cards: result.cards ?? [],
+        animate: true,
         seconds: (Date.now() - t0) / 1000,
         chips: result.proposal?.kind === 'draft_itinerary' ? ['Something cheaper', 'More outdoors', 'Keep the mornings free'] : FOLLOW_UPS,
       });
@@ -234,11 +249,60 @@ export default function CompanionChat() {
   }
 
   function newChat() {
+    setSheet(null);
+    setClosedReason(undefined);
     setTurns([]);
     setConversationId(null);
     setAbout(null);
     setOff(new Set());
     setError(null);
+  }
+
+  function openHistory() {
+    setSheet('history');
+    if (!token) return;
+    setChatsLoading(true);
+    const query = spaceId ? `?travel_space_id=${spaceId}` : '';
+    api<ConversationSummary[]>(`/ai/conversations${query}`, { token })
+      .then(setChats)
+      .catch(() => setChats([]))
+      .finally(() => setChatsLoading(false));
+  }
+
+  async function openChat(chat: ConversationSummary) {
+    if (!token) return;
+    setSheet(null);
+    setError(null);
+    try {
+      const detail = await api<ChatDetail>(`/ai/conversations/${chat.id}`, { token });
+      setConversationId(detail.closed ? null : detail.id);
+      setClosedReason(detail.closed ? detail.closed_reason : undefined);
+      setAbout(null);
+      setOff(new Set());
+      setTurns(detail.messages.map((m): Turn => (m.role === 'user'
+        ? { id: nextId++, role: 'user', content: m.content }
+        // Old drafts are shown but not offered again: the trip may have moved on since.
+        : { id: nextId++, role: 'assistant', content: m.content, cards: m.cards ?? [], revealed: true })));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not open that chat.');
+    }
+  }
+
+  function deleteChat(chat: ConversationSummary) {
+    Alert.alert('Delete this chat?', chat.title ?? undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive', onPress: () => {
+          if (!token) return;
+          api(`/ai/conversations/${chat.id}`, { token, method: 'DELETE' })
+            .then(() => {
+              setChats((rows) => rows.filter((row) => row.id !== chat.id));
+              if (chat.id === conversationId) newChat();
+            })
+            .catch((err) => setError(err instanceof ApiError ? err.message : 'Could not delete that chat.'));
+        },
+      },
+    ]);
   }
 
   const space = spaces.find((item) => item.id === spaceId) ?? null;
@@ -252,7 +316,7 @@ export default function CompanionChat() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 8 }}>
-        <ChatHeader trip={space?.title ?? null} onTrip={() => setSheet('trip')} onMemory={openMemory} onHistory={newChat} />
+        <ChatHeader trip={space?.title ?? null} onTrip={() => setSheet('trip')} onMemory={openMemory} onHistory={openHistory} />
       </View>
       <ScrollView ref={scroller} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {turns.length === 0 && greeting ? (
@@ -265,7 +329,9 @@ export default function CompanionChat() {
           return (
             <View key={turn.id} style={{ gap: 10 }}>
               {turn.seconds != null ? <WorkingSteps busy={false} seconds={turn.seconds} /> : null}
-              <BotMessage avatar={turn.seconds == null}>{turn.content}</BotMessage>
+              <BotMessage avatar={turn.seconds == null} animate={turn.animate && !turn.revealed}
+                onRevealed={() => !turn.revealed && patch(turn.id, { revealed: true })}>{turn.content}</BotMessage>
+              {turn.revealed && turn.cards?.length ? <ActivityCards cards={turn.cards} onOpen={setCard} /> : null}
               {turn.proposal && tiles.length ? (
                 <OptionRail>
                   {tiles.map((tile) => (
@@ -286,13 +352,14 @@ export default function CompanionChat() {
                   onUndo={turn.receipt.changeId ? () => turn.receipt && undo(turn.id, turn.receipt) : undefined}
                   onView={() => router.push(`/spaces/${turn.receipt?.spaceId}/itinerary` as never)} />
               ) : null}
-              {isLast && !busy && turn.chips?.length ? (
+              {isLast && !busy && turn.revealed && closedReason === undefined && turn.chips?.length ? (
                 <View style={{ marginLeft: 36 }}><FollowUpChips chips={turn.chips} onChip={(chip) => send(chip)} /></View>
               ) : null}
             </View>
           );
         })}
         {busy && started ? <WorkingSteps busy /> : null}
+        {closedReason !== undefined ? <ClosedNote reason={closedReason} onNew={newChat} /> : null}
         <ErrorNote message={error} />
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: 10 }]}>
@@ -300,11 +367,16 @@ export default function CompanionChat() {
           <PickBar count={pickCount} busy={busy} onAdd={() => confirm(openDraft.id, openDraft.proposal)} onReview={() => setSheet('review')} />
         ) : null}
         {about ? <ContextChip label={about} onClear={() => setAbout(null)} /> : null}
-        <Composer value={draft} onChange={setDraft} onSend={() => send()} busy={busy} />
+        {closedReason === undefined ? <Composer value={draft} onChange={setDraft} onSend={() => send()} busy={busy} /> : null}
       </View>
       <TripSwitcherSheet visible={sheet === 'trip'} current={spaceId} onClose={() => setSheet(null)}
         trips={spaces.map((s) => ({ id: s.id, title: s.title, sub: s.start_date ? `${prettyDay(s.start_date)}${s.end_date ? ` – ${prettyDay(s.end_date)}` : ''}` : null }))}
-        onPick={(id) => { setSpaceId(id); setConversationId(null); setTurns([]); setAbout(null); setSheet(null); }} />
+        onPick={(id) => { setSpaceId(id); setConversationId(null); setClosedReason(undefined); setTurns([]); setAbout(null); setSheet(null); }} />
+      <HistorySheet visible={sheet === 'history'} trip={space?.title ?? null} chats={chats} loading={chatsLoading}
+        current={conversationId} onPick={openChat} onNew={newChat} onDelete={deleteChat} onClose={() => setSheet(null)} />
+      <ActivitySheet card={card} onClose={() => setCard(null)}
+        onAsk={(c) => { setCard(null); if (closedReason === undefined) send(`Tell me more about ${c.title}`); }}
+        onView={spaceId ? () => { setCard(null); router.push(`/spaces/${spaceId}/itinerary` as never); } : undefined} />
       <MemorySheet visible={sheet === 'memory'} prefs={prefs} onClose={() => setSheet(null)}
         onEdit={() => { setSheet(null); router.push('/details' as never); }} />
       {openDraft ? (

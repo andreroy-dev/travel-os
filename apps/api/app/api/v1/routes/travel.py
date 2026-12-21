@@ -53,7 +53,7 @@ from app.schemas import (
     TripDaysOut,
     TripPhaseOut,
 )
-from app.services import plans
+from app.services import date_reset, plans
 from app.services.catalog import find_or_create_destination
 from app.services.countries import currency_for, is_schengen
 from app.services.dashboard_situation import booked_costs, build_situation
@@ -445,6 +445,17 @@ def update_space(
         space.start_mode = payload.start_mode
     if "currency" in sent:
         space.currency = payload.currency.upper() if payload.currency else None
+    new_start = payload.start_date if "start_date" in sent else space.start_date
+    new_end = payload.end_date if "end_date" in sent else space.end_date
+    if date_reset.dates_change(space, new_start, new_end) and date_reset.planned_count(session, space):
+        if not payload.clear_itinerary:
+            # The app shows the warning and sends the same change again with clear_itinerary.
+            raise AppError(
+                409,
+                "Hey, you already have an itinerary in place for this. Are you sure you want to change your dates?",
+                code="itinerary_exists",
+            )
+        date_reset.clear_plan(session, space)
     for name in ("kind", "status", "start_date", "end_date", "summary", "approx_month"):
         if name in sent:
             setattr(space, name, getattr(payload, name))

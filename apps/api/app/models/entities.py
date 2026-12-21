@@ -706,9 +706,16 @@ class Conversation(Base):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     travel_space_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("travel_spaces.id", ondelete="SET NULL")
+        Uuid, ForeignKey("travel_spaces.id", ondelete="SET NULL"), index=True
     )
+    # The chat's name in the history list: the first question, shortened.
+    title: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the trip changed under the chat (new dates cleared the plan): the chat stays readable,
+    # but a new question starts a fresh chat so old answers never feed the model.
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_reason: Mapped[str | None] = mapped_column(String(40))
 
 
 class ConversationMessage(Base):
@@ -720,6 +727,8 @@ class ConversationMessage(Base):
     )
     role: Mapped[str] = mapped_column(String(16))
     content: Mapped[str] = mapped_column(Text)
+    # What the app draws under an assistant reply: activity cards and any proposal, so history reopens as it was.
+    payload: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

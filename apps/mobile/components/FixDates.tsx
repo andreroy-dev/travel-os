@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { Button, ErrorNote, Muted, theme } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { prettyDay } from '@/lib/dates';
+import { patchTrip } from '@/lib/tripDates';
 import { createStyles, useScheme } from '@/components/theme';
 
 type Suggestion = {
@@ -35,11 +36,11 @@ export function FixDates({ token, spaceId, version, onFixed }: { token: string |
   const was = cur?.start_date && cur.end_date ? `${prettyDay(cur.start_date)} → ${prettyDay(cur.end_date)}` : 'no dates';
 
   async function apply() {
-    if (!s) return;
+    if (!s || !token) return;
     setBusy(true);
     setError(null);
     try {
-      await api(`/travel-spaces/${spaceId}`, { method: 'PATCH', token, body: { start_date: s.start_date, end_date: s.end_date } });
+      if (!(await patchTrip(spaceId, token, { start_date: s.start_date, end_date: s.end_date }))) return;
       setData(null);
       onFixed();
     } catch (err) {

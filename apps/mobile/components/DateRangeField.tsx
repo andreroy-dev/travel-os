@@ -35,6 +35,13 @@ function monthCells(month: Date): (Date | null)[] {
   return cells;
 }
 
+/** The calendar always opens on this month (or the earliest allowed month, when that is later), so today is in view. */
+function openingMonth(minimumDate?: Date | null) {
+  const now = new Date();
+  const base = minimumDate && startOfDay(minimumDate) > startOfDay(now) ? minimumDate : now;
+  return new Date(base.getFullYear(), base.getMonth(), 1);
+}
+
 export function nightsBetween(start: Date | null, end: Date | null) {
   if (!start || !end) return 0;
   return Math.round((startOfDay(end).getTime() - startOfDay(start).getTime()) / 86400000);
@@ -72,19 +79,17 @@ export function DateRangeField({
   const [open, setOpen] = useState(false);
   const [draftStart, setDraftStart] = useState<Date | null>(start);
   const [draftEnd, setDraftEnd] = useState<Date | null>(end);
-  const [month, setMonth] = useState(() => {
-    const base = start ?? minimumDate ?? new Date();
-    return new Date(base.getFullYear(), base.getMonth(), 1);
-  });
+  const [month, setMonth] = useState(() => openingMonth(minimumDate));
   const min = minimumDate ? startOfDay(minimumDate) : null;
   const max = maximumDate ? startOfDay(maximumDate) : null;
   const cells = useMemo(() => monthCells(month), [month]);
+  const today = startOfDay(new Date());
+  const onTodayMonth = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth();
 
   function show() {
     setDraftStart(start);
     setDraftEnd(end);
-    const base = start ?? minimumDate ?? new Date();
-    setMonth(new Date(base.getFullYear(), base.getMonth(), 1));
+    setMonth(openingMonth(minimumDate));
     setOpen(true);
   }
 
@@ -149,9 +154,20 @@ export function DateRangeField({
           <Pressable onPress={() => shift(-1)} hitSlop={12} accessibilityLabel="Previous month">
             <Text style={styles.arrow}>‹</Text>
           </Pressable>
-          <Text style={styles.month}>
-            {month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
-          </Text>
+          <View style={styles.monthMid}>
+            <Text style={styles.month}>
+              {month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+            </Text>
+            {!onTodayMonth ? (
+              <Pressable
+                onPress={() => setMonth(new Date(today.getFullYear(), today.getMonth(), 1))}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Back to this month">
+                <Text style={styles.todayLink}>Today</Text>
+              </Pressable>
+            ) : null}
+          </View>
           <Pressable onPress={() => shift(1)} hitSlop={12} accessibilityLabel="Next month">
             <Text style={styles.arrow}>›</Text>
           </Pressable>
@@ -168,20 +184,22 @@ export function DateRangeField({
             const isStart = sameDay(day, draftStart);
             const isEnd = sameDay(day, draftEnd);
             const inside = !!draftStart && !!draftEnd && day > draftStart && day < draftEnd;
+            const isToday = sameDay(day, today);
             return (
               <Pressable
                 key={day.getTime()}
                 style={[styles.cell, inside && styles.inside]}
                 disabled={disabled}
                 onPress={() => tap(day)}
-                accessibilityLabel={pretty(day)}
+                accessibilityLabel={isToday ? `Today, ${pretty(day)}` : pretty(day)}
                 accessibilityState={{ selected: isStart || isEnd, disabled }}
               >
-                <View style={[styles.dayDot, (isStart || isEnd) && styles.picked]}>
+                <View style={[styles.dayDot, isToday && styles.todayRing, (isStart || isEnd) && styles.picked]}>
                   <Text
                     style={[
                       styles.day,
                       disabled && styles.disabled,
+                      isToday && styles.todayText,
                       (isStart || isEnd) && styles.pickedText,
                     ]}
                   >
@@ -214,7 +232,11 @@ const styles = createStyles(() => ({
   clear: { color: theme.moss, fontWeight: '700' },
   summary: { color: theme.ink, fontSize: 15, fontWeight: '600', marginBottom: 12 },
   monthBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  monthMid: { alignItems: 'center', gap: 2 },
   month: { color: theme.ink, fontSize: 16, fontWeight: '700' },
+  todayLink: { color: theme.moss, fontSize: 13, fontWeight: '700' },
+  todayRing: { borderWidth: 2, borderColor: theme.moss },
+  todayText: { color: theme.moss, fontWeight: '800' },
   arrow: { color: theme.moss, fontSize: 28, fontWeight: '600', paddingHorizontal: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, height: 44, alignItems: 'center', justifyContent: 'center' },

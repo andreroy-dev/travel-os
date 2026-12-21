@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { type SFSymbol } from 'expo-symbols';
+import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, Share, Text, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, Share, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,7 +10,7 @@ import { CityField } from '@/components/CityField';
 import { isoDate } from '@/components/DateField';
 import { DateRangeField } from '@/components/DateRangeField';
 import { Dropdown } from '@/components/Dropdown';
-import { SkeletonList, useReducedMotion } from '@/components/motion';
+import { PressableScale, SkeletonList, useReducedMotion } from '@/components/motion';
 import { FlightMap, MAP_OVERLAP } from '@/components/onboarding/FlightMap';
 import { ActivityTile, AlertPreview, Ask, BuildStep, Counter, FlightTicket, Note, OptionCard, PlaceTile, PlanLine, Rise, StayCard, StayHero, StopSlider } from '@/components/onboarding/parts';
 import { createStyles, useScheme } from '@/components/theme';
@@ -31,6 +31,14 @@ import type { Preferences } from '@/lib/types';
 
 type StepId = 'dream' | 'home' | 'party' | 'style' | 'taste' | 'building' | 'dates' | 'planning' | 'payoff' | 'notify';
 const STEPS: StepId[] = ['dream', 'home', 'party', 'style', 'taste', 'building', 'dates', 'planning', 'payoff', 'notify'];
+
+/** The step Back returns to: the last one with answers on it. Building screens are passed over, and once the trip is made (notify) there is no going back. */
+function backTo(ix: number): number | null {
+  if (ix <= 0 || STEPS[ix] === 'notify') return null;
+  let to = ix - 1;
+  while (to > 0 && (STEPS[to] === 'building' || STEPS[to] === 'planning')) to--;
+  return to;
+}
 
 const DREAMS: { name: string; country: string; sub: string; tint: 'teal' | 'coral' | 'sun' | 'sky' | 'plum' | 'rose' | 'sage' | 'stone'; icon: SFSymbol; line: string }[] = [
   { name: 'Tokyo', country: 'JP', sub: 'Neon and ramen', tint: 'rose', icon: 'building.2', line: 'Tokyo: great taste. Food and city lovers never run out of things to do.' },
@@ -182,6 +190,24 @@ export default function Onboarding() {
     if (STEPS[to] === 'building') setTimeout(() => void build(false), 0);
     if (STEPS[to] === 'planning') setTimeout(() => void build(true), 0);
   }
+
+  const previous = backTo(stepIx);
+  function back() {
+    if (previous == null) return;
+    building.current++; // drops any build still running, so it cannot jump forward afterwards
+    Keyboard.dismiss();
+    go(previous);
+  }
+
+  useEffect(() => {
+    if (previous == null) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      back();
+      return true;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previous]);
 
   function next(skipped = false) {
     track(step, skipped ? 'skipped' : 'finished');
@@ -421,6 +447,12 @@ export default function Onboarding() {
       />
       <KeyboardAvoidingView style={styles.panel} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scroller} style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {booted && previous != null ? (
+            <PressableScale onPress={back} style={styles.back} accessibilityRole="button" accessibilityLabel="Back to the previous step">
+              <SymbolView name="chevron.left" size={14} weight="semibold" tintColor={theme.ink} />
+              <Text style={styles.backText}>Back</Text>
+            </PressableScale>
+          ) : null}
           {!booted ? (
             <SkeletonList count={4} />
           ) : (
@@ -799,6 +831,12 @@ const styles = createStyles(() => ({
   scroll: { flex: 1 },
   body: { paddingHorizontal: space.xl, paddingVertical: space.xxl },
   over: { zIndex: 2 },
+  back: {
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4,
+    paddingVertical: 6, paddingLeft: 8, paddingRight: 12, marginTop: -space.md, marginBottom: space.md,
+    borderRadius: radius.pill, backgroundColor: theme.surface2,
+  },
+  backText: { ...type.footnote, color: theme.ink, fontWeight: '600' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.md, marginTop: space.lg },
   half: { width: '48.5%' },
   fields: { gap: space.md },

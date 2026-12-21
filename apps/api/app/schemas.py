@@ -372,6 +372,8 @@ class TravelSpacePatch(BaseModel):
     is_group: bool | None = None
     start_mode: Literal["booked", "planning", "both"] | None = None
     currency: str | None = Field(default=None, min_length=3, max_length=3)
+    # Sent after the traveller confirmed "change the dates and clear the itinerary".
+    clear_itinerary: bool = False
 
 
 class MergeIn(BaseModel):
@@ -805,11 +807,28 @@ class ItineraryAddIn(BaseModel):
     longitude: float | None = None
 
 
+class ActivityCard(BaseModel):
+    """A saved record the reply talks about; the app draws it as a tappable card."""
+
+    id: str | None = None
+    source: str
+    kind: str
+    title: str
+    day: str | None = None
+    end_day: str | None = None
+    time: str | None = None
+    place: str | None = None
+    status: str | None = None
+    detail: str | None = None
+
+
 class ChatOut(BaseModel):
     conversation_id: UUID
+    title: str | None = None
     reply: str
     used_model: bool
     proposal: ActionProposal | None = None
+    cards: list[ActivityCard] = []
 
 
 class ForwardSenderOut(BaseModel):

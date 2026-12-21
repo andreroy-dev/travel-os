@@ -20,6 +20,8 @@
 - **Archive and restore:** owner only. Archive sets status to archived and deletes nothing. `DELETE /travel-spaces/{id}` does the same as archive (204). Restore sets the status back from the dates.
 - **Merge:** the owner of both trips can bring one trip (`from_space_id`) into another. It moves the source owner's bookings, stays, journeys, itinerary items and conversations, and saved places (a saved place already at that location in the target is dropped). Target dates widen to cover both trips, the target takes the source destination if it has none, and the source is archived. Same trip on both sides gives 422.
 - **Permissions:** reads need viewer, writes need editor, owner-only actions are listed in the API table. A non-member gets 404; a member with too low a role gets 403.
+- **Changing dates on a trip with an itinerary (2026-12-21):** `PATCH /travel-spaces/{id}` that changes `start_date` or `end_date` on a trip with planned items answers 409 with code `itinerary_exists` and the text "Hey, you already have an itinerary in place for this. Are you sure you want to change your dates?" and changes nothing, unless the body has `clear_itinerary: true`. Then the planned items (itinerary items not linked to a booking, stay or journey) are deleted, and the trip's open AI chats are closed with `closed_reason` `dates_changed` (they stay readable; see [AI chat history](ai-chat-history.md)). Bookings, stays, journeys and their itinerary rows stay. Logic in `services/date_reset.py`. The app uses `lib/tripDates.ts` `patchTrip`, which shows a confirm alert ("Keep dates" or "Change dates") and resends with `clear_itinerary`; used by `FixDates.tsx` and `app/new-space.tsx` (edit form). Trips with no planned items change dates without a prompt.
+- **Calendars (2026-12-21):** the date range picker (`DateRangeField`) always opens on the current month (or the earliest allowed month if later), rings today, and shows a **Today** link when another month is on screen. The trip calendar (`SpaceCalendar`) starts from today's month when the trip is up to a year ahead.
 - **Bookings outside the trip:** a booking never sets or shrinks a trip's dates; the trip can be longer than its bookings. `GET /travel-spaces/{id}/date-suggestion` (owner) returns a suggestion only when a live booking (cancelled ignored) starts before the trip or ends after it: the trip's dates widened just enough to cover every booking, with `bookings` = how many fall outside. Otherwise, or when the trip has no dates, `{suggestion: null}`. The trip page shows "A booking falls outside this trip" (`FixDates.tsx`) with an "Extend to …" button that applies it through `PATCH /travel-spaces/{id}`. Nothing changes until the tap.
 - **Cities:** see [Trip cities](trip-cities.md). The wizard sends `cities` (with `nights` when there are several) on create; bookings add and update their own cities; `GET /days` gives each day's city.
 - **Overnight travel nights** on the trip page use a neutral ⇢ icon, whatever the transport.
@@ -67,12 +69,14 @@ n/a. No environment variables are specific to this feature.
 
 ## Tests
 - `apps/api/tests/test_trip_members.py`: access rules by role on trips.
+- `apps/api/tests/test_date_reset_and_chat_history.py`: the 409 `itinerary_exists` warning on a date change, `clear_itinerary` removing planned items but keeping booking, stay and journey items and closing open chats, and no warning when nothing is planned.
 - `apps/api/tests/test_stay_coverage.py`: restoring an archived trip sets the status from the dates.
 - `apps/api/tests/test_trip_wizard.py` and `test_sync_sanity.py`: a future trip stays Planning and rolls to Active on its start date.
 - `apps/api/tests/test_trip_cities.py`: cities from bookings and the cities endpoints.
 - `apps/api/tests/test_e2e_sanity.py` and `test_v1_connections.py`: end-to-end create, read and hub calls.
 
 ## History
+- 2026-12-21 (PENDING) Date changes on a trip with an itinerary ask first and can clear it; calendars open on today.
 - 2403f9a 2026-12-07 Wizard asks about several countries and cities, lists cities instead of states, one-box date range; Route card replaced by per-day cities.
 - b33cc9a 2026-12-07 Planning until the start date then Active; Domestic/International wizard step; trip cities and the Route card.
 - d27a666 2026-12-06 UI/UX plan build: hub shows six tiles plus a More sheet; one Leave trip action for members.
@@ -100,7 +104,7 @@ n/a. No environment variables are specific to this feature.
 
 **2026-12-08:** `TravelSpaceOut.travellers` reports how many people are going (members including the owner, plus unused personal invites).
 
-*Last reviewed: 2026-12-08 against commit 4433f1c (plus uncommitted changes).*
+*Last reviewed: 2026-12-21 · PENDING.*
 
 ## 2026-12-17: trip phases
 

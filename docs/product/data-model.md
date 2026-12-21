@@ -152,8 +152,8 @@ erDiagram
 
 | Table | Purpose | Key columns |
 |---|---|---|
-| `conversations` | A chat with the assistant, optionally about one trip. | `user_id`, `travel_space_id`. |
-| `conversation_messages` | One message in a conversation. | `role`, `content`. |
+| `conversations` | A chat with the assistant, optionally about one trip. | `user_id`, `travel_space_id` (indexed), `title`, `updated_at`, `closed_at`, `closed_reason` (`dates_changed` when new trip dates cleared the plan). |
+| `conversation_messages` | One message in a conversation. | `role`, `content`, `payload` (JSON: activity cards and proposal of an assistant reply). |
 
 ## Provider usage (`models/usage.py`)
 
@@ -206,11 +206,12 @@ Alembic revisions in `apps/api/migrations/versions`, in the order they apply (ea
 
 Later revisions, up to `e2a7c5d91b34` (onboarding events), are described with their tables above.
 
-| Latest | `c4d8e2f6a1b7` emailed sign-in codes | 2026-12-21 | Creates `email_codes` with an index on `email`. Downgrading drops the table (pending codes are lost, harmless). |
-| Previous | `b3e7d1f5a9c4` users contact email | 2026-12-17 | Adds nullable `users.contact_email`. Downgrading drops the saved addresses. |
+| Latest | `d5e9f3a7b2c8` chat history | 2026-12-21 | Adds `conversations.title`, `updated_at`, `closed_at`, `closed_reason`, an index on `conversations.travel_space_id`, and `conversation_messages.payload`. Downgrading drops them (titles, closed state and stored cards are lost). |
+| Previous | `c4d8e2f6a1b7` emailed sign-in codes | 2026-12-21 | Creates `email_codes` with an index on `email`. Downgrading drops the table (pending codes are lost, harmless). |
+| Earlier | `b3e7d1f5a9c4` users contact email | 2026-12-17 | Adds nullable `users.contact_email`. Downgrading drops the saved addresses. |
 | Earlier | `f7c3a9e5d218` users email optional | 2026-12-16 | Makes `users.email` nullable. Downgrading fails while accounts without an email exist. |
 
-The current head is `c4d8e2f6a1b7`. Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
+The current head is `d5e9f3a7b2c8` (must run on deploy). Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
 
 Two points about how the schema is created:
 
@@ -222,7 +223,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-21 against commit 912adf5 plus uncommitted changes: `email_codes` table, migration `c4d8e2f6a1b7`. Previously 2026-12-17 against commit f1e46bd: `users.contact_email`, migration `b3e7d1f5a9c4`. Previously 2026-12-16 against the itinerary-direct change. `itinerary_items` gained `listing` (JSON, the Discover tile) and `added_by_id` (user FK, SET NULL); migration `a8d2c6e4f1b3`.*
+*Last reviewed: 2026-12-21 · PENDING: chat history columns, migration `d5e9f3a7b2c8`. Previously 2026-12-21 against commit 912adf5: `email_codes` table, migration `c4d8e2f6a1b7`. Previously 2026-12-17 against commit f1e46bd: `users.contact_email`, migration `b3e7d1f5a9c4`. Previously 2026-12-16 against the itinerary-direct change. `itinerary_items` gained `listing` (JSON, the Discover tile) and `added_by_id` (user FK, SET NULL); migration `a8d2c6e4f1b3`.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 40 | `c9e1a7d35f60` member travel window | 2026-12-08 | Adds nullable `arrives_on` and `leaves_on` (dates) to trip_members: the days a member is on the trip when that is only part of it. Empty means the whole trip. |
 | 41 | `d1f4b8c27a93` trip pass and capture time | 2026-12-15 | Adds `captured_at` to memory_photos and the `trip_passes` table. |

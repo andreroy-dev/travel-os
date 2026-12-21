@@ -7,7 +7,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.api.permissions import Role, require_space
 from app.schemas import ChatIn, ChatOut
 from app.services import companion_extras, gateway, itinerary_draft, planner
-from app.services.assistant import reply
+from app.services.assistant import conversation_detail, conversation_list, delete_conversation, reply
 
 router = APIRouter()
 
@@ -21,6 +21,24 @@ def chat(payload: ChatIn, user: CurrentUser, session: DbSession) -> dict:
         payload.travel_space_id,
         payload.conversation_id,
     )
+
+
+@router.get("/ai/conversations")
+def list_conversations(user: CurrentUser, session: DbSession, travel_space_id: UUID | None = None) -> list[dict]:
+    """The caller's own chats for one trip (or, with no trip, the general ones), newest first."""
+    if travel_space_id:
+        require_space(session, travel_space_id, user.id, Role.viewer)
+    return conversation_list(session, user.id, travel_space_id)
+
+
+@router.get("/ai/conversations/{conversation_id}")
+def read_conversation(conversation_id: UUID, user: CurrentUser, session: DbSession) -> dict:
+    return conversation_detail(session, user.id, conversation_id)
+
+
+@router.delete("/ai/conversations/{conversation_id}", status_code=204)
+def remove_conversation(conversation_id: UUID, user: CurrentUser, session: DbSession) -> None:
+    delete_conversation(session, user.id, conversation_id)
 
 
 @router.get("/ai/usage")

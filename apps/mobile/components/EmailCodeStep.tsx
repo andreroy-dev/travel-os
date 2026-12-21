@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,8 +26,8 @@ import { supabase } from '@/lib/supabase';
 
 const MARK = require('@/assets/images/brand/mark.png');
 const LENGTH = 6;
-const STAGE = 150;
-const PARTICLES = 12;
+const STAGE = 210;
+const PARTICLES = 18;
 
 /** A true green for the "code accepted" moment; the brand mint reads as teal next to the red error state. */
 const SUCCESS_GREEN = '#2FBF71';
@@ -86,7 +87,8 @@ export function EmailCodeStep({
         ]);
         setPhase('success');
         hapticSuccess();
-        await wait(reduced ? 300 : 1500);
+        // Let the success moment play out (about 3.3 s) before the session swaps this screen for the app.
+        await wait(reduced ? 300 : 3300);
         if (result.token_hash && supabase) {
           const { error: failure } = await supabase.auth.verifyOtp({ token_hash: result.token_hash, type: 'email' });
           if (failure) throw new Error('Could not finish signing you in. Ask for a new code.');
@@ -112,10 +114,24 @@ export function EmailCodeStep({
 
   const change = (text: string) => {
     if (phase !== 'idle') return;
-    const digits = text.replace(/\D/g, '').slice(0, LENGTH);
+    let digits = text.replace(/\D/g, '');
+    // A paste (from the keyboard's suggestion bar, the long-press menu or "Paste code") can arrive on top of
+    // digits already typed, or wrapped in words ("Your code is 123 456"): keep the newest six digits.
+    if (digits.length > LENGTH) digits = digits.slice(-LENGTH);
     if (digits.length > code.length) select();
     setCode(digits);
     if (digits.length === LENGTH) void check(digits);
+  };
+
+  const pasteCode = async () => {
+    const text = await Clipboard.getStringAsync().catch(() => '');
+    const digits = text.replace(/\D/g, '');
+    if (digits.length < LENGTH) {
+      setMessage(`Copy the ${LENGTH}-digit code from the email first, then tap Paste code.`);
+      return;
+    }
+    setMessage(null);
+    change(digits.slice(0, LENGTH));
   };
 
   const resend = async () => {
@@ -148,22 +164,26 @@ export function EmailCodeStep({
       <Rise index={1} style={styles.stageBox}>
         <Boxes code={code} phase={phase} reduced={reduced} onPress={() => input.current?.focus()} />
         <Stage phase={phase} reduced={reduced} />
+        {/* The real input sits over the boxes (nearly invisible) so long-press shows iOS's Paste menu and
+            the keyboard's suggested code lands here. */}
+        <TextInput
+          ref={input}
+          value={code}
+          onChangeText={change}
+          keyboardType="number-pad"
+          textContentType="oneTimeCode"
+          autoComplete="one-time-code"
+          autoFocus
+          caretHidden
+          contextMenuHidden={false}
+          selectTextOnFocus={false}
+          editable={phase === 'idle'}
+          style={styles.overlay}
+          pointerEvents={phase === 'idle' ? 'auto' : 'none'}
+          accessibilityLabel={`${LENGTH}-digit sign-in code`}
+        />
       </Rise>
 
-      <TextInput
-        ref={input}
-        value={code}
-        onChangeText={change}
-        keyboardType="number-pad"
-        textContentType="oneTimeCode"
-        autoComplete="one-time-code"
-        maxLength={LENGTH}
-        autoFocus
-        caretHidden
-        editable={phase === 'idle'}
-        style={styles.hidden}
-        accessibilityLabel={`${LENGTH}-digit sign-in code`}
-      />
 
       <Text style={styles.status} accessibilityLiveRegion="polite">
         {phase === 'checking' ? 'Checking your code…' : ''}
@@ -176,8 +196,14 @@ export function EmailCodeStep({
         </Pressable>
       ) : null}
 
-      {Platform.OS === 'ios' && phase === 'idle' ? (
+      {phase === 'idle' ? (
         <Rise index={2}>
+          <Button label="Paste code" variant="secondary" size="md" icon="doc.on.clipboard" onPress={pasteCode} />
+        </Rise>
+      ) : null}
+
+      {Platform.OS === 'ios' && phase === 'idle' ? (
+        <Rise index={3}>
           <Button label="Open Mail" variant="secondary" size="md" icon="envelope.open" onPress={() => Linking.openURL('message://').catch(() => undefined)} />
         </Rise>
       ) : null}
@@ -283,8 +309,8 @@ function Stage({ phase, reduced }: { phase: Phase; reduced: boolean }) {
     if (phase === 'success') {
       ring.value = 0;
       burst.value = 0;
-      ring.value = withTiming(1, { duration: reduced ? 1 : 900, easing: Easing.out(Easing.cubic) });
-      burst.value = withTiming(1, { duration: reduced ? 1 : 850, easing: Easing.out(Easing.cubic) });
+      ring.value = withTiming(1, { duration: reduced ? 1 : 1600, easing: Easing.out(Easing.cubic) });
+      burst.value = withTiming(1, { duration: reduced ? 1 : 1400, easing: Easing.out(Easing.cubic) });
     }
   }, [phase, reduced, tint, ring, burst]);
 
@@ -322,7 +348,7 @@ function Stage({ phase, reduced }: { phase: Phase; reduced: boolean }) {
         <Image source={MARK} style={styles.mark} contentFit="contain" accessibilityLabel="Vyago" />
       </Animated.View>
       <Animated.View style={[styles.disc, disc]}>
-        <SymbolView name="checkmark" size={44} weight="bold" tintColor="#FFFFFF" />
+        <SymbolView name="checkmark" size={60} weight="bold" tintColor="#FFFFFF" />
       </Animated.View>
     </Animated.View>
   );
@@ -330,7 +356,7 @@ function Stage({ phase, reduced }: { phase: Phase; reduced: boolean }) {
 
 function Particle({ index, progress }: { index: number; progress: { value: number } }) {
   const angle = (index / PARTICLES) * Math.PI * 2;
-  const reach = index % 2 === 0 ? 84 : 62;
+  const reach = index % 2 === 0 ? 118 : 88;
   const style = useAnimatedStyle(() => ({
     opacity: progress.value === 0 ? 0 : 1 - progress.value,
     transform: [
@@ -360,24 +386,25 @@ const styles = createStyles(() => ({
   cellFilled: { borderColor: theme.moss, backgroundColor: theme.mossFill },
   cellBad: { borderColor: theme.danger, backgroundColor: theme.dangerBg },
   digit: { color: theme.ink, fontSize: 26, fontWeight: '700' },
-  hidden: { position: 'absolute', opacity: 0, height: 1, width: 1 },
+  // Not opacity 0: iOS stops sending touches to views below 1% opacity, which would kill long-press Paste.
+  overlay: { position: 'absolute', width: LENGTH * 46 + (LENGTH - 1) * 8, height: 64, opacity: 0.02, color: 'transparent', fontSize: 16 },
   stage: { position: 'absolute', width: STAGE, height: STAGE, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: 96, height: 96, borderRadius: 48, borderWidth: 3 },
-  orbit: { position: 'absolute', width: 108, height: 108 },
-  dotArm: { position: 'absolute', width: 108, height: 108, alignItems: 'center' },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.moss },
-  mark: { width: 64, height: 64 },
+  ring: { position: 'absolute', width: 132, height: 132, borderRadius: 66, borderWidth: 3 },
+  orbit: { position: 'absolute', width: 148, height: 148 },
+  dotArm: { position: 'absolute', width: 148, height: 148, alignItems: 'center' },
+  dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: theme.moss },
+  mark: { width: 88, height: 88 },
   disc: {
     position: 'absolute',
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
     backgroundColor: SUCCESS_GREEN,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  particle: { position: 'absolute', width: 9, height: 9, borderRadius: 5, backgroundColor: SUCCESS_GREEN },
-  particleAlt: { backgroundColor: '#F2B84B', width: 7, height: 7, borderRadius: 4 },
+  particle: { position: 'absolute', width: 11, height: 11, borderRadius: 6, backgroundColor: SUCCESS_GREEN },
+  particleAlt: { backgroundColor: '#F2B84B', width: 8, height: 8, borderRadius: 4 },
   status: { color: theme.muted, textAlign: 'center', minHeight: 20, fontSize: 15 },
   hint: { color: theme.muted, textAlign: 'center', fontSize: 13 },
   link: { color: theme.moss, fontWeight: '700', textAlign: 'center', paddingVertical: 6 },

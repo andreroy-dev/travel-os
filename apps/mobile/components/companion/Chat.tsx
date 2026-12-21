@@ -78,7 +78,7 @@ export function ChatHeader({ trip, onTrip, onMemory, onHistory }: {
         <PressableScale onPress={onMemory} style={styles.round} accessibilityLabel="What I know about you">
           <Icon name="person" color={theme.ink} size={18} />
         </PressableScale>
-        <PressableScale onPress={onHistory} style={styles.round} accessibilityLabel="Start a new chat">
+        <PressableScale onPress={onHistory} style={styles.round} accessibilityLabel="Chat history">
           <Icon name="clock.arrow.circlepath" color={theme.ink} size={18} />
         </PressableScale>
       </View>
@@ -133,13 +133,54 @@ export function UserBubble({ children }: { children: string }) {
   );
 }
 
-export function BotMessage({ children, avatar = true }: { children: string; avatar?: boolean }) {
+/** Strip any markdown the model slips in, so no stray asterisks or hashes reach the screen. */
+export function cleanReply(value: string) {
+  return value
+    .replace(/```[\s\S]*?```/g, (block) => block.replace(/```\w*/g, '').trim())
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)/g, '$1$2')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '• ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Reveals a fresh reply word by word (about 1.2 s for a long one); old replies and Reduce Motion show at once. */
+function useReveal(full: string, animate: boolean, onDone?: () => void) {
+  const reduced = useReducedMotion();
+  const words = full.split(/(\s+)/);
+  const total = words.length;
+  const instant = !animate || reduced;
+  const [count, setCount] = useState(instant ? total : 0);
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; });
+  useEffect(() => {
+    if (instant) return;
+    const step = Math.max(1, Math.ceil(total / 60));
+    const timer = setInterval(() => setCount((n) => Math.min(total, n + step)), 20);
+    return () => clearInterval(timer);
+  }, [total, instant]);
+  const shown = instant ? total : count;
+  useEffect(() => {
+    if (shown >= total) done.current?.();
+  }, [shown, total]);
+  return words.slice(0, shown).join('');
+}
+
+export function BotMessage({ children, avatar = true, animate = false, onRevealed }: {
+  children: string; avatar?: boolean; animate?: boolean; onRevealed?: () => void;
+}) {
   useScheme();
+  const full = cleanReply(children);
+  const shown = useReveal(full, animate, onRevealed);
   return (
     <View style={styles.botRow}>
       {avatar ? <VyagoAvatar size={28} /> : <View style={{ width: 28 }} />}
       <View style={styles.bot}>
-        <Text style={styles.botText}>{children}</Text>
+        <Text style={styles.botText} accessibilityLabel={full}>{shown}</Text>
       </View>
     </View>
   );
@@ -433,7 +474,175 @@ export function TripSwitcherSheet({ visible, trips, current, onPick, onClose }: 
   );
 }
 
+export type ActivityCardData = {
+  id: string; source: string; kind: string; title: string; day?: string | null; end_day?: string | null;
+  time?: string | null; place?: string | null; status?: string | null; detail?: string | null;
+};
+
+const ACTIVITY_ICON: Record<string, string> = {
+  plan: 'calendar', activity: 'figure.walk', food: 'fork.knife', meal: 'fork.knife', stay: 'bed.double.fill', hotel: 'bed.double.fill',
+  flight: 'airplane', train: 'tram.fill', transport: 'car.fill', booking: 'doc.text', place: 'mappin.and.ellipse', saved_place: 'mappin.and.ellipse',
+};
+const SOURCE_LABEL: Record<string, string> = { itinerary: 'On your itinerary', booking: 'Booking', place: 'Saved place' };
+
+function activityIcon(card: ActivityCardData) {
+  return ACTIVITY_ICON[card.kind] ?? ACTIVITY_ICON[card.source] ?? 'sparkle';
+}
+
+function cardWhen(card: ActivityCardData) {
+  if (!card.day) return card.time ?? null;
+  const day = card.end_day && card.end_day !== card.day ? `${prettyShort(card.day)} – ${prettyShort(card.end_day)}` : prettyShort(card.day);
+  return card.time ? `${day} · ${card.time}` : day;
+}
+
+function ActivityTile({ card, index, onOpen }: { card: ActivityCardData; index: number; onOpen: () => void }) {
+  useScheme();
+  const reduced = useReducedMotion();
+  const enter = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (!reduced) enter.value = withTiming(1, { duration: 320 + index * 70, easing: Easing.out(Easing.cubic) });
+  }, [enter, index, reduced]);
+  const style = useAnimatedStyle(() => ({ opacity: enter.value, transform: [{ translateY: (1 - enter.value) * 12 }] }));
+  const when = cardWhen(card);
+  return (
+    <Animated.View style={style}>
+      <PressableScale onPress={onOpen} style={styles.activity} accessibilityLabel={`${card.title}${when ? `, ${when}` : ''}. Open details`}>
+        <View style={styles.activityIcon}><Icon name={activityIcon(card)} color={theme.clayDeep} size={16} /></View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.lookTitle} numberOfLines={1}>{card.title}</Text>
+          {when || card.place ? <Text style={styles.muted} numberOfLines={1}>{[when, card.place].filter(Boolean).join(' · ')}</Text> : null}
+        </View>
+        <Icon name="chevron.right" color={theme.muted} size={12} />
+      </PressableScale>
+    </Animated.View>
+  );
+}
+
+/** Activity cards under a reply: the itinerary items, bookings and places the reply talks about. */
+export function ActivityCards({ cards, onOpen }: { cards: ActivityCardData[]; onOpen: (card: ActivityCardData) => void }) {
+  if (!cards.length) return null;
+  return (
+    <View style={{ marginLeft: 36, gap: 8 }}>
+      {cards.map((card, index) => <ActivityTile key={`${card.source}-${card.id}`} card={card} index={index} onOpen={() => onOpen(card)} />)}
+    </View>
+  );
+}
+
+export function ActivitySheet({ card, onClose, onAsk, onView }: {
+  card: ActivityCardData | null; onClose: () => void; onAsk: (card: ActivityCardData) => void; onView?: (card: ActivityCardData) => void;
+}) {
+  useScheme();
+  const rows: [string, string | null | undefined][] = card ? [
+    ['When', cardWhen(card)],
+    ['Where', card.place],
+    ['Status', card.status ? card.status.charAt(0).toUpperCase() + card.status.slice(1) : null],
+    ['Details', card.detail],
+  ] : [];
+  return (
+    <Sheet visible={!!card} title={card?.title ?? ''} onClose={onClose} size="medium"
+      footer={card ? (
+        <View style={{ gap: 8 }}>
+          <PressableScale onPress={() => onAsk(card)} style={styles.sheetAdd} accessibilityLabel={`Ask about ${card.title}`}>
+            <Text style={styles.addText}>Ask about this</Text>
+          </PressableScale>
+          {onView ? (
+            <PressableScale onPress={() => onView(card)} style={styles.sheetGhost} accessibilityLabel="Open in the trip">
+              <Text style={styles.ghostText}>Open in the trip</Text>
+            </PressableScale>
+          ) : null}
+        </View>
+      ) : undefined}>
+      {card ? (
+        <View style={{ gap: 4 }}>
+          <View style={[styles.source, { marginBottom: 8 }]}>
+            <Icon name={activityIcon(card)} color={theme.muted} size={12} />
+            <Text style={styles.sourceText}>{SOURCE_LABEL[card.source] ?? card.source}</Text>
+          </View>
+          {rows.filter(([, value]) => value).map(([label, value]) => (
+            <View key={label} style={styles.memoryRow}>
+              <Text style={styles.memoryLabel}>{label}</Text>
+              <Text style={styles.memoryValue}>{value}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </Sheet>
+  );
+}
+
+export type ConversationSummary = {
+  id: string; title: string | null; travel_space_id: string | null; created_at: string; updated_at: string | null;
+  closed: boolean; closed_reason: string | null;
+};
+
+function ago(iso: string | null) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const mins = Math.round((Date.now() - d.getTime()) / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  if (mins < 60 * 24) return `${Math.round(mins / 60)} h ago`;
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+/** Past chats for the current trip; the newest first. Chats closed by a date change open read-only. */
+export function HistorySheet({ visible, trip, chats, loading, current, onPick, onNew, onDelete, onClose }: {
+  visible: boolean; trip: string | null; chats: ConversationSummary[]; loading: boolean; current: string | null;
+  onPick: (chat: ConversationSummary) => void; onNew: () => void; onDelete: (chat: ConversationSummary) => void; onClose: () => void;
+}) {
+  useScheme();
+  return (
+    <Sheet visible={visible} title={trip ? `Chats · ${trip}` : 'Chats'} onClose={onClose} size="large"
+      footer={(
+        <PressableScale onPress={onNew} style={styles.sheetAdd} accessibilityLabel="Start a new chat">
+          <Text style={styles.addText}>New chat</Text>
+        </PressableScale>
+      )}>
+      {loading ? <ActivityIndicator color={theme.muted} style={{ marginVertical: 24 }} /> : null}
+      {!loading && !chats.length ? <Text style={[styles.muted, { paddingVertical: 16 }]}>No chats for this trip yet.</Text> : null}
+      {chats.map((chat) => {
+        const on = chat.id === current;
+        return (
+          <PressableScale key={chat.id} onPress={() => onPick(chat)} style={[styles.reviewRow, on && styles.tripOn]}
+            accessibilityLabel={`${chat.title ?? 'Untitled chat'}${chat.closed ? ', closed' : ''}`}>
+            <Icon name={chat.closed ? 'lock' : 'bubble.left.and.bubble.right'} color={chat.closed ? theme.muted : theme.mint} size={16} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.lookTitle} numberOfLines={1}>{chat.title ?? 'Untitled chat'}</Text>
+              <Text style={styles.muted} numberOfLines={1}>
+                {chat.closed ? (chat.closed_reason === 'dates_changed' ? 'Closed · trip dates changed' : 'Closed') : ago(chat.updated_at ?? chat.created_at)}
+              </Text>
+            </View>
+            <PressableScale onPress={() => onDelete(chat)} style={styles.ghostRound} accessibilityLabel={`Delete ${chat.title ?? 'chat'}`}>
+              <Icon name="trash" color={theme.muted} size={14} />
+            </PressableScale>
+          </PressableScale>
+        );
+      })}
+    </Sheet>
+  );
+}
+
+/** Shown under a chat that was closed: it can be read but not continued. */
+export function ClosedNote({ reason, onNew }: { reason: string | null; onNew: () => void }) {
+  useScheme();
+  return (
+    <View style={styles.closed}>
+      <Icon name="lock" color={theme.muted} size={14} />
+      <Text style={[styles.muted, { flex: 1 }]}>
+        {reason === 'dates_changed' ? 'The trip dates changed after this chat, so it is read-only. Start a new chat to plan the new dates.' : 'This chat is closed.'}
+      </Text>
+      <PressableScale onPress={onNew} style={styles.ghost} accessibilityLabel="Start a new chat">
+        <Text style={styles.ghostText}>New chat</Text>
+      </PressableScale>
+    </View>
+  );
+}
+
 const styles = createStyles(() => ({
+  activity: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: theme.line2, backgroundColor: theme.surface },
+  activityIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.clayBg, alignItems: 'center', justifyContent: 'center' },
+  closed: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.card, backgroundColor: theme.surface2 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   tripPill: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: theme.surface2 },
   tripText: { ...text.row, color: theme.ink, flexShrink: 1 },

@@ -56,6 +56,8 @@ export function SpaceCalendar({
   useScheme();
   const stops = allStops.filter((s): s is TripStop & { arrive_on: string; leave_on: string } => !!s.arrive_on && !!s.leave_on);
   const nightStatus = new Map((coverage?.nights ?? []).map((night) => [night.date, night.status]));
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const plans = new Map<string, number>();
   for (const item of items) {
     if (item.starts_on && item.kind !== 'stay') plans.set(item.starts_on, (plans.get(item.starts_on) ?? 0) + 1);
@@ -76,7 +78,10 @@ export function SpaceCalendar({
           </View>
         ))}
       </View>
-      {monthsBetween(start, end).map(({ y, m }) => {
+      {monthsBetween(
+        today < start && monthsBetween(today, start).length <= 12 ? today : start,
+        today > end && monthsBetween(end, today).length <= 12 ? today : end,
+      ).map(({ y, m }) => {
         const first = `${y}-${String(m).padStart(2, '0')}-01`;
         const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
         const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -117,9 +122,9 @@ export function SpaceCalendar({
                       key={day}
                       disabled={!inTrip}
                       onPress={() => onPickDay(day)}
-                      accessibilityLabel={arrives ? `${dayLabel(day)}, arrive in ${arrives}` : dayLabel(day)}
-                      style={[styles.cell, colours && { backgroundColor: colours.bg }, !inTrip && styles.outside]}>
-                      <Text style={[styles.dayNum, colours && { color: colours.fg }]}>{Number(day.slice(8, 10))}</Text>
+                      accessibilityLabel={`${day === today ? 'Today, ' : ''}${arrives ? `${dayLabel(day)}, arrive in ${arrives}` : dayLabel(day)}`}
+                      style={[styles.cell, colours && { backgroundColor: colours.bg }, !inTrip && styles.outside, day === today && styles.today]}>
+                      <Text style={[styles.dayNum, colours && { color: colours.fg }, day === today && !colours && styles.todayNum]}>{Number(day.slice(8, 10))}</Text>
                       {arrives ? (
                         <Text numberOfLines={1} style={[styles.arrive, colours && { color: colours.fg }]}>
                           {arrives.slice(0, 3)}
@@ -149,6 +154,8 @@ const styles = createStyles(() => ({
   head: { flex: 1, textAlign: 'center', color: theme.muted, fontSize: 12, fontWeight: '600' },
   cell: { flex: 1, aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   outside: { opacity: 0.35 },
+  today: { borderWidth: 2, borderColor: theme.ink, opacity: 1 },
+  todayNum: { color: theme.moss, fontWeight: '800' },
   dayNum: { color: theme.ink, fontWeight: '600' },
   cities: { color: theme.muted, fontSize: 13, marginBottom: 4 },
   arrive: { color: theme.muted, fontSize: 9, fontWeight: '700', textTransform: 'uppercase' },
