@@ -109,7 +109,7 @@ n/a. No environment variables are specific to this feature.
 
 **2026-12-22:** `TravelSpaceOut.has_cities` says whether the trip has city stops. The list and single-trip responses set it, and the Share hub uses it.
 
-*Last reviewed: 2026-12-22, PENDING · `has_cities` on the trip response. Previously 2026-12-22, 18b3dab · trip-scoped tiles and locks. Previously 2026-12-21 · be164ad.*
+*Last reviewed: 2026-12-22, 5b54c2f · `has_cities` on the trip response. Previously 2026-12-22, 18b3dab · trip-scoped tiles and locks. Previously 2026-12-21 · be164ad.*
 
 ## 2026-12-17: trip phases
 

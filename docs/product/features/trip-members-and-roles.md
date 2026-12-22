@@ -64,4 +64,4 @@ n/a. Role rules are in `apps/api/app/api/permissions.py`.
 - [Usernames](usernames.md)
 - [Bookings](bookings.md)
 
-*Last reviewed: 2026-12-22, PENDING · removing or leaving revokes that person's share links. Previously 2026-12-08 against commit 7559059 (plus uncommitted changes).*
+*Last reviewed: 2026-12-22, 5b54c2f · removing or leaving revokes that person's share links. Previously 2026-12-08 against commit 7559059 (plus uncommitted changes).*

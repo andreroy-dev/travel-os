@@ -90,7 +90,7 @@ Tests: `apps/api/tests/test_companion_rework.py`, `apps/api/tests/test_itinerary
 
 **Global ceiling:** when all people together reach the daily or monthly AI spend ceiling, the Companion gets a 429 (`ai_ceiling`) like any other limit and answers from saved records. See premium-and-costs.md.
 
-*Last reviewed: 2026-12-22, PENDING · stricter re-draft wording, saved-plan questions are not searches, accessibility notes only for the asker. Previously 2026-12-22, 18b3dab · travellers in context, Discover cards, contextual follow-ups, re-draft rules, ActivitySheet removed. Previously 2026-12-21 (d67e6c1) · limit card, resting card and "N left today" counter in the chat. Previously 2026-12-21 · 0bfd87b: Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
+*Last reviewed: 2026-12-22, 5b54c2f · stricter re-draft wording, saved-plan questions are not searches, accessibility notes only for the asker. Previously 2026-12-22, 18b3dab · travellers in context, Discover cards, contextual follow-ups, re-draft rules, ActivitySheet removed. Previously 2026-12-21 (d67e6c1) · limit card, resting card and "N left today" counter in the chat. Previously 2026-12-21 · 0bfd87b: Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
 
 ## 2026-12-16: redesigned companion chat (Vyago redesign v1)
 

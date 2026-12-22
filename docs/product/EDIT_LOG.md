@@ -4,7 +4,7 @@
 
 **How to keep this current:** after any commit that changes behaviour, add a row at the top of the right date (or a new date section) and update the feature pages it touches. See [README.md](README.md#keeping-the-docs-current).
 
-**Logged through commit:** PENDING (2026-12-22)
+**Logged through commit:** 5b54c2f (2026-12-22)
 
 **Pending eccf20a:** the onboarding redesign (see 2026-12-04) and planning documents: `docs/PRD_V3_GAP_REVIEW.md`, `docs/PRD_V3_ADDENDUM_DEC2.md`, `docs/PRD_V3_ADDENDUM_DEC4.md`, `docs/PROVIDER_INTEGRATION_PLAN.md`, `docs/AI_AGENT_AND_BUSINESS_PLAN.md`, `docs/DESIGN_BRIEF.md`, `docs/PRD_V4.md` (consolidated PRD, supersedes v3 and the addenda).
 
@@ -14,7 +14,7 @@ Entries before 2026-12-02 were reconstructed from git history. Their "Docs updat
 
 | Commit | What changed | Docs updated |
 |---|---|---|
-| PENDING | Fixes before launch: safe buying, confirming and restore states, late and transferred store events; stricter AI re-draft, accessibility notes only for the asker; share links revoked on leave or removal, hidden stats kept private, shorter image cache; geocoding limits; flight search fixes; offline no longer signs out; website deploy notes corrected | premium-and-costs, ai-companion, share-cards, map, discover-and-providers, sign-in-and-account, trip-members-and-roles, travel-spaces, api-reference, mobile-app, configuration-and-operations |
+| 5b54c2f | Fixes before launch: safe buying, confirming and restore states, late and transferred store events; stricter AI re-draft, accessibility notes only for the asker; share links revoked on leave or removal, hidden stats kept private, shorter image cache; geocoding limits; flight search fixes; offline no longer signs out; website deploy notes corrected | premium-and-costs, ai-companion, share-cards, map, discover-and-providers, sign-in-and-account, trip-members-and-roles, travel-spaces, api-reference, mobile-app, configuration-and-operations |
 | 94a571a | Aviasales flight search widens when cached fares are thin: trip months, any return date, city codes (LON for LHR), then any departure date, stopping at the first answer. Any-date results are labelled "Nearest date found, check live" with `details.other_dates`. Aviasales requests time out after 4 seconds (was 8). One info log line when every step is empty. Four new tests in `test_flight_fallbacks.py`. | `features/discover-and-providers.md`, `api-reference.md`, `EDIT_LOG.md` |
 | 18b3dab | Email sign-in: Paste code button removed, a paste fills all six digits. Wrapped shown only 1 November to 31 December. Travel Wallet: native multipart upload with clearer errors. Memories: picker-first Share photos with fallbacks, storage meter refresh after share and delete, `file_size` BigInteger (migration `e5a1c7b3d9f2`). Map: trip entry points open itinerary mode in day order, server geocoding through Apple Maps, unlocated list. Trip-scoped modules locked with `?space=`; Packing suggestions from past trips (`GET /packing/suggestions`). AI companion: travellers in context, Discover cards, contextual follow-ups, re-draft rules, ActivitySheet removed. | features: sign-in-and-account, share-cards, memories, map, wallet-and-documents, tools, travel-spaces, personal-expenses, bookings, ai-companion; api-reference, data-model, mobile-app, configuration-and-operations |
 
