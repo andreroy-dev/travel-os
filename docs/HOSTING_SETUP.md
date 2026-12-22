@@ -64,7 +64,7 @@ Never commit a secret. The `service_role` key bypasses row level security and mu
 
 - Render builds the **`main`** branch and redeploys on every push to it. Work on other branches does not reach the
   server until it is merged into `main`. The Render service runs in Virginia.
-- Supabase: project `travel-os-staging-us` in `us-east-1`, beside the Render service, with the private `documents`
+- Supabase: project `vyago-staging-us` in `us-east-1`, beside the Render service, with the private `documents`
   bucket. The first project, `travel-os-staging` in Seoul, is no longer used.
 - API on Render: `https://api.vyago.app` (custom domain, CNAME to `travel-os-mh5v.onrender.com`; health:
   `/api/v1/health`). Both the `preview` and `production` profiles in `apps/mobile/eas.json` point here.
@@ -111,8 +111,8 @@ Production refuses to start without `DATABASE_URL` (Postgres), `JWT_SECRET`, `SU
 - Production also refuses to start on SQLite, so a missing `DATABASE_URL` can never lose data on a redeploy.
 - Dev email-only login is forced off in production; real sign-in uses Supabase Auth.
 - Migrations run automatically on every deploy (Dockerfile).
+- Row level security is on for every public table, and the Supabase Data API roles (`anon`, `authenticated`) hold no table or sequence privileges (migration `f7b2d9c4e6a1`). This applies to any environment that runs the migration.
 
 ## Not done yet (needs your accounts)
 
-- Row level security policies on Supabase tables (applied when the prod project exists).
 - Supabase Auth keys, Apple and Google sign-in provider setup.

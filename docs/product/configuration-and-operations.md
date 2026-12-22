@@ -277,10 +277,10 @@ The suite has one file per area (for example `test_daily_sync`, `test_forwarding
    ```
    uv run alembic revision --autogenerate -m "short description"
    ```
-3. Open the new file in `migrations/versions` and check it. Autogenerate misses some changes, and a change that adds a required column to a table with data needs a default.
+3. Open the new file in `migrations/versions` and check it. Autogenerate misses some changes, and a change that adds a required column to a table with data needs a default. If the migration creates a table, also run `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` on it (see [Data model](data-model.md#table-access)); a test checks this.
 4. Apply it locally: `uv run alembic upgrade head`.
 5. Run the tests.
-6. Commit the model change and the migration together. The Docker start command applies it on deploy. See [Data model](data-model.md) for the current chain; the head is `e5a1c7b3d9f2` (photo `file_size` as BigInteger, 2026-12-22; before it `a9d4e7b1c3f6`, share links). Deploy applies it with the rest.
+6. Commit the model change and the migration together. The Docker start command applies it on deploy. See [Data model](data-model.md) for the current chain; the head is `f7b2d9c4e6a1` (server-only tables: row level security and Data API privileges, 2026-12-22; before it `e5a1c7b3d9f2`, photo `file_size` as BigInteger). Deploy applies it with the rest.
 
 Never edit a migration that has already been deployed. Add a new one.
 
@@ -363,6 +363,21 @@ Before and after a production deploy:
 
 If any of items 2 to 4 is wrong the app will not start, and the deploy log shows a `RuntimeError`. This is covered by `tests/test_production_safety.py`.
 
+### Table access (Supabase Data API)
+
+Tables are reachable only through the API. Migration `f7b2d9c4e6a1` turns on row level security for every public table (with no policies) and removes table and sequence privileges from the `anon` and `authenticated` roles. The API connects as the table owner and is not affected. No setting is needed. Details are in [Data model](data-model.md#table-access).
+
+To check an environment, run these in the Supabase SQL editor:
+
+```sql
+select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;  -- expect no rows
+select table_name, grantee from information_schema.role_table_grants
+ where table_schema = 'public' and grantee in ('anon', 'authenticated');  -- expect no rows
+```
+
+The Supabase security advisor should show only INFO "RLS enabled, no policy" for these tables. That is expected: the app has no policies on purpose.
+
 ### Runbook: website (vyago.app) on Cloudflare
 
 The public site is plain HTML, CSS and three scripts in `apps/web/`: Home, `/privacy/`, `/terms/`, `/support/`, `/delete-data/`, `/setup/` (the laptop setup page) and `404.html`. There is no build step. It is served as Cloudflare Workers static assets, configured by `wrangler.jsonc` at the repository root (Worker name `vyago`, assets directory `./apps/web`, 404 page on).
@@ -411,11 +426,11 @@ The step-by-step guide to putting the app online. The shape is: the phone app (b
 - **Things to know.** Free Supabase projects pause after a week and have no backups, so move to Pro before real users. Keep the API and database in the same region (Render Virginia with Supabase us-east-1).
 - **Accounts you set up yourself.** Supabase (staging and production projects, each with a private `documents` bucket), Render (Blueprint from `render.yaml`), Expo and EAS, Apple Developer, Google Play (a new personal account needs a closed test with 12 testers for 14 days), a domain, and later the Google OAuth client, an OpenAI key and an inbound email provider.
 - **Where secrets live.** The Render environment, the Supabase dashboard and EAS credentials. `EXPO_PUBLIC_API_URL` lives in `eas.json` and is public.
-- **Current staging.** Render builds `main` and autodeploys from Virginia. The Supabase project is `travel-os-staging-us` in us-east-1 (an older Seoul project is unused). The Gmail callback must be set both in `GOOGLE_REDIRECT_URI` and in Google Cloud. Supabase Auth Redirect URLs include `vyago://**` (and `travelos://**` for older builds); Google sign-in returns to `vyago://auth-callback`. Sign in with Apple needs the client ids `host.exp.Exponent` and `app.vyago` (`com.travelos.app` for older builds). The API accepts Gmail return links with the schemes `exp`, `exps`, `vyago` and `travelos`.
+- **Current staging.** Render builds `main` and autodeploys from Virginia. The Supabase project is `vyago-staging-us` in us-east-1 (an older Seoul project is unused). The Gmail callback must be set both in `GOOGLE_REDIRECT_URI` and in Google Cloud. Supabase Auth Redirect URLs include `vyago://**` (and `travelos://**` for older builds); Google sign-in returns to `vyago://auth-callback`. Sign in with Apple needs the client ids `host.exp.Exponent` and `app.vyago` (`com.travelos.app` for older builds). The API accepts Gmail return links with the schemes `exp`, `exps`, `vyago` and `travelos`.
 - **The database URL.** Use the Supabase Session pooler string, because Render has no IPv6, and change the scheme to `postgresql+psycopg://`.
 - **Order of operations.** Supabase project and `alembic upgrade head`, create the bucket, deploy to Render, check health, set `EXPO_PUBLIC_API_URL` in `eas.json`, run `eas build --profile preview`, invite testers, then repeat for production.
-- **Done in code.** Storage uploads, refusing SQLite in production, dev login forced off in production, migrations on every deploy.
-- **Not done.** Row-level security policies, Supabase Auth provider keys, a custom domain.
+- **Done in code.** Storage uploads, refusing SQLite in production, dev login forced off in production, migrations on every deploy, row level security on every table with the Data API roles locked out (migration `f7b2d9c4e6a1`).
+- **Not done.** Supabase Auth provider keys, a custom domain.
 
 ### Launch plan ([LAUNCH_PLAN.md](../LAUNCH_PLAN.md))
 
@@ -470,4 +485,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-22, 5b54c2f · website deploys on push, known issue on the privacy page. Previously 2026-12-22, 18b3dab · migration `e5a1c7b3d9f2` runs on deploy as the head; Apple Maps credentials also used for itinerary geocoding; no new settings. Previously 2026-12-21, bf3f2ab (Step H) · share cards: `RATE_LIMIT_SHARE_EVENTS_PER_MINUTE` (analytics batches, default 30, 0 off); the website Worker forwards `/c/{shareId}/make`, so it needs a redeploy. No new package, no new native build. Previously 33023bf (share links) · share links: four API settings (`RATE_LIMIT_SHARE_LINKS_PER_HOUR`, `RATE_LIMIT_PUBLIC_SHARE_PER_MINUTE`, `PUBLIC_WEB_URL`, `SHARE_MAKE_YOURS_URL`), the website Worker for `/c/*` and its deploy step. Previously fd77284 (share actions) · share actions: `EXPO_PUBLIC_META_APP_ID` setting, new development build for react-native-share and the Instagram URL schemes and Android query. Previously 222f32f · share cards Adaptive scrim: new development build for Skia. Previously 093eed1 · share cards Travel Wrapped constants, no new settings or build. Previously 2f5810c · share cards Badge tier constants, no new settings or build. Previously db5a977 · share cards New Country rarity constants. Previously 2889c6b · share cards Map object needs no new settings or build. Previously d1cc6d9 · `EXPO_PUBLIC_SHARE_CARDS` flag, two native share-card packages (new development build), share card fonts, `npm test` covers the share-card tests. Previously 2026-12-21 (8352888) · photo and file routes get their own per-token rate window (`RATE_LIMIT_MEDIA_PER_MINUTE`). Previously 2026-12-21 · 0bfd87b: Anthropic route and cost settings, free draft limit, Google places off by default behind `GOOGLE_PLACES_ENABLED`, Apple Maps settings, city guides and place photos (migration `f8a2c6e0b4d9`, R2 required for place photos). Earlier: 912adf5 email sign-in codes (migration `c4d8e2f6a1b7`).*
+*Last reviewed: 2026-12-22, COMMIT_HASH · table access section and migration `f7b2d9c4e6a1` (row level security and Data API privileges, no new settings); staging Supabase project named `vyago-staging-us`. Previously 2026-12-22, 5b54c2f · website deploys on push, known issue on the privacy page. Previously 2026-12-22, 18b3dab · migration `e5a1c7b3d9f2` runs on deploy as the head; Apple Maps credentials also used for itinerary geocoding; no new settings. Previously 2026-12-21, bf3f2ab (Step H) · share cards: `RATE_LIMIT_SHARE_EVENTS_PER_MINUTE` (analytics batches, default 30, 0 off); the website Worker forwards `/c/{shareId}/make`, so it needs a redeploy. No new package, no new native build. Previously 33023bf (share links) · share links: four API settings (`RATE_LIMIT_SHARE_LINKS_PER_HOUR`, `RATE_LIMIT_PUBLIC_SHARE_PER_MINUTE`, `PUBLIC_WEB_URL`, `SHARE_MAKE_YOURS_URL`), the website Worker for `/c/*` and its deploy step. Previously fd77284 (share actions) · share actions: `EXPO_PUBLIC_META_APP_ID` setting, new development build for react-native-share and the Instagram URL schemes and Android query. Previously 222f32f · share cards Adaptive scrim: new development build for Skia. Previously 093eed1 · share cards Travel Wrapped constants, no new settings or build. Previously 2f5810c · share cards Badge tier constants, no new settings or build. Previously db5a977 · share cards New Country rarity constants. Previously 2889c6b · share cards Map object needs no new settings or build. Previously d1cc6d9 · `EXPO_PUBLIC_SHARE_CARDS` flag, two native share-card packages (new development build), share card fonts, `npm test` covers the share-card tests. Previously 2026-12-21 (8352888) · photo and file routes get their own per-token rate window (`RATE_LIMIT_MEDIA_PER_MINUTE`). Previously 2026-12-21 · 0bfd87b: Anthropic route and cost settings, free draft limit, Google places off by default behind `GOOGLE_PLACES_ENABLED`, Apple Maps settings, city guides and place photos (migration `f8a2c6e0b4d9`, R2 required for place photos). Earlier: 912adf5 email sign-in codes (migration `c4d8e2f6a1b7`).*

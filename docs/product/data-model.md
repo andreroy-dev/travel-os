@@ -180,6 +180,12 @@ Indexes: `share_id` (unique), `user_id`, `space_id`, and `(user_id, config_hash)
 - **Booking deleted:** its itinerary row is removed. Expenses, emails, reviews and slots keep their rows but lose the booking link.
 - **One itinerary row per source:** unique constraints on `booking_id`, `stay_id` and `journey_id` guarantee this.
 
+## Table access
+
+Every public table has row level security switched on with no policies. Supabase's Data API roles (`anon` and `authenticated`) hold no table or sequence privileges, and new tables get none by default. The app reads and writes data only through the API, which connects as the table owner (row level security does not restrict the owner). Supabase is used directly for sign-in only. Migration `f7b2d9c4e6a1` sets this up on Postgres and does nothing on SQLite.
+
+**Rule for new tables:** a migration that creates a table must also run `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` on it. `apps/api/tests/test_server_only_tables.py` fails if a later migration creates a table without enabling row level security.
+
 ## Migrations
 
 Alembic revisions in `apps/api/migrations/versions`, in the order they apply (each one's `down_revision` is the one above it). Dates are the `Create Date` in the file where it has one. The later hand-written revisions carry no date.
@@ -218,7 +224,8 @@ Alembic revisions in `apps/api/migrations/versions`, in the order they apply (ea
 
 Later revisions, up to `e2a7c5d91b34` (onboarding events), are described with their tables above.
 
-| Latest | `e5a1c7b3d9f2` photo file size bigint | 18b3dab | Changes `memory_photos.file_size` from Integer to BigInteger (64-bit), so files above about 2 GB fit. Downgrading narrows it back to Integer.
+| Latest | `f7b2d9c4e6a1` server-only tables | COMMIT_HASH | Turns on row level security for every public table with no policies, and removes table and sequence privileges from the `anon` and `authenticated` roles, including the defaults for new tables. Postgres only (no-op on SQLite). Downgrading leaves the restriction in place. |
+| Previous | `e5a1c7b3d9f2` photo file size bigint | 18b3dab | Changes `memory_photos.file_size` from Integer to BigInteger (64-bit), so files above about 2 GB fit. Downgrading narrows it back to Integer.
 | Previous | `a9d4e7b1c3f6` share links | 33023bf | Creates `share_links` with its indexes (unique `share_id`; `user_id`, `space_id`, and `(user_id, config_hash)`). Downgrading drops the table (live public links stop working). |
 | Previous | `f8a2c6e0b4d9` city guides and place photos | 0bfd87b | Creates `city_guides` and `place_photos` (both with unique keys). Downgrading drops both tables (cached guides and photo records are lost; the R2 files stay). |
 | Previous | `d5e9f3a7b2c8` chat history | 2026-12-21 | Adds `conversations.title`, `updated_at`, `closed_at`, `closed_reason`, an index on `conversations.travel_space_id`, and `conversation_messages.payload`. Downgrading drops them (titles, closed state and stored cards are lost). |
@@ -226,7 +233,7 @@ Later revisions, up to `e2a7c5d91b34` (onboarding events), are described with th
 | Earlier | `b3e7d1f5a9c4` users contact email | 2026-12-17 | Adds nullable `users.contact_email`. Downgrading drops the saved addresses. |
 | Earlier | `f7c3a9e5d218` users email optional | 2026-12-16 | Makes `users.email` nullable. Downgrading fails while accounts without an email exist. |
 
-The current head is `e5a1c7b3d9f2` (must run on deploy). Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
+The current head is `f7b2d9c4e6a1` (must run on deploy). Migrations 5 onward add to existing tables with Alembic batch operations, which is how SQLite supports altering tables.
 
 Two points about how the schema is created:
 
@@ -238,7 +245,7 @@ Two points about how the schema is created:
 - [Architecture](architecture.md)
 - [Configuration and operations](configuration-and-operations.md)
 
-*Last reviewed: 2026-12-22, 18b3dab · migration `e5a1c7b3d9f2` (`memory_photos.file_size` BigInteger, down from `a9d4e7b1c3f6`); `conversation_messages.payload` holds `follow_ups`. Previously 2026-12-21, 33023bf (share links) · `share_links` table, migration `a9d4e7b1c3f6` (down from `f8a2c6e0b4d9`). Previously 0bfd87b: `city_guides` and `place_photos` tables, migration `f8a2c6e0b4d9`. Previously be164ad: chat history columns, migration `d5e9f3a7b2c8`. Previously 2026-12-21 against commit 912adf5: `email_codes` table, migration `c4d8e2f6a1b7`. Previously 2026-12-17 against commit f1e46bd: `users.contact_email`, migration `b3e7d1f5a9c4`. Previously 2026-12-16 against the itinerary-direct change. `itinerary_items` gained `listing` (JSON, the Discover tile) and `added_by_id` (user FK, SET NULL); migration `a8d2c6e4f1b3`.*
+*Last reviewed: 2026-12-22, COMMIT_HASH · table access section and migration `f7b2d9c4e6a1` (row level security and Data API privileges). Previously 2026-12-22, 18b3dab · migration `e5a1c7b3d9f2` (`memory_photos.file_size` BigInteger, down from `a9d4e7b1c3f6`); `conversation_messages.payload` holds `follow_ups`. Previously 2026-12-21, 33023bf (share links) · `share_links` table, migration `a9d4e7b1c3f6` (down from `f8a2c6e0b4d9`). Previously 0bfd87b: `city_guides` and `place_photos` tables, migration `f8a2c6e0b4d9`. Previously be164ad: chat history columns, migration `d5e9f3a7b2c8`. Previously 2026-12-21 against commit 912adf5: `email_codes` table, migration `c4d8e2f6a1b7`. Previously 2026-12-17 against commit f1e46bd: `users.contact_email`, migration `b3e7d1f5a9c4`. Previously 2026-12-16 against the itinerary-direct change. `itinerary_items` gained `listing` (JSON, the Discover tile) and `added_by_id` (user FK, SET NULL); migration `a8d2c6e4f1b3`.*
 | 25 | `b3d7f1a9c5e2` shared photo files | 2026-12-04 | Adds `file_key`, `thumb_key`, `content_type`, `file_size` and an indexed `sha256` to memory_photos. |
 | 40 | `c9e1a7d35f60` member travel window | 2026-12-08 | Adds nullable `arrives_on` and `leaves_on` (dates) to trip_members: the days a member is on the trip when that is only part of it. Empty means the whole trip. |
 | 41 | `d1f4b8c27a93` trip pass and capture time | 2026-12-15 | Adds `captured_at` to memory_photos and the `trip_passes` table. |

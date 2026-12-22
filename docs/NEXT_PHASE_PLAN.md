@@ -235,7 +235,7 @@ Document access is separate from role: identity documents are never shared by de
 | Real sign-in only (Apple / Google / email code); dev login on your Mac only | Before launch (Step 3) |
 | Every request checked for a valid sign-in; access checked per trip and per role | Before launch (Steps 3, 5) |
 | Automatic isolation test on every pull request | Before launch (Step 3) |
-| **Supabase:** "row level security" switched on for every table, so the public key inside the app can't read the database directly (only our API can) | Before launch (Step 2) |
+| **Supabase:** "row level security" switched on for every table, so the public key inside the app can't read the database directly (only our API can) | Done by migration `f7b2d9c4e6a1`, for any environment that runs it |
 | Secrets only in Render / Supabase / EAS settings; separate secrets for staging and production; nothing in git | Before launch (Steps 2, 6) |
 | Login tokens kept in the phone's secure storage (already the case) | Done |
 | Gmail tokens encrypted (already the case); wallet files in a private bucket, opened only through the API | Before launch (Step 2) |
