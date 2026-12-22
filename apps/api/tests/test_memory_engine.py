@@ -1,5 +1,6 @@
 import os
 import tempfile
+from datetime import UTC, datetime
 
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/test.db")
 
@@ -135,3 +136,90 @@ def test_revenuecat_webhook_grants_plans_and_trip_pass(monkeypatch):
                                        subscriber_attributes={"travel_space_id": {"value": space}}), headers=OK).json()
         assert ok["handled"] == "trip_pass" and ok["tier"] == "week"
         assert client.get(f"{API}/memories/trip-storage", params={"travel_space_id": space}, headers=h).json()["trip_pass"]["tier"] == "week"
+
+
+def _ms(days: float) -> int:
+    import time
+
+    return int((time.time() + 86400 * days) * 1000)
+
+
+def _rc_client(monkeypatch):
+    monkeypatch.setattr(get_settings(), "plan_webhook_secret", "s3cret")
+    return TestClient(create_app())
+
+
+KEEPER, PREMIUM = "app.vyago.keeper.yearly", "app.vyago.premium.monthly"
+
+
+def test_revenuecat_late_and_repeated_events(monkeypatch):
+    with _rc_client(monkeypatch) as client:
+        h = _login(client, "rclate@travelos.test")
+        uid = _uid("rclate@travelos.test")
+
+        def send(kind, product, **extra):
+            return client.post(f"{API}/plan/revenuecat", json=_rc(kind, uid, product, **extra), headers=OK)
+
+        def plan():
+            return client.get(f"{API}/plan", headers=h).json()
+
+        send("RENEWAL", PREMIUM, expiration_at_ms=_ms(30))
+        # The period before this one: neither its expiry nor a repeat of its purchase touches the running plan.
+        send("EXPIRATION", PREMIUM, expiration_at_ms=_ms(-1), expiration_reason="UNSUBSCRIBE")
+        assert plan()["plan"] == "premium"
+        send("INITIAL_PURCHASE", PREMIUM, expiration_at_ms=_ms(-1))
+        send("RENEWAL", PREMIUM, expiration_at_ms=_ms(5))
+        until = plan()["plan_until"]
+        assert plan()["plan"] == "premium" and until[:10] == datetime.fromtimestamp(_ms(30) / 1000, UTC).date().isoformat()
+        # A refund ends it at once.
+        send("EXPIRATION", PREMIUM, expiration_at_ms=_ms(-0.01), expiration_reason="CUSTOMER_SUPPORT")
+        assert plan()["plan"] == "free"
+
+
+def test_revenuecat_product_change(monkeypatch):
+    with _rc_client(monkeypatch) as client:
+        h = _login(client, "rcchange@travelos.test")
+        uid = _uid("rcchange@travelos.test")
+
+        def send(kind, product, **extra):
+            client.post(f"{API}/plan/revenuecat", json=_rc(kind, uid, product, **extra), headers=OK)
+            return client.get(f"{API}/plan", headers=h).json()["plan"]
+
+        assert send("INITIAL_PURCHASE", KEEPER) == "keeper"
+        assert send("PRODUCT_CHANGE", KEEPER, new_product_id=PREMIUM) == "premium"
+        # A downgrade is only asked for here; Premium runs until its period ends.
+        assert send("PRODUCT_CHANGE", PREMIUM, new_product_id=KEEPER) == "premium"
+        assert send("RENEWAL", KEEPER, purchased_at_ms=_ms(0)) == "premium"
+        assert send("RENEWAL", KEEPER, purchased_at_ms=_ms(30), expiration_at_ms=_ms(395)) == "keeper"
+
+
+def test_revenuecat_transfer_moves_the_plan(monkeypatch):
+    with _rc_client(monkeypatch) as client:
+        ha, hb = _login(client, "rcfrom@travelos.test"), _login(client, "rcto@travelos.test")
+        a, b = _uid("rcfrom@travelos.test"), _uid("rcto@travelos.test")
+        url = f"{API}/plan/revenuecat"
+        client.post(url, json=_rc("INITIAL_PURCHASE", a, PREMIUM), headers=OK)
+        event = {"type": "TRANSFER", "transferred_from": [a], "transferred_to": ["$RCAnonymousID:x"]}
+        assert client.post(url, json={"event": event}, headers=OK).json()["ignored"]
+        event["transferred_to"] = [b]
+        assert client.post(url, json={"event": event}, headers=OK).json()["handled"] == "transfer"
+        assert client.get(f"{API}/plan", headers=ha).json()["plan"] == "free"
+        assert client.get(f"{API}/plan", headers=hb).json()["plan"] == "premium"
+
+
+def test_revenuecat_trip_pass_is_not_extended_by_retries_or_shrunk(monkeypatch):
+    with _rc_client(monkeypatch) as client:
+        h = _login(client, "rcpass@travelos.test")
+        uid = _uid("rcpass@travelos.test")
+        space = client.post(f"{API}/travel-spaces", json={"title": "Pass"}, headers=h).json()["id"]
+
+        def send(tier, bought):
+            client.post(f"{API}/plan/revenuecat", headers=OK, json=_rc(
+                "NON_RENEWING_PURCHASE", uid, f"app.vyago.trip.{tier}", purchased_at_ms=bought,
+                subscriber_attributes={"travel_space_id": {"value": space}}))
+            return client.get(f"{API}/memories/trip-storage", params={"travel_space_id": space}, headers=h).json()["trip_pass"]
+
+        bought = _ms(-2)
+        first = send("month", bought)
+        assert send("month", bought) == first
+        assert send("weekend", _ms(0)) == first

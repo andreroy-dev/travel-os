@@ -10,9 +10,9 @@ import { Benefit, ContextChip, CtaButton, useRiseIn } from '@/components/paywall
 import { theme } from '@/components/tokens';
 import { createStyles, useScheme } from '@/components/theme';
 import { goBack } from '@/lib/nav';
-import { PASS_TIERS, takeContinuation, type PassTier, type Trigger } from '@/lib/paywall';
+import { PASS_TIERS, dropContinuation, takeContinuation, type PassTier, type Trigger } from '@/lib/paywall';
 
-type Params = { kind?: 'keeper' | 'premium' | 'pass'; tier?: PassTier; trip?: string; tripName?: string; trigger?: Trigger; pending?: string };
+type Params = { kind?: 'keeper' | 'premium' | 'pass'; tier?: PassTier; trip?: string; tripName?: string; trigger?: Trigger; pending?: string; confirming?: string };
 
 type Copy = { chip: string; headline: string; body: string; benefits: [SFSymbol, string][]; button: string };
 
@@ -39,7 +39,7 @@ function copyFor(p: Params): Copy {
     return {
       chip: `${name} is on`,
       headline: 'Your draft carries on',
-      body: `We're building your ${trip} itinerary now.`,
+      body: p.tripName ? `We're building your ${p.tripName} itinerary now.` : "We're building your itinerary now.",
       benefits: [
         ['list.bullet.rectangle', 'Unlimited itinerary drafts'],
         ['sparkles', '150 AI messages a day'],
@@ -95,6 +95,19 @@ function copyFor(p: Params): Copy {
       };
 }
 
+/** Paid, but our server hasn't heard from the store yet, so don't claim it is on. */
+function confirmingCopy(p: Params): Copy {
+  const copy = copyFor(p);
+  const name = p.kind === 'pass' ? copy.chip : p.kind === 'keeper' ? 'Memory Keeper' : 'Premium';
+  return {
+    ...copy,
+    chip: name,
+    button: 'Got it',
+    headline: 'Thanks, your purchase went through',
+    body: "We're still confirming it with the store. It unlocks on its own, usually within a few minutes, and you don't need to buy it again.",
+  };
+}
+
 const BURST = 10;
 
 /** The check: the disc swells, the tick pops a beat later, and a ring of dots flies outwards. */
@@ -147,10 +160,13 @@ export default function WelcomeScreen() {
   const params = useLocalSearchParams<Params>();
   const insets = useSafeAreaInsets();
   const { scrim, panel, leave } = useRiseIn();
-  const copy = copyFor(params);
+  const confirming = params.confirming === '1';
+  const copy = confirming ? confirmingCopy(params) : copyFor(params);
 
   const back = () => {
-    const then = takeContinuation();
+    // Not unlocked yet, so retrying the original action would only hit the limit again.
+    const then = confirming ? null : takeContinuation();
+    if (confirming) dropContinuation();
     leave(() => {
       if (router.canGoBack()) goBack();
       then?.();
@@ -184,7 +200,7 @@ export default function WelcomeScreen() {
           <View style={styles.box}>
             {copy.benefits.map(([icon, title], i) => (
               <Appear key={title} index={5 + i}>
-                <Benefit icon={icon} title={title} body="Active now" />
+                <Benefit icon={icon} title={title} body={confirming ? 'Unlocking' : 'Active now'} />
               </Appear>
             ))}
           </View>

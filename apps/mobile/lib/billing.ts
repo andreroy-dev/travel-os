@@ -1,6 +1,8 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { createIdentity } from './billingIdentity';
+
 /**
  * Purchases through RevenueCat. The server decides the plan from RevenueCat's webhook, so this
  * file only starts purchases and reads prices; after a purchase the app reloads /plan.
@@ -25,7 +27,6 @@ const key = Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY :
 const apiKey = key || process.env.EXPO_PUBLIC_REVENUECAT_KEY;
 
 let sdk: Purchases | null | undefined;
-let configuredFor: string | null = null;
 
 function load(): Purchases | null {
   if (sdk !== undefined) return sdk;
@@ -45,27 +46,25 @@ function load(): Purchases | null {
 export const billingReady = () => load() !== null;
 
 /** Sign in to RevenueCat as our user, so the webhook's `app_user_id` is the Travel OS user id. */
+const identity = createIdentity({
+  configure: (userId) => load()?.configure({ apiKey: apiKey ?? '', appUserID: userId }),
+  logIn: async (userId) => load()?.logIn(userId),
+  logOut: async () => load()?.logOut(),
+});
+
 export async function identify(userId: string | null): Promise<void> {
+  if (load()) await identity.set(userId);
+}
+
+/** The SDK once it is signed in as our user; null when purchases can't run or sign-in failed. */
+async function signedIn(): Promise<Purchases | null> {
   const p = load();
-  if (!p || !apiKey) return;
-  try {
-    if (!userId) {
-      if (configuredFor) await p.logOut();
-      configuredFor = null;
-      return;
-    }
-    if (configuredFor === userId) return;
-    if (configuredFor === null) p.configure({ apiKey, appUserID: userId });
-    else await p.logIn(userId);
-    configuredFor = userId;
-  } catch {
-    // Billing is optional: a failure here must never block the app.
-  }
+  return p && (await identity.ready()) ? p : null;
 }
 
 async function packages(offering: string | null): Promise<PurchasesPackage[]> {
-  const p = load();
-  if (!p || !configuredFor) return [];
+  const p = await signedIn();
+  if (!p) return [];
   const all = await p.getOfferings();
   const o = offering ? all.all[offering] : all.current;
   return o?.availablePackages ?? [];
@@ -94,8 +93,8 @@ export const manageSubscriptionsUrl = () =>
 export const storeName = Platform.OS === 'android' ? 'Google Play' : 'the App Store';
 
 async function buy(offering: string | null, packageId: string): Promise<PurchaseResult> {
-  const p = load();
-  if (!p || !configuredFor) return 'unavailable';
+  const p = await signedIn();
+  if (!p) return 'unavailable';
   try {
     const pkg = (await packages(offering)).find((x) => x.identifier === packageId);
     if (!pkg) return 'unavailable';
@@ -114,8 +113,8 @@ export const buyPlan = (plan: keyof typeof PACKAGES, yearly: boolean) =>
 
 /** A Trip Pass belongs to one trip: the webhook reads it from the `travel_space_id` attribute. */
 export async function buyTripPass(tier: keyof typeof TRIP_PASS_PACKAGES, tripId: string): Promise<PurchaseResult> {
-  const p = load();
-  if (!p || !configuredFor) return 'unavailable';
+  const p = await signedIn();
+  if (!p) return 'unavailable';
   try {
     await p.setAttributes({ travel_space_id: tripId });
   } catch {
@@ -124,14 +123,23 @@ export async function buyTripPass(tier: keyof typeof TRIP_PASS_PACKAGES, tripId:
   return buy(TRIP_OFFERING, TRIP_PASS_PACKAGES[tier]);
 }
 
+/** 'none' means the store answered and this store account has nothing active. */
+export type RestoreResult = 'restored' | 'none' | 'error';
+
+export const RESTORE_NOTE: Record<RestoreResult, string> = {
+  restored: 'Purchase found. Your plan updates here in a moment.',
+  none: 'No purchases to restore on this account.',
+  error: `Couldn't reach ${storeName}. Check your connection and try again.`,
+};
+
 /** Apple requires a way to restore purchases. */
-export async function restorePurchases(): Promise<boolean> {
-  const p = load();
-  if (!p || !configuredFor) return false;
+export async function restorePurchases(): Promise<RestoreResult> {
+  const p = await signedIn();
+  if (!p) return 'error';
   try {
-    await p.restorePurchases();
-    return true;
+    const info = await p.restorePurchases();
+    return info.activeSubscriptions.length ? 'restored' : 'none';
   } catch {
-    return false;
+    return 'error';
   }
 }

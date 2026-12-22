@@ -2,10 +2,13 @@
 
 from datetime import date
 
+import httpx
+import pytest
+
 from app.services import aviasales
 from app.services.providers import ListingQuery
 
-ROW = {"price": 120, "origin_airport": "LHR", "destination_airport": "IBZ", "departure_at": "2027-03-04T08:00:00+00:00", "airline": "FR", "flight_number": "1"}
+ROW = {"price": 120, "origin_airport": "LHR", "destination_airport": "IBZ", "departure_at": "2099-03-04T08:00:00+00:00", "airline": "FR", "flight_number": "1"}
 
 
 def _search(monkeypatch, answers):
@@ -46,3 +49,27 @@ def test_any_date_is_the_last_resort_and_is_labelled(monkeypatch):
 def test_nothing_anywhere_returns_empty(monkeypatch):
     out, calls = _search(monkeypatch, lambda p: {"data": []})
     assert out == [] and len(calls) == 4
+
+
+def test_one_failed_step_does_not_end_the_search(monkeypatch):
+    def answers(p):
+        if "return_at" in p:
+            raise httpx.ReadTimeout("slow")
+        return {"data": [ROW]}
+
+    out, calls = _search(monkeypatch, answers)
+    assert len(calls) == 2 and len(out) == 1
+
+
+def test_every_step_failing_is_an_error(monkeypatch):
+    def answers(p):
+        raise httpx.ReadTimeout("slow")
+
+    with pytest.raises(httpx.HTTPError):
+        _search(monkeypatch, answers)
+
+
+def test_other_dates_drop_past_fares_and_put_the_nearest_first(monkeypatch):
+    rows = [{**ROW, "departure_at": f"{day}T08:00:00+00:00"} for day in ("2020-06-01", "2099-12-01", "2098-01-01")]
+    out, _ = _search(monkeypatch, lambda p: {"data": rows} if "departure_at" not in p else {"data": []})
+    assert [x.start_at.year for x in out] == [2098, 2099]

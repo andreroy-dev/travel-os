@@ -411,6 +411,7 @@ class TravelSpaceOut(BaseModel):
     date_mode: str = "open_ended"  # fixed (dates), flexible (a month) or open_ended (neither)
     travellers: int = 1  # members plus unused personal invites; the owner counts
     trip_phase: TripPhaseOut | None = None
+    has_cities: bool = False  # at least one city on the route, so the trip can be shared without a destination
 
 
 class StayIn(BaseModel):

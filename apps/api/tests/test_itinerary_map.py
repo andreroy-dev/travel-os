@@ -65,6 +65,8 @@ def test_itinerary_mode_returns_coords_geocoded_and_unplaceable(monkeypatch):
         again = client.get(f"{API}/map/points?travel_space_id={sid}&mode=itinerary", headers=h).json()
         assert len(again["points"]) == 3
         assert all("Marina" not in c for c in calls)
+        # Nor for the place that wasn't found a moment ago.
+        assert calls == [] and [u["title"] for u in again["unlocated"]] == ["Mystery stop"]
 
 
 def test_itinerary_mode_leaves_out_saved_places_and_photos(monkeypatch):

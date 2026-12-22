@@ -174,12 +174,19 @@ def active_pass(session: Session, space_id: uuid.UUID) -> TripPass | None:
 
 
 def grant_trip_pass(session: Session, space_id: uuid.UUID, tier: str, bought_by: uuid.UUID | None,
-                    expires_at: datetime | None = None, source: str | None = None) -> TripPass:
+                    expires_at: datetime | None = None, source: str | None = None, keep_better: bool = False) -> TripPass:
+    """Give the trip a pass. With `keep_better`, a running pass is never shortened or made smaller by a later purchase."""
     from datetime import timedelta
 
     storage, days = pass_defaults(tier)
     row = session.scalar(select(TripPass).where(TripPass.travel_space_id == space_id))
     until = expires_at or datetime.now(UTC) + timedelta(days=days)
+    running = active_pass(session, space_id) if keep_better else None
+    if running is not None:
+        ends = running.expires_at if running.expires_at.tzinfo else running.expires_at.replace(tzinfo=UTC)
+        until = max(until, ends)
+        if running.storage_bytes > storage:
+            tier, storage = running.tier, running.storage_bytes
     if row is None:
         row = TripPass(travel_space_id=space_id)
         session.add(row)

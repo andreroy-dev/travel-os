@@ -6,7 +6,7 @@ until `PLAN_WEBHOOK_SECRET` is set, and then need `Authorization: Bearer <secret
 """
 
 import hmac
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Request
@@ -153,6 +153,52 @@ def product_kind(product_id: str) -> tuple[str, str] | None:
 
 
 GRANT_EVENTS = {"INITIAL_PURCHASE", "RENEWAL", "UNCANCELLATION", "PRODUCT_CHANGE", "NON_RENEWING_PURCHASE"}
+STORES = {"app_store", "mac_app_store", "play_store", "amazon", "stripe", "rc_billing", "promotional", "revenuecat"}
+# These end a plan at once; any other expiry only counts if it matches the period we have on record.
+ENDS_NOW = {"CUSTOMER_SUPPORT", "DEVELOPER_INITIATED"}
+SLACK = timedelta(hours=1)
+
+
+def _at(ms: int | None) -> datetime | None:
+    return datetime.fromtimestamp(ms / 1000, UTC) if ms else None
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    return value.replace(tzinfo=UTC) if value and value.tzinfo is None else value
+
+
+def _known_users(session, ids: list) -> list[User]:
+    found = []
+    for raw in ids or []:
+        try:
+            user = session.get(User, UUID(str(raw)))
+        except ValueError:
+            continue
+        if user is not None:
+            found.append(user)
+    return found
+
+
+def _transfer(session, event: dict) -> dict:
+    """A restore on another account: the store subscription moves, so the plan moves with it."""
+    givers = _known_users(session, event.get("transferred_from"))
+    takers = _known_users(session, event.get("transferred_to"))
+    rank = {"free": 0, "keeper": 1, "premium": 2}
+    moved = False
+    for giver in givers:
+        plan = plans.effective_plan(giver)
+        if plan == "free" or giver.plan_source not in STORES or giver in takers:
+            continue
+        until, source = giver.plan_until, giver.plan_source
+        for taker in takers:
+            if rank[plan] > rank[plans.effective_plan(taker)]:
+                plans.set_plan(taker, plan, until, source)
+        # Only take it away when it had somewhere to go.
+        if takers:
+            plans.set_plan(giver, "free", None, None)
+            moved = True
+    session.commit()
+    return {"ok": True, "handled": "transfer"} if moved else {"ok": True, "ignored": "nothing to transfer"}
 
 
 @router.post("/plan/revenuecat")
@@ -167,17 +213,20 @@ async def revenuecat_webhook(request: Request, session: DbSession, authorization
     kind = event.get("type", "")
     if kind == "TEST":
         return {"ok": True, "handled": "test"}
+    if kind == "TRANSFER":
+        return _transfer(session, event)
     try:
         user = session.get(User, UUID(str(event.get("app_user_id") or event.get("original_app_user_id") or "")))
     except ValueError:
         return {"ok": True, "ignored": "app_user_id is not a Travel OS user"}
     if user is None:
         return {"ok": True, "ignored": "no such user"}
-    product = product_kind(event.get("product_id") or "")
+    # A plan change names the old product in `product_id` and the one they moved to in `new_product_id`.
+    product = product_kind((event.get("new_product_id") if kind == "PRODUCT_CHANGE" else event.get("product_id")) or "")
     if product is None:
         return {"ok": True, "ignored": "unknown product"}
-    until_ms = event.get("expiration_at_ms")
-    until = datetime.fromtimestamp(until_ms / 1000, UTC) if until_ms else None
+    until = _at(event.get("expiration_at_ms"))
+    bought = _at(event.get("purchased_at_ms"))
     source = (event.get("store") or "revenuecat").lower()
     what, value = product
     if what == "pass":
@@ -190,17 +239,30 @@ async def revenuecat_webhook(request: Request, session: DbSession, authorization
             return {"ok": True, "ignored": "no trip on the purchase"}
         if session.get(TravelSpace, space_id) is None:
             return {"ok": True, "ignored": "no such trip"}
-        plans.grant_trip_pass(session, space_id, value, user.id, None, source)
+        # Count the days from the purchase, so a webhook sent again does not add time.
+        ends = (bought or datetime.now(UTC)) + timedelta(days=plans.pass_defaults(value)[1])
+        plans.grant_trip_pass(session, space_id, value, user.id, ends, source, keep_better=True)
         session.commit()
         return {"ok": True, "handled": "trip_pass", "tier": value}
     if kind in GRANT_EVENTS:
-        # Never move someone down while a higher plan of theirs is still running.
-        if not (user.plan == "premium" and value == "keeper" and plans.is_premium(user)):
+        running = plans.effective_plan(user)
+        current_until = _aware(user.plan_until)
+        # A late or repeated event for a period that is already over changes nothing.
+        stale = until is not None and until <= datetime.now(UTC) and running != "free"
+        # Never move someone down while a higher plan of theirs is still running. A downgrade renews
+        # right as the Premium period ends, so that one does count.
+        lower = running == "premium" and value == "keeper"
+        takes_over = bool(bought and current_until and bought >= current_until - SLACK) and kind != "PRODUCT_CHANGE"
+        # The same plan, but an older period than the one on record (events can arrive out of order).
+        older = running == value and until is not None and (current_until is None or until < current_until - SLACK)
+        if not stale and not older and (not lower or takes_over):
             plans.set_plan(user, value, until, source)
         session.commit()
         return {"ok": True, "handled": "plan", "plan": user.plan}
     if kind == "EXPIRATION":
-        if user.plan == value:
+        on_record = _aware(user.plan_until)
+        renewed = on_record is not None and until is not None and on_record > until + SLACK
+        if user.plan == value and (not renewed or event.get("expiration_reason") in ENDS_NOW):
             plans.set_plan(user, "free", None, None)
             session.commit()
         return {"ok": True, "handled": "expired", "plan": user.plan}

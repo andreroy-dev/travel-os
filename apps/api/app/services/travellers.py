@@ -21,9 +21,12 @@ def first_name(user: User) -> str:
     return name[:40] or "Traveller"
 
 
-def _row(user: User, prefs: UserPreference | None) -> dict:
+def _row(user: User, prefs: UserPreference | None, own: bool = False) -> dict:
     out: dict = {"name": first_name(user)}
     for field in PREF_FIELDS:
+        # Accessibility notes can say something about health, so only the person who wrote them gets them back.
+        if field == "accessibility_notes" and not own:
+            continue
         value = getattr(prefs, field, None) if prefs is not None else None
         if value in (None, "", []):
             continue
@@ -44,7 +47,7 @@ def travellers(session: Session, space: TravelSpace | None, user: User) -> list[
                 people.append(person)
     if all(user.id != p.id for p in people):
         people.insert(0, user)
-    return [_row(p, session.get(UserPreference, p.id)) for p in people]
+    return [_row(p, session.get(UserPreference, p.id), own=p.id == user.id) for p in people]
 
 
 def food_terms(people: list[dict], limit: int = 2) -> list[str]:

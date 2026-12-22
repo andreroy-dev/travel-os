@@ -9,7 +9,7 @@ import logging
 import threading
 import time
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -193,6 +193,13 @@ def normalize(row: dict, currency: str) -> NormalizedListing | None:
     )
 
 
+def _nearest(rows: list[dict], wanted: date) -> list[dict]:
+    """Fares from today on, the ones closest to the wanted date first."""
+    today = datetime.now(UTC).date().isoformat()
+    ahead = [r for r in rows if str(r.get("departure_at") or "")[:10] >= today]
+    return sorted(ahead, key=lambda r: abs((date.fromisoformat(str(r["departure_at"])[:10]) - wanted).days))
+
+
 class AviasalesLive:
     record = ProviderRecord(
         id="aviasales_live", name="Aviasales", category="flight", kind="live", needs_key="travelpayouts_token",
@@ -228,13 +235,24 @@ class AviasalesLive:
         if "departure_at" in params:
             tries.append({k: v for k, v in wide.items() if k != "departure_at"})
         cur, rows, other_dates = currency, [], False
+        failure: httpx.HTTPError | None = None
+        answered = False
         for step in tries:
-            payload = self._get(step)
+            try:
+                payload = self._get(step)
+            except httpx.HTTPError as exc:
+                failure = exc
+                continue
+            answered = True
             rows = payload.get("data") or []
+            if "departure_at" in params and "departure_at" not in step:
+                rows = _nearest(rows, query.start_date)
             if rows:
                 cur = payload.get("currency") or currency
                 other_dates = "departure_at" in params and "departure_at" not in step
                 break
+        if failure is not None and not answered:
+            raise failure
         if not rows:
             log.info("aviasales: no cached fares for %s-%s (%s)", origin, dest, params.get("departure_at") or "any date")
         out = [x for x in (normalize(r, cur) for r in rows) if x]

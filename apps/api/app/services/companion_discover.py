@@ -26,6 +26,9 @@ _IDEAS = re.compile(
     r"something (to do|for)|any tips|where (should|can|to) (i|we)?\s*(eat|stay|go)|where to (eat|stay|go)|activities|fill (the|a|my) day|open day)\b",
     re.I,
 )
+# "Where is our dinner?", "when's my hotel check-in": about something already saved, not a search.
+_SAVED = re.compile(r"^\W*(where|when|what time|which|what)(['’]s|\s+(is|are|was|were))\s+(our|my|the|tonight['’]s|today['’]s|tomorrow['’]s)\b", re.I)
+_SEEKING = re.compile(r"\b(best|good|nearest|closest|nearby|any|cheapest)\b", re.I)
 _ISO = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 _WEEKDAY_DAY = re.compile(r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+(\d{1,2})\b", re.I)
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -34,6 +37,8 @@ _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 def wants_discover(message: str) -> str | None:
     """The tab to search (activity, food or stay) when the message asks for suggestions, else None."""
     text = message or ""
+    if _SAVED.search(text) and not _SEEKING.search(text) and not _IDEAS.search(text):
+        return None
     if _FOOD.search(text) and (_IDEAS.search(text) or re.search(r"\b(where|find|any|good|best|nearby)\b", text, re.I)):
         return "food"
     if _STAY.search(text) and (_IDEAS.search(text) or re.search(r"\b(where|find|any|good|best)\b", text, re.I)):

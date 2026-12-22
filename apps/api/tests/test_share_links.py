@@ -271,7 +271,7 @@ def test_page_escapes_the_title_and_has_preview_tags():
         assert "script-src" not in page.headers["content-security-policy"]
 
 
-def test_og_image_is_a_1200_by_630_png_and_images_cache_forever():
+def test_og_image_is_a_1200_by_630_png_and_images_cache_briefly():
     with TestClient(create_app()) as c:
         h = _login(c, "links-og@t.test")
         sid = _trip(c, h)
@@ -279,11 +279,11 @@ def test_og_image_is_a_1200_by_630_png_and_images_cache_forever():
         for path in (f"/c/{share_id}/og.png", f"{API}/public/share-links/{share_id}/og.png"):
             r = c.get(path)
             assert r.status_code == 200 and r.headers["content-type"] == "image/png"
-            assert "immutable" in r.headers["cache-control"]
+            assert r.headers["cache-control"] == "public, max-age=300"
             img = Image.open(BytesIO(r.content))
             assert img.format == "PNG" and img.size == (1200, 630)
         card = c.get(f"{API}/public/share-links/{share_id}/image")
-        assert card.headers["content-type"] == "image/jpeg" and "max-age=31536000" in card.headers["cache-control"]
+        assert card.headers["content-type"] == "image/jpeg" and card.headers["cache-control"] == "public, max-age=300"
 
 
 def test_unknown_links_are_404():
@@ -384,3 +384,47 @@ def test_links_and_the_public_page_log_object_only_events(caplog):
             ("share_link_revoked", {"object": "trip"}),
         ]
         assert "Lisbon" not in "".join(r.getMessage() for r in caplog.records if r.getMessage().startswith("share_event"))
+
+
+def test_stats_switched_off_on_the_card_stay_off_the_public_page():
+    with TestClient(create_app()) as c:
+        h = _login(c, "links-toggles@t.test")
+        sid = _trip(c, h)
+        full = _post(c, h, _meta(sid)).json()["shareId"]
+        assert "day" in _link(full).summary and re.search(r"20\d\d", _link(full).summary)
+        off = {"days": False, "countries": False, "cities": False, "distance": False, "dates": False}
+        bare = _post(c, h, _meta(sid, toggles=off)).json()["shareId"]
+        assert _link(bare).summary == ""
+        page = c.get(f"/c/{bare}")
+        assert page.status_code == 200
+        assert c.get(f"/c/{bare}/og.png").status_code == 200
+
+
+def test_a_cut_off_image_is_refused():
+    with TestClient(create_app()) as c:
+        h = _login(c, "links-cut@t.test")
+        sid = _trip(c, h)
+        whole = _image(size=(1080, 1920))
+        assert _post(c, h, _meta(sid), whole[: len(whole) // 2]).status_code == 422
+
+
+def test_leaving_or_being_removed_revokes_only_that_persons_links():
+    with TestClient(create_app()) as c:
+        owner = _login(c, "links-leave-owner@t.test")
+        sid = _trip(c, owner)
+        people = {}
+        for name in ("stay", "leave", "removed"):
+            people[name] = _login(c, f"links-{name}@t.test")
+            with Session(get_engine()) as s:
+                uid = s.scalar(select(User.id).where(User.email == f"links-{name}@t.test"))
+                s.add(TripMember(travel_space_id=uuid.UUID(sid), user_id=uid, role=TripRole.viewer))
+                s.commit()
+        removed_id = uid
+        links = {n: _post(c, h, _meta(sid)).json()["shareId"] for n, h in {**people, "owner": owner}.items()}
+        key = _link(links["leave"]).image_key
+
+        assert c.post(f"{API}/travel-spaces/{sid}/leave", headers=people["leave"]).status_code == 204
+        assert c.delete(f"{API}/travel-spaces/{sid}/members/{removed_id}", headers=owner).status_code == 204
+        status = {n: c.get(f"{API}/public/share-links/{x}").status_code for n, x in links.items()}
+        assert status == {"stay": 200, "owner": 200, "leave": 410, "removed": 410}
+        assert not _stored(key)

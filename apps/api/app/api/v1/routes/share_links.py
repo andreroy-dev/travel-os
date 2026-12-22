@@ -17,7 +17,8 @@ router = APIRouter()
 # Mounted at the site root by app.main: /c/{share_id}, reached through the website's /c/* proxy.
 page_router = APIRouter()
 
-FOREVER = "public, max-age=31536000, immutable"
+# Short: the same link gets a new image when the card is shared again, and a revoked link must stop showing.
+IMAGE_CACHE = "public, max-age=300"
 HOUR = 3600.0
 
 
@@ -109,7 +110,7 @@ def _image(session, share_id: str, og: bool) -> Response:
     return Response(
         content=raw,
         media_type="image/png" if og else link.image_type,
-        headers={"Cache-Control": FOREVER, "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff"},
+        headers={"Cache-Control": IMAGE_CACHE, "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff"},
     )
 
 

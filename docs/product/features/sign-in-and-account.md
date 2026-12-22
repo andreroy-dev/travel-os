@@ -21,7 +21,7 @@
 - Limits: 45 s between codes (429 `code_cooldown`), 6 codes per hour per email (429 `code_limit`), wrong, expired, used or locked codes all give 400 `code_invalid` with one message. Routes under `/auth/email/` are also in the tighter per-minute rate limit for costly routes (`core/ratelimit.py`). Codes older than a day can be removed by `email_login.purge`.
 - Development fallbacks: with no `RESEND_API_KEY` in development, `start` returns the code as `dev_code` and the app shows it as a hint. With no Supabase config in development, `verify` returns an API `access_token` for that email (creating the user), and the app signs in with it; this needs dev login on. In production without `RESEND_API_KEY`, `start` returns 503; without Supabase config `verify` returns 503. If Resend or Supabase refuse, the API returns 502 with a plain message and logs only the status.
 - The API accepts Supabase-issued tokens and its own HS256 tokens. On the first request with a valid Supabase token it creates the user row. A race between two first requests is handled so it does not crash (commit 4694dea).
-- The app refreshes the sign-in token so it does not go stale (commit 4694dea).
+- The app refreshes the sign-in token so it does not go stale (commit 4694dea). At start-up only a "not signed in" answer (401) signs you out; being offline does not.
 - `GET /auth/config` tells the app which sign-in methods this server accepts (`dev_login`, `supabase`, `email_code`).
 - `POST /auth/dev-login` exists for development only. It is not available in production.
 - In production the API refuses to start if the database is SQLite or `JWT_SECRET` is still the development default.
@@ -91,4 +91,4 @@ All paths are under `/api/v1`. Defined in `apps/api/app/api/v1/routes/account.py
 ## Related
 [Onboarding and travel profile](onboarding-and-travel-profile.md), [Usernames](usernames.md), [Notifications and push](notifications-and-push.md), [Invites](invites.md)
 
-*Last reviewed: 2026-12-22, 18b3dab · Paste code button removed; a paste fills all six digits (`lib/otpCode.ts`). Previously 2026-12-21 · be164ad (previously 0e0aa79, sign-in and account steps redesign).*
+*Last reviewed: 2026-12-22, PENDING · being offline at start-up no longer signs you out. Previously 2026-12-22, 18b3dab · Paste code button removed; a paste fills all six digits (`lib/otpCode.ts`). Previously 2026-12-21 · be164ad (previously 0e0aa79, sign-in and account steps redesign).*

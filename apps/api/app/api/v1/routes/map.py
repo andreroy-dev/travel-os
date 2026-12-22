@@ -1,5 +1,6 @@
 """Map points taken only from coordinates already saved on a record."""
 
+import time
 from datetime import UTC, date, datetime
 from uuid import UUID
 
@@ -57,6 +58,21 @@ def _when(item: ItineraryItem) -> datetime:
 
 # Most places geocoded on the server per map request, so a big trip can't run up calls; the rest wait for the next open.
 GEOCODE_PER_REQUEST = 8
+# Stop looking places up after this long, so a slow maps service can't hold the screen.
+GEOCODE_SECONDS = 10.0
+# Lookups that found nothing are skipped for a while, so they don't use up every later request's budget.
+MISS_TTL = 3600.0
+_misses: dict[tuple[UUID, str], float] = {}
+
+
+def _missed(key: tuple[UUID, str], now: float) -> bool:
+    return now - _misses.get(key, float("-inf")) < MISS_TTL
+
+
+def _remember_miss(key: tuple[UUID, str], now: float) -> None:
+    if len(_misses) >= 5000:
+        _misses.clear()
+    _misses[key] = now
 
 
 def _listing_spot(item: ItineraryItem) -> tuple[float | None, float | None, str | None]:
@@ -95,6 +111,7 @@ def _itinerary_points(session, space: TravelSpace) -> tuple[list[dict], list[dic
     near = None
     city_hint = space.destination.name if space.destination is not None else None
     budget = GEOCODE_PER_REQUEST
+    started = time.monotonic()
     points: list[dict] = []
     unlocated: list[dict] = []
     dirty = False
@@ -115,13 +132,17 @@ def _itinerary_points(session, space: TravelSpace) -> tuple[list[dict], list[dic
         query = (_booking_query(booking) if booking is not None else None) or ", ".join(
             part for part in (item.title, listing_address or item.location_label, item.city) if part
         )
-        if (lat is None or lng is None) and query and budget > 0:
+        now = time.monotonic()
+        miss = (space.id, query)
+        if (lat is None or lng is None) and query and budget > 0 and now - started < GEOCODE_SECONDS and not _missed(miss, now):
             budget -= 1
             found = apple_maps.geocode(query if city_hint is None or city_hint.lower() in query.lower() else f"{query}, {city_hint}", near)
             if found is not None:
                 lat, lng = found
                 record.latitude, record.longitude = lat, lng
                 dirty = True
+            else:
+                _remember_miss(miss, now)
         kind = "booking" if booking is not None else "item"
         if lat is None or lng is None:
             unlocated.append({

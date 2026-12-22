@@ -21,3 +21,6 @@ coverage/
 
 # Expo Go QR codes from local tunnel runs (the address changes every run)
 expo-go-qr.png
+
+# Cloudflare CLI cache (account details)
+.wrangler/

@@ -284,10 +284,13 @@ export function ShareScreen({ tripId = '', wrappedYear, badgeKind, countryCode, 
   // Remember toggles per trip, and template, format and background per object.
   const togglesKey = `share:toggles:${tripId || 'wrapped'}`;
   useEffect(() => {
+    // Nothing is saved until this trip's own choices are back, or the last trip's would be written over them.
     restored.current = null;
+    let stale = false;
     void AsyncStorage.multiGet([togglesKey, `share:last:${object}`]).then(([[, t], [, last]]) => {
+      if (stale) return;
       restored.current = object;
-      if (t) setToggles({ ...DEFAULT_TOGGLES, ...JSON.parse(t) });
+      setToggles(t ? { ...DEFAULT_TOGGLES, ...JSON.parse(t) } : DEFAULT_TOGGLES);
       if (last) {
         const v = JSON.parse(last) as { index?: number; format?: Format; bgKind?: BgKind; color?: SolidColor };
         if (v.format) setFormat(v.format);
@@ -296,11 +299,14 @@ export function ShareScreen({ tripId = '', wrappedYear, badgeKind, countryCode, 
         setIndex(typeof v.index === 'number' ? v.index : 0);
       } else setIndex(0);
     });
+    return () => {
+      stale = true;
+    };
   }, [togglesKey, object]);
   useEffect(() => {
-    if (!tripId) return;
+    if (!tripId || restored.current !== object) return;
     void AsyncStorage.setItem(togglesKey, JSON.stringify(toggles));
-  }, [toggles, togglesKey, tripId]);
+  }, [toggles, togglesKey, tripId, object]);
   useEffect(() => {
     if (restored.current !== object) return;
     void AsyncStorage.setItem(`share:last:${object}`, JSON.stringify({ index, format, bgKind: bgKind === 'photo' ? 'colour' : bgKind, color }));

@@ -85,9 +85,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         if (stored) {
           try {
             setUser(await api<User>('/users/me', { token: stored }));
-          } catch {
-            await writeToken(null);
-            if (active) setToken(null);
+          } catch (err) {
+            // Only a refused token ends the session; being offline for a moment must not.
+            if (err instanceof ApiError && err.status === 401) {
+              await writeToken(null);
+              if (active) setToken(null);
+            }
           }
         }
       } finally {

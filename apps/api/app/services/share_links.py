@@ -107,6 +107,9 @@ def check_image(raw: bytes) -> str:
             if img.width * img.height > MAX_PIXELS:
                 raise AppError(422, "The card image is too large.")
             img.verify()
+        # verify() only reads the headers of a JPEG: decode it too, so a cut-off upload is refused.
+        with Image.open(BytesIO(raw)) as img:
+            img.load()
     except AppError:
         raise
     except Exception as exc:
@@ -127,6 +130,13 @@ def _month(iso: str | None) -> str:
     return f"{MONTHS[month - 1]} {year}"
 
 
+def _shown(toggles, key: str) -> bool:
+    """Whether the card shows a stat. A dict hides a key only when it is false; a list names what is on."""
+    if isinstance(toggles, list):
+        return key in toggles
+    return (toggles or {}).get(key, True) is not False
+
+
 def card_text(session: Session, user: User, meta: dict) -> dict:
     """Check the person may share this object and return the link's text: title, summary, draft, space id."""
     obj, ref = meta["object"], meta["refId"]
@@ -137,16 +147,17 @@ def card_text(session: Session, user: User, meta: dict) -> dict:
             raise AppError(404, "Not found.") from exc
         space = require_space(session, space_id, user.id, Role.viewer)
         card = share_cards.trip_card(session, space)
+        toggles = meta.get("toggles")
         parts = []
-        if card["days"]:
+        if card["days"] and _shown(toggles, "days"):
             parts.append(_plural(card["days"], "day", "days"))
-        if card["countries"]:
+        if card["countries"] and _shown(toggles, "countries"):
             parts.append(_plural(card["countries"], "country", "countries"))
-        if card["cities"]:
+        if card["cities"] and _shown(toggles, "cities"):
             parts.append(_plural(card["cities"], "city", "cities"))
-        if card["distanceKm"]:
+        if card["distanceKm"] and _shown(toggles, "distance"):
             parts.append(f"{card['distanceKm']:,} km")
-        month = _month(card["startDate"])
+        month = _month(card["startDate"]) if _shown(toggles, "dates") else ""
         return {
             "space_id": space.id, "title": card["title"] or "A trip", "is_draft": card["status"] == "draft",
             "summary": " · ".join([*parts, *([month] if month else [])]), "og_stats": parts[:2],
@@ -165,7 +176,7 @@ def card_text(session: Session, user: User, meta: dict) -> dict:
         return {"space_id": None, "title": f"{card['value']:,} {BADGE_UNITS[card['kind']]} · {card['tier'].title()}",
                 "is_draft": False, "summary": card["earnedMonth"], "og_stats": []}
     # wrapped
-    card = share_cards.wrapped_card(session, user.id, int(ref)) if ref.isdigit() and len(ref) == 4 else None
+    card = share_cards.wrapped_card(session, user.id, int(ref)) if ref.isascii() and ref.isdigit() and len(ref) == 4 else None
     if card is None:
         raise AppError(404, "Not found.")
     parts = [_plural(card["countries"], "country", "countries"), _plural(card["cities"], "city", "cities"),
@@ -421,6 +432,16 @@ def revoke_for_space(session: Session, space_id: uuid.UUID) -> list[str | None]:
     keys: list[str | None] = []
     for link in session.scalars(
         select(ShareLink).where(ShareLink.space_id == space_id, ShareLink.revoked_at.is_(None))
+    ).all():
+        keys.extend(revoke(session, link))
+    return keys
+
+
+def revoke_for_member(session: Session, space_id: uuid.UUID, user_id: uuid.UUID) -> list[str | None]:
+    """Revoke the links one person made from a trip they are no longer on. Delete the returned keys after commit."""
+    keys: list[str | None] = []
+    for link in session.scalars(
+        select(ShareLink).where(ShareLink.space_id == space_id, ShareLink.user_id == user_id, ShareLink.revoked_at.is_(None))
     ).all():
         keys.extend(revoke(session, link))
     return keys

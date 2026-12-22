@@ -50,12 +50,13 @@ export type ShareableTrip = {
   end_date: string | null;
   destination_name: string | null;
   country_code?: string | null;
+  has_cities?: boolean;
 };
 
 /** Trips for Profile › Share: not archived, with somewhere to show, newest first (undated last), at most `limit`. */
 export function shareableTrips<T extends ShareableTrip>(trips: readonly T[], limit = 8): T[] {
   return trips
-    .filter((t) => t.status !== 'archived' && canShareTrip(0, t.destination_name || t.country_code))
+    .filter((t) => t.status !== 'archived' && canShareTrip(t.has_cities ? 1 : 0, t.destination_name || t.country_code))
     .sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? ''))
     .slice(0, limit);
 }

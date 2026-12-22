@@ -61,13 +61,15 @@ def test_context_lists_every_traveller_with_preferences_and_no_emails(monkeypatc
     with TestClient(create_app()) as c:
         owner = _login(c, "owner-ctx@secret-mail.test", "Sam Roy")
         guest = _login(c, "guest-ctx@secret-mail.test", "Priya Nair")
-        c.put(f"{API}/preferences", json={"interests": ["techno"], "food_preferences": ["vegetarian"], "pace": "relaxed"}, headers=owner)
+        c.put(f"{API}/preferences", json={"interests": ["techno"], "food_preferences": ["vegetarian"], "pace": "relaxed", "accessibility_notes": "step-free please"}, headers=owner)
         c.put(f"{API}/preferences", json={"interests": ["beaches"], "accessibility_notes": "no stairs", "budget_level": "mid"}, headers=guest)
         space = _trip(c, owner)
         _join(c, owner, space, guest)
         r = c.post(f"{API}/ai/chat", json={"message": "Where should we eat?", "travel_space_id": space}, headers=owner).json()
     prompt = json.dumps(seen[0]["messages"])
-    assert "Sam" in prompt and "Priya" in prompt and "vegetarian" in prompt and "no stairs" in prompt and "beaches" in prompt
+    assert "Sam" in prompt and "Priya" in prompt and "vegetarian" in prompt and "beaches" in prompt
+    # Accessibility notes only go in for the person asking, never someone else on the trip.
+    assert "step-free please" in prompt and "no stairs" not in prompt
     assert "secret-mail" not in prompt and "Roy" not in prompt and "Nair" not in prompt
     ctx = json.loads(seen[0]["messages"][-1]["content"].split("Context JSON (current):\n")[1].split("\n\nQuestion:")[0])
     assert [t["name"] for t in ctx["travellers"]] == ["Sam", "Priya"]
@@ -235,3 +237,24 @@ def test_draft_respects_food_preferences_and_slow_pace(monkeypatch):
     assert tabs.count("activity") == 2 and tabs.count("food") == 4  # 4 days: something to do every other day, dinner daily
     assert all("vegan" in q.query for q in queries if q.category == "place")
     assert "slow" in r["reply"]
+
+
+def test_again_alone_is_not_a_request_to_redraft():
+    from app.services.itinerary_draft import wants_draft, wants_replace
+
+    for text in ("plan it again", "do it again", "try again", "redo it", "start over", "how about you redo it"):
+        assert wants_draft(text, had_draft=True), text
+        assert not wants_draft(text, had_draft=False), text
+    for text in ("When do we land again?", "What was the hotel called again?", "remind me about dinner again", "thanks again"):
+        assert not wants_draft(text, had_draft=True), text
+    assert wants_replace("plan it again from scratch") and not wants_replace("is everything booked?")
+
+
+def test_questions_about_saved_plans_are_not_searches():
+    from app.services.companion_discover import wants_discover
+
+    for text in ("Where is our dinner tonight?", "Where's my hotel?", "What time is the brunch, and where?"):
+        assert wants_discover(text) is None, text
+    assert wants_discover("Where should we eat?") == "food"
+    assert wants_discover("Where is the best dinner nearby?") == "food"
+    assert wants_discover("Find a good hotel") == "stay"

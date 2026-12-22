@@ -13,7 +13,7 @@
 - **Access:** a non-member gets 404 (the trip is not revealed); a member with too low a role gets 403 "Your role on this trip does not allow that."
 - **Assignable roles:** editor, contributor, viewer. Setting "owner" gives 422 "Choose editor, contributor or viewer." Targeting the owner gives 400.
 - **Joining:** people join as viewer through an invite; the owner then raises the role on the People screen.
-- **Removing and leaving:** both copy the person's own bookings into private bookings (`keep_personal_copies`, no trip, no dedup key). The originals stay on the trip and are reassigned to the trip owner. Their decision votes are dropped (`drop_votes`). The owner cannot leave: 400 "The owner cannot leave the trip. Delete or archive it instead."
+- **Removing and leaving:** both copy the person's own bookings into private bookings (`keep_personal_copies`, no trip, no dedup key). The originals stay on the trip and are reassigned to the trip owner. Their decision votes are dropped (`drop_votes`). The owner cannot leave: 400 "The owner cannot leave the trip. Delete or archive it instead." The person's [share links](share-cards.md) for the trip are also revoked and their images deleted.
 - **Audit:** role changes, removals and leaving are recorded in the activity feed.
 - **Record ownership** (`api/ownership.py`): a record on a trip follows the trip's rules; a record with no trip is private to its creator.
 - **Known gaps:** there is no way to transfer ownership.
@@ -64,4 +64,4 @@ n/a. Role rules are in `apps/api/app/api/permissions.py`.
 - [Usernames](usernames.md)
 - [Bookings](bookings.md)
 
-*Last reviewed: 2026-12-08 against commit 7559059 (plus uncommitted changes).*
+*Last reviewed: 2026-12-22, PENDING · removing or leaving revokes that person's share links. Previously 2026-12-08 against commit 7559059 (plus uncommitted changes).*

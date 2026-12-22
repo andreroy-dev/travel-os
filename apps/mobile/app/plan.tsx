@@ -7,9 +7,9 @@ import { ArrivalBadge, UsageMeter, parts } from '@/components/paywall/parts';
 import { radius, theme } from '@/components/tokens';
 import { createStyles, useScheme } from '@/components/theme';
 import { Button, ErrorNote, Screen } from '@/components/ui';
-import { manageSubscriptionsUrl, restorePurchases } from '@/lib/billing';
+import { RESTORE_NOTE, manageSubscriptionsUrl, restorePurchases } from '@/lib/billing';
 import { PASS_TIERS, formatBytes, monthName, openPaywall } from '@/lib/paywall';
-import { gb, listPrices, loadPlan, type PlanInfo } from '@/lib/plan';
+import { gb, loadPlan, type PlanInfo } from '@/lib/plan';
 import { useSession } from '@/lib/session';
 
 const NAME = { free: 'Free', keeper: 'Memory Keeper', premium: 'Premium' } as const;
@@ -39,17 +39,16 @@ export default function PlanScreen() {
   async function restore() {
     setRestoring(true);
     setNote(null);
-    const ok = await restorePurchases();
+    const result = await restorePurchases();
     setRestoring(false);
     load();
-    setNote(ok ? 'Purchases restored.' : 'No purchases to restore on this account.');
+    setNote(RESTORE_NOTE[result]);
   }
 
   if (!info) return <Screen>{error ? <ErrorNote message={error} /> : <SkeletonList count={3} />}</Screen>;
   const l = info.limits;
   const ai = info.use.ai;
   const paid = info.plan !== 'free';
-  const price = info.plan === 'free' ? null : listPrices[info.plan].yearly;
   const passes = info.trip_passes ?? [];
 
   return (
@@ -60,7 +59,7 @@ export default function PlanScreen() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.plan}>{NAME[info.plan]}</Text>
             <Text style={styles.heroSub}>
-              {paid && info.plan_until ? `Renews on ${longDate(info.plan_until)}${price ? ` for ${price}` : ''}` : 'No subscription · usage resets on the 1st'}
+              {paid ? (info.plan_until ? `Paid until ${longDate(info.plan_until)}` : 'No end date') : 'No subscription · usage resets on the 1st'}
             </Text>
           </View>
         </View>

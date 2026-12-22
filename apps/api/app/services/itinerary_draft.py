@@ -28,8 +28,14 @@ MAX_TILES = 60
 
 _ASK = re.compile(r"\b(draft|build|make|create|plan|put together|write)\b.*\b(itinerary|whole trip|full plan|day[- ]by[- ]day)\b", re.I)
 # "do it again", "plan it again", "redo it", "re-plan": only a draft when one was offered or pushed before.
-_REDO = re.compile(r"\b(again|redo|re-?do|re-?plan|re-?draft|re-?build|start over|from scratch|one more time|try again|fresh (plan|draft|one))\b", re.I)
-_REPLACE = re.compile(r"\b(replace|overwrite|from scratch|start over|everything|all of it|whole thing|even the days)\b", re.I)
+# A bare "again" is not enough ("remind me when we land again").
+_REDO = re.compile(
+    r"\b((do|plan|draft|build|make|write|try|create)\s+((it|this|that|the (whole )?(thing|trip|plan|itinerary|draft))\s+)?(all\s+)?(over\s+)?again|"
+    r"re-?do|re-?plan|re-?draft|re-?build|start over|from scratch|one more time|fresh (plan|draft|one))\b",
+    re.I,
+)
+_QUESTION = re.compile(r"^\W*(what|when|where|who|which|how(?!\s+about))\b", re.I)
+_REPLACE = re.compile(r"\b(replace|overwrite|from scratch|start over|all of it|whole thing|even the days)\b", re.I)
 _YES = re.compile(r"^\s*(ok(ay)?|yes|yep|yeah|sure|go ahead|do it|sounds good|push it|looks good)\b", re.I)
 
 
@@ -37,7 +43,7 @@ def wants_draft(message: str, had_draft: bool = False) -> bool:
     text = message or ""
     if _ASK.search(text):
         return True
-    return had_draft and bool(_REDO.search(text))
+    return had_draft and not _QUESTION.search(text) and bool(_REDO.search(text))
 
 
 def wants_replace(message: str) -> bool:
@@ -114,8 +120,13 @@ def _spread(cities: list[TripCity], start: date, end: date) -> tuple[list[dict],
 
 
 def _fits(space: TravelSpace, plan: dict, cities: list[TripCity]) -> bool:
-    """Every day has a city and no dated stop sits outside the trip's current dates."""
-    if not plan["days"] or any(not d.get("city") for d in plan["days"]):
+    """The days have cities and no dated stop sits outside the trip's current dates.
+
+    Stops with their own dates win: a day between them with no city is left empty, not re-spread.
+    """
+    if not any(d.get("city") for d in plan["days"]):
+        return False
+    if any(not d.get("city") for d in plan["days"]) and not any(c.arrive_on for c in cities):
         return False
     for city in cities:
         if city.arrive_on and (city.arrive_on > space.end_date or (city.leave_on or city.arrive_on) < space.start_date):
@@ -214,7 +225,7 @@ def build(session: Session, user: User, space: TravelSpace, replace: bool = Fals
     if not out:
         if skipped_days and not replace:
             return (f"Every day from {_fmt(first)} to {_fmt(last)} already has something planned, so I left them alone. "
-                    "Say “plan it again from scratch” if you want me to draft over them."), None
+                    "Say “plan it again from scratch” if you want me to add picks to them too."), None
         return "I couldn't find listings for this trip's cities right now, so there's nothing to draft yet.", None
     out.sort(key=lambda t: (t["day"], 0 if t["tab"] == "stay" else 1 if t["tab"] == "activity" else 2, t["time"] or ""))
     lines = []
@@ -227,6 +238,8 @@ def build(session: Session, user: User, space: TravelSpace, replace: bool = Fals
     if skipped_days:
         notes.append("I left " + ", ".join(_fmt(d) for d in skipped_days[:4]) + (" and more" if len(skipped_days) > 4 else "")
                      + " alone because they already have plans.")
+    if replace and any(date.fromisoformat(t["day"]) in busy_days for t in out):
+        notes.append("Some of these days already have plans. I'll add these next to them and won't remove anything.")
     if diet:
         notes.append(f"Food picks lean {diet}.")
     if pace == "relaxed":

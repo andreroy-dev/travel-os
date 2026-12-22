@@ -76,6 +76,8 @@ export type TravelSpace = {
   date_mode?: 'fixed' | 'flexible' | 'open_ended';
   /** Travellers going: the owner, joined members and unused personal invites. */
   travellers?: number;
+  /** At least one city on the route. */
+  has_cities?: boolean;
   /** Before, during or after the trip, worked out by the API from the trip dates in the trip's own time zones. */
   trip_phase?: TripPhase | null;
 };

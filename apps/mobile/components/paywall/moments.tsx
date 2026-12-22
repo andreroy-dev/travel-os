@@ -20,8 +20,10 @@ import { ChoiceCard, CtaButton, parts } from '@/components/paywall/parts';
 import { Sheet } from '@/components/Sheet';
 import { radius, theme } from '@/components/tokens';
 import { createStyles, useScheme } from '@/components/theme';
-import { Button } from '@/components/ui';
+import { Button, ErrorNote } from '@/components/ui';
+import { localToday } from '@/lib/dates';
 import { warning } from '@/lib/haptics';
+import { listPrices } from '@/lib/plan';
 import { PASS_TIERS, VIDEO_LIMITS, formatBytes, monthName, openPaywall, openPaywallThen, type PassTier, type PaywallParams } from '@/lib/paywall';
 
 /**
@@ -157,7 +159,7 @@ export type ArchivableTrip = { id: string; title: string; ended: string | null }
 
 /** Trips that are over (completed, or past their end date), most recently ended first. */
 export function finishedTrips(spaces: { id: string; title: string; status: string; end_date?: string | null }[]): ArchivableTrip[] {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   return spaces
     .filter((t) => t.status !== 'archived' && (t.status === 'completed' || (t.end_date != null && t.end_date < today)))
     .sort((a, b) => (b.end_date ?? '').localeCompare(a.end_date ?? ''))
@@ -177,6 +179,7 @@ export function TripLimitSheet({ visible, onClose, finished, onArchive, onRetry 
   const [picked, setPicked] = useState<string | null>(finished[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   // Reset the choice each time the sheet opens (during render, not in an effect).
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
@@ -184,15 +187,20 @@ export function TripLimitSheet({ visible, onClose, finished, onArchive, onRetry 
     if (visible) {
       setPicked(finished[0]?.id ?? null);
       setGone(null);
+      setFailed(false);
     }
   }
   const archive = async () => {
     if (!picked) return;
     setBusy(true);
+    setFailed(false);
     try {
       await onArchive(picked);
       setGone(picked);
       setTimeout(() => closeThen(() => onRetry?.()), 420);
+    } catch {
+      warning();
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -225,7 +233,7 @@ export function TripLimitSheet({ visible, onClose, finished, onArchive, onRetry 
                   selected={picked === t.id}
                   onPress={() => setPicked(t.id)}
                   title={t.title}
-                  line={t.ended ? `Ended ${new Date(t.ended).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : 'Finished'}
+                  line={t.ended ? `Ended ${new Date(`${t.ended}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : 'Finished'}
                   label={`${t.title}${picked === t.id ? ', selected' : ''}`}
                 />
               </Animated.View>
@@ -235,6 +243,7 @@ export function TripLimitSheet({ visible, onClose, finished, onArchive, onRetry 
       ) : (
         <Text style={parts.cardSub}>None of your trips have ended yet. You can archive any trip from its menu on the Trips tab.</Text>
       )}
+      {failed ? <ErrorNote message="Could not archive that trip. Check your connection and try again." /> : null}
     </Sheet>
   );
 }
@@ -300,9 +309,9 @@ export function StorageFullSheet({ visible, onClose, trip, tripName, shared, tot
         selected={pick === 'keeper'}
         onPress={() => setPick('keeper')}
         title="Memory Keeper"
-        line="75 GB · $24.99/year"
+        line={`75 GB · ${listPrices.keeper.yearly}/year`}
         sub="For all your trips, kept after they end"
-        label={`Memory Keeper, 75 GB, 24.99 dollars a year, for all your trips${pick === 'keeper' ? ', selected' : ''}`}
+        label={`Memory Keeper, 75 GB, ${listPrices.keeper.yearly} a year, for all your trips${pick === 'keeper' ? ', selected' : ''}`}
       />
     </Sheet>
   );
@@ -459,7 +468,7 @@ export function UnlockFilmBar({ fullLength, onUnlock }: { fullLength?: string | 
         </View>
         <SymbolView name="chevron.right" size={14} tintColor={theme.onAccent} />
       </PressableScale>
-      <Text style={[parts.cardSub, { textAlign: 'center' }]}>Week pass for this trip, $7.99 once, or with Memory Keeper.</Text>
+      <Text style={[parts.cardSub, { textAlign: 'center' }]}>{`Week pass for this trip, ${PASS_TIERS.find((t) => t.tier === 'week')?.price} once, or with Memory Keeper.`}</Text>
     </Animated.View>
   );
 }

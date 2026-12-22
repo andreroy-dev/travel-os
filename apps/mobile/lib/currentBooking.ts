@@ -1,11 +1,6 @@
-import { localDay } from '@/lib/dates';
+import { localDay, localToday } from '@/lib/dates';
 import { groupCategories } from '@/lib/bookingFields';
 import type { Booking } from '@/lib/types';
-
-function localToday() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /**
  * The booking that matters right now in a category: the one in progress today,

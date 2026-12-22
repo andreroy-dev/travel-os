@@ -55,6 +55,8 @@ export default function CompareScreen() {
     if (token) loadPlan(token).then(setInfo).catch(() => undefined);
   }, [token]);
   const current: Col = info?.plan ?? 'free';
+  // No plan to choose until paid plans are open.
+  const open = info?.billing_enabled === true;
   const currentIndex = COLS.findIndex((c) => c.key === current);
 
   const choose = (plan: 'keeper' | 'premium') => {
@@ -120,8 +122,8 @@ export default function CompareScreen() {
       </Appear>
       <Appear index={9}>
         <View style={{ gap: 8 }}>
-          {current !== 'premium' ? <CtaButton label="Choose Premium" onPress={() => choose('premium')} /> : null}
-          {current === 'free' ? <Button label="Choose Memory Keeper" variant="secondary" onPress={() => choose('keeper')} /> : null}
+          {open && current !== 'premium' ? <CtaButton label="Choose Premium" onPress={() => choose('premium')} /> : null}
+          {open && current === 'free' ? <Button label="Choose Memory Keeper" variant="secondary" onPress={() => choose('keeper')} /> : null}
           <Button label="Close" variant="quiet" onPress={() => goBack()} />
         </View>
       </Appear>

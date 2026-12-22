@@ -20,6 +20,7 @@ from app.models.entities import AuditLog
 from app.api.v1.routes.memories import remove_photo_files
 from app.models.living import Expense, ExpenseSplit
 from app.models.memories import MemoryPhoto
+from app.services import share_links
 from app.services.audit import record_audit
 from app.services.slots import drop_votes
 
@@ -172,8 +173,10 @@ def remove_member(space_id: UUID, member_id: UUID, user: CurrentUser, session: D
     keep_personal_copies(session, space, member_id)
     drop_votes(session, space.id, member_id)
     record_audit(session, user.id, "member", member_id, "removed", travel_space_id=space.id, summary="Removed from the trip")
+    link_keys = share_links.revoke_for_member(session, space.id, member_id)
     session.delete(member)
     session.commit()
+    share_links.delete_files(link_keys)
     return Response(status_code=204)
 
 
@@ -191,8 +194,10 @@ def leave_trip(space_id: UUID, user: CurrentUser, session: DbSession, remove_my_
         for photo in session.scalars(select(MemoryPhoto).where(MemoryPhoto.travel_space_id == space.id, MemoryPhoto.user_id == user.id)).all():
             remove_photo_files(session, photo)
     record_audit(session, user.id, "member", user.id, "left", travel_space_id=space.id, summary="Left the trip")
+    link_keys = share_links.revoke_for_member(session, space.id, user.id)
     session.delete(member)
     session.commit()
+    share_links.delete_files(link_keys)
     return Response(status_code=204)
 
 

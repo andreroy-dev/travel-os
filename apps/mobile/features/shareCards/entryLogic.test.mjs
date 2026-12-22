@@ -29,8 +29,9 @@ test('Profile › Share lists live trips with somewhere to show, newest first', 
   const out = shareableTrips([
     t('old', '2024-01-01'), t('new', '2026-05-01'), t('undated', null), t('archived', '2026-06-01', { status: 'archived' }),
     t('empty', '2026-07-01', { destination_name: null }), t('coded', '2025-01-01', { destination_name: null, country_code: 'JP' }),
+    t('cities', '2024-06-01', { destination_name: null, has_cities: true }),
   ]);
-  assert.deepEqual(out.map((x) => x.id), ['new', 'coded', 'old', 'undated']);
+  assert.deepEqual(out.map((x) => x.id), ['new', 'coded', 'cities', 'old', 'undated']);
   assert.equal(isDraftTrip({ start_date: '2026-01-01', end_date: null }), true);
   assert.equal(isDraftTrip({ start_date: '2026-01-01', end_date: '2026-01-02' }), false);
 });

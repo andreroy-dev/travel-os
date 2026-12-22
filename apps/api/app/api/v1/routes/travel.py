@@ -107,12 +107,29 @@ def _party_sizes(session: DbSession, space_ids: list[UUID]) -> dict[UUID, int]:
     return {sid: max(1, members.get(sid, 0) + pending.get(sid, 0)) for sid in space_ids}
 
 
+def _with_cities(session: DbSession, space_ids: list[UUID]) -> set[UUID]:
+    """Trips with at least one city on their route."""
+    if not space_ids:
+        return set()
+    return set(
+        session.scalars(select(TripCity.travel_space_id).where(TripCity.travel_space_id.in_(space_ids)).distinct())
+    )
+
+
 def _one_space_out(session: DbSession, space: TravelSpace) -> TravelSpaceOut:
-    return _space_out(space, _party_sizes(session, [space.id])[space.id], trip_phases(session, [space])[space.id])
+    return _space_out(
+        space,
+        _party_sizes(session, [space.id])[space.id],
+        trip_phases(session, [space])[space.id],
+        space.id in _with_cities(session, [space.id]),
+    )
 
 
-def _space_out(space: TravelSpace, travellers: int = 1, phase: TripPhaseOut | None = None) -> TravelSpaceOut:
+def _space_out(
+    space: TravelSpace, travellers: int = 1, phase: TripPhaseOut | None = None, has_cities: bool = False
+) -> TravelSpaceOut:
     return TravelSpaceOut(
+        has_cities=has_cities,
         travellers=travellers,
         trip_phase=phase,
         id=space.id,
@@ -161,7 +178,10 @@ def list_spaces(
         session.commit()
     sizes = _party_sizes(session, [space.id for space in spaces])
     phases = trip_phases(session, spaces)
-    return [_space_out(space, sizes.get(space.id, 1), phases.get(space.id)) for space in spaces]
+    routed = _with_cities(session, [space.id for space in spaces])
+    return [
+        _space_out(space, sizes.get(space.id, 1), phases.get(space.id), space.id in routed) for space in spaces
+    ]
 
 
 @router.get("/travel-spaces/preview")

@@ -66,11 +66,11 @@ Created in `c767c642008b_initial_schema.py`. Context is assembled by `services/a
 
 ## 2026-12-22: travellers, Discover cards and contextual follow-ups
 
-- **Travellers.** The companion's context includes each traveller's first name and their preferences (likes, food, pace), as data only (`apps/api/app/services/travellers.py`). It never shows surnames. Recommendations are taken only from the Discover results for the trip.
-- **Discover cards.** Restaurant, stay, idea and day requests (`companion_discover.py`) return up to six Discover results as cards. Each card has `source: "discover"`, a `tab` and a `listing`. Tapping a card opens its Discover listing, or the itinerary when there is none.
+- **Travellers.** The companion's context includes each traveller's first name and their preferences (likes, food, pace), as data only (`apps/api/app/services/travellers.py`). It never shows surnames. Recommendations are taken only from the Discover results for the trip. Accessibility notes are included only for the person who is asking.
+- **Discover cards.** Restaurant, stay, idea and day requests (`companion_discover.py`) return up to six Discover results as cards. Each card has `source: "discover"`, a `tab` and a `listing`. Tapping a card opens its Discover listing, or the itinerary when there is none. A question about your own plans ("Where is our dinner?", "When is my hotel check-in?") is not treated as a search.
 - **Rewritten system prompt** (`assistant.py`): a travel companion for the trip, answering in the traveller's language and naming a restaurant or hotel only when a Discover result supplies it.
 - **Follow-ups.** The model may end a reply with a `FOLLOWUPS` line. The server strips it, keeps at most 3 follow-ups of up to 40 characters, and falls back to state-based suggestions when the model gives none. They are sent as `follow_ups` in `POST /ai/chat` and stored with the message. The static chips are gone. Greeting chips are contextual too ("Plan a weekend away", "What can you do?"), and trip chips name the open day or tomorrow's plan.
-- **Re-draft.** Asking again ("again", "redo", "start over", "re-plan") redoes the draft. It uses the trip's current dates, spreads the cities across the new dates, skips days that already have items unless you ask to replace them, and respects diet and pace (relaxed: an activity every other day; packed: two a day).
+- **Re-draft.** A clear request redoes the draft, for example "plan it again", "redo", "re-plan", "start over", "from scratch" or "one more time". "Again" or "try again" on its own does not, and a question (what, when, where, who, which, how) never does. It uses the trip's current dates and spreads the cities across them; stops keep their own dates, and days with no city are left empty. It skips days that already have items. If you ask to replace them, the new picks are added next to the old ones and nothing is removed. It respects diet and pace (relaxed: an activity every other day; packed: two a day).
 - **Components.** `ActivitySheet` was removed. The companion parts in `components/companion/*` and `lib/companionCards.ts` handle chips and card targets.
 
 Tests: `apps/api/tests/test_companion_rework.py`, `apps/api/tests/test_itinerary_map.py`, and `apps/mobile/lib/companionCards.test.mjs`.
@@ -90,7 +90,7 @@ Tests: `apps/api/tests/test_companion_rework.py`, `apps/api/tests/test_itinerary
 
 **Global ceiling:** when all people together reach the daily or monthly AI spend ceiling, the Companion gets a 429 (`ai_ceiling`) like any other limit and answers from saved records. See premium-and-costs.md.
 
-*Last reviewed: 2026-12-22, 18b3dab · travellers in context, Discover cards, contextual follow-ups, re-draft rules, ActivitySheet removed. Previously 2026-12-21 (d67e6c1) · limit card, resting card and "N left today" counter in the chat. Previously 2026-12-21 · 0bfd87b: Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
+*Last reviewed: 2026-12-22, PENDING · stricter re-draft wording, saved-plan questions are not searches, accessibility notes only for the asker. Previously 2026-12-22, 18b3dab · travellers in context, Discover cards, contextual follow-ups, re-draft rules, ActivitySheet removed. Previously 2026-12-21 (d67e6c1) · limit card, resting card and "N left today" counter in the chat. Previously 2026-12-21 · 0bfd87b: Anthropic route first when its key is set, free monthly limit 40, city guide read for the trip's current city. Previously be164ad.*
 
 ## 2026-12-16: redesigned companion chat (Vyago redesign v1)
 

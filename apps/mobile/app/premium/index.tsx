@@ -22,7 +22,7 @@ import {
 } from '@/components/paywall/parts';
 import { radius, theme } from '@/components/tokens';
 import { createStyles, useScheme } from '@/components/theme';
-import { PACKAGES, TRIP_PASS_PACKAGES, billingReady, buyPlan, buyTripPass, loadPrices, manageSubscriptionsUrl, restorePurchases, storeName, type StorePrice } from '@/lib/billing';
+import { PACKAGES, RESTORE_NOTE, TRIP_PASS_PACKAGES, billingReady, buyPlan, buyTripPass, loadPrices, manageSubscriptionsUrl, restorePurchases, storeName, type StorePrice } from '@/lib/billing';
 import { error as hapticError, success } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
 import { PASS_TIERS, dropContinuation, onChoosePlan, formatBytes, paywallContext, perMonth, yearlySaving, type Choice, type PassTier, type PaywallParams } from '@/lib/paywall';
@@ -155,7 +155,19 @@ export default function PaywallScreen() {
     return false;
   }
 
-  function toWelcome(target: Choice) {
+  async function waitForPaidPlan(): Promise<PaidPlan | null> {
+    for (let i = 0; token && i < 6; i += 1) {
+      const p = await loadPlan(token).catch(() => null);
+      if (p && p.plan !== 'free') {
+        setInfo(p);
+        return p.plan;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    return null;
+  }
+
+  function toWelcome(target: Choice, confirmed: boolean) {
     bought.current = true;
     success();
     const welcome = {
@@ -165,6 +177,7 @@ export default function PaywallScreen() {
       tripName: params.tripName,
       trigger: params.trigger,
       pending: params.pending,
+      confirming: confirmed ? undefined : '1',
     };
     leave(() => router.replace({ pathname: '/premium/welcome', params: Object.fromEntries(Object.entries(welcome).filter(([, v]) => v)) } as never));
   }
@@ -176,12 +189,31 @@ export default function PaywallScreen() {
       return;
     }
     setPhase('buying');
+    // The server says whether plans are open. Never charge anyone before it has answered.
+    const known = info ?? (token ? await loadPlan(token).catch(() => null) : null);
+    if (!known) {
+      setPhase('ready');
+      setNote("We couldn't load your plan. Check your connection and try again. Nothing was charged.");
+      return;
+    }
+    if (!info) setInfo(known);
+    // Already on this plan: show what they can move up to instead of charging again.
+    if (known.plan === 'keeper' && choice.kind === 'plan' && choice.plan === 'keeper') {
+      setPlan('premium');
+      setChoice({ ...choice, plan: 'premium' });
+      setPhase('ready');
+      setNote('You already have Memory Keeper. Nothing was charged.');
+      return;
+    }
+    if (!known.billing_enabled || known.plan === 'premium') {
+      setPhase('ready');
+      return;
+    }
     const target = choice;
     const result = target.kind === 'pass' ? (params.trip ? await buyTripPass(target.tier, params.trip) : 'unavailable') : await buyPlan(target.plan, target.yearly);
     if (result === 'purchased') {
       setPhase('waiting');
-      await waitForPlan(target);
-      toWelcome(target);
+      toWelcome(target, await waitForPlan(target));
     } else if (result === 'pending') {
       setPhase('ready');
       setNote("Waiting for approval. We'll unlock it as soon as it goes through.");
@@ -198,13 +230,17 @@ export default function PaywallScreen() {
   async function restore() {
     setNote(null);
     setPhase('buying');
-    const ok = await restorePurchases();
-    const p = token ? await loadPlan(token).catch(() => null) : null;
+    const result = await restorePurchases();
+    if (result !== 'restored') {
+      setPhase('ready');
+      setNote(RESTORE_NOTE[result]);
+      return;
+    }
+    setPhase('waiting');
+    const plan = await waitForPaidPlan();
     setPhase('ready');
-    if (ok && p && p.plan !== 'free') {
-      setInfo(p);
-      toWelcome({ kind: 'plan', plan: p.plan, yearly: true });
-    } else setNote('No purchases to restore on this account.');
+    if (plan) toWelcome({ kind: 'plan', plan, yearly: true }, true);
+    else setNote(RESTORE_NOTE.restored);
   }
 
   const busy = phase === 'buying' || phase === 'waiting';
@@ -430,7 +466,7 @@ function Subscribed({ info, onBack, onPlan }: { info: PlanInfo; onBack: () => vo
         <Text style={styles.headline}>You already have Premium</Text>
       </Appear>
       {info.plan_until ? (
-        <Text style={[parts.cardSub, { textAlign: 'center' }]}>{`Renews on ${new Date(info.plan_until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`}</Text>
+        <Text style={[parts.cardSub, { textAlign: 'center' }]}>{`Paid until ${new Date(info.plan_until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`}</Text>
       ) : null}
       <Appear index={2}>
         <View style={styles.box}>

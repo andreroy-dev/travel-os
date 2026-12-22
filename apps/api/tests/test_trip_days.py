@@ -83,8 +83,11 @@ def test_days_endpoint_from_wizard_plan_and_editor():
         assert [(s["name"], s["nights"]) for s in plan["stops"]] == [("Goa", 3), ("Mumbai", 2)]
 
         # The editor replaces the whole plan.
+        bare = c.post(f"{API}/travel-spaces", json={"title": "Somewhere"}, headers=h).json()
+        assert bare["has_cities"] is False
         r = c.put(f"{API}/travel-spaces/{sid}/cities", json={"cities": [{"name": "Pune", "nights": 1}, {"name": "Goa", "nights": 4}]}, headers=h)
         assert r.status_code == 200, r.text
+        assert [s["has_cities"] for s in c.get(f"{API}/travel-spaces", headers=h).json() if s["id"] == sid] == [True]
         assert [(x["name"], x["nights"]) for x in r.json()] == [("Pune", 1), ("Goa", 4)]
         days = c.get(f"{API}/travel-spaces/{sid}/days", headers=h).json()["days"]
         assert [d["city"] for d in days][:3] == ["Pune", "Goa", "Goa"]
