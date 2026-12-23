@@ -11,6 +11,7 @@
 <script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/style.css">
 <script src="/assets/motion.js" defer></script>
+<script src="/assets/waitlist.js" defer></script>
 </head>
 <body>
 <div class="progress" aria-hidden="true"></div>
@@ -19,12 +20,12 @@
 <a class="brand" href="/" aria-label="Vyago home"><img class="logo logo-on-light" src="/assets/brand/lockup-light.webp" alt="Vyago" width="640" height="175"><img class="logo logo-on-dark" src="/assets/brand/lockup-dark.webp" alt="" width="640" height="175"></a>
 <nav class="site" aria-label="Main"><ul><li><a href="/">Home</a></li><li><a href="/#features">Features</a></li><li><a href="/privacy/" aria-current="page">Privacy</a></li><li><a href="/support/">Support</a></li></ul></nav>
 <div class="nav-actions"><button class="theme-btn" type="button" aria-label="Switch colour theme"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg></button>
-<a class="btn small nav-cta" href="/#beta"><span class="roll"><span>Join the beta</span><span aria-hidden="true">Join the beta</span></span></a>
+<a class="btn small nav-cta" href="/#waitlist" data-waitlist><span class="roll"><span>Join the waitlist</span><span aria-hidden="true">Join the waitlist</span></span></a>
 <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"><span></span><span></span></button></div>
 </div></header>
 <main id="main"><div class="wrap">
 <h1 class="split" data-split>Privacy policy</h1>
-<p class="meta">Effective 6 December 2026</p>
+<p class="meta">Effective 23 December 2026</p>
 <p class="lead">Vyago holds your travel plans, bookings and documents so you can find them when you travel. We don't sell your data, we don't show ads, and you can export or delete everything from the app.</p>
 
 <h2>Who we are</h2>
@@ -42,6 +43,7 @@
 <tr><td>Photos you choose to share into a trip, with their date and location</td><td>To build the trip's memories and map. Only trip members can see them.</td></tr>
 <tr><td>Email you forward to your Vyago address</td><td>To import bookings. See "Email" below.</td></tr>
 <tr><td>Push notification token</td><td>To send the notifications you allow.</td></tr>
+<tr><td>Your email, if you join the waitlist on this website</td><td>To write to you when there's a place for you, and about Vyago's launch.</td></tr>
 <tr><td>Error reports</td><td>To fix crashes. They don't include request bodies or headers.</td></tr>
 </tbody>
 </table></div>
@@ -95,6 +97,8 @@
 <tr><td>RevenueCat</td><td>Managing Premium subscriptions bought through the App Store or Google Play</td></tr>
 <tr><td>OpenAI</td><td>AI features, when you have them on</td></tr>
 <tr><td>LiteAPI, Travelpayouts, Viator</td><td>Hotel, flight and activity options in Discover (we send the destination, dates and number of travellers, not who you are)</td></tr>
+<tr><td>Contabo</td><td>Hosts the server that keeps our waitlist</td></tr>
+<tr><td>Amazon Web Services</td><td>Sending waitlist emails</td></tr>
 <tr><td>Sentry</td><td>Error reports</td></tr>
 </tbody>
 </table></div>
@@ -105,6 +109,7 @@
 <li>Your account and content: until you delete them or your account.</li>
 <li>Wallet documents: as long as you choose (30, 90 or 180 days, a year, or until you delete them).</li>
 <li>Held forwarded mail: 7 days at most.</li>
+<li>Your waitlist email: until you ask us to remove it. Write to <a href="mailto:privacy@vyago.app">privacy@vyago.app</a>, or use the unsubscribe link in any waitlist email to stop them.</li>
 <li>After you delete your account, copies in our providers' backups are overwritten on their normal backup cycle.</li>
 </ul>
 
@@ -115,7 +120,7 @@
 <li><strong>Correct:</strong> edit anything in the app, or ask us.</li>
 <li>Depending on where you live you may also have the right to object to or restrict processing, and to complain to your data protection authority. Write to <a href="mailto:privacy@vyago.app">privacy@vyago.app</a> and we'll reply within 30 days.</li>
 </ul>
-<p>We use your data to provide the service you asked for (our contract with you), on your consent for optional features (AI, Gmail, photos, location, notifications), and on our legitimate interest in keeping Vyago secure and working (error reports).</p>
+<p>We use your data to provide the service you asked for (our contract with you), on your consent for optional features (AI, Gmail, photos, location, notifications) and the waitlist, and on our legitimate interest in keeping Vyago secure and working (error reports).</p>
 
 <h2>Security</h2>
 <p>Data travels over encrypted connections. Wallet files are encrypted per user and kept in private storage that is reached only through the Vyago server. No system is perfectly secure; if a breach affects you, we'll tell you as the law requires.</p>

@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="stylesheet" href="/assets/home.css">
 <script src="/assets/motion.js" defer></script>
+<script src="/assets/waitlist.js" defer></script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
@@ -20,7 +21,7 @@
 <a class="brand" href="/" aria-label="Vyago home"><img class="logo logo-on-light" src="/assets/brand/lockup-light.webp" alt="Vyago" width="640" height="175"><img class="logo logo-on-dark" src="/assets/brand/lockup-dark.webp" alt="" width="640" height="175"></a>
 <nav class="site" aria-label="Main"><ul><li><a href="/" aria-current="page">Home</a></li><li><a href="/#features">Features</a></li><li><a href="/#privacy">Privacy</a></li><li><a href="/support/">Support</a></li></ul></nav>
 <div class="nav-actions"><button class="theme-btn" type="button" aria-label="Switch colour theme"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg></button>
-<a class="btn small nav-cta" href="#beta"><span class="roll"><span>Join the beta</span><span aria-hidden="true">Join the beta</span></span></a>
+<a class="btn small nav-cta" href="#waitlist" data-waitlist><span class="roll"><span>Join the waitlist</span><span aria-hidden="true">Join the waitlist</span></span></a>
 <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false"><span></span><span></span></button></div>
 </div></header>
 
@@ -34,7 +35,7 @@
 <h1 id="hero-title" class="hero-title split" data-split>Every trip, <span class="serif">beautifully in one place.</span></h1>
 <p class="hero-sub reveal">Vyago keeps the trip you are planning, the stay you are living and the bookings you already have together on your phone. Bookings file themselves. Friends plan with you. Your papers stay yours.</p>
 <div class="hero-ctas reveal">
-<a class="btn magnetic" href="#beta"><span class="roll"><span>Join the beta</span><span aria-hidden="true">Join the beta</span></span><span class="arrow" aria-hidden="true">→</span></a>
+<a class="btn magnetic" href="#waitlist" data-waitlist><span class="roll"><span>Join the waitlist</span><span aria-hidden="true">Join the waitlist</span></span><span class="arrow" aria-hidden="true">→</span></a>
 <a class="btn light magnetic" href="#features"><span class="roll"><span>See how it works</span><span aria-hidden="true">See how it works</span></span></a>
 </div>
 </div>
@@ -241,14 +242,14 @@
 </section>
 
 <!-- CTA -->
-<section class="cta" id="beta" aria-labelledby="cta-title">
+<section class="cta" id="waitlist" aria-labelledby="cta-title">
 <div class="cta-card">
 <div class="cta-glow" aria-hidden="true"></div>
 <p class="eyebrow light reveal"><span class="dot"></span>Private beta</p>
 <h2 id="cta-title" class="h2 split" data-split>Your next trip, <span class="serif">already organised.</span></h2>
-<p class="reveal">Vyago is in a private beta on iPhone and Android. Store links will appear here when it launches. Want in early? Write to us and tell us where you're going.</p>
+<p class="reveal">Vyago is in a private beta on iPhone and Android. Store links will appear here when it launches. Want in early? Join the waitlist and we'll email you when there's a place.</p>
 <div class="hero-ctas reveal">
-<a class="btn moss-on magnetic" href="mailto:support@vyago.app?subject=Vyago%20beta"><span class="roll"><span>Ask to join the beta</span><span aria-hidden="true">Ask to join the beta</span></span><span class="arrow" aria-hidden="true">→</span></a>
+<a class="btn moss-on magnetic" href="mailto:support@vyago.app?subject=Vyago%20waitlist" data-waitlist><span class="roll"><span>Join the waitlist</span><span aria-hidden="true">Join the waitlist</span></span><span class="arrow" aria-hidden="true">→</span></a>
 </div>
 <div class="setup-note reveal">
 <b>Setting up forwarding on a computer?</b>

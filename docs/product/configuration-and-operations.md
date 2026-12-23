@@ -203,6 +203,20 @@ These are bundled into the app and are public. Never put a secret in one.
 | `mobile-web` | `expo start --web --port 8081` |
 | `mobile-web-local` | The web app pointed at `http://localhost:8002` (`EXPO_PUBLIC_API_URL`, `EXPO_NO_DOTENV=1`) on port 8081, with a cleared cache |
 
+### Website Worker settings (waitlist)
+
+Uncommitted and not live yet. See [Waitlist](features/waitlist.md).
+
+| Name | Purpose | Set where |
+|---|---|---|
+| `LISTMONK_URL` | Address of Vyago's own Listmonk (`https://mail.vyago.app`). The DNS record exists and the address is public. | `wrangler.jsonc` `vars` |
+| `LISTMONK_USER` | API user limited to the waitlist list (`vyago-waitlist`). | `wrangler.jsonc` `vars` |
+| `LISTMONK_LIST_ID` | Id of the "Vyago waitlist" list: `3` (uncommitted). | `wrangler.jsonc` `vars` |
+| `LISTMONK_TOKEN` | The API user's token. Not set yet. | Worker secret (`npx wrangler secret put LISTMONK_TOKEN`) |
+| `WAITLIST_LIMIT` | Rate limit binding: 5 tries a minute per client address. | `wrangler.jsonc` `ratelimits` |
+
+While any of the four `LISTMONK_` settings is missing, signups answer 503.
+
 ## Runbooks
 
 Commands assume the repository root unless a `cd` is shown.
@@ -380,9 +394,9 @@ The Supabase security advisor should show only INFO "RLS enabled, no policy" for
 
 ### Runbook: website (vyago.app) on Cloudflare
 
-The public site is plain HTML, CSS and three scripts in `apps/web/`: Home, `/privacy/`, `/terms/`, `/support/`, `/delete-data/`, `/setup/` (the laptop setup page) and `404.html`. There is no build step. It is served as Cloudflare Workers static assets, configured by `wrangler.jsonc` at the repository root (Worker name `vyago`, assets directory `./apps/web`, 404 page on).
+The public site is plain HTML, CSS and a few scripts in `apps/web/`: Home, `/privacy/`, `/terms/`, `/support/`, `/delete-data/`, `/setup/` (the laptop setup page) and `404.html`. There is no build step. It is served as Cloudflare Workers static assets, configured by `wrangler.jsonc` at the repository root (Worker name `vyago`, assets directory `./apps/web`, 404 page on).
 
-The Worker also runs a small script, `workers/site/src/index.js` (set as `main` in `wrangler.jsonc`). Requests to `/c/*` run the script first (`run_worker_first`). It forwards GET and HEAD requests for public share pages (`/c/{shareId}`, `/c/{shareId}/image`, `/c/{shareId}/og.png`, and `/c/{shareId}/make`, the "Make yours" redirect that counts the click) to the API and returns everything else from the static assets. The API origin is the Worker variable `API_ORIGIN` in `wrangler.jsonc` (`https://api.vyago.app`). Names only: no key or token is involved.
+The Worker also runs a small script, `workers/site/src/index.js` (set as `main` in `wrangler.jsonc`). Requests to `/c/*` run the script first (`run_worker_first`), as do `/api/waitlist` (uncommitted; see the waitlist runbook below). It forwards GET and HEAD requests for public share pages (`/c/{shareId}`, `/c/{shareId}/image`, `/c/{shareId}/og.png`, and `/c/{shareId}/make`, the "Make yours" redirect that counts the click) to the API and leaves other pages to the static assets. The API origin is the Worker variable `API_ORIGIN` in `wrangler.jsonc` (`https://api.vyago.app`). Names only: no key or token is involved.
 
 1. Cloudflare dashboard › Workers & Pages › Create › Import a repository, pick this repository. Name the project `vyago` (it must match `name` in `wrangler.jsonc`).
 2. Root directory: the repository root. Build command: empty. Deploy command: `npx wrangler deploy`. Non-production branch deploy command: `npx wrangler versions upload` (the default). Every push to `main` deploys the website through Cloudflare Workers Builds (the commit check is named "Workers Builds: vyago"), so no manual `wrangler deploy` is needed, including for share-link and `/make` route changes. The same push also deploys the API on Render, whose container runs the database migrations at start. The Worker needs a wrangler version that supports `run_worker_first`; check the version on the first deploy. The `/c/*` route is not yet tested on Cloudflare.
@@ -394,14 +408,56 @@ Notes:
 - `/c/*` (public share pages) is handled by the Worker, not by the static files. Check after the deploy: `https://vyago.app/c/{a real shareId}` should show the card page, and an unknown id should show the 404 page. Only the paths named above are forwarded to the API.
 - `apps/web/_headers` sets the security headers (a CSP that allows scripts only from the site and API calls only to `https://api.vyago.app`, no framing, no referrer) and `no-store` on `/setup/`. `_redirects` maps a few common paths (`/delete-account`, `/help`, ...). `robots.txt` keeps `/setup/` out of search.
 - `/setup/?t=<token>` calls `GET /api/v1/forwarding/setup/public?t=` and links `filters.xml?t=` on the API (`api.vyago.app`) (roadmap 1.7, not built yet). Until then, and for an expired link, the page shows the generic steps with a note. If the API's `CORS_ORIGINS` is narrowed from `*`, it must include `https://vyago.app`. If the API host changes, update `API` in `setup/setup.js` and `connect-src` in `_headers`.
-- Design and motion: `assets/style.css` holds the shared tokens, the floating pill header, footer and inner-page styles; `assets/home.css` holds the home page sections (hero with floating cards, kinetic marquee, numbers, a pinned scroll story with five app scenes, the assistant demo, feature bento, trust and the beta call to action). `assets/motion.js` (loaded on every page) does the scroll reveals, split-word headings, counters, the scroll progress bar, parallax, the story's scroll scrubbing, card tilt, magnetic buttons, the typing chat and the AI switch demo. Because the CSP allows scripts and styles only from the site, there are no inline scripts or `style=""` attributes: the script sets CSS custom properties through `element.style.setProperty`, and the CSS reads them. Everything respects `prefers-reduced-motion` (the story un-pins and every chapter shows). Light and dark mode: `assets/theme.js` is loaded in `<head>` without `defer` on every page, so the theme is set on `<html data-theme>` before the first paint (no flash). A sun/moon button in the header (`.theme-btn`, left of the menu button and the beta button) switches it; the choice is saved in `localStorage` under `vyago-theme`, and with no saved choice the site follows the system setting, live. The switch grows a circle of the new theme from the button using the View Transitions API (skipped under reduced motion or where the API is missing). The light palette is the app's light palette; dark tokens apply under `[data-theme="dark"]` or, before the script runs, under `prefers-color-scheme: dark` unless `data-theme="light"` is set. The browser `theme-color` meta follows the theme. The design takes its layout cues from a Framer template but all code and artwork are our own.
+- Design and motion: `assets/style.css` holds the shared tokens, the floating pill header, footer and inner-page styles; `assets/home.css` holds the home page sections (hero with floating cards, kinetic marquee, numbers, a pinned scroll story with five app scenes, the assistant demo, feature bento, trust and the waitlist call to action). `assets/motion.js` (loaded on every page) does the scroll reveals, split-word headings, counters, the scroll progress bar, parallax, the story's scroll scrubbing, card tilt, magnetic buttons, the typing chat and the AI switch demo. Because the CSP allows scripts and styles only from the site, there are no inline scripts or `style=""` attributes: the script sets CSS custom properties through `element.style.setProperty`, and the CSS reads them. Everything respects `prefers-reduced-motion` (the story un-pins and every chapter shows). Light and dark mode: `assets/theme.js` is loaded in `<head>` without `defer` on every page, so the theme is set on `<html data-theme>` before the first paint (no flash). A sun/moon button in the header (`.theme-btn`, left of the menu button and the waitlist button) switches it; the choice is saved in `localStorage` under `vyago-theme`, and with no saved choice the site follows the system setting, live. The switch grows a circle of the new theme from the button using the View Transitions API (skipped under reduced motion or where the API is missing). The light palette is the app's light palette; dark tokens apply under `[data-theme="dark"]` or, before the script runs, under `prefers-color-scheme: dark` unless `data-theme="light"` is set. The browser `theme-color` meta follows the theme. The design takes its layout cues from a Framer template but all code and artwork are our own.
 - Branding: `apps/web/assets/brand/` holds the logo set. The header shows `lockup-light.webp` or `lockup-dark.webp` (CSS swaps them by `data-theme` and the system setting), the favicon is `icon-64.png` (the mint ring and salmon spark on a transparent background, so it sits on the browser's own tab colour) with `apple-touch-icon.png` (the full teal app icon) for iOS home screens, and the large footer wordmark is a CSS mask (`wordmark-mask.png`) filled with the moss-to-mint gradient. All are same-origin, so the CSP needs no change.
 - Preview locally with `python3 -m http.server 8090 --directory apps/web` (headers and redirects only apply on Cloudflare). `npx wrangler deploy --dry-run` from the repository root lists the files that would upload.
 - The privacy policy does not yet name the controller's legal name and postal address; add them before store submission.
 
 ### Known issues before launch
 
-- The privacy page (`apps/web/privacy`) names OpenAI as the AI provider, but production uses Anthropic. Fix the page before launch.
+- The live privacy page names OpenAI as the AI provider, but production uses Anthropic. An uncommitted edit to `apps/web/privacy` names Anthropic, with OpenAI as backup; publish it before launch.
+
+### Runbook: turn on the waitlist
+
+Status: partly done. The Vyago Listmonk is running and public at `https://mail.vyago.app`, and its admin pages need a login. Some steps are still left, so the website waitlist is not live. Once deployed, `/api/waitlist` answers 503 until the `LISTMONK_TOKEN` secret is set. The Worker has only been tested against a stand-in for Listmonk.
+
+**Server setup (done).**
+
+- Vyago has its own Listmonk on the Contabo server, in `/opt/vyago`: `docker-compose.yml`, `.env` (holds `DB_PASSWORD`), `backup.sh` and `Caddyfile.snippet`.
+- Compose project `vyago`, services `vyago-listmonk` (listmonk v6.2.0) and `vyago-db` (postgres:16-alpine), with their own volumes.
+- The containers are running and healthy. The database has only Listmonk's two built-in `example.com` sample subscribers, on its built-in "Default list" and "Opt-in list". Nobody is on "Vyago waitlist".
+- It listens on the server's `127.0.0.1:9100` only, and on the shared Docker network `simplelyft_default` so the server's Caddy can reach it. The internet reaches it only through Caddy, at `https://mail.vyago.app`.
+- The SimpleLyft containers and Listmonk are unchanged. The only change to their config is the added Vyago entry in `/opt/simplelyft/Caddyfile`. `mail.simplelyftai.com` still answers.
+
+**Done (2026-12-23).**
+
+- The owner created the first admin login. This had to happen before the address was public, or anyone who opened the page could claim the admin account.
+- Added the DNS record `mail.vyago.app` (A, DNS only) pointing to the Contabo server.
+- Added the entry from `/opt/vyago/Caddyfile.snippet` to `/opt/simplelyft/Caddyfile`, then validated and reloaded Caddy. A Let's Encrypt certificate was issued.
+
+**To undo the Caddy change.** The previous Caddyfile is in `/opt/vyago/backups` as `Caddyfile.before-vyago-<timestamp>`. Copy its contents back in place with `cat <backup> > /opt/simplelyft/Caddyfile`, then reload Caddy. Do not use `mv`: the file is mounted singly into the container. If the Caddyfile has changed since, remove only the `mail.vyago.app` block instead.
+
+**Checking DNS.** On the owner's network, ordinary DNS lookups (UDP, even `dig @nameserver`) can return an old cached "does not exist" answer. Check with `dig +tcp` or https://dns.google instead.
+
+**Setup steps, in this order.** Each is marked done or left.
+
+1. **Left (not approved yet).** Schedule `backup.sh` nightly in root's crontab.
+2. **Done.** In the Vyago Listmonk settings, set the root URL to `https://mail.vyago.app`.
+3. **Done.** Create the list "Vyago waitlist" (private, single opt-in; id 3).
+4. **Done.** Create the user role "Waitlist signup" with only `subscribers:get` and `subscribers:manage`, and the list role "Vyago waitlist only" with view and manage on that list only.
+5. **Left.** The owner saves the API user `vyago-waitlist` with both roles (the form is filled in but not saved). Listmonk shows its token once.
+6. **Left.** The owner runs `npx wrangler secret put LISTMONK_TOKEN` from the repository root and pastes the token. Do not write it into any file.
+7. **Done, uncommitted.** Put the list id in `LISTMONK_LIST_ID` in `wrangler.jsonc`. The site tests (9) and a `wrangler` dry run pass.
+8. **Left.** Commit and push to `main`, which publishes the site.
+9. **Left.** Sign up once with a test address, check it is on the list, then delete that subscriber.
+
+**Before the first email goes out** (not needed to collect signups): verify `vyago.app` for sending in Amazon SES and enter the SMTP settings in the Vyago Listmonk. Also replace Listmonk's placeholder default from address.
+
+To email the waitlist: make a campaign in the Vyago Listmonk and pick "Vyago waitlist".
+
+**Backup and restore.** `/opt/vyago/backup.sh` writes to `/opt/vyago/backups` and keeps 14 days. One manual run worked. It is not scheduled yet (step 1, not approved). The backups are on the same server as the database. A restore has not been tested: check `backup.sh` for the backup format, stop `vyago-listmonk`, load the chosen backup into `vyago-db`, then start `vyago-listmonk` again.
+
+Limitation: a blocklisted address cannot be added back by the restricted user. The popup tells the person to write to `support@vyago.app`. To remove someone who asks (`privacy@vyago.app`), do it in the Vyago Listmonk.
 
 ### Runbook: inbound mail (`in.vyago.app`)
 
@@ -485,4 +541,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-22, bbb0bd7 · table access section and migration `f7b2d9c4e6a1` (row level security and Data API privileges, no new settings); staging Supabase project named `vyago-staging-us`. Previously 2026-12-22, 5b54c2f · website deploys on push, known issue on the privacy page. Previously 2026-12-22, 18b3dab · migration `e5a1c7b3d9f2` runs on deploy as the head; Apple Maps credentials also used for itinerary geocoding; no new settings. Previously 2026-12-21, bf3f2ab (Step H) · share cards: `RATE_LIMIT_SHARE_EVENTS_PER_MINUTE` (analytics batches, default 30, 0 off); the website Worker forwards `/c/{shareId}/make`, so it needs a redeploy. No new package, no new native build. Previously 33023bf (share links) · share links: four API settings (`RATE_LIMIT_SHARE_LINKS_PER_HOUR`, `RATE_LIMIT_PUBLIC_SHARE_PER_MINUTE`, `PUBLIC_WEB_URL`, `SHARE_MAKE_YOURS_URL`), the website Worker for `/c/*` and its deploy step. Previously fd77284 (share actions) · share actions: `EXPO_PUBLIC_META_APP_ID` setting, new development build for react-native-share and the Instagram URL schemes and Android query. Previously 222f32f · share cards Adaptive scrim: new development build for Skia. Previously 093eed1 · share cards Travel Wrapped constants, no new settings or build. Previously 2f5810c · share cards Badge tier constants, no new settings or build. Previously db5a977 · share cards New Country rarity constants. Previously 2889c6b · share cards Map object needs no new settings or build. Previously d1cc6d9 · `EXPO_PUBLIC_SHARE_CARDS` flag, two native share-card packages (new development build), share card fonts, `npm test` covers the share-card tests. Previously 2026-12-21 (8352888) · photo and file routes get their own per-token rate window (`RATE_LIMIT_MEDIA_PER_MINUTE`). Previously 2026-12-21 · 0bfd87b: Anthropic route and cost settings, free draft limit, Google places off by default behind `GOOGLE_PLACES_ENABLED`, Apple Maps settings, city guides and place photos (migration `f8a2c6e0b4d9`, R2 required for place photos). Earlier: 912adf5 email sign-in codes (migration `c4d8e2f6a1b7`).*
+*Last reviewed: 2026-12-23, b04542c with the waitlist change uncommitted · waitlist Worker settings and partly done runbook (admin login, DNS and Caddy done), now with Vyago's own Listmonk (`/opt/vyago`); privacy page known issue. Previously 2026-12-22, bbb0bd7 · table access section and migration `f7b2d9c4e6a1` (row level security and Data API privileges, no new settings); staging Supabase project named `vyago-staging-us`. Previously 2026-12-22, 5b54c2f · website deploys on push, known issue on the privacy page. Previously 2026-12-22, 18b3dab · migration `e5a1c7b3d9f2` runs on deploy as the head; Apple Maps credentials also used for itinerary geocoding; no new settings. Previously 2026-12-21, bf3f2ab (Step H) · share cards: `RATE_LIMIT_SHARE_EVENTS_PER_MINUTE` (analytics batches, default 30, 0 off); the website Worker forwards `/c/{shareId}/make`, so it needs a redeploy. No new package, no new native build. Previously 33023bf (share links) · share links: four API settings (`RATE_LIMIT_SHARE_LINKS_PER_HOUR`, `RATE_LIMIT_PUBLIC_SHARE_PER_MINUTE`, `PUBLIC_WEB_URL`, `SHARE_MAKE_YOURS_URL`), the website Worker for `/c/*` and its deploy step. Previously fd77284 (share actions) · share actions: `EXPO_PUBLIC_META_APP_ID` setting, new development build for react-native-share and the Instagram URL schemes and Android query. Previously 222f32f · share cards Adaptive scrim: new development build for Skia. Previously 093eed1 · share cards Travel Wrapped constants, no new settings or build. Previously 2f5810c · share cards Badge tier constants, no new settings or build. Previously db5a977 · share cards New Country rarity constants. Previously 2889c6b · share cards Map object needs no new settings or build. Previously d1cc6d9 · `EXPO_PUBLIC_SHARE_CARDS` flag, two native share-card packages (new development build), share card fonts, `npm test` covers the share-card tests. Previously 2026-12-21 (8352888) · photo and file routes get their own per-token rate window (`RATE_LIMIT_MEDIA_PER_MINUTE`). Previously 2026-12-21 · 0bfd87b: Anthropic route and cost settings, free draft limit, Google places off by default behind `GOOGLE_PLACES_ENABLED`, Apple Maps settings, city guides and place photos (migration `f8a2c6e0b4d9`, R2 required for place photos). Earlier: 912adf5 email sign-in codes (migration `c4d8e2f6a1b7`).*

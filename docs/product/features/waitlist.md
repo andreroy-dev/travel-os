@@ -1,0 +1,57 @@
+# Waitlist
+> A "Join the waitlist" popup on vyago.app that collects an email address into Vyago's own self-hosted Listmonk. Built and tested locally; not live yet.
+
+## Status
+
+- Built and tested locally against a stand-in for Listmonk. It has not been tested against the real Listmonk.
+- Not live. The change is uncommitted. The Vyago Listmonk is public at `https://mail.vyago.app` (admin pages need a login). On 2026-12-23 the admin login, DNS record, Caddy entry, root URL, "Vyago waitlist" list (id 3), user role and list role were set up, and `LISTMONK_LIST_ID` was set to 3 in `wrangler.jsonc` (uncommitted). The API user, Worker secret, commit and push, live test signup and nightly backup schedule (not approved yet) are still pending (see [the runbook](../configuration-and-operations.md#runbook-turn-on-the-waitlist)).
+- `POST /api/waitlist` is not live. Once deployed, it answers 503 until the `LISTMONK_TOKEN` secret is set.
+
+## What it does (for users)
+- **Join the waitlist** replaces "Join the beta" on the website. It is in the header of the site's pages and on the Home hero and bottom call to action.
+- It opens a popup with one email field, a link to the privacy policy, and a close button. Escape, the close button or a click on the backdrop closes it.
+- On success it says "You're on the list" and names the address. Joining twice also succeeds. Someone who left the waitlist can join again.
+- It shows a message for an invalid email, for too many tries, and for any other failure (try again, or write to `support@vyago.app`).
+- Someone whose address is blocklisted in Listmonk is asked to write to `support@vyago.app`.
+- Without JavaScript, or in a browser without the dialog element, the links keep their normal target: the waitlist section of the Home page, whose button is an email link to support.
+
+## How it works
+- `apps/web/assets/waitlist.js` builds the popup on first use. Any link with `data-waitlist` opens it. It posts `{email, website}` as JSON to `/api/waitlist` on the same site.
+- The site Worker (`workers/site/src/index.js`) runs first for `/api/waitlist` and calls `workers/site/src/waitlist.js`. The FastAPI API is not involved and nothing is written to the app's database.
+- Checks, in order: POST only (405); the `Origin` header must match the site (403); JSON content type (415); at most 5 tries a minute per address through the `WAITLIST_LIMIT` rate limit binding (429); body up to 2,000 characters (413); valid JSON and email (400). The email is trimmed and lowercased.
+- `website` is a hidden field people do not see. If it is filled in, the answer is success and nothing is sent to Listmonk.
+- If any of the four Listmonk settings is missing the answer is 503. The Worker creates a subscriber on the one waitlist list, with the attribute `source: "vyago.app waitlist"`.
+- If Listmonk says the address exists (409), the Worker searches the waitlist list. Found and unsubscribed: it is added back. Found otherwise: success. Not found, or blocklisted: the answer is 409 `manual`.
+- Listmonk errors and timeouts (10 seconds) answer 502. Email addresses are not logged.
+
+**Decision (2026-12-23).** Vyago has its own second Listmonk on the Contabo server. This replaces the earlier decision, made the same day, to add a list inside the existing Listmonk at `mail.simplelyftai.com`. Reason: the owner decided Vyago must be fully separate from the SimpleLyft content mail. The waitlist still has its own list, "Vyago waitlist" (single opt-in), and its own restricted API user, `vyago-waitlist`. The existing SimpleLyft containers, config files and Listmonk are unchanged.
+
+Listmonk is a self-hosted, open-source mail tool (v6.2.0). Vyago's copy is at `mail.vyago.app`, with its own database. People belong to lists and campaigns are sent to lists, so to email the waitlist, make a campaign in the Vyago Listmonk and pick "Vyago waitlist". Sending needs setup first (see the runbook).
+
+**Limitation.** A blocklisted address cannot be added back automatically. The popup asks the person to write to `support@vyago.app`. The same would happen to an address that is only on another list, if other lists are added later. Today this Listmonk is meant to hold only Vyago people.
+
+## Screens and components
+- `apps/web/assets/waitlist.js` (popup), styles in `apps/web/assets/style.css` ("Waitlist popup"). The website pages load the script.
+
+## API
+`POST /api/waitlist` on the site Worker. See [API reference](../api-reference.md#website-worker-waitlist).
+
+## Data
+- No table or migration. The email address, the list membership and the `source` attribute are stored in the Vyago Listmonk database on the Contabo server.
+- The privacy policy (`apps/web/privacy`, effective 23 December 2026, not yet published) covers the waitlist email, Contabo and Amazon Web Services (sending), and removal through `privacy@vyago.app` or the unsubscribe link.
+
+## Settings
+- `LISTMONK_URL`, `LISTMONK_USER`, `LISTMONK_LIST_ID` (Worker variables) and `LISTMONK_TOKEN` (Worker secret). See [Configuration and operations](../configuration-and-operations.md#website-worker-settings-waitlist).
+
+## Tests
+- `workers/site/test/waitlist.test.mjs` (6 waitlist tests; all 9 site tests pass, with a stand-in for Listmonk): run `node --test workers/site/test/*.test.mjs`.
+- Checked in a local browser: desktop dark, mobile light, invalid email, success, joining twice, the "write to support" message, the close button and Escape.
+- Not tested: the real Listmonk, its permissions, and the deployed Worker.
+
+## History
+- Uncommitted (2026-12-23): popup, `/api/waitlist`, privacy policy update.
+
+## Related
+- [Privacy and Data](privacy-and-data.md), [Architecture](../architecture.md), [Configuration and operations](../configuration-and-operations.md)
+
+Last reviewed: 2026-12-23, b04542c with the waitlist change uncommitted

@@ -207,3 +207,31 @@ footer.site p { margin: 0; color: var(--faint); }
   *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; transition-delay: 0s !important; }
   .js .reveal, .js .split .w { opacity: 1; transform: none; filter: none; }
 }
+
+/* ---------- Waitlist popup (waitlist.js) ---------- */
+.waitlist-open { overflow: hidden; }
+.waitlist { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 24px; background: var(--card); color: var(--ink); box-shadow: var(--shadow-l); overflow: auto; }
+.waitlist::backdrop { background: rgba(8, 20, 17, 0.55); }
+.waitlist[open] { animation: waitlist-in 0.35s var(--ease-out); }
+@keyframes waitlist-in { from { opacity: 0; transform: translateY(16px); } }
+.waitlist form, .waitlist-done { padding: 32px; }
+.waitlist h2 { margin: 0 40px 8px 0; font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; }
+.waitlist p { margin: 0 0 20px; color: var(--muted); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.waitlist form > label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+.waitlist input[type="email"] { width: 100%; height: 52px; padding: 0 16px; border: 1px solid var(--faint); border-radius: 14px; background: var(--paper); color: var(--ink); font: inherit; }
+.waitlist input[type="email"]::placeholder { color: var(--muted); opacity: 1; }
+.waitlist input[type="email"]:focus { outline: 2px solid var(--moss); outline-offset: 1px; }
+.waitlist input[aria-invalid="true"] { border-color: var(--danger); }
+.waitlist .waitlist-error { margin: 8px 0 0; color: var(--danger); font-size: 15px; }
+.waitlist .waitlist-error:empty { margin: 0; }
+.waitlist .btn { width: 100%; justify-content: center; margin-top: 16px; }
+.waitlist .btn[aria-disabled="true"] { opacity: 0.7; cursor: progress; }
+.waitlist .waitlist-note { margin: 16px 0 0; font-size: 14px; }
+.waitlist-extra { position: absolute; left: -9999px; }
+.waitlist-close { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
+.waitlist-close:hover { background: var(--muted-bg); color: var(--ink); }
+.waitlist-close:focus-visible { outline: 2px solid var(--moss); }
+.waitlist-close svg { width: 20px; height: 20px; }
+.waitlist-done:focus { outline: none; }
+.waitlist-done > svg { width: 48px; height: 48px; padding: 12px; margin-bottom: 16px; border-radius: 50%; background: var(--moss-soft); color: var(--moss); }
+.waitlist-done p { margin-bottom: 4px; }

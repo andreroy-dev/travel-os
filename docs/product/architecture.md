@@ -10,7 +10,7 @@ Travel OS has three parts in one repository:
 
 - `apps/mobile`: an Expo (React Native) app, built with expo-router. It runs on iOS and Android, and has a web build for development.
 - `apps/api`: a FastAPI backend, version 0.1.0, served under `/api/v1`. It is one deployable application (a modular monolith), not a set of services.
-- `apps/web`: the static public website for vyago.app (privacy, terms, support, delete-data and the laptop `/setup` page), served as Cloudflare Workers static assets (`wrangler.jsonc` at the root).
+- `apps/web`: the static public website for vyago.app (privacy, terms, support, delete-data and the laptop `/setup` page), served as Cloudflare Workers static assets (`wrangler.jsonc` at the root). A small Worker script (`workers/site`) also takes the [waitlist](features/waitlist.md) signup (uncommitted, not live yet).
 - `workers/inbound-mail`: a Cloudflare Email Worker that passes mail sent to `<code>@in.vyago.app` to the API's `/emails/inbound` endpoint, with retries for a sleeping API.
 
 The mobile app talks to the API over HTTPS with JSON. The API stores data in Postgres (Supabase) in production and in SQLite on a developer machine. Sign-in goes through Supabase Auth. Everything else (Gmail, push notifications, document storage, the nightly sync) hangs off the API.
@@ -74,7 +74,7 @@ The inbound email provider is not named in the code I read. The API has a forwar
 | Wikimedia (Wikidata, Wikipedia, Commons) | Free place photos, looked up in the background; only CC or public-domain files are kept, then stored in R2 as WebP. Misses are remembered 30 days (uncommitted, after 769761a). | `app/services/place_media.py` |
 | Nightly sync | A GitHub Actions workflow that calls the API on a schedule. | `.github/workflows/daily-sync.yml` |
 | Hosting | Render web service built from the Dockerfile. | `render.yaml`, `apps/api/Dockerfile` |
-| Website | Static HTML, CSS and three scripts (`assets/motion.js` for scroll and pointer animation, `assets/theme.js` for the light/dark toggle) served as Cloudflare Workers static assets at vyago.app; no build step. | `apps/web`, `wrangler.jsonc` |
+| Website | Static HTML, CSS and scripts (`assets/motion.js` for scroll and pointer animation, `assets/theme.js` for the light/dark toggle, `assets/waitlist.js` for the waitlist popup, and the setup page's own script) served as Cloudflare Workers static assets at vyago.app; no build step. | `apps/web`, `wrangler.jsonc` |
 | App delivery | EAS Build for store builds, EAS Update for over-the-air JavaScript updates. | `apps/mobile/eas.json`, `app.json` |
 
 ## Request flow
@@ -89,6 +89,8 @@ The inbound email provider is not named in the code I read. The API has a forwar
 Routes are grouped by feature under `app/api/v1/routes`: account, assistant, bookings, dashboard, forwarding, inbox, inventory, itinerary, jobs, ledger, living, map, members, memories, reviews, slots, share-cards, share-links, tools, travel and wallet. They are all mounted by `app/api/v1/router.py`. The public share page (`/c/{shareId}`) is mounted at the site root in `app/main.py`, not under `/api/v1`.
 
 **Public share pages.** On vyago.app, `/c/*` is handled by a Cloudflare Worker (`workers/site/src/index.js`, in front of the static site). The Worker forwards only the public share page and its image routes to the API, and the API renders the HTML page (no script) and the OG image. Everything else is served from the static files in `apps/web`. The Worker's API address is the `API_ORIGIN` variable in `wrangler.jsonc`.
+
+**Waitlist signup (uncommitted, not live yet).** The popup posts to `/api/waitlist` on vyago.app. The same Worker (`workers/site/src/waitlist.js`) checks the request and adds the address to the "Vyago waitlist" list in Vyago's own self-hosted Listmonk on the Contabo server (separate from the SimpleLyft one, with its own database), using an API user limited to that list. It does not go through the FastAPI API or its database. See [Waitlist](features/waitlist.md).
 
 ## Authentication
 
@@ -235,4 +237,4 @@ These are visible in the code or in commit messages. None has a formal decision 
 - [Configuration and operations](configuration-and-operations.md)
 - [Edit log](EDIT_LOG.md)
 
-*Last reviewed: 2026-12-21, 33023bf (share links) · Public share pages: vyago.app `/c/*` Worker proxies to the API, which renders the page. Previously 222f32f · Skia for the adaptive photo shade. Previously 093eed1 · Wrapped as one year-wide DTO. Previously 2f5810c · Badge tiers on the server, mirrored in the app. Previously db5a977 · rarity rule and the Country object on the generic templates. Previously 2889c6b · generic share-card templates, outline endpoint. Previously d1cc6d9 · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*
+*Last reviewed: 2026-12-23, b04542c with the waitlist change uncommitted · waitlist signup through the site Worker to Listmonk. Previously 2026-12-21, 33023bf (share links) · Public share pages: vyago.app `/c/*` Worker proxies to the API, which renders the page. Previously 222f32f · Skia for the adaptive photo shade. Previously 093eed1 · Wrapped as one year-wide DTO. Previously 2f5810c · Badge tiers on the server, mirrored in the app. Previously db5a977 · rarity rule and the Country object on the generic templates. Previously 2889c6b · generic share-card templates, outline endpoint. Previously d1cc6d9 · `apps/mobile/features/` folder for feature code (share cards). Previously 2026-12-21 · 0bfd87b: model gateway routes (Anthropic first, then open-model or OpenAI), shared city guides (`services/city_guides.py`, `city_guides` table), place photo pipeline (`services/place_media.py`, R2, background tasks), Apple Maps provider. Earlier: 2026-12-16 against commit e7e58d5.*

@@ -10,6 +10,12 @@
 
 Entries before 2026-12-02 were reconstructed from git history. Their "Docs updated" column reads *initial docs set* because the whole documentation set was first written on 2026-12-02.
 
+## 2026-12-23
+
+| Commit | What changed | Docs updated |
+|---|---|---|
+| pending (uncommitted) | **Website waitlist popup.** "Join the waitlist" replaces "Join the beta" on vyago.app and posts to `/api/waitlist` on the site Worker, which adds the email to the "Vyago waitlist" list, with a user limited to that list, in Vyago's own second Listmonk (`/opt/vyago` on the Contabo server, separate from the SimpleLyft mail at the owner's request). That Listmonk is running and, since 2026-12-23, public at `https://mail.vyago.app` (admin login, DNS record and Caddy entry done; admin pages need login). Its root URL, the private single opt-in list (id 3), the user role and the list role are also set up, and `LISTMONK_LIST_ID` is `3` in `wrangler.jsonc`. Privacy policy updated. Built and tested against a stand-in only; not live, and once deployed it answers 503 until the Worker secret is set. The API user, Worker secret, commit and push, live test signup and nightly backup (not approved yet) are pending. SES and a real default from address are needed before the first email. | features/waitlist.md (new), features/README.md, features/privacy-and-data.md, architecture.md, configuration-and-operations.md, api-reference.md |
+
 ## 2026-12-22
 
 | Commit | What changed | Docs updated |
