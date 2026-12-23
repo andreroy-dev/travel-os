@@ -5,7 +5,8 @@
 
 - Live on vyago.app since commit `f14a106` (Cloudflare Workers Builds deploys on push to `main`). The `LISTMONK_TOKEN` Worker secret is set, and the API user `vyago-waitlist` has the restricted roles "Waitlist signup" and "Vyago waitlist only".
 - Tested live on 2026-12-23: a signup with a made-up address reached only list 3 "Vyago waitlist", signing up again returned OK with no duplicate, and the test entry was then deleted. `/api/waitlist` returns 405 for GET and 400 for a bad email.
-- Still not done: nightly backups are not scheduled (`/opt/vyago/backup.sh` works by hand, a restore is untested, and the Mac off-server backup does not cover `/opt/vyago`). No email can be sent to the list yet, because `vyago.app` is not verified in Amazon SES and no from address is set (see [the runbook](../configuration-and-operations.md#runbook-turn-on-the-waitlist)).
+- Nightly backups are on (approved by the owner, 2026-12-23): root's crontab on the Contabo server runs `/opt/vyago/backup.sh` daily at 03:00 server time (CET) and 14 days are kept. A run under cron's environment and a restore into a temporary database both worked; the first scheduled 03:00 run has not happened yet. The backups are on the same server as the database, and the Mac off-server backup does not cover `/opt/vyago` (see [Backup and restore](../configuration-and-operations.md#runbook-turn-on-the-waitlist)).
+- Still not done: no email can be sent to the list yet, because `vyago.app` is not verified in Amazon SES and no from address is set (see [the runbook](../configuration-and-operations.md#runbook-turn-on-the-waitlist)).
 
 ## What it does (for users)
 - **Join the waitlist** replaces "Join the beta" on the website. It is in the header of the site's pages and on the Home hero and bottom call to action.
@@ -55,4 +56,4 @@ Listmonk is a self-hosted, open-source mail tool (v6.2.0). Vyago's copy is at `m
 ## Related
 - [Privacy and Data](privacy-and-data.md), [Architecture](../architecture.md), [Configuration and operations](../configuration-and-operations.md)
 
-Last reviewed: 2026-12-23, f14a106
+Last reviewed: 2026-12-23, bf40e29 · nightly Listmonk backups scheduled on the server
