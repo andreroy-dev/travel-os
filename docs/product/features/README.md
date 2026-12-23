@@ -45,5 +45,5 @@ One page per feature. Copy an existing page for the template (summary, What it d
 | [Trip suggestions](trip-suggestions.md) | The app notices bookings that belong together and offers to create a trip for them. |
 | [Usernames](usernames.md) | Pick a short handle so friends can find and add you. |
 | [Visa Day Tracking](visa-day-tracking.md) | Count the days you have stayed against a limit you choose, such as the Schengen 90/180 rule or a fixed visa allowance. |
-| [Waitlist](waitlist.md) | A popup on vyago.app that adds an email address to the Vyago waitlist in Vyago's own Listmonk. Built, not live yet. |
+| [Waitlist](waitlist.md) | A popup on vyago.app that adds an email address to the Vyago waitlist in Vyago's own Listmonk. Live. |
 | [Wallet and Documents](wallet-and-documents.md) | Passport, visas, insurance and permits in one place, with an offline copy on your phone and a warning before they expire. |

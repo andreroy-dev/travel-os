@@ -1,11 +1,11 @@
 # Waitlist
-> A "Join the waitlist" popup on vyago.app that collects an email address into Vyago's own self-hosted Listmonk. Built and tested locally; not live yet.
+> A "Join the waitlist" popup on vyago.app that collects an email address into Vyago's own self-hosted Listmonk. Live on vyago.app.
 
 ## Status
 
-- Built and tested locally against a stand-in for Listmonk. It has not been tested against the real Listmonk.
-- Not live. The change is uncommitted. The Vyago Listmonk is public at `https://mail.vyago.app` (admin pages need a login). On 2026-12-23 the admin login, DNS record, Caddy entry, root URL, "Vyago waitlist" list (id 3), user role and list role were set up, and `LISTMONK_LIST_ID` was set to 3 in `wrangler.jsonc` (uncommitted). The API user, Worker secret, commit and push, live test signup and nightly backup schedule (not approved yet) are still pending (see [the runbook](../configuration-and-operations.md#runbook-turn-on-the-waitlist)).
-- `POST /api/waitlist` is not live. Once deployed, it answers 503 until the `LISTMONK_TOKEN` secret is set.
+- Live on vyago.app since commit `f14a106` (Cloudflare Workers Builds deploys on push to `main`). The `LISTMONK_TOKEN` Worker secret is set, and the API user `vyago-waitlist` has the restricted roles "Waitlist signup" and "Vyago waitlist only".
+- Tested live on 2026-12-23: a signup with a made-up address reached only list 3 "Vyago waitlist", signing up again returned OK with no duplicate, and the test entry was then deleted. `/api/waitlist` returns 405 for GET and 400 for a bad email.
+- Still not done: nightly backups are not scheduled (`/opt/vyago/backup.sh` works by hand, a restore is untested, and the Mac off-server backup does not cover `/opt/vyago`). No email can be sent to the list yet, because `vyago.app` is not verified in Amazon SES and no from address is set (see [the runbook](../configuration-and-operations.md#runbook-turn-on-the-waitlist)).
 
 ## What it does (for users)
 - **Join the waitlist** replaces "Join the beta" on the website. It is in the header of the site's pages and on the Home hero and bottom call to action.
@@ -38,7 +38,7 @@ Listmonk is a self-hosted, open-source mail tool (v6.2.0). Vyago's copy is at `m
 
 ## Data
 - No table or migration. The email address, the list membership and the `source` attribute are stored in the Vyago Listmonk database on the Contabo server.
-- The privacy policy (`apps/web/privacy`, effective 23 December 2026, not yet published) covers the waitlist email, Contabo and Amazon Web Services (sending), and removal through `privacy@vyago.app` or the unsubscribe link.
+- The privacy policy (`apps/web/privacy`, effective 23 December 2026, published) covers the waitlist email, Contabo and Amazon Web Services (sending), and removal through `privacy@vyago.app` or the unsubscribe link.
 
 ## Settings
 - `LISTMONK_URL`, `LISTMONK_USER`, `LISTMONK_LIST_ID` (Worker variables) and `LISTMONK_TOKEN` (Worker secret). See [Configuration and operations](../configuration-and-operations.md#website-worker-settings-waitlist).
@@ -46,12 +46,13 @@ Listmonk is a self-hosted, open-source mail tool (v6.2.0). Vyago's copy is at `m
 ## Tests
 - `workers/site/test/waitlist.test.mjs` (6 waitlist tests; all 9 site tests pass, with a stand-in for Listmonk): run `node --test workers/site/test/*.test.mjs`.
 - Checked in a local browser: desktop dark, mobile light, invalid email, success, joining twice, the "write to support" message, the close button and Escape.
-- Not tested: the real Listmonk, its permissions, and the deployed Worker.
+- Checked live (2026-12-23): a new signup, signing up twice, 405 for GET and 400 for a bad email, against the real Listmonk and deployed Worker.
+- Not tested live: adding back someone who unsubscribed, a blocklisted address and the rate limit.
 
 ## History
-- Uncommitted (2026-12-23): popup, `/api/waitlist`, privacy policy update.
+- `f14a106` (2026-12-23): popup, `/api/waitlist`, privacy policy update.
 
 ## Related
 - [Privacy and Data](privacy-and-data.md), [Architecture](../architecture.md), [Configuration and operations](../configuration-and-operations.md)
 
-Last reviewed: 2026-12-23, b04542c with the waitlist change uncommitted
+Last reviewed: 2026-12-23, f14a106

@@ -11,7 +11,7 @@
 
 The public privacy policy is at `https://vyago.app/privacy/` and the deletion instructions at `/delete-data/` (source in `apps/web/`).
 
-**Website waitlist (uncommitted, not live yet).** An email left in the [waitlist](waitlist.md) popup is stored in Vyago's own Listmonk, not in the app's database, so the in-app export and account deletion do not cover it. The person asks `privacy@vyago.app` to remove it, or uses the unsubscribe link in a waitlist email to stop emails. The updated policy (effective 23 December 2026) says this and names Contabo and Amazon Web Services as providers.
+**Website waitlist.** An email left in the [waitlist](waitlist.md) popup is stored in Vyago's own Listmonk, not in the app's database, so the in-app export and account deletion do not cover it. The person asks `privacy@vyago.app` to remove it, or uses the unsubscribe link in a waitlist email to stop emails. The updated policy (effective 23 December 2026) says this and names Contabo and Amazon Web Services as providers.
 
 ## How it works
 - `UserPreference.ai_enabled` (default true), changed with `PUT /preferences {ai_enabled}`; `null` is ignored. `services/gateway.check_quota` (the single choke point for model calls) raises 403 "AI features are turned off. Turn them on in Privacy and data." when it is false.
@@ -30,4 +30,4 @@ Known gaps:
 ## Tests
 - `apps/api/tests/test_privacy_controls.py`: timed grants lapse and renew, access log filters and privacy, retention 180 and delete-all, AI switch.
 
-Last reviewed: 2026-12-23, b04542c with the waitlist change uncommitted (waitlist note only). Previously 2026-12-17 against commit e16c61c
+Last reviewed: 2026-12-23, f14a106 (waitlist note only). Previously 2026-12-17 against commit e16c61c

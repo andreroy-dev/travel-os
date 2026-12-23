@@ -205,14 +205,14 @@ These are bundled into the app and are public. Never put a secret in one.
 
 ### Website Worker settings (waitlist)
 
-Uncommitted and not live yet. See [Waitlist](features/waitlist.md).
+Live on vyago.app. See [Waitlist](features/waitlist.md).
 
 | Name | Purpose | Set where |
 |---|---|---|
 | `LISTMONK_URL` | Address of Vyago's own Listmonk (`https://mail.vyago.app`). The DNS record exists and the address is public. | `wrangler.jsonc` `vars` |
 | `LISTMONK_USER` | API user limited to the waitlist list (`vyago-waitlist`). | `wrangler.jsonc` `vars` |
-| `LISTMONK_LIST_ID` | Id of the "Vyago waitlist" list: `3` (uncommitted). | `wrangler.jsonc` `vars` |
-| `LISTMONK_TOKEN` | The API user's token. Not set yet. | Worker secret (`npx wrangler secret put LISTMONK_TOKEN`) |
+| `LISTMONK_LIST_ID` | Id of the "Vyago waitlist" list: `3`. | `wrangler.jsonc` `vars` |
+| `LISTMONK_TOKEN` | The API user's token. Set. | Worker secret (`npx wrangler secret put LISTMONK_TOKEN`) |
 | `WAITLIST_LIMIT` | Rate limit binding: 5 tries a minute per client address. | `wrangler.jsonc` `ratelimits` |
 
 While any of the four `LISTMONK_` settings is missing, signups answer 503.
@@ -396,7 +396,7 @@ The Supabase security advisor should show only INFO "RLS enabled, no policy" for
 
 The public site is plain HTML, CSS and a few scripts in `apps/web/`: Home, `/privacy/`, `/terms/`, `/support/`, `/delete-data/`, `/setup/` (the laptop setup page) and `404.html`. There is no build step. It is served as Cloudflare Workers static assets, configured by `wrangler.jsonc` at the repository root (Worker name `vyago`, assets directory `./apps/web`, 404 page on).
 
-The Worker also runs a small script, `workers/site/src/index.js` (set as `main` in `wrangler.jsonc`). Requests to `/c/*` run the script first (`run_worker_first`), as do `/api/waitlist` (uncommitted; see the waitlist runbook below). It forwards GET and HEAD requests for public share pages (`/c/{shareId}`, `/c/{shareId}/image`, `/c/{shareId}/og.png`, and `/c/{shareId}/make`, the "Make yours" redirect that counts the click) to the API and leaves other pages to the static assets. The API origin is the Worker variable `API_ORIGIN` in `wrangler.jsonc` (`https://api.vyago.app`). Names only: no key or token is involved.
+The Worker also runs a small script, `workers/site/src/index.js` (set as `main` in `wrangler.jsonc`). Requests to `/c/*` run the script first (`run_worker_first`), as do `/api/waitlist` (see the waitlist runbook below). It forwards GET and HEAD requests for public share pages (`/c/{shareId}`, `/c/{shareId}/image`, `/c/{shareId}/og.png`, and `/c/{shareId}/make`, the "Make yours" redirect that counts the click) to the API and leaves other pages to the static assets. The API origin is the Worker variable `API_ORIGIN` in `wrangler.jsonc` (`https://api.vyago.app`). Names only: no key or token is involved.
 
 1. Cloudflare dashboard › Workers & Pages › Create › Import a repository, pick this repository. Name the project `vyago` (it must match `name` in `wrangler.jsonc`).
 2. Root directory: the repository root. Build command: empty. Deploy command: `npx wrangler deploy`. Non-production branch deploy command: `npx wrangler versions upload` (the default). Every push to `main` deploys the website through Cloudflare Workers Builds (the commit check is named "Workers Builds: vyago"), so no manual `wrangler deploy` is needed, including for share-link and `/make` route changes. The same push also deploys the API on Render, whose container runs the database migrations at start. The Worker needs a wrangler version that supports `run_worker_first`; check the version on the first deploy. The `/c/*` route is not yet tested on Cloudflare.
@@ -419,13 +419,13 @@ Notes:
 
 ### Runbook: turn on the waitlist
 
-Status: partly done. The Vyago Listmonk is running and public at `https://mail.vyago.app`, and its admin pages need a login. Some steps are still left, so the website waitlist is not live. Once deployed, `/api/waitlist` answers 503 until the `LISTMONK_TOKEN` secret is set. The Worker has only been tested against a stand-in for Listmonk.
+Status: live on vyago.app since commit `f14a106`. The Vyago Listmonk is running and public at `https://mail.vyago.app`, and its admin pages need a login. Still not done: nightly backups are not scheduled, and no email can be sent to the list yet.
 
 **Server setup (done).**
 
 - Vyago has its own Listmonk on the Contabo server, in `/opt/vyago`: `docker-compose.yml`, `.env` (holds `DB_PASSWORD`), `backup.sh` and `Caddyfile.snippet`.
 - Compose project `vyago`, services `vyago-listmonk` (listmonk v6.2.0) and `vyago-db` (postgres:16-alpine), with their own volumes.
-- The containers are running and healthy. The database has only Listmonk's two built-in `example.com` sample subscribers, on its built-in "Default list" and "Opt-in list". Nobody is on "Vyago waitlist".
+- The containers are running and healthy. Listmonk's two built-in `example.com` sample subscribers are on its built-in "Default list" and "Opt-in list". The live test entry on "Vyago waitlist" was deleted.
 - It listens on the server's `127.0.0.1:9100` only, and on the shared Docker network `simplelyft_default` so the server's Caddy can reach it. The internet reaches it only through Caddy, at `https://mail.vyago.app`.
 - The SimpleLyft containers and Listmonk are unchanged. The only change to their config is the added Vyago entry in `/opt/simplelyft/Caddyfile`. `mail.simplelyftai.com` still answers.
 
@@ -445,17 +445,17 @@ Status: partly done. The Vyago Listmonk is running and public at `https://mail.v
 2. **Done.** In the Vyago Listmonk settings, set the root URL to `https://mail.vyago.app`.
 3. **Done.** Create the list "Vyago waitlist" (private, single opt-in; id 3).
 4. **Done.** Create the user role "Waitlist signup" with only `subscribers:get` and `subscribers:manage`, and the list role "Vyago waitlist only" with view and manage on that list only.
-5. **Left.** The owner saves the API user `vyago-waitlist` with both roles (the form is filled in but not saved). Listmonk shows its token once.
-6. **Left.** The owner runs `npx wrangler secret put LISTMONK_TOKEN` from the repository root and pastes the token. Do not write it into any file.
-7. **Done, uncommitted.** Put the list id in `LISTMONK_LIST_ID` in `wrangler.jsonc`. The site tests (9) and a `wrangler` dry run pass.
-8. **Left.** Commit and push to `main`, which publishes the site.
-9. **Left.** Sign up once with a test address, check it is on the list, then delete that subscriber.
+5. **Done.** The API user `vyago-waitlist` exists with both roles. Listmonk shows its token once.
+6. **Done.** The `LISTMONK_TOKEN` Worker secret is set. To replace it, run `npx wrangler secret put LISTMONK_TOKEN` from the repository root and paste the token. Do not write it into any file.
+7. **Done.** Put the list id in `LISTMONK_LIST_ID` in `wrangler.jsonc`. The site tests (9) and a `wrangler` dry run pass.
+8. **Done.** Commit and push to `main`, which publishes the site (`f14a106`).
+9. **Done (2026-12-23).** A made-up address signed up through the live popup reached only list 3 "Vyago waitlist". Signing up again returned OK with no duplicate. The test entry was then deleted. `/api/waitlist` returns 405 for GET and 400 for a bad email, and the live privacy page mentions the waitlist.
 
-**Before the first email goes out** (not needed to collect signups): verify `vyago.app` for sending in Amazon SES and enter the SMTP settings in the Vyago Listmonk. Also replace Listmonk's placeholder default from address.
+**Before the first email goes out** (not needed to collect signups; `vyago.app` is not verified in SES and no from address is set, so no email can be sent yet): verify `vyago.app` for sending in Amazon SES and enter the SMTP settings in the Vyago Listmonk. Also replace Listmonk's placeholder default from address.
 
 To email the waitlist: make a campaign in the Vyago Listmonk and pick "Vyago waitlist".
 
-**Backup and restore.** `/opt/vyago/backup.sh` writes to `/opt/vyago/backups` and keeps 14 days. One manual run worked. It is not scheduled yet (step 1, not approved). The backups are on the same server as the database. A restore has not been tested: check `backup.sh` for the backup format, stop `vyago-listmonk`, load the chosen backup into `vyago-db`, then start `vyago-listmonk` again.
+**Backup and restore.** `/opt/vyago/backup.sh` writes to `/opt/vyago/backups` and keeps 14 days. One manual run worked. It is not scheduled yet (step 1, not approved). The backups are on the same server as the database, and the Mac off-server backup does not cover `/opt/vyago`. A restore has not been tested: check `backup.sh` for the backup format, stop `vyago-listmonk`, load the chosen backup into `vyago-db`, then start `vyago-listmonk` again.
 
 Limitation: a blocklisted address cannot be added back by the restricted user. The popup tells the person to write to `support@vyago.app`. To remove someone who asks (`privacy@vyago.app`), do it in the Vyago Listmonk.
 
@@ -541,4 +541,4 @@ Every box in the file is unticked, so there are no recorded results yet.
 
 **Runbook: removing expired trip media.** Run `python -m app.jobs.expire_trip_media` (dry run, lists what would go) then `--apply`. It only touches trips whose Trip Pass ended more than `TRIP_MEDIA_GRACE_DAYS` ago, and only people over their own plan's storage (newest files first). Schedule it daily once the app is live.
 
-*Last reviewed: 2026-12-23, b04542c with the waitlist change uncommitted · waitlist Worker settings and partly done runbook (admin login, DNS and Caddy done), now with Vyago's own Listmonk (`/opt/vyago`); privacy page known issue. Previously 2026-12-22, bbb0bd7 · table access section and migration `f7b2d9c4e6a1` (row level security and Data API privileges, no new settings); staging Supabase project named `vyago-staging-us`. Previously 2026-12-22, 5b54c2f · website deploys on push, known issue on the privacy page. Previously 2026-12-22, 18b3dab · migration `e5a1c7b3d9f2` runs on deploy as the head; Apple Maps credentials also used for itinerary geocoding; no new settings. Previously 2026-12-21, bf3f2ab (Step H) · share cards: `RATE_LIMIT_SHARE_EVENTS_PER_MINUTE` (analytics batches, default 30, 0 off); the website Worker forwards `/c/{shareId}/make`, so it needs a redeploy. No new package, no new native build. Previously 33023bf (share links) · share links: four API settings (`RATE_LIMIT_SHARE_LINKS_PER_HOUR`, `RATE_LIMIT_PUBLIC_SHARE_PER_MINUTE`, `PUBLIC_WEB_URL`, `SHARE_MAKE_YOURS_URL`), the website Worker for `/c/*` and its deploy step. Previously fd77284 (share actions) · share actions: `EXPO_PUBLIC_META_APP_ID` setting, new development build for react-native-share and the Instagram URL schemes and Android query. Previously 222f32f · share cards Adaptive scrim: new development build for Skia. Previously 093eed1 · share cards Travel Wrapped constants, no new settings or build. Previously 2f5810c · share cards Badge tier constants, no new settings or build. Previously db5a977 · share cards New Country rarity constants. Previously 2889c6b · share cards Map object needs no new settings or build. Previously d1cc6d9 · `EXPO_PUBLIC_SHARE_CARDS` flag, two native share-card packages (new development build), share card fonts, `npm test` covers the share-card tests. Previously 2026-12-21 (8352888) · photo and file routes get their own per-token rate window (`RATE_LIMIT_MEDIA_PER_MINUTE`). Previously 2026-12-21 · 0bfd87b: Anthropic route and cost settings, free draft limit, Google places off by default behind `GOOGLE_PLACES_ENABLED`, Apple Maps settings, city guides and place photos (migration `f8a2c6e0b4d9`, R2 required for place photos). Earlier: 912adf5 email sign-in codes (migration `c4d8e2f6a1b7`).*
+*Last reviewed: 2026-12-23, f14a106 · waitlist live (backups and email sending still to do): Worker settings and runbook, with Vyago's own Listmonk (`/opt/vyago`); privacy page known issue. Previously 2026-12-22, bbb0bd7 · table access section and migration `f7b2d9c4e6a1` (row level security and Data API privileges, no new settings); staging Supabase project named `vyago-staging-us`. Previously 2026-12-22, 5b54c2f · website deploys on push, known issue on the privacy page. Previously 2026-12-22, 18b3dab · migration `e5a1c7b3d9f2` runs on deploy as the head; Apple Maps credentials also used for itinerary geocoding; no new settings. Previously 2026-12-21, bf3f2ab (Step H) · share cards: `RATE_LIMIT_SHARE_EVENTS_PER_MINUTE` (analytics batches, default 30, 0 off); the website Worker forwards `/c/{shareId}/make`, so it needs a redeploy. No new package, no new native build. Previously 33023bf (share links) · share links: four API settings (`RATE_LIMIT_SHARE_LINKS_PER_HOUR`, `RATE_LIMIT_PUBLIC_SHARE_PER_MINUTE`, `PUBLIC_WEB_URL`, `SHARE_MAKE_YOURS_URL`), the website Worker for `/c/*` and its deploy step. Previously fd77284 (share actions) · share actions: `EXPO_PUBLIC_META_APP_ID` setting, new development build for react-native-share and the Instagram URL schemes and Android query. Previously 222f32f · share cards Adaptive scrim: new development build for Skia. Previously 093eed1 · share cards Travel Wrapped constants, no new settings or build. Previously 2f5810c · share cards Badge tier constants, no new settings or build. Previously db5a977 · share cards New Country rarity constants. Previously 2889c6b · share cards Map object needs no new settings or build. Previously d1cc6d9 · `EXPO_PUBLIC_SHARE_CARDS` flag, two native share-card packages (new development build), share card fonts, `npm test` covers the share-card tests. Previously 2026-12-21 (8352888) · photo and file routes get their own per-token rate window (`RATE_LIMIT_MEDIA_PER_MINUTE`). Previously 2026-12-21 · 0bfd87b: Anthropic route and cost settings, free draft limit, Google places off by default behind `GOOGLE_PLACES_ENABLED`, Apple Maps settings, city guides and place photos (migration `f8a2c6e0b4d9`, R2 required for place photos). Earlier: 912adf5 email sign-in codes (migration `c4d8e2f6a1b7`).*
